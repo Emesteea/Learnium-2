@@ -1,9 +1,9 @@
-import '../../core/syllabus/styles.css';
-import './styles.css';
-import { createSyllabus } from '../../core/syllabus/features/workspace.js';
-import { createSyllabusData } from '../../core/syllabus/data/storage.js';
-import { dateNow, escapeHtml as esc, uid } from '../../core/utils.js';
-import { getPuzzle, puzzleId, DEFAULT_PUZZLE } from './puzzles/index.js';
+import "../../core/syllabus/styles.css";
+import "./styles.css";
+import { createSyllabus } from "../../core/syllabus/features/workspace.js";
+import { createSyllabusData } from "../../core/syllabus/data/storage.js";
+import { dateNow, escapeHtml as esc, uid } from "../../core/utils.js";
+import { getPuzzle, puzzleId, DEFAULT_PUZZLE } from "./puzzles/index.js";
 import {
   CUBE_TYPES,
   FAMILIARITY,
@@ -17,35 +17,57 @@ import {
   isCubeType,
   validateCubeEntry,
   validateCubeSession,
-} from './data/model.js';
-import { starterEntries } from './data/starter.js';
-import { mountPlayer, notationHelp, playerHtml } from './components/player.js';
-import { mountTimer, timerHtml } from './features/timer.js';
-import { currentEntry, flush, hasPending, save, settle, updateCube } from './features/persistence.js';
-import { dashboardPanel, getLearningProgress } from './dashboard.js';
+} from "./data/model.js";
+import { starterEntries } from "./data/starter.js";
+import { mountPlayer, notationHelp, playerHtml } from "./components/player.js";
+import { mountTimer, timerHtml } from "./features/timer.js";
+import {
+  currentEntry,
+  flush,
+  hasPending,
+  save,
+  settle,
+  updateCube,
+} from "./features/persistence.js";
+import { dashboardPanel, getLearningProgress } from "./dashboard.js";
 
-const textBlock = (text) => (text ? `<p class="rc-text">${esc(text)}</p>` : '');
+const textBlock = (text) => (text ? `<p class="rc-text">${esc(text)}</p>` : "");
 
-function field(label, name, value = '', { type = 'text', required = false, placeholder = '', help = '', rows = 3, options = null } = {}) {
+function field(
+  label,
+  name,
+  value = "",
+  {
+    type = "text",
+    required = false,
+    placeholder = "",
+    help = "",
+    rows = 3,
+    options = null,
+  } = {},
+) {
   let control;
   if (options) {
     control = `<select name="${name}">${options
-      .map(([id, title]) => `<option value="${esc(id)}" ${String(value) === String(id) ? 'selected' : ''}>${esc(title)}</option>`)
-      .join('')}</select>`;
-  } else if (type === 'textarea') {
-    control = `<textarea name="${name}" rows="${rows}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
+      .map(
+        ([id, title]) =>
+          `<option value="${esc(id)}" ${String(value) === String(id) ? "selected" : ""}>${esc(title)}</option>`,
+      )
+      .join("")}</select>`;
+  } else if (type === "textarea") {
+    control = `<textarea name="${name}" rows="${rows}" ${required ? "required" : ""} placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
   } else {
-    control = `<input name="${name}" type="${type}" value="${esc(value)}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}">`;
+    control = `<input name="${name}" type="${type}" value="${esc(value)}" ${required ? "required" : ""} placeholder="${esc(placeholder)}">`;
   }
-  return `<label class="field"><span>${esc(label)}${required ? ' *' : ''}</span>${control}${help ? `<small>${help}</small>` : ''}</label>`;
+  return `<label class="field"><span>${esc(label)}${required ? " *" : ""}</span>${control}${help ? `<small>${help}</small>` : ""}</label>`;
 }
 
 const more = (content, open = false) =>
-  `<details class="rc-form-more" ${open ? 'open' : ''}><summary>More options</summary><div class="rc-stack">${content}</div></details>`;
+  `<details class="rc-form-more" ${open ? "open" : ""}><summary>More options</summary><div class="rc-stack">${content}</div></details>`;
 
 function dialog(api, options) {
   const body = api.context.ui.openDialog(options);
-  body.classList.add('general-learning');
+  body.classList.add("general-learning");
   return body;
 }
 
@@ -58,160 +80,188 @@ function openForm(type, existing, parentTitle, onSave, api) {
     try {
       getPuzzle(c.puzzle);
     } catch (error) {
-      ui.showToast(error.message, 'error');
+      ui.showToast(error.message, "error");
       return true;
     }
   }
   const label = CUBE_TYPES.find((t) => t.id === type).label;
   const defaults = {
-    'interactive-cube': 'Interactive Cube',
-    'cube-algorithm': '',
-    'cube-exercise': '',
-    'cube-timer': 'Solve Timer',
+    "interactive-cube": "Interactive Cube",
+    "cube-algorithm": "",
+    "cube-exercise": "",
+    "cube-timer": "Solve Timer",
   };
   const instructions = field(
-    type === 'cube-algorithm' ? 'Explanation' : 'Instructions',
-    'instructions',
-    existing?.instructions || '',
-    { type: 'textarea', rows: 3 },
+    type === "cube-algorithm" ? "Explanation" : "Instructions",
+    "instructions",
+    existing?.instructions || "",
+    { type: "textarea", rows: 3 },
   );
-  let fields = '';
+  let fields = "";
 
-  if (type === 'interactive-cube') {
+  if (type === "interactive-cube") {
     fields =
       instructions +
       more(
-        field('Starting scramble', 'setup', c.setup || '', {
-          placeholder: 'Leave empty for a solved cube',
-          help: 'Separate moves with spaces, for example R U R\' U\'.',
+        field("Starting scramble", "setup", c.setup || "", {
+          placeholder: "Leave empty for a solved cube",
+          help: "Separate moves with spaces, for example R U R' U'.",
         }) +
-          field('Demonstration moves', 'moves', c.moves || '', {
-            type: 'textarea',
+          field("Demonstration moves", "moves", c.moves || "", {
+            type: "textarea",
             rows: 2,
             placeholder: "R U R' U'",
-            help: 'Optional sequence that plays step by step from the starting position.',
+            help: "Optional sequence that plays step by step from the starting position.",
           }),
         Boolean(c.setup || c.moves),
       );
-  } else if (type === 'cube-algorithm') {
+  } else if (type === "cube-algorithm") {
     fields =
-      field('Algorithm', 'moves', c.moves || '', {
-        type: 'textarea',
+      field("Algorithm", "moves", c.moves || "", {
+        type: "textarea",
         rows: 2,
         required: true,
         placeholder: "R U R' U'",
-        help: 'The cube will start in the position that this algorithm solves.',
+        help: "The cube will start in the position that this algorithm solves.",
       }) +
       instructions +
       more(
-        field('Alternative algorithms', 'alternatives', (c.alternatives || []).join('\n'), {
-          type: 'textarea',
-          rows: 2,
-          help: 'One algorithm per line.',
-        }) +
-          field('Custom starting scramble', 'setup', c.setup || '', {
-            help: 'Optional. Leave empty to use the inverse of the algorithm.',
+        field(
+          "Alternative algorithms",
+          "alternatives",
+          (c.alternatives || []).join("\n"),
+          {
+            type: "textarea",
+            rows: 2,
+            help: "One algorithm per line.",
+          },
+        ) +
+          field("Custom starting scramble", "setup", c.setup || "", {
+            help: "Optional. Leave empty to use the inverse of the algorithm.",
           }) +
-          `<div class="rc-form-columns">${field('Method', 'method', c.method || '', { placeholder: 'Beginner, CFOP, Roux…' })}${field('Stage', 'stage', c.stage || '', { placeholder: 'First layer, OLL, PLL…' })}</div>` +
-          field('Familiarity', 'familiarity', c.familiarity || 'new', { options: FAMILIARITY }),
+          `<div class="rc-form-columns">${field("Method", "method", c.method || "", { placeholder: "Beginner, CFOP, Roux…" })}${field("Stage", "stage", c.stage || "", { placeholder: "First layer, OLL, PLL…" })}</div>` +
+          field("Familiarity", "familiarity", c.familiarity || "new", {
+            options: FAMILIARITY,
+          }),
         Boolean(c.alternatives?.length || c.setup || c.method || c.stage),
       );
-  } else if (type === 'cube-exercise') {
+  } else if (type === "cube-exercise") {
     fields =
-      field('Exercise type', 'mode', c.mode || 'moves', {
+      field("Exercise type", "mode", c.mode || "moves", {
         options: [
-          ['moves', 'Perform moves on the cube'],
-          ['recognition', 'Recognise a case'],
+          ["moves", "Perform moves on the cube"],
+          ["recognition", "Recognise a case"],
         ],
       }) +
       instructions +
-      `<div data-mode-fields="moves">${field('Solution moves', 'moves', c.moves || '', {
-        type: 'textarea',
-        rows: 2,
-        placeholder: "R U R' U'",
-        help: 'The learner turns the cube to reach the same result as these moves.',
-      })}</div>` +
+      `<div data-mode-fields="moves">${field(
+        "Solution moves",
+        "moves",
+        c.moves || "",
+        {
+          type: "textarea",
+          rows: 2,
+          placeholder: "R U R' U'",
+          help: "The learner turns the cube to reach the same result as these moves.",
+        },
+      )}</div>` +
       `<div data-mode-fields="recognition" class="rc-stack">
-        ${field('Question', 'question', c.question || '', { placeholder: 'Which face needs to turn?' })}
-        ${field('Correct answer', 'answer', c.answer || '')}
-        ${field('Answer options', 'options', (c.options || []).join('\n'), {
-          type: 'textarea',
+        ${field("Question", "question", c.question || "", { placeholder: "Which face needs to turn?" })}
+        ${field("Correct answer", "answer", c.answer || "")}
+        ${field("Answer options", "options", (c.options || []).join("\n"), {
+          type: "textarea",
           rows: 3,
-          help: 'One option per line, including the correct answer. Leave empty for a typed answer.',
+          help: "One option per line, including the correct answer. Leave empty for a typed answer.",
         })}
       </div>` +
-      field('Starting scramble', 'setup', c.setup || '', {
-        help: 'For a move exercise, leave empty to start from the inverse of the solution.',
+      field("Starting scramble", "setup", c.setup || "", {
+        help: "For a move exercise, leave empty to start from the inverse of the solution.",
       }) +
-      field('Hint', 'hint', c.hint || '', { type: 'textarea', rows: 2 });
-  } else if (type === 'cube-timer') {
+      field("Hint", "hint", c.hint || "", { type: "textarea", rows: 2 });
+  } else if (type === "cube-timer") {
     fields =
-      field('Scramble', 'scrambleMode', c.scrambleMode || 'random', {
+      field("Scramble", "scrambleMode", c.scrambleMode || "random", {
         options: [
-          ['random', 'New random scramble for each solve'],
-          ['fixed', 'Repeat the same scramble'],
-          ['none', 'No scramble'],
+          ["random", "New random scramble for each solve"],
+          ["fixed", "Repeat the same scramble"],
+          ["none", "No scramble"],
         ],
       }) +
-      `<div data-fixed>${field('Fixed scramble', 'setup', c.setup || '', { placeholder: "R U R' U'" })}</div>` +
-      `<label class="checkbox-field"><input type="checkbox" name="inspection" ${c.inspection ? 'checked' : ''}><span>Use 15-second inspection</span></label>` +
+      `<div data-fixed>${field("Fixed scramble", "setup", c.setup || "", { placeholder: "R U R' U'" })}</div>` +
+      `<label class="checkbox-field"><input type="checkbox" name="inspection" ${c.inspection ? "checked" : ""}><span>Use 15-second inspection</span></label>` +
       instructions +
-      more(field('Solving method', 'method', c.method || '', { placeholder: 'Beginner, CFOP, Roux…' }), Boolean(c.method));
+      more(
+        field("Solving method", "method", c.method || "", {
+          placeholder: "Beginner, CFOP, Roux…",
+        }),
+        Boolean(c.method),
+      );
   }
 
   const body = dialog(api, {
-    title: `${existing ? 'Edit' : 'Add'} ${label}`,
+    title: `${existing ? "Edit" : "Add"} ${label}`,
     body: `<p class="dialog-copy">Inside <strong>${esc(parentTitle)}</strong>.</p>
       <form class="challenge-form rubiks-cube rc-stack">
-        ${field('Title', 'title', existing?.title || defaults[type], { required: true })}
+        ${field("Title", "title", existing?.title || defaults[type], { required: true })}
         ${fields}
-        ${type !== 'cube-timer' ? notationHelp() : ''}
+        ${type !== "cube-timer" ? notationHelp() : ""}
         <div class="form-error" data-error role="alert"></div>
-        <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">${existing ? 'Save changes' : 'Create'}</button></div>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">${existing ? "Save changes" : "Create"}</button></div>
       </form>`,
   });
-  const form = body.querySelector('form');
+  const form = body.querySelector("form");
   const updateVisibility = () => {
-    if (type === 'cube-exercise') {
+    if (type === "cube-exercise") {
       const mode = form.elements.mode.value;
-      form.querySelectorAll('[data-mode-fields]').forEach((el) => {
+      form.querySelectorAll("[data-mode-fields]").forEach((el) => {
         el.hidden = el.dataset.modeFields !== mode;
       });
-      form.elements.moves.required = mode === 'moves';
-      form.elements.question.required = mode === 'recognition';
-      form.elements.answer.required = mode === 'recognition';
+      form.elements.moves.required = mode === "moves";
+      form.elements.question.required = mode === "recognition";
+      form.elements.answer.required = mode === "recognition";
     }
-    if (type === 'cube-timer') {
-      const fixed = form.elements.scrambleMode.value === 'fixed';
-      form.querySelector('[data-fixed]').hidden = !fixed;
+    if (type === "cube-timer") {
+      const fixed = form.elements.scrambleMode.value === "fixed";
+      form.querySelector("[data-fixed]").hidden = !fixed;
       form.elements.setup.required = fixed;
     }
   };
-  form.addEventListener('change', updateVisibility);
+  form.addEventListener("change", updateVisibility);
   updateVisibility();
-  body.querySelector('[data-cancel]').onclick = ui.closeDialog;
+  body.querySelector("[data-cancel]").onclick = ui.closeDialog;
 
-  form.addEventListener('submit', async (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const submit = form.querySelector('[type="submit"]');
     if (submit.disabled) return;
-    const error = form.querySelector('[data-error]');
+    const error = form.querySelector("[data-error]");
     try {
       const values = Object.fromEntries(new FormData(form));
-      const title = String(values.title || '').trim();
-      if (!title) throw new Error('A title is required.');
+      const title = String(values.title || "").trim();
+      if (!title) throw new Error("A title is required.");
       values.puzzle = c.puzzle || DEFAULT_PUZZLE;
-      if (type === 'cube-timer') values.inspection = form.elements.inspection.checked;
+      if (type === "cube-timer")
+        values.inspection = form.elements.inspection.checked;
       const previous = existing ? currentEntry(api, existing.id)?.cube : null;
       const cube = buildCube(type, values, previous);
-      if (type === 'interactive-cube' && previous && previous.setup === cube.setup && previous.moves === cube.moves) {
-        if (previous.currentSetup != null) cube.currentSetup = previous.currentSetup;
+      if (
+        type === "interactive-cube" &&
+        previous &&
+        previous.setup === cube.setup &&
+        previous.moves === cube.moves
+      ) {
+        if (previous.currentSetup != null)
+          cube.currentSetup = previous.currentSetup;
       }
       submit.disabled = true;
-      error.textContent = '';
-      await onSave({ title, instructions: String(values.instructions || '').trim(), cube });
+      error.textContent = "";
+      await onSave({
+        title,
+        instructions: String(values.instructions || "").trim(),
+        cube,
+      });
     } catch (err) {
-      error.textContent = err.message || 'Could not save this entry.';
+      error.textContent = err.message || "Could not save this entry.";
     } finally {
       submit.disabled = false;
     }
@@ -222,54 +272,66 @@ function openForm(type, existing, parentTitle, onSave, api) {
 function demoRow(d = {}) {
   return `<div class="rc-demo-row" data-demo-row>
     <div class="rc-form-columns">
-      <label class="field"><span>Demonstration title</span><input data-demo-title value="${esc(d.title || '')}" placeholder="Cube demonstration"></label>
-      <label class="field"><span>Moves</span><input data-demo-moves value="${esc(d.moves || '')}" placeholder="R U R' U'"></label>
+      <label class="field"><span>Demonstration title</span><input data-demo-title value="${esc(d.title || "")}" placeholder="Cube demonstration"></label>
+      <label class="field"><span>Moves</span><input data-demo-moves value="${esc(d.moves || "")}" placeholder="R U R' U'"></label>
     </div>
     <div class="rc-demo-row-bottom">
-      <label class="field"><span>Starting scramble (optional)</span><input data-demo-setup value="${esc(d.setup || '')}" placeholder="Leave empty for a solved cube"></label>
+      <label class="field"><span>Starting scramble (optional)</span><input data-demo-setup value="${esc(d.setup || "")}" placeholder="Leave empty for a solved cube"></label>
       <button type="button" class="button button-quiet button-small" data-remove-demo>Remove</button>
     </div>
   </div>`;
 }
 
 function readDemos(body) {
-  return [...body.querySelectorAll('[data-demo-row]')].map((row) => ({
-    title: row.querySelector('[data-demo-title]').value,
-    moves: row.querySelector('[data-demo-moves]').value,
-    setup: row.querySelector('[data-demo-setup]').value,
+  return [...body.querySelectorAll("[data-demo-row]")].map((row) => ({
+    title: row.querySelector("[data-demo-title]").value,
+    moves: row.querySelector("[data-demo-moves]").value,
+    setup: row.querySelector("[data-demo-setup]").value,
   }));
 }
 
 const formExtension = {
   html(type, e) {
-    if (type !== 'lesson' && type !== 'note') return '';
+    if (type !== "lesson" && type !== "note") return "";
     const demos = demonstrations(e.cube);
-    return `<details class="full-width rc-form-more rubiks-cube" ${demos.length ? 'open' : ''}>
+    return `<details class="full-width rc-form-more rubiks-cube" ${demos.length ? "open" : ""}>
       <summary>Add cube demonstrations (optional)</summary>
-      <div class="rc-stack"><div class="rc-stack" data-demo-list>${demos.map(demoRow).join('')}</div>
+      <div class="rc-stack"><div class="rc-stack" data-demo-list>${demos.map(demoRow).join("")}</div>
       <div><button type="button" class="button button-secondary button-small" data-add-demo>＋ Add cube demonstration</button></div></div>
     </details>`;
   },
   mount(body, type) {
-    if (type !== 'lesson' && type !== 'note') return;
-    const list = body.querySelector('[data-demo-list]');
-    body.querySelector('[data-add-demo]').addEventListener('click', () => {
-      list.insertAdjacentHTML('beforeend', demoRow());
-      list.lastElementChild.querySelector('input').focus();
+    if (type !== "lesson" && type !== "note") return;
+    const list = body.querySelector("[data-demo-list]");
+    body.querySelector("[data-add-demo]").addEventListener("click", () => {
+      list.insertAdjacentHTML("beforeend", demoRow());
+      list.lastElementChild.querySelector("input").focus();
     });
-    list.addEventListener('click', (event) => {
-      const remove = event.target.closest('[data-remove-demo]');
-      if (remove) remove.closest('[data-demo-row]').remove();
+    list.addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-remove-demo]");
+      if (remove) remove.closest("[data-demo-row]").remove();
     });
   },
   allowEmptyContent(body, type) {
-    return ['lesson', 'note'].includes(type) && readDemos(body).some((d) => d.moves.trim() || d.setup.trim());
+    return (
+      ["lesson", "note"].includes(type) &&
+      readDemos(body).some((d) => d.moves.trim() || d.setup.trim())
+    );
   },
   read(body, type, e) {
-    if (type !== 'lesson' && type !== 'note') return {};
-    const list = buildDemonstrations(readDemos(body), e.cube?.puzzle || DEFAULT_PUZZLE);
+    if (type !== "lesson" && type !== "note") return {};
+    const list = buildDemonstrations(
+      readDemos(body),
+      e.cube?.puzzle || DEFAULT_PUZZLE,
+    );
     if (!list.length && !e.cube) return {};
-    return { cube: { ...(e.cube || {}), puzzle: e.cube?.puzzle || DEFAULT_PUZZLE, demonstrations: list } };
+    return {
+      cube: {
+        ...(e.cube || {}),
+        puzzle: e.cube?.puzzle || DEFAULT_PUZZLE,
+        demonstrations: list,
+      },
+    };
   },
 };
 
@@ -277,15 +339,15 @@ let activeTimer = null;
 let leaving = false;
 
 function sequenceLine(label, value) {
-  return `<div class="rc-line"><span class="small-muted">${esc(label)}</span><div class="rc-mono">${esc(value || 'Start with a solved cube')}</div></div>`;
+  return `<div class="rc-line"><span class="small-muted">${esc(label)}</span><div class="rc-mono">${esc(value || "Start with a solved cube")}</div></div>`;
 }
 
 async function copy(api, value) {
   try {
     await navigator.clipboard.writeText(value);
-    api.context.ui.showToast('Moves copied.');
+    api.context.ui.showToast("Moves copied.");
   } catch {
-    api.context.ui.showToast('Could not copy the moves.', 'error');
+    api.context.ui.showToast("Could not copy the moves.", "error");
   }
 }
 
@@ -297,11 +359,13 @@ function practiceSession(entry, started, fields) {
     moduleId: MODULE_ID,
     systemId: MODULE_ID,
     entryId: entry.id,
-    kind: 'cube-exercise',
+    kind: "cube-exercise",
     puzzle: puzzleId(entry.cube.puzzle),
-    startedAt: new Date(Date.now() - (performance.now() - started)).toISOString(),
+    startedAt: new Date(
+      Date.now() - (performance.now() - started),
+    ).toISOString(),
     completedAt: now,
-    status: 'completed',
+    status: "completed",
     durationSeconds: Math.max(0, (performance.now() - started) / 1000),
     ...fields,
   };
@@ -310,7 +374,7 @@ function practiceSession(entry, started, fields) {
 function mountExercise(root, entry, api) {
   const c = entry.cube;
   const puzzle = getPuzzle(c.puzzle);
-  const feedback = root.querySelector('[data-feedback]');
+  const feedback = root.querySelector("[data-feedback]");
   let started = performance.now();
   let finished = false;
   let helped = false;
@@ -318,11 +382,13 @@ function mountExercise(root, entry, api) {
   let player = null;
 
   const renderAttempts = () => {
-    const attempts = api.sessions.filter((s) => s.entryId === entry.id && s.kind === 'cube-exercise');
+    const attempts = api.sessions.filter(
+      (s) => s.entryId === entry.id && s.kind === "cube-exercise",
+    );
     const correct = attempts.filter((s) => s.correct).length;
-    root.querySelector('[data-attempts]').textContent = attempts.length
-      ? `${attempts.length} attempt${attempts.length === 1 ? '' : 's'} · ${correct} correct`
-      : 'No attempts yet';
+    root.querySelector("[data-attempts]").textContent = attempts.length
+      ? `${attempts.length} attempt${attempts.length === 1 ? "" : "s"} · ${correct} correct`
+      : "No attempts yet";
   };
 
   async function record(correct) {
@@ -340,76 +406,96 @@ function mountExercise(root, entry, api) {
         ],
       });
       finished = true;
-      feedback.className = `rc-feedback ${correct ? 'is-correct' : 'is-incorrect'}`;
+      feedback.className = `rc-feedback ${correct ? "is-correct" : "is-incorrect"}`;
       feedback.textContent = correct
-        ? 'Correct! Your attempt has been saved.'
+        ? "Correct! Your attempt has been saved."
         : `The correct answer is: ${c.answer}`;
-      root.querySelector('[data-retry]').hidden = false;
-      root.querySelectorAll('[data-check], [data-answer-option], [data-answer-form] button').forEach((b) => (b.disabled = true));
+      root.querySelector("[data-retry]").hidden = false;
+      root
+        .querySelectorAll(
+          "[data-check], [data-answer-option], [data-answer-form] button",
+        )
+        .forEach((b) => (b.disabled = true));
       renderAttempts();
     } catch (error) {
-      api.context.ui.showToast(error.message || 'Could not save your attempt.', 'error');
+      api.context.ui.showToast(
+        error.message || "Could not save your attempt.",
+        "error",
+      );
     } finally {
       busy = false;
     }
   }
 
-  if (c.mode === 'moves') {
-    player = mountPlayer(root.querySelector('[data-cube-player]'), {
+  if (c.mode === "moves") {
+    player = mountPlayer(root.querySelector("[data-cube-player]"), {
       puzzle: c.puzzle,
       setup: c.setup,
-      sequence: '',
+      sequence: "",
       manual: true,
-      onMessage: (message) => api.context.ui.showToast(message, 'info'),
+      onMessage: (message) => api.context.ui.showToast(message, "info"),
     });
   }
 
-  const target = c.mode === 'moves' ? puzzle.apply(puzzle.apply(puzzle.solved(), c.setup), c.moves) : null;
+  const target =
+    c.mode === "moves"
+      ? puzzle.apply(puzzle.apply(puzzle.solved(), c.setup), c.moves)
+      : null;
 
-  root.addEventListener('click', async (event) => {
-    const button = event.target.closest('button');
+  root.addEventListener("click", async (event) => {
+    const button = event.target.closest("button");
     if (!button) return;
-    if (button.matches('[data-check]')) {
+    if (button.matches("[data-check]")) {
       if (finished || busy) return;
       const state = player.state;
-      const correct = puzzle.same(state, target) || (puzzle.isSolved(target) && puzzle.isSolved(state));
+      const correct =
+        puzzle.same(state, target) ||
+        (puzzle.isSolved(target) && puzzle.isSolved(state));
       if (correct) await record(true);
       else {
-        feedback.className = 'rc-feedback is-incorrect';
-        feedback.textContent = 'The cube is not in the target position yet. Keep trying, or use a hint.';
+        feedback.className = "rc-feedback is-incorrect";
+        feedback.textContent =
+          "The cube is not in the target position yet. Keep trying, or use a hint.";
       }
-    } else if (button.matches('[data-hint]')) {
+    } else if (button.matches("[data-hint]")) {
       helped = true;
-      root.querySelector('[data-hint-text]').hidden = false;
-    } else if (button.matches('[data-solution]')) {
+      root.querySelector("[data-hint-text]").hidden = false;
+    } else if (button.matches("[data-solution]")) {
       helped = true;
-      const solution = root.querySelector('[data-solution-text]');
+      const solution = root.querySelector("[data-solution-text]");
       solution.hidden = false;
       if (player) player.load({ setup: c.setup, sequence: c.moves });
-    } else if (button.matches('[data-answer-option]')) {
+    } else if (button.matches("[data-answer-option]")) {
       await record(button.dataset.answerOption === c.answer);
-    } else if (button.matches('[data-retry]')) {
+    } else if (button.matches("[data-retry]")) {
       finished = false;
       helped = false;
       started = performance.now();
-      feedback.textContent = '';
-      feedback.className = 'rc-feedback';
+      feedback.textContent = "";
+      feedback.className = "rc-feedback";
       button.hidden = true;
-      root.querySelectorAll('[data-check], [data-answer-option], [data-answer-form] button').forEach((b) => (b.disabled = false));
-      root.querySelectorAll('[data-hint-text], [data-solution-text]').forEach((el) => (el.hidden = true));
-      const input = root.querySelector('[data-answer-form] input');
-      if (input) input.value = '';
-      if (player) player.load({ setup: c.setup, sequence: '' });
+      root
+        .querySelectorAll(
+          "[data-check], [data-answer-option], [data-answer-form] button",
+        )
+        .forEach((b) => (b.disabled = false));
+      root
+        .querySelectorAll("[data-hint-text], [data-solution-text]")
+        .forEach((el) => (el.hidden = true));
+      const input = root.querySelector("[data-answer-form] input");
+      if (input) input.value = "";
+      if (player) player.load({ setup: c.setup, sequence: "" });
     }
   });
 
-  const form = root.querySelector('[data-answer-form]');
+  const form = root.querySelector("[data-answer-form]");
   if (form) {
-    form.addEventListener('submit', async (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const value = form.elements.answer.value.trim();
       if (!value) return;
-      const normalize = (text) => text.trim().replace(/[’‘′]/g, "'").replace(/\s+/g, ' ').toLowerCase();
+      const normalize = (text) =>
+        text.trim().replace(/[’‘′]/g, "'").replace(/\s+/g, " ").toLowerCase();
       await record(normalize(value) === normalize(c.answer));
     });
   }
@@ -420,7 +506,7 @@ function mountExercise(root, entry, api) {
 function exerciseHtml(entry) {
   const c = entry.cube;
   const puzzle = getPuzzle(c.puzzle);
-  const recognition = c.mode === 'recognition';
+  const recognition = c.mode === "recognition";
   return `<div class="rubiks-cube rc-layout">
     <section class="rc-panel">${
       recognition
@@ -429,54 +515,61 @@ function exerciseHtml(entry) {
         : playerHtml()
     }</section>
     <section class="rc-panel rc-stack">
-      <h2>${recognition ? 'Recognise the case' : 'Solve the position'}</h2>
+      <h2>${recognition ? "Recognise the case" : "Solve the position"}</h2>
       ${textBlock(entry.instructions)}
       ${
         recognition
           ? `<h3>${esc(c.question)}</h3>${
               c.options?.length
-                ? `<div class="rc-answers">${c.options.map((option) => `<button type="button" class="button button-secondary" data-answer-option="${esc(option)}">${esc(option)}</button>`).join('')}</div>`
+                ? `<div class="rc-answers">${c.options.map((option) => `<button type="button" class="button button-secondary" data-answer-option="${esc(option)}">${esc(option)}</button>`).join("")}</div>`
                 : '<form data-answer-form class="rc-inline-form"><label class="field"><span>Your answer</span><input name="answer" required autocomplete="off"></label><button class="button button-primary" type="submit">Check answer</button></form>'
             }`
           : `<p class="small-muted">Use the buttons below the cube to turn its faces, then check your result.</p>
-             ${sequenceLine('Starting scramble for a physical cube', c.setup)}
+             ${sequenceLine("Starting scramble for a physical cube", c.setup)}
              <div><button type="button" class="button button-primary" data-check>Check cube</button></div>`
       }
       <div class="rc-feedback" data-feedback role="status"></div>
       <div class="rc-controls">
-        ${c.hint ? '<button type="button" class="button button-secondary button-small" data-hint>Show hint</button>' : ''}
-        ${c.moves ? '<button type="button" class="button button-quiet button-small" data-solution>Show solution</button>' : ''}
+        ${c.hint ? '<button type="button" class="button button-secondary button-small" data-hint>Show hint</button>' : ""}
+        ${c.moves ? '<button type="button" class="button button-quiet button-small" data-solution>Show solution</button>' : ""}
         <button type="button" class="button button-secondary button-small" data-retry hidden>Try again</button>
       </div>
       <div class="rc-reveal" data-hint-text hidden>${textBlock(c.hint)}</div>
-      <div class="rc-reveal" data-solution-text hidden>${sequenceLine('Solution', c.moves)}</div>
+      <div class="rc-reveal" data-solution-text hidden>${sequenceLine("Solution", c.moves)}</div>
       <p class="small-muted" data-attempts></p>
-      ${recognition ? '' : notationHelp()}
+      ${recognition ? "" : notationHelp()}
     </section>
   </div>`;
 }
 
 function activity(entry, api) {
-  const isReading = ['lesson', 'note'].includes(entry.type);
-  if (!isCubeType(entry.type) && !(isReading && demonstrations(entry.cube).length)) return null;
+  const isReading = ["lesson", "note"].includes(entry.type);
+  if (
+    !isCubeType(entry.type) &&
+    !(isReading && demonstrations(entry.cube).length)
+  )
+    return null;
   entry = currentEntry(api, entry.id) || entry;
   const c = entry.cube || {};
   let puzzle;
   try {
     puzzle = getPuzzle(c.puzzle);
   } catch (error) {
-    return { content: `<section class="study-intro"><p>${esc(error.message)}</p></section>` };
+    return {
+      content: `<section class="study-intro"><p>${esc(error.message)}</p></section>`,
+    };
   }
-  const message = (text) => api.context.ui.showToast(text, 'info');
+  const message = (text) => api.context.ui.showToast(text, "info");
 
   if (isReading) {
     const demos = demonstrations(c);
     return {
       append: `<div class="rubiks-cube rc-lesson-demos">${demos
         .map(
-          (d, i) => `<section class="rc-panel"><h2>${esc(d.title)}</h2>${d.setup ? sequenceLine('Starting scramble', d.setup) : ''}<div data-lesson-demo="${i}" class="rc-player"></div></section>`,
+          (d, i) =>
+            `<section class="rc-panel"><h2>${esc(d.title)}</h2>${d.setup ? sequenceLine("Starting scramble", d.setup) : ""}<div data-lesson-demo="${i}" class="rc-player"></div></section>`,
         )
-        .join('')}${notationHelp()}</div>`,
+        .join("")}${notationHelp()}</div>`,
       mount(root) {
         const players = demos.map((d, i) =>
           mountPlayer(root.querySelector(`[data-lesson-demo="${i}"]`), {
@@ -492,10 +585,10 @@ function activity(entry, api) {
     };
   }
 
-  if (entry.type === 'cube-timer') {
+  if (entry.type === "cube-timer") {
     return {
       wide: true,
-      content: `<div class="rubiks-cube">${entry.instructions ? `<div class="rc-intro">${textBlock(entry.instructions)}</div>` : ''}${timerHtml(entry)}</div>`,
+      content: `<div class="rubiks-cube">${entry.instructions ? `<div class="rc-intro">${textBlock(entry.instructions)}</div>` : ""}${timerHtml(entry)}</div>`,
       mount(root) {
         const timer = mountTimer(root, entry, api);
         activeTimer = timer;
@@ -507,19 +600,23 @@ function activity(entry, api) {
     };
   }
 
-  if (entry.type === 'cube-exercise') {
-    return { wide: true, content: exerciseHtml(entry), mount: (root) => mountExercise(root, entry, api) };
+  if (entry.type === "cube-exercise") {
+    return {
+      wide: true,
+      content: exerciseHtml(entry),
+      mount: (root) => mountExercise(root, entry, api),
+    };
   }
 
-  if (entry.type === 'interactive-cube') {
-    const initialSetup = c.currentSetup ?? c.setup ?? '';
+  if (entry.type === "interactive-cube") {
+    const initialSetup = c.currentSetup ?? c.setup ?? "";
     return {
       wide: true,
       content: `<div class="rubiks-cube rc-layout">
         <section class="rc-panel">${playerHtml()}</section>
         <section class="rc-panel rc-stack">
           <h2>Explore the cube</h2>
-          ${textBlock(entry.instructions || 'Turn the faces to experiment with the cube. Your position is saved automatically.')}
+          ${textBlock(entry.instructions || "Turn the faces to experiment with the cube. Your position is saved automatically.")}
           <div data-current-setup></div>
           <div data-current-moves></div>
           <form data-apply-form class="rc-inline-form">
@@ -533,15 +630,20 @@ function activity(entry, api) {
       </div>`,
       mount(root) {
         const show = ({ history, setup }) => {
-          root.querySelector('[data-current-setup]').innerHTML = sequenceLine('Starting position', setup);
-          root.querySelector('[data-current-moves]').innerHTML =
-            `<div class="rc-line"><span class="small-muted">Moves made (${history.length})</span><div class="rc-mono">${esc(history.join(' ') || 'No moves yet')}</div></div>`;
+          root.querySelector("[data-current-setup]").innerHTML = sequenceLine(
+            "Starting position",
+            setup,
+          );
+          root.querySelector("[data-current-moves]").innerHTML =
+            `<div class="rc-line"><span class="small-muted">Moves made (${history.length})</span><div class="rc-mono">${esc(history.join(" ") || "No moves yet")}</div></div>`;
         };
-        const player = mountPlayer(root.querySelector('[data-cube-player]'), {
+        const player = mountPlayer(root.querySelector("[data-cube-player]"), {
           puzzle: c.puzzle,
           setup: initialSetup,
-          sequence: c.moves || '',
+          sequence: c.moves || "",
           current: c.current || [],
+          resetSetup: c.setup || "",
+          resetSequence: c.moves || "",
           scramble: true,
           manual: true,
           onMessage: message,
@@ -558,17 +660,20 @@ function activity(entry, api) {
         show({ history: player.history, setup: player.setup });
 
         // Reset returns to the position originally defined for this entry.
-        const form = root.querySelector('[data-apply-form]');
-        form.addEventListener('submit', (event) => {
+        const form = root.querySelector("[data-apply-form]");
+        form.addEventListener("submit", (event) => {
           event.preventDefault();
-          const error = root.querySelector('[data-apply-error]');
-          error.textContent = '';
+          const error = root.querySelector("[data-apply-error]");
+          error.textContent = "";
           try {
             const sequence = puzzle.normalize(form.elements.sequence.value);
-            if (!sequence) throw new Error('Enter one or more moves.');
+            if (!sequence) throw new Error("Enter one or more moves.");
             // Preserve the current position by combining the starting scramble and previous moves.
-            const combined = [player.setup, ...player.history].filter(Boolean).join(' ');
-            if (puzzle.parse(combined).length > 1000) throw new Error('Reset the cube before applying more moves.');
+            const combined = [player.setup, ...player.history]
+              .filter(Boolean)
+              .join(" ");
+            if (puzzle.parse(combined).length > 1000)
+              throw new Error("Reset the cube before applying more moves.");
             player.load({ setup: combined, sequence });
             form.reset();
           } catch (err) {
@@ -576,38 +681,45 @@ function activity(entry, api) {
           }
         });
 
-        root.querySelector('[data-save-note]').addEventListener('click', async (event) => {
-          const button = event.currentTarget;
-          button.disabled = true;
-          try {
-            const history = player.history.join(' ');
-            const setup = player.setup;
-            if (!history && !setup) throw new Error('Make some moves or scramble the cube before saving a note.');
-            const content =
-              `<p>Starting position: ${esc(setup || 'Solved cube')}</p>` +
-              `<p>Moves: ${esc(history || 'No moves yet')}</p>`;
-            const note = api.makeEntry('note', entry.parentId, {
-              title: `${entry.title} — saved moves`,
-              content,
-              cube: {
-                puzzle: puzzle.id,
-                demonstrations: [{ title: 'Saved cube moves', setup, moves: history }],
-              },
-            });
-            await save(api, { entries: [note] });
-            api.context.ui.showToast('Note saved in the same syllabus Item.');
-          } catch (error) {
-            api.context.ui.showToast(error.message, 'error');
-          } finally {
-            button.disabled = false;
-          }
-        });
+        root
+          .querySelector("[data-save-note]")
+          .addEventListener("click", async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+              const history = player.history.join(" ");
+              const setup = player.setup;
+              if (!history && !setup)
+                throw new Error(
+                  "Make some moves or scramble the cube before saving a note.",
+                );
+              const content =
+                `<p>Starting position: ${esc(setup || "Solved cube")}</p>` +
+                `<p>Moves: ${esc(history || "No moves yet")}</p>`;
+              const note = api.makeEntry("note", entry.parentId, {
+                title: `${entry.title} — saved moves`,
+                content,
+                cube: {
+                  puzzle: puzzle.id,
+                  demonstrations: [
+                    { title: "Saved cube moves", setup, moves: history },
+                  ],
+                },
+              });
+              await save(api, { entries: [note] });
+              api.context.ui.showToast("Note saved in the same syllabus Item.");
+            } catch (error) {
+              api.context.ui.showToast(error.message, "error");
+            } finally {
+              button.disabled = false;
+            }
+          });
         return () => player.destroy();
       },
     };
   }
 
-  if (entry.type === 'cube-algorithm') {
+  if (entry.type === "cube-algorithm") {
     const variants = [c.moves, ...(c.alternatives || [])];
     const initialSetup = algorithmSetup(c);
     return {
@@ -616,26 +728,30 @@ function activity(entry, api) {
         <section class="rc-panel">${playerHtml()}</section>
         <section class="rc-panel rc-stack">
           <h2>Algorithm</h2>
-          ${c.method || c.stage ? `<p class="small-muted">${esc([c.method, c.stage].filter(Boolean).join(' · '))}</p>` : ''}
+          ${c.method || c.stage ? `<p class="small-muted">${esc([c.method, c.stage].filter(Boolean).join(" · "))}</p>` : ""}
           ${textBlock(entry.instructions)}
           ${
             variants.length > 1
               ? `<label class="field"><span>Choose an algorithm</span><select data-variant>${variants
-                  .map((v, i) => `<option value="${i}">${i === 0 ? 'Preferred' : `Alternative ${i}`}: ${esc(v)}</option>`)
-                  .join('')}</select></label>`
-              : ''
+                  .map(
+                    (v, i) =>
+                      `<option value="${i}">${i === 0 ? "Preferred" : `Alternative ${i}`}: ${esc(v)}</option>`,
+                  )
+                  .join("")}</select></label>`
+              : ""
           }
           <div data-algorithm-details></div>
           <label class="field"><span>How well do you know this algorithm?</span><select data-familiarity>${FAMILIARITY.map(
-            ([id, label]) => `<option value="${id}" ${(c.familiarity || 'new') === id ? 'selected' : ''}>${label}</option>`,
-          ).join('')}</select></label>
+            ([id, label]) =>
+              `<option value="${id}" ${(c.familiarity || "new") === id ? "selected" : ""}>${label}</option>`,
+          ).join("")}</select></label>
           <div><button type="button" class="button button-secondary" data-create-practice>Create practice exercise</button></div>
           ${notationHelp()}
         </section>
       </div>`,
       mount(root) {
         let selected = c.moves;
-        const player = mountPlayer(root.querySelector('[data-cube-player]'), {
+        const player = mountPlayer(root.querySelector("[data-cube-player]"), {
           puzzle: c.puzzle,
           setup: initialSetup,
           sequence: selected,
@@ -644,53 +760,70 @@ function activity(entry, api) {
         });
         const details = () => {
           const setup = algorithmSetup(c, selected);
-          root.querySelector('[data-algorithm-details]').innerHTML = `
+          root.querySelector("[data-algorithm-details]").innerHTML = `
             ${sequenceLine(`Moves (${puzzle.parse(selected).length})`, selected)}
-            ${sequenceLine('Set up your physical cube', setup)}
+            ${sequenceLine("Set up your physical cube", setup)}
             <div class="rc-controls">
               <button type="button" class="button button-quiet button-small" data-copy-algorithm>Copy algorithm</button>
               <button type="button" class="button button-quiet button-small" data-copy-setup>Copy setup</button>
             </div>`;
         };
         details();
-        root.querySelector('[data-variant]')?.addEventListener('change', (event) => {
-          selected = variants[Number(event.target.value)];
-          player.load({ setup: algorithmSetup(c, selected), sequence: selected });
-          details();
-        });
-        root.querySelector('[data-algorithm-details]').addEventListener('click', (event) => {
-          if (event.target.closest('[data-copy-algorithm]')) copy(api, selected);
-          if (event.target.closest('[data-copy-setup]')) copy(api, algorithmSetup(c, selected));
-        });
-        root.querySelector('[data-familiarity]').addEventListener('change', async (event) => {
-          try {
-            await updateCube(api, entry.id, (cube) => ({ ...cube, familiarity: event.target.value }));
-          } catch (error) {
-            api.context.ui.showToast(error.message, 'error');
-          }
-        });
-        root.querySelector('[data-create-practice]').addEventListener('click', async (event) => {
-          const button = event.currentTarget;
-          button.disabled = true;
-          try {
-            const cube = buildCube('cube-exercise', {
-              puzzle: c.puzzle,
-              mode: 'moves',
+        root
+          .querySelector("[data-variant]")
+          ?.addEventListener("change", (event) => {
+            selected = variants[Number(event.target.value)];
+            player.load({
               setup: algorithmSetup(c, selected),
-              moves: selected,
+              sequence: selected,
             });
-            const exercise = api.makeEntry('cube-exercise', entry.parentId, {
-              title: `${entry.title} — practice`,
-              instructions: 'Try to perform the algorithm from memory. Show the solution if you need help.',
-              cube,
-            });
-            await save(api, { entries: [exercise] });
-            await api.openEntry(exercise.id);
-          } catch (error) {
-            button.disabled = false;
-            api.context.ui.showToast(error.message, 'error');
-          }
-        });
+            details();
+          });
+        root
+          .querySelector("[data-algorithm-details]")
+          .addEventListener("click", (event) => {
+            if (event.target.closest("[data-copy-algorithm]"))
+              copy(api, selected);
+            if (event.target.closest("[data-copy-setup]"))
+              copy(api, algorithmSetup(c, selected));
+          });
+        root
+          .querySelector("[data-familiarity]")
+          .addEventListener("change", async (event) => {
+            try {
+              await updateCube(api, entry.id, (cube) => ({
+                ...cube,
+                familiarity: event.target.value,
+              }));
+            } catch (error) {
+              api.context.ui.showToast(error.message, "error");
+            }
+          });
+        root
+          .querySelector("[data-create-practice]")
+          .addEventListener("click", async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+              const cube = buildCube("cube-exercise", {
+                puzzle: c.puzzle,
+                mode: "moves",
+                setup: algorithmSetup(c, selected),
+                moves: selected,
+              });
+              const exercise = api.makeEntry("cube-exercise", entry.parentId, {
+                title: `${entry.title} — practice`,
+                instructions:
+                  "Try to perform the algorithm from memory. Show the solution if you need help.",
+                cube,
+              });
+              await save(api, { entries: [exercise] });
+              await api.openEntry(exercise.id);
+            } catch (error) {
+              button.disabled = false;
+              api.context.ui.showToast(error.message, "error");
+            }
+          });
         return () => player.destroy();
       },
     };
@@ -704,9 +837,10 @@ async function flushAll() {
     leaving = true;
     try {
       const ok = await activeTimerContext?.ui.confirmAction({
-        title: 'Leave this solve?',
-        message: 'The current timed attempt has not finished and will be discarded.',
-        confirmText: 'Leave',
+        title: "Leave this solve?",
+        message:
+          "The current timed attempt has not finished and will be discarded.",
+        confirmText: "Leave",
       });
       if (!ok) return false;
       activeTimer?.cancel();
@@ -716,9 +850,10 @@ async function flushAll() {
   }
   if (activeTimer?.hasUnsaved()) {
     const ok = await activeTimerContext?.ui.confirmAction({
-      title: 'Unsaved solve',
-      message: 'A solve could not be saved. Leave and discard this unsaved result?',
-      confirmText: 'Leave',
+      title: "Unsaved solve",
+      message:
+        "A solve could not be saved. Leave and discard this unsaved result?",
+      confirmText: "Leave",
     });
     if (!ok) return false;
   }
@@ -737,7 +872,8 @@ const syllabus = createSyllabus({
   specialisedLabel: "Rubik's Cube tools",
   types: CUBE_TYPES,
   dashboard: dashboardPanel,
-  emptyText: 'Use Add to create Items for your topics, then add lessons, algorithms, exercises, and timers inside them.',
+  emptyText:
+    "Use Add to create Items for your topics, then add lessons, algorithms, exercises, and timers inside them.",
   initialize(api) {
     activeTimerContext = api.context;
   },
@@ -749,34 +885,46 @@ const syllabus = createSyllabus({
   isWide: (entry) => isCubeType(entry.type),
   preview(entry) {
     const c = entry.cube;
-    if (!c) return '';
-    if (entry.type === 'cube-algorithm') return [c.moves, c.method, c.stage].filter(Boolean).join(' · ');
-    if (entry.type === 'cube-exercise') return entry.instructions || (c.mode === 'recognition' ? c.question : 'Practise moves on the cube');
-    if (entry.type === 'cube-timer') return c.scrambleMode === 'fixed' ? 'Timer with a fixed scramble' : 'Time your solves and review your results';
-    if (entry.type === 'interactive-cube') return entry.instructions || 'Turn the cube and explore move sequences';
-    return '';
+    if (!c) return "";
+    if (entry.type === "cube-algorithm")
+      return [c.moves, c.method, c.stage].filter(Boolean).join(" · ");
+    if (entry.type === "cube-exercise")
+      return (
+        entry.instructions ||
+        (c.mode === "recognition" ? c.question : "Practise moves on the cube")
+      );
+    if (entry.type === "cube-timer")
+      return c.scrambleMode === "fixed"
+        ? "Timer with a fixed scramble"
+        : "Time your solves and review your results";
+    if (entry.type === "interactive-cube")
+      return entry.instructions || "Turn the cube and explore move sequences";
+    return "";
   },
   importHeaders,
   importPrefix: MODULE_ID,
   importRow,
   listExtra(api, parent) {
-    if (parent || api.entries.length) return '';
+    if (parent || api.entries.length) return "";
     return `<section class="rubiks-cube rc-panel rc-starter"><div><h2>New to the Rubik's Cube?</h2>
       <p>Add a beginner syllabus with lessons, algorithms, exercises, and a solve timer, or use <strong>Add</strong> to create your own.</p></div>
       <button type="button" class="button button-primary" data-add-starter>Add starter lessons</button></section>`;
   },
   bindList(root, api) {
-    const button = root?.querySelector('[data-add-starter]');
+    const button = root?.querySelector("[data-add-starter]");
     if (!button) return;
     button.onclick = async () => {
       button.disabled = true;
       try {
         await save(api, { entries: starterEntries(api) });
         await api.reload();
-        api.context.ui.showToast('Starter lessons added.');
+        api.context.ui.showToast("Starter lessons added.");
       } catch (error) {
         button.disabled = false;
-        api.context.ui.showToast(error.message || 'Could not add starter lessons.', 'error');
+        api.context.ui.showToast(
+          error.message || "Could not add starter lessons.",
+          "error",
+        );
       }
     };
   },
@@ -792,30 +940,56 @@ function beforeUnload(event) {
   if (hasPending()) {
     flush().catch(() => {});
     event.preventDefault();
-    event.returnValue = '';
+    event.returnValue = "";
   }
 }
 
 function visibility() {
-  if (document.visibilityState === 'hidden') flush().catch(() => {});
+  if (document.visibilityState === "hidden") flush().catch(() => {});
+}
+
+let headerApproved = false;
+function headerHome(event) {
+  if (headerApproved || !event.target.closest?.("#home-button")) return;
+  if (!activeTimer?.isActive() && !activeTimer?.hasUnsaved()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  flushAll()
+    .then((ok) => {
+      if (!ok) return;
+      headerApproved = true;
+      try {
+        document.querySelector("#home-button").click();
+      } finally {
+        headerApproved = false;
+      }
+    })
+    .catch((error) => activeTimerContext?.ui.showToast(error.message, "error"));
 }
 
 export default {
   id: MODULE_ID,
   name: "Rubik's Cube",
   cardLabel: "Rubik's Cube challenge",
-  cardDescription: 'Learn to solve the cube, practise algorithms, and track your solves.',
+  cardDescription:
+    "Learn to solve the cube, practise algorithms, and track your solves.",
   data: {
     ...shared,
     prepareRestore(data) {
       shared.prepareRestore(data);
-      const challenges = new Set(data.challenges.filter((c) => c.moduleId === MODULE_ID).map((c) => c.id));
+      const challenges = new Set(
+        data.challenges
+          .filter((c) => c.moduleId === MODULE_ID)
+          .map((c) => c.id),
+      );
       for (const entry of data.entries) {
         if (challenges.has(entry.challengeId)) {
           try {
             validateCubeEntry(entry);
           } catch {
-            throw new Error(`The backup contains invalid Rubik's Cube content in “${entry.title || 'Untitled'}”.`);
+            throw new Error(
+              `The backup contains invalid Rubik's Cube content in “${entry.title || "Untitled"}”.`,
+            );
           }
         }
       }
@@ -825,19 +999,25 @@ export default {
     },
   },
   getProgress(challenge, data) {
-    return getLearningProgress((data.entries || []).filter((e) => e.challengeId === challenge.id && !e.deletedAt));
+    return getLearningProgress(
+      (data.entries || []).filter(
+        (e) => e.challengeId === challenge.id && !e.deletedAt,
+      ),
+    );
   },
   async open(context) {
     await flush().catch(() => {});
     await settle();
-    window.addEventListener('beforeunload', beforeUnload);
-    document.addEventListener('visibilitychange', visibility);
+    document.addEventListener("click", headerHome, true);
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("visibilitychange", visibility);
     return syllabus.open(context);
   },
   render: syllabus.renderCurrent,
   close() {
     syllabus.close();
-    window.removeEventListener('beforeunload', beforeUnload);
-    document.removeEventListener('visibilitychange', visibility);
+    document.removeEventListener("click", headerHome, true);
+    window.removeEventListener("beforeunload", beforeUnload);
+    document.removeEventListener("visibilitychange", visibility);
   },
 };

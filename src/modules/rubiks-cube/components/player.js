@@ -1,7 +1,7 @@
-import { escapeHtml as esc } from '../../../core/utils.js';
-import { getPuzzle } from '../puzzles/index.js';
+import { escapeHtml as esc } from "../../../core/utils.js";
+import { getPuzzle } from "../puzzles/index.js";
 
-const btn = (action, label, extra = '', cls = 'button-secondary') =>
+const btn = (action, label, extra = "", cls = "button-secondary") =>
   `<button type="button" class="button ${cls} button-small" data-player="${action}" ${extra}>${label}</button>`;
 
 export function notationHelp() {
@@ -18,8 +18,8 @@ export function playerHtml() {
 
 export function mountPlayer(container, options) {
   const puzzle = getPuzzle(options.puzzle);
-  let setup = options.setup || '';
-  let sequence = puzzle.parse(options.sequence || '');
+  let setup = options.setup || "";
+  let sequence = puzzle.parse(options.sequence || "");
   let initial = puzzle.apply(puzzle.solved(), setup);
   let history = [...(options.current || [])];
   let state = puzzle.apply(initial, history);
@@ -31,17 +31,17 @@ export function mountPlayer(container, options) {
   let playTimer = null;
   let playing = false;
   let destroyed = false;
-  let lastMove = '';
+  let lastMove = "";
   const manual = options.manual !== false;
 
   container.innerHTML = `
     <div class="rc-view-bar">
       <span class="rc-position" data-position></span>
       <div class="rc-view-actions">
-        ${btn('view-left', '↶', 'aria-label="Rotate view left" title="Rotate view left"', 'button-quiet')}
-        ${btn('view-right', '↷', 'aria-label="Rotate view right" title="Rotate view right"', 'button-quiet')}
-        ${btn('view-bottom', 'Bottom', 'title="Show the bottom or top of the cube"', 'button-quiet')}
-        ${btn('flat', 'All faces', 'aria-pressed="false"', 'button-quiet')}
+        ${btn("view-left", "↶", 'aria-label="Rotate view left" title="Rotate view left"', "button-quiet")}
+        ${btn("view-right", "↷", 'aria-label="Rotate view right" title="Rotate view right"', "button-quiet")}
+        ${btn("view-bottom", "Bottom", 'title="Show the bottom or top of the cube"', "button-quiet")}
+        ${btn("flat", "All faces", 'aria-pressed="false"', "button-quiet")}
       </div>
     </div>
     <div class="rc-visual" data-visual></div>
@@ -49,9 +49,9 @@ export function mountPlayer(container, options) {
     <div class="rc-demo" data-demo>
       <div class="rc-sequence" data-sequence aria-label="Demonstration moves"></div>
       <div class="rc-controls rc-center">
-        ${btn('previous', '← Previous')}
-        ${btn('play', '▶ Play', '', 'button-primary')}
-        ${btn('next', 'Next →')}
+        ${btn("previous", "← Previous")}
+        ${btn("play", "▶ Play", "", "button-primary")}
+        ${btn("next", "Next →")}
       </div>
     </div>
     ${
@@ -62,58 +62,85 @@ export function mountPlayer(container, options) {
             ([face, info]) =>
               `<div class="rc-turn-pair"><button type="button" data-turn="${face}" title="${esc(puzzle.describeMove(face))}" aria-label="${esc(puzzle.describeMove(face))}">${face}</button><button type="button" data-turn="${face}'" title="${esc(puzzle.describeMove(`${face}'`))}" aria-label="${esc(puzzle.describeMove(`${face}'`))}">${face}'</button></div>`,
           )
-          .join('')}</div></div>`
-        : ''
+          .join("")}</div></div>`
+        : ""
     }
     <div class="rc-controls rc-center rc-utility">
-      ${btn('undo', 'Undo')}
-      ${btn('reset', 'Reset')}
-      ${options.scramble ? btn('scramble', 'Scramble') : ''}
-      ${options.extraControls || ''}
+      ${btn("undo", "Undo")}
+      ${btn("reset", "Reset")}
+      ${options.scramble ? btn("scramble", "Scramble") : ""}
+      ${options.extraControls || ""}
     </div>`;
 
   const $ = (selector) => container.querySelector(selector);
-  const visual = $('[data-visual]');
+  const visual = $("[data-visual]");
 
   function guided() {
-    return history.length <= sequence.length && history.every((move, i) => move === sequence[i]);
+    return (
+      history.length <= sequence.length &&
+      history.every((move, i) => move === sequence[i])
+    );
   }
 
   function draw() {
     if (destroyed) return;
-    visual.innerHTML = puzzle.render(state, { azimuth, elevation, flat, animation });
+    visual.innerHTML = puzzle.render(state, {
+      azimuth,
+      elevation,
+      flat,
+      animation,
+    });
   }
 
   function update() {
     if (destroyed) return;
     const inDemo = guided();
-    $('[data-position]').textContent = puzzle.isSolved(state) ? 'Solved' : `${puzzle.name} cube`;
-    $('[data-demo]').hidden = !sequence.length;
-    $('[data-sequence]').innerHTML = sequence
+    $("[data-position]").textContent = puzzle.isSolved(state)
+      ? "Solved"
+      : `${puzzle.name} cube`;
+    $("[data-demo]").hidden = !sequence.length;
+    $("[data-sequence]").innerHTML = sequence
       .map((move, i) => {
-        const cls = inDemo && i < history.length ? 'is-done' : inDemo && i === history.length ? 'is-next' : '';
+        const cls =
+          inDemo && i < history.length
+            ? "is-done"
+            : inDemo && i === history.length
+              ? "is-next"
+              : "";
         return `<span class="${cls}">${esc(move)}</span>`;
       })
-      .join('');
+      .join("");
     $('[data-player="previous"]').disabled = !inDemo || history.length === 0;
-    $('[data-player="next"]').disabled = inDemo && history.length >= sequence.length;
-    $('[data-player="play"]').textContent = playing ? 'Ⅱ Pause' : inDemo && history.length === sequence.length ? '▶ Replay' : '▶ Play';
+    $('[data-player="next"]').disabled =
+      inDemo && history.length >= sequence.length;
+    $('[data-player="play"]').textContent = playing
+      ? "Ⅱ Pause"
+      : inDemo && history.length === sequence.length
+        ? "▶ Replay"
+        : "▶ Play";
     $('[data-player="undo"]').disabled = !history.length;
-    $('[data-player="flat"]').textContent = flat ? '3D view' : 'All faces';
-    $('[data-player="flat"]').setAttribute('aria-pressed', String(flat));
+    $('[data-player="flat"]').textContent = flat ? "3D view" : "All faces";
+    $('[data-player="flat"]').setAttribute("aria-pressed", String(flat));
     $('[data-player="view-left"]').disabled = flat;
     $('[data-player="view-right"]').disabled = flat;
     $('[data-player="view-bottom"]').disabled = flat;
-    $('[data-player="view-bottom"]').textContent = elevation < 0 ? 'Top' : 'Bottom';
+    $('[data-player="view-bottom"]').textContent =
+      elevation < 0 ? "Top" : "Bottom";
 
-    let description = '';
-    if (sequence.length && !inDemo) description = 'You changed the cube manually. Use Undo or Reset to return to the demonstration.';
+    let description = "";
+    if (sequence.length && !inDemo)
+      description =
+        "You changed the cube manually. Use Undo or Reset to return to the demonstration.";
     else if (sequence.length && history.length < sequence.length)
       description = `Next: ${sequence[history.length]} — ${puzzle.describeMove(sequence[history.length])}`;
-    else if (sequence.length) description = 'Demonstration complete.';
-    else if (lastMove) description = `${lastMove} — ${puzzle.describeMove(lastMove)}`;
-    else description = flat ? 'All six faces of the cube.' : 'Drag the cube to see it from another angle.';
-    $('[data-description]').textContent = description;
+    else if (sequence.length) description = "Demonstration complete.";
+    else if (lastMove)
+      description = `${lastMove} — ${puzzle.describeMove(lastMove)}`;
+    else
+      description = flat
+        ? "All six faces of the cube."
+        : "Drag the cube to see it from another angle.";
+    $("[data-description]").textContent = description;
     draw();
   }
 
@@ -149,10 +176,12 @@ export function mountPlayer(container, options) {
         history.push(move);
         state = puzzle.applyMove(state, move);
       }
-      lastMove = undo ? '' : move;
+      lastMove = undo ? "" : move;
       changed();
     };
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     if (reduced || flat) {
       done();
       return;
@@ -163,7 +192,10 @@ export function mountPlayer(container, options) {
     const tick = (time) => {
       if (!animation || destroyed) return;
       const progress = Math.min(1, (time - started) / duration);
-      animation.progress = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+      animation.progress =
+        progress < 0.5
+          ? 2 * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 2) / 2;
       if (progress >= 1) {
         frame = null;
         animation = null;
@@ -182,7 +214,7 @@ export function mountPlayer(container, options) {
     initial = puzzle.apply(puzzle.solved(), setup);
     history = [...nextHistory];
     state = puzzle.apply(initial, history);
-    lastMove = '';
+    lastMove = "";
     changed();
   }
 
@@ -204,17 +236,19 @@ export function mountPlayer(container, options) {
     finishAnimation();
     if (!guided()) {
       pause();
-      options.onMessage?.('Reset the cube or undo your manual moves to continue the demonstration.');
+      options.onMessage?.(
+        "Reset the cube or undo your manual moves to continue the demonstration.",
+      );
       return;
     }
     if (history.length < sequence.length) perform(sequence[history.length]);
   }
 
-  container.addEventListener('click', onClick);
+  container.addEventListener("click", onClick);
 
   function onClick(event) {
-    const turn = event.target.closest('[data-turn]');
-    const control = event.target.closest('[data-player]');
+    const turn = event.target.closest("[data-turn]");
+    const control = event.target.closest("[data-player]");
     if (turn && container.contains(turn)) {
       pause();
       perform(turn.dataset.turn);
@@ -222,7 +256,7 @@ export function mountPlayer(container, options) {
     }
     if (!control || !container.contains(control)) return;
     const action = control.dataset.player;
-    if (action === 'play') {
+    if (action === "play") {
       finishAnimation();
       if (playing) {
         pause();
@@ -230,7 +264,9 @@ export function mountPlayer(container, options) {
         return;
       }
       if (!guided()) {
-        options.onMessage?.('Reset the cube or undo your manual moves to continue the demonstration.');
+        options.onMessage?.(
+          "Reset the cube or undo your manual moves to continue the demonstration.",
+        );
         return;
       }
       if (history.length >= sequence.length) setPosition(setup);
@@ -240,11 +276,11 @@ export function mountPlayer(container, options) {
       update();
       return;
     }
-    if (['view-left', 'view-right', 'view-bottom', 'flat'].includes(action)) {
-      if (action === 'view-left') azimuth -= 90;
-      if (action === 'view-right') azimuth += 90;
-      if (action === 'view-bottom') elevation = elevation < 0 ? 30 : -30;
-      if (action === 'flat') {
+    if (["view-left", "view-right", "view-bottom", "flat"].includes(action)) {
+      if (action === "view-left") azimuth -= 90;
+      if (action === "view-right") azimuth += 90;
+      if (action === "view-bottom") elevation = elevation < 0 ? 30 : -30;
+      if (action === "flat") {
         finishAnimation();
         flat = !flat;
       }
@@ -253,32 +289,52 @@ export function mountPlayer(container, options) {
     }
     pause();
     finishAnimation();
-    if (action === 'next') next();
-    if (action === 'previous' && guided() && history.length) perform(history[history.length - 1], true);
-    if (action === 'undo' && history.length) perform(history[history.length - 1], true);
-    if (action === 'reset') setPosition(options.setup || '');
-    if (action === 'scramble') setPosition(puzzle.scramble());
+    if (action === "next") next();
+    if (action === "previous" && guided() && history.length)
+      perform(history[history.length - 1], true);
+    if (action === "undo" && history.length)
+      perform(history[history.length - 1], true);
+    if (action === "reset") {
+      if (options.resetSetup !== undefined) {
+        options.setup = options.resetSetup;
+        sequence = puzzle.parse(options.resetSequence || "");
+      }
+      setPosition(options.setup || "");
+    }
+    if (action === "scramble") {
+      if (options.resetSetup !== undefined) sequence = [];
+      setPosition(puzzle.scramble());
+    }
     update();
   }
 
   let drag = null;
-  visual.addEventListener('pointerdown', (event) => {
+  visual.addEventListener("pointerdown", (event) => {
     if (flat || event.button !== 0) return;
-    drag = { x: event.clientX, y: event.clientY, azimuth, elevation, id: event.pointerId };
+    drag = {
+      x: event.clientX,
+      y: event.clientY,
+      azimuth,
+      elevation,
+      id: event.pointerId,
+    };
     visual.setPointerCapture?.(event.pointerId);
   });
-  visual.addEventListener('pointermove', (event) => {
+  visual.addEventListener("pointermove", (event) => {
     if (!drag || event.pointerId !== drag.id) return;
     azimuth = drag.azimuth - (event.clientX - drag.x) * 0.6;
-    elevation = Math.max(-70, Math.min(75, drag.elevation + (event.clientY - drag.y) * 0.4));
+    elevation = Math.max(
+      -70,
+      Math.min(75, drag.elevation + (event.clientY - drag.y) * 0.4),
+    );
     draw();
   });
   const endDrag = () => {
     drag = null;
     update();
   };
-  visual.addEventListener('pointerup', endDrag);
-  visual.addEventListener('pointercancel', endDrag);
+  visual.addEventListener("pointerup", endDrag);
+  visual.addEventListener("pointercancel", endDrag);
 
   update();
 
@@ -294,7 +350,11 @@ export function mountPlayer(container, options) {
     get setup() {
       return setup;
     },
-    load({ setup: nextSetup = '', sequence: nextSequence = '', current = [] } = {}) {
+    load({
+      setup: nextSetup = "",
+      sequence: nextSequence = "",
+      current = [],
+    } = {}) {
       pause();
       finishAnimation();
       options.setup = nextSetup;
@@ -303,13 +363,13 @@ export function mountPlayer(container, options) {
     },
     reset() {
       pause();
-      setPosition(options.setup || '');
+      setPosition(options.setup || "");
     },
     destroy() {
       pause();
       finishAnimation();
       destroyed = true;
-      container.removeEventListener('click', onClick);
+      container.removeEventListener("click", onClick);
     },
   };
 }

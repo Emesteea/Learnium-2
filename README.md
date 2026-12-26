@@ -38,6 +38,7 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - `src/core/module-dashboard.js` — shared dashboard components used within discipline modules.
 - `src/modules/registry.js` — approved modules available in the application.
 - `src/modules/chess/` — the original Chess Notebook syllabus, board, training, analysis, notes, and Excel import.
+- `src/modules/rubiks-cube/` — Rubik's Cube syllabus with an interactive 3×3 cube, algorithms, exercises, and solve timers.
 - `src/styles.css` — shared visual styling and responsive layout.
 - `templates/module/` — starting point and design guide for new discipline modules.
 
@@ -51,14 +52,14 @@ The production build uses the base path `/Learnium-2/`, matching the intended `L
 
 The homepage shows platform-wide module and challenge statistics. Overall learning progress is the average progress of all non-deleted challenges. Completed challenges count as 100%; active challenges use the progress reported by their module. Each discipline module displays its own specialised dashboard.
 
-Chess, General, and Web Development are available for creating challenges. Mathematics, Rubik's Cube, and Music are listed as under development.
+Chess, General, Web Development, and Rubik's Cube are available for creating challenges. Mathematics and Music are listed as under development.
 
 
 Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and Notes. Training follows the mainline of each PGN; store alternate opening branches as separate Line entries. There is no chess engine evaluation or cloud sync in this first version.
 
 ## Possible future improvements
 
-- Add General, Web Development, Mathematics, Rubik's Cube, and Music modules using the module template.
+- Add Mathematics and Music modules using the module template.
 - Add a dedicated database store if future modules need many individual records.
 - Load module workspaces on demand if the application grows.
 - Add stricter checks for dependencies between Core and modules, and separate module-specific styles if needed.
