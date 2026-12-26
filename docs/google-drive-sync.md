@@ -82,3 +82,17 @@ With the development server running and Playwright installed, run the two-browse
 ```sh
 node tests/google-drive-sync.browser.cjs
 ```
+
+## Public information and Google branding
+
+The files in `public/` provide public pages that work without signing in:
+
+- `about.html` — Help & About
+- `privacy.html` — Privacy Policy
+- `terms.html` — Terms of Service
+
+After deploying, add these addresses under [Google Auth platform → Branding](https://console.cloud.google.com/auth/branding?project=learnium-518906):
+
+- Application home page: `https://emesteea.github.io/Learnium-2/`
+- Application privacy policy link: `https://emesteea.github.io/Learnium-2/privacy.html`
+- Application terms of service link: `https://emesteea.github.io/Learnium-2/terms.html`

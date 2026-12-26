@@ -305,6 +305,7 @@ export async function showSyncDialog() {
           <input type="url" name="serviceUrl" value="${esc(serviceUrl)}" placeholder="https://learnium-2-auth.your-account.workers.dev" required>
           <small>The address of your Cloudflare service. Enter it once on each device, or configure it for the whole website during deployment.</small></label>
         </details>
+        <p class="small-muted sync-policy">Read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a> before connecting.</p>
         <div class="form-error" data-sync-error role="alert"></div>
         <div class="dialog-actions"><button type="submit" class="button button-primary">Connect Google Drive</button></div>
       </form>`;
