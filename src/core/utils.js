@@ -85,13 +85,13 @@ export function startOfDayStamp() {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function safeFilename(value = "chess-notebook") {
+export function safeFilename(value = "learnium-2") {
   return (
     String(value)
       .normalize("NFKD")
       .replace(/[^a-z0-9-_]+/gi, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "chess-notebook"
+      .slice(0, 60) || "learnium-2"
   );
 }
 

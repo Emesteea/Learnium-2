@@ -88,7 +88,7 @@ function validateBackupRecords(data) {
 
 export async function downloadFullBackup() {
   const payload = await createBackupPayload();
-  const name = `chess-notebook-backup-${startOfDayStamp()}.json`;
+  const name = `learnium-2-backup-${startOfDayStamp()}.json`;
   downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), name);
   announce('success', 'Backup downloaded.');
   return payload;
@@ -167,7 +167,7 @@ export async function writeAutomaticBackup() {
   announce('pending', 'Saving automatic backup…');
   const payload = await createBackupPayload();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `chess-notebook-auto-${stamp}.json`;
+  const filename = `learnium-2-auto-${stamp}.json`;
   const fileHandle = await handle.getFileHandle(filename, { create: true });
   const writable = await fileHandle.createWritable();
   await writable.write(JSON.stringify(payload));
@@ -178,12 +178,14 @@ export async function writeAutomaticBackup() {
   if (parsed.format !== FORMAT || parsed.data.entries.length !== payload.data.entries.length || parsed.data.sessions.length !== payload.data.sessions.length || parsed.data.annotations.length !== payload.data.annotations.length) throw new Error('Automatic backup verification failed.');
   const versions = [];
   for await (const [name, entry] of handle.entries()) {
-    if (entry.kind === 'file' && name.startsWith('chess-notebook-auto-') && name.endsWith('.json')) versions.push(name);
+    // Include backups written before Learnium 2 renamed its automatic backup files.
+    const match = /^(?:learnium-2|chess-notebook)-auto-(.+\.json)$/.exec(name);
+    if (entry.kind === 'file' && match) versions.push({ name, timestamp: match[1] });
   }
-  versions.sort();
+  versions.sort((a, b) => a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   while (versions.length > 5) {
     const oldest = versions.shift();
-    await handle.removeEntry(oldest);
+    await handle.removeEntry(oldest.name);
   }
   await setSetting('lastAutomaticBackupAt', payload.createdAt);
   announce('success', 'Automatic backup saved.');
@@ -195,5 +197,5 @@ export async function getBackupSummary() {
 }
 
 export function backupFilename(label = '') {
-  return `chess-notebook-${safeFilename(label || 'backup')}-${startOfDayStamp()}.json`;
+  return `learnium-2-${safeFilename(label || 'backup')}-${startOfDayStamp()}.json`;
 }

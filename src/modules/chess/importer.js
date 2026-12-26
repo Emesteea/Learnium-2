@@ -19,7 +19,7 @@ const nameMap = {
 function makeWorkbook() {
   const workbook = XLSX.utils.book_new();
   const guide = XLSX.utils.aoa_to_sheet([
-    ['Chess Notebook — Bulk Import Guide'],
+    ['Learnium 2 — Chess Bulk Import Guide'],
     ['Import one type at a time', 'In the app, choose Import > Item, Puzzle, Line, Diagram, Game, or Note. Upload this workbook; only that type’s sheet is read.'],
     ['Parent Path: blank', 'Leave blank to place the row directly inside the challenge or Item where you opened Import.'],
     ['Parent Path: nested destination', 'Enter the Item titles from the current container down to the destination, separated by >.'],
@@ -45,7 +45,7 @@ function makeWorkbook() {
 }
 
 export function downloadImportTemplate() {
-  XLSX.writeFile(makeWorkbook(), 'chess-notebook-import-template.xlsx');
+  XLSX.writeFile(makeWorkbook(), 'learnium-2-chess-import-template.xlsx');
 }
 
 function cell(row, names) {
