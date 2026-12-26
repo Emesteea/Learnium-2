@@ -30,7 +30,11 @@ export default {
     validate: validateSyllabusDocument,
     prepareRestore(data) {
       shared.prepareRestore(data);
-      const challenges = new Set(data.challenges.filter((challenge) => challenge.moduleId === 'web-development').map((challenge) => challenge.id));
+      const challenges = new Set(
+        data.challenges
+          .filter((challenge) => challenge.moduleId === 'web-development')
+          .map((challenge) => challenge.id),
+      );
       for (const entry of data.entries) {
         if (challenges.has(entry.challengeId)) validateWebEntry(entry);
       }
@@ -51,7 +55,9 @@ export default {
     const children = challengeEntries(challenge, data).filter((entry) => !entry.parentId);
     const progress = getLearningProgress(children);
     return {
-      progress: progress.total ? `${progress.completed}/${progress.total} child entries complete` : 'No child entries yet',
+      progress: progress.total
+        ? `${progress.completed}/${progress.total} child entries complete`
+        : 'No child entries yet',
       activity: challenge.completed ? 'Completed' : 'Active',
     };
   },

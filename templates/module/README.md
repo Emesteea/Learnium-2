@@ -1,6 +1,6 @@
 # Learnium 2 module template
 
-Use this template to develop a discipline module. The Chess Module in `src/modules/chess/` is the reference implementation. The template standardises integration and common presentation; each discipline can define its own workspace and tools.
+Use this template to develop a discipline module as an interactive syllabus. The template uses Learnium Core's shared syllabus, also used by General and Web Development. Every level provides **Add** and **Import** buttons for Items, Lessons, Notes, Quizzes, Flashcards, Exercises, Materials, and the discipline's specialised tools.
 
 ## Files and integration
 
@@ -19,11 +19,28 @@ Create the optional folders only when needed. Chess keeps its original files tog
 
 1. Copy `templates/module/` to `src/modules/<module-id>/`.
 2. Replace `example-discipline` and `Example Discipline` with the discipline's ID and name. Use a stable lowercase ID containing letters, numbers, and hyphens, starting with a letter. Do not change the ID after users have created challenges.
-3. Replace the example workspace with the discipline's own features.
+3. Replace the example specialised tool in `index.js` with the discipline's own tools. Keep the shared syllabus and its common content types.
 4. Import the module in `src/modules/registry.js` and add it to the exported list. Registering a module makes it available in the Discipline dropdown. For a planned discipline, use its existing ID from `src/core/modules.js`: `general-learning`, `chess`, `web-development`, `mathematics`, `rubiks-cube`, or `music`. Other registered modules are added after these disciplines.
 5. Run `npm run build` and test creating, opening, saving, backing up, and restoring a challenge.
 
 Modules must not import other modules. Core discovers modules through the registry supplied by `src/main.js`.
+
+## Shared interactive syllabus
+
+`src/core/syllabus/` contains the nested syllabus, common content forms, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
+
+| Configuration | Purpose |
+| --- | --- |
+| `moduleId`, `systemId` | Stable module identifier. Set `systemId` to the same identifier. |
+| `name`, `challengeLabel` | Names displayed in the interface. |
+| `types`, `specialisedLabel` | Additional content types. Set `specialised: true` to group them below the common types. |
+| `openForm(type, existing, parentTitle, save, api, openCommon)` | Opens the form for a specialised type and calls `save(payload)`. Return `false` to use the common form. |
+| `activity(entry, api)` | Returns the content of an entry, an optional `mount(root, api)` function, and optional cleanup returned by `mount`. Use `append` to add content to a common entry, or `wide: true` for a full-width tool. |
+| `preview(entry)` | Short description shown in the syllabus. |
+| `importHeaders`, `importRow(type, row)` | Excel columns and conversion for imported entries. |
+| `dashboard(entries, title, sessions)` | Optional custom dashboard. |
+
+Use `createSyllabusData(moduleId)` for the module's `data` property. Entries are stored in Core's `entries` store and included in central backups. `src/modules/web-development/features/syllabus.js` shows a more complete integration with autosaving.
 
 ## Integration contract
 
@@ -54,7 +71,7 @@ Chess also receives `context.shared`, which preserves the original Chess Noteboo
 
 ## Module dashboard contract
 
-Core provides `renderModuleDashboard(data)` in `src/core/module-dashboard.js`. It returns HTML for a dashboard that the module places below its workspace heading. Each module calculates its own data; Core does not inspect discipline-specific content. See `dashboard.js` in this template for a simple example and `src/modules/chess/dashboard.js` for the Chess reference implementation. The [dashboard design notes](../../docs/module-dashboard-design.md) explain the design decisions.
+Core provides `renderModuleDashboard(data)` in `src/core/module-dashboard.js`. It returns HTML for a dashboard that the module places below its workspace heading. Each module calculates its own data; Core does not inspect discipline-specific content. See `src/modules/web-development/dashboard.js` for an example and `src/modules/chess/dashboard.js` for the Chess reference implementation. The [dashboard design notes](../../docs/module-dashboard-design.md) explain the design decisions.
 
 ```js
 import { renderModuleDashboard } from '../../core/module-dashboard.js';
@@ -115,7 +132,7 @@ Progress also accepts optional `summary` and `detail` text to replace the genera
 
 ### Refreshing and global progress
 
-Calculate dashboard data from the module's current saved data each time the workspace renders. After adding, editing, deleting, importing, completing, or practising content, save the change and then re-render the workspace. If saving fails, keep the previous saved state. The template does this in `update()`.
+Calculate dashboard data from the module's current saved data each time the workspace renders. After adding, editing, deleting, importing, completing, or practising content, save the change and then re-render the workspace. If saving fails, keep the previous saved state. The shared syllabus does this automatically.
 
 When the user returns to the homepage, Core calls the module's synchronous `getProgress(challenge, data)` to calculate global progress. Return `{ completed, total }` or `{ percent }`, using the same definition of progress as the module dashboard. Save module data through Core storage so that Core has the current values. Restoring a backup reloads Core data and returns to the homepage; opening the challenge again loads the restored data.
 

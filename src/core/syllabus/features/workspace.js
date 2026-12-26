@@ -88,7 +88,7 @@ const api = {
   get entries() { return state.data.entries.filter((x) => x.challengeId === state.challengeId && !x.deletedAt); },
   get sessions() { return state.data.sessions; },
   get entryId() { return state.entryId; },
-  entry,
+  entry: (id) => entry(id),
   makeEntry,
   async save(writes = {}, deletes = {}) {
     await save(writes, deletes);

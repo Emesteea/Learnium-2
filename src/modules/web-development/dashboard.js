@@ -7,7 +7,9 @@ export function dashboardPanel(entries, title, sessions = []) {
   const rows = entries.filter((entry) => !entry.deletedAt);
   const data = sharedDashboard(rows, sessions, title);
   const metric = (id, label, icon) => ({
-    id, label, icon,
+    id,
+    label,
+    icon,
     ...getLearningProgress(rows.filter((entry) => entry.type === id)),
   });
   data.metrics = [

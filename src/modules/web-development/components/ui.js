@@ -1,5 +1,4 @@
-import { copyText, dateLabel, esc, languageOf, makeFile, uid, validateFiles } from '../utils/index.js';
-import { topicPath } from '../data/storage.js';
+import { copyText, esc, languageOf, makeFile, uid, validateFiles } from '../utils/index.js';
 
 let editorPromise;
 let editorModule;
@@ -66,10 +65,6 @@ export function enhanceCode(root, ui) {
 
 export function options(list, selected = '') {
   return list.map(([value, label]) => `<option value="${esc(value)}" ${String(value) === String(selected ?? '') ? 'selected' : ''}>${esc(label)}</option>`).join('');
-}
-
-export function topicOptions(data, selected = '', emptyLabel = 'No topic') {
-  return options([['', emptyLabel], ...data.topics.map((topic) => [topic.id, topicPath(data, topic.id)])], selected);
 }
 
 export function field(def, value) {
@@ -292,14 +287,6 @@ export function openForm(ui, { title, fields = [], values = {}, extra = '', subm
   });
   onMount?.(form);
   return form;
-}
-
-export function metaDates(item) {
-  return `<span class="small-muted">Created ${esc(dateLabel(item.createdAt))}${item.updatedAt && item.updatedAt !== item.createdAt ? ` · Updated ${esc(dateLabel(item.updatedAt))}` : ''}</span>`;
-}
-
-export function defaultPath(language) {
-  return ({ html: 'index.html', css: 'style.css', javascript: 'script.js', json: 'data.json', markdown: 'README.md' })[language] || 'script.js';
 }
 
 export { languageOf };

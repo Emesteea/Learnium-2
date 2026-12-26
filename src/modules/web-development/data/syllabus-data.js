@@ -8,15 +8,19 @@ export const documentKey = (challengeId) => `module:${MODULE_ID}:${challengeId}`
 
 export function starterWeb() {
   return files(
-    'index.html', '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>My page</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello, web!</h1>\n  <button id="hello">Click me</button>\n  <script src="script.js"></script>\n</body>\n</html>\n',
-    'style.css', 'body {\n  font-family: Arial, sans-serif;\n  padding: 24px;\n}\n',
-    'script.js', 'document.querySelector("#hello").addEventListener("click", () => {\n  console.log("Button clicked");\n});\n',
+    'index.html',
+    '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>My page</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello, web!</h1>\n  <button id="hello">Click me</button>\n  <script src="script.js"></script>\n</body>\n</html>\n',
+    'style.css',
+    'body {\n  font-family: Arial, sans-serif;\n  padding: 24px;\n}\n',
+    'script.js',
+    'document.querySelector("#hello").addEventListener("click", () => {\n  console.log("Button clicked");\n});\n',
   );
 }
 
 export function starterFor(kind = 'web') {
   if (kind === 'javascript') return files('script.js', 'console.log("Hello, web!");\n');
-  if (kind === 'html') return files('index.html', '<h1>Hello, web!</h1>\n', 'style.css', 'h1 {\n  color: #1d3558;\n}\n');
+  if (kind === 'html')
+    return files('index.html', '<h1>Hello, web!</h1>\n', 'style.css', 'h1 {\n  color: #1d3558;\n}\n');
   return starterWeb();
 }
 
@@ -113,14 +117,20 @@ export function convertLegacy(legacy, challengeId) {
   }
 
   for (const topic of legacy.topics) {
-    const entry = add('topics', topic, 'item', {
-      description: topic.description || '',
-      web: {
-        technology: topic.technology || '',
-        pathway: topic.pathway || '',
-        ...(topic.competency ? { competency: clone(topic.competency) } : {}),
+    const entry = add(
+      'topics',
+      topic,
+      'item',
+      {
+        description: topic.description || '',
+        web: {
+          technology: topic.technology || '',
+          pathway: topic.pathway || '',
+          ...(topic.competency ? { competency: clone(topic.competency) } : {}),
+        },
       },
-    }, mapped('topics', topic.parentId));
+      mapped('topics', topic.parentId),
+    );
     if (topic.competency?.note) {
       extraNote(entry, 'competency', `${entry.title} — progress note`, paragraphs(topic.competency.note), entry.id);
     }
@@ -144,8 +154,10 @@ export function convertLegacy(legacy, challengeId) {
   }
 
   for (const exercise of legacy.exercises) {
-    const ws = embedded.get(exercise.workspaceId) === mapped('exercises', exercise.id)
-      ? workspaces.get(exercise.workspaceId) : null;
+    const ws =
+      embedded.get(exercise.workspaceId) === mapped('exercises', exercise.id)
+        ? workspaces.get(exercise.workspaceId)
+        : null;
     add('exercises', exercise, 'exercise', {
       instructions: exercise.instructions || '',
       referenceAnswer: '',
@@ -173,8 +185,8 @@ export function convertLegacy(legacy, challengeId) {
   }
 
   for (const project of legacy.projects) {
-    const ws = embedded.get(project.workspaceId) === mapped('projects', project.id)
-      ? workspaces.get(project.workspaceId) : null;
+    const ws =
+      embedded.get(project.workspaceId) === mapped('projects', project.id) ? workspaces.get(project.workspaceId) : null;
     add('projects', project, 'project', {
       description: project.description || '',
       web: {
@@ -204,8 +216,9 @@ export function convertLegacy(legacy, challengeId) {
       if (target) related.push(target);
     }
     if (item.source) {
-      const target = embedded.get(item.source.type === 'workspaces' ? item.source.id : '')
-        || mapped(item.source.type, item.source.id);
+      const target =
+        embedded.get(item.source.type === 'workspaces' ? item.source.id : '') ||
+        mapped(item.source.type, item.source.id);
       if (target && !related.includes(target)) related.push(target);
     }
     add('library', item, 'note', {
@@ -309,7 +322,8 @@ export async function initializeSyllabus(challengeId, starter = null) {
       try {
         const saved = request.result?.value;
         if (starter) {
-          if (saved && saved.schemaVersion !== 2) throw new Error('Reopen this challenge to convert its saved content.');
+          if (saved && saved.schemaVersion !== 2)
+            throw new Error('Reopen this challenge to convert its saved content.');
           const converted = convertLegacy(starter, challengeId);
           for (const entry of converted.entries) tx.objectStore('entries').add(entry);
           result = { writes: { entries: converted.entries } };
@@ -361,7 +375,16 @@ export function validateWebEntry(entry) {
   if (['coding-workspace', 'project', 'developer-utility'].includes(entry.type) && !web) fail();
   if (web == null) return;
   if (typeof web !== 'object' || Array.isArray(web)) fail();
-  for (const name of ['prediction', 'documentation', 'repositoryUrl', 'deploymentUrl', 'utility', 'input', 'technology', 'pathway']) {
+  for (const name of [
+    'prediction',
+    'documentation',
+    'repositoryUrl',
+    'deploymentUrl',
+    'utility',
+    'input',
+    'technology',
+    'pathway',
+  ]) {
     if (web[name] != null && typeof web[name] !== 'string') fail();
   }
   for (const name of ['repositoryUrl', 'deploymentUrl']) {
@@ -402,8 +425,10 @@ export function validateWebEntry(entry) {
 
 export function validateSyllabusDocument(value) {
   if (value?.schemaVersion === 2) {
-    if (value.sorts !== undefined && (!value.sorts || typeof value.sorts !== 'object' || Array.isArray(value.sorts))) fail();
-    if (value.preferences != null && (typeof value.preferences !== 'object' || Array.isArray(value.preferences))) fail();
+    if (value.sorts !== undefined && (!value.sorts || typeof value.sorts !== 'object' || Array.isArray(value.sorts)))
+      fail();
+    if (value.preferences != null && (typeof value.preferences !== 'object' || Array.isArray(value.preferences)))
+      fail();
     return value;
   }
   return validateData(value);

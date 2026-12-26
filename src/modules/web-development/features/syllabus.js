@@ -1,20 +1,65 @@
 import { createSyllabus } from '../../../core/syllabus/features/workspace.js';
+import { plainText as textContent } from '../../../core/utils.js';
 import { getAll, getById } from '../../../core/db.js';
 import { createStorage } from '../../../core/syllabus/data/storage.js';
-import { bindEditors, blocksEditor, button, codeBlock, enhanceCode, field, fileEditor, openForm, readBlocks, testEditor } from '../components/ui.js';
+import {
+  bindEditors,
+  blocksEditor,
+  button,
+  codeBlock,
+  enhanceCode,
+  field,
+  fileEditor,
+  openForm,
+  readBlocks,
+  testEditor,
+} from '../components/ui.js';
 import { starterData } from '../data/starter-content.js';
 import { validateTests } from '../data/storage.js';
 import { initializeSyllabus, isCoding, newCode, paragraphs, starterFor, starterWeb } from '../data/syllabus-data.js';
-import { clone, dateNow, esc, files, makeFile, safeUrl, uid, validateFiles, validatePath, LIMITS } from '../utils/index.js';
+import {
+  clone,
+  dateNow,
+  esc,
+  files,
+  makeFile,
+  safeUrl,
+  uid,
+  validateFiles,
+  validatePath,
+  LIMITS,
+} from '../utils/index.js';
 import { resultsHtml, studio } from './studio.js';
 import { mountUtilities, UTILITY_OPTIONS, utilityHtml } from './utilities.js';
 import { dashboardPanel } from '../dashboard.js';
 
 export const SPECIAL_TYPES = [
-  { id: 'coding-workspace', label: 'Coding Workspace', plural: 'Coding Workspaces', icon: '⌨', category: 'activity', specialised: true },
+  {
+    id: 'coding-workspace',
+    label: 'Coding Workspace',
+    plural: 'Coding Workspaces',
+    icon: '⌨',
+    category: 'activity',
+    specialised: true,
+  },
   { id: 'project', label: 'Project', plural: 'Projects', icon: '◆', category: 'activity', specialised: true },
-  { id: 'developer-utility', label: 'Developer Utility', plural: 'Developer Utilities', icon: '⚙', category: 'activity', specialised: true },
-  { id: 'code-files', label: 'Code files', plural: 'Code files', icon: '⇧', category: 'activity', specialised: true, importOnly: true },
+  {
+    id: 'developer-utility',
+    label: 'Developer Utility',
+    plural: 'Developer Utilities',
+    icon: '⚙',
+    category: 'activity',
+    specialised: true,
+  },
+  {
+    id: 'code-files',
+    label: 'Code files',
+    plural: 'Code files',
+    icon: '⇧',
+    category: 'activity',
+    specialised: true,
+    importOnly: true,
+  },
 ];
 
 let drafts = new Set();
@@ -78,7 +123,9 @@ function mark(d, patch = {}, completion = undefined) {
   d.dirty = true;
   clearTimeout(d.timer);
   setStatus(d, 'Saving…');
-  d.timer = setTimeout(() => { flushDraft(d); }, 650);
+  d.timer = setTimeout(() => {
+    flushDraft(d);
+  }, 650);
 }
 
 function flushDraft(d) {
@@ -184,18 +231,24 @@ function runnable(list = []) {
 
 function blocksHtml(e) {
   const blocks = e.web?.blocks || [];
-  return blocks.map((block) => {
-    if (block.type === 'text') {
-      return `<section class="wd-lesson-block">${block.title ? `<h3>${esc(block.title)}</h3>` : ''}<div class="wd-prose">${esc(block.content || '')}</div></section>`;
-    }
-    if (block.type === 'link') {
-      return `<section class="wd-lesson-block"><a href="${esc(safeUrl(block.url))}" target="_blank" rel="noopener noreferrer">${esc(block.title || block.url)} ↗</a></section>`;
-    }
-    return `<section class="wd-lesson-block"><div class="wd-row wd-between"><h3>${esc(block.title || 'Code example')}</h3>
+  return (
+    blocks
+      .map((block) => {
+        if (block.type === 'text') {
+          return `<section class="wd-lesson-block">${block.title ? `<h3>${esc(block.title)}</h3>` : ''}<div class="wd-prose">${esc(block.content || '')}</div></section>`;
+        }
+        if (block.type === 'link') {
+          return `<section class="wd-lesson-block"><a href="${esc(safeUrl(block.url))}" target="_blank" rel="noopener noreferrer">${esc(block.title || block.url)} ↗</a></section>`;
+        }
+        return `<section class="wd-lesson-block"><div class="wd-row wd-between"><h3>${esc(block.title || 'Code example')}</h3>
       ${runnable(block.files) ? button('Try this example →', 'try-example', block.id, 'primary') : ''}</div>
       ${block.files.map((file) => codeBlock(file, { theme: preferences.codeTheme || 'dark' })).join('')}</section>`;
-  }).join('') + (e.web?.prediction
-    ? `<section class="wd-callout"><h3>Predict before running</h3><p class="wd-prose">${esc(e.web.prediction)}</p></section>` : '');
+      })
+      .join('') +
+    (e.web?.prediction
+      ? `<section class="wd-callout"><h3>Predict before running</h3><p class="wd-prose">${esc(e.web.prediction)}</p></section>`
+      : '')
+  );
 }
 
 function relatedHtml(e, api) {
@@ -205,8 +258,12 @@ function relatedHtml(e, api) {
   }
   const related = [...ids].map((id) => api.entry(id)).filter(Boolean);
   if (!related.length) return '';
-  return `<section class="wd-section"><h3>Related content</h3><div class="wd-list">${related.map((item) =>
-    `<div class="wd-list-item"><strong>${esc(item.title)}</strong>${button('Open', 'open-related', item.id, 'quiet')}</div>`).join('')}</div></section>`;
+  return `<section class="wd-section"><h3>Related content</h3><div class="wd-list">${related
+    .map(
+      (item) =>
+        `<div class="wd-list-item"><strong>${esc(item.title)}</strong>${button('Open', 'open-related', item.id, 'quiet')}</div>`,
+    )
+    .join('')}</div></section>`;
 }
 
 function bindActions(root, actions, ui) {
@@ -226,8 +283,12 @@ function bindActions(root, actions, ui) {
 async function tryExample(api, e, blockId) {
   const block = e.web?.blocks?.find((item) => item.id === blockId);
   if (!block) return;
-  const existing = api.entries.find((item) => item.type === 'coding-workspace'
-    && item.web?.code?.source?.entryId === e.id && item.web.code.source.blockId === blockId);
+  const existing = api.entries.find(
+    (item) =>
+      item.type === 'coding-workspace' &&
+      item.web?.code?.source?.entryId === e.id &&
+      item.web.code.source.blockId === blockId,
+  );
   if (existing) {
     autoRunEntry = existing.id;
     await api.openEntry(existing.id);
@@ -310,9 +371,15 @@ function mountStudio(host, e, api) {
     actions: {},
     filters: {},
     closed: false,
-    autoRun: autoRunEntry === e.id || (initial.autoRun == null && !initial.files.some((file) =>
-      /\.(m?js)$/i.test(file.path) || (/\.html?$/i.test(file.path) && /<script\b/i.test(file.content)))),
-    find(collection, id) { return this.data[collection]?.find((item) => item.id === id); },
+    autoRun:
+      autoRunEntry === e.id ||
+      (initial.autoRun == null &&
+        !initial.files.some(
+          (file) => /\.(m?js)$/i.test(file.path) || (/\.html?$/i.test(file.path) && /<script\b/i.test(file.content)),
+        )),
+    find(collection, id) {
+      return this.data[collection]?.find((item) => item.id === id);
+    },
   };
   autoRunEntry = null;
 
@@ -344,8 +411,10 @@ function mountStudio(host, e, api) {
       const after = next.exercises[0];
       app.data = next;
       preferences = { ...preferences, ...next.preferences };
-      const completion = after && before && Boolean(after.completed) !== Boolean(before.completed)
-        ? Boolean(after.completed) : undefined;
+      const completion =
+        after && before && Boolean(after.completed) !== Boolean(before.completed)
+          ? Boolean(after.completed)
+          : undefined;
       for (const attempt of next.attempts || []) {
         d.sessions.push({
           id: attempt.id,
@@ -438,7 +507,10 @@ function mountStudio(host, e, api) {
       disposed = true;
       app.closed = true;
       studio.cleanup(app);
-      if (d.dirty) flushDraft(d).then((ok) => { if (ok && !d.dirty) drafts.delete(d); });
+      if (d.dirty)
+        flushDraft(d).then((ok) => {
+          if (ok && !d.dirty) drafts.delete(d);
+        });
       else drafts.delete(d);
     },
   };
@@ -451,12 +523,20 @@ function attemptsHtml(e, api) {
     .filter((session) => session.entryId === e.id && session.kind === 'coding')
     .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
   return `<details class="wd-panel wd-section"><summary>Saved attempts (${attempts.length})</summary>
-    ${attempts.length ? `<div class="wd-list wd-section-small">${attempts.map((attempt) => `<details class="wd-panel">
+    ${
+      attempts.length
+        ? `<div class="wd-list wd-section-small">${attempts
+            .map(
+              (attempt) => `<details class="wd-panel">
       <summary>${attempt.selfCompleted ? 'Passed' : attempt.manual ? 'Completed manually' : 'Not passed'} · ${esc(new Date(attempt.completedAt).toLocaleString())}</summary>
       <div class="wd-section-small">${attempt.results?.length ? resultsHtml(attempt.results) : ''}
       ${(attempt.files || []).map((file) => codeBlock(file, { theme: preferences.codeTheme || 'dark' })).join('')}
       ${attempt.files?.length ? button('Restore this attempt', 'restore-attempt', attempt.id) : ''}</div>
-    </details>`).join('')}</div>` : '<p class="small-muted wd-section-small">Use Check solution to check your code and save an attempt.</p>'}
+    </details>`,
+            )
+            .join('')}</div>`
+        : '<p class="small-muted wd-section-small">Use Check solution to check your code and save an attempt.</p>'
+    }
   </details>`;
 }
 
@@ -471,11 +551,24 @@ function projectHtml(e) {
       ${web.deploymentUrl ? `<a href="${esc(safeUrl(web.deploymentUrl))}" target="_blank" rel="noopener noreferrer">Deployed website ↗</a>` : ''}
     </div>
     <div class="wd-row wd-between wd-section"><h2>Tasks (${tasks.filter((task) => task.completed).length}/${tasks.length})</h2>${button('＋ Add task', 'task-add')}</div>
-    ${tasks.length ? groups.map((group) => `<div class="wd-section-small">${group ? `<h3>${esc(group)}</h3>` : ''}<div class="wd-list">
-      ${tasks.filter((task) => (task.milestone || '') === group).map((task) => `<div class="wd-list-item">
+    ${
+      tasks.length
+        ? groups
+            .map(
+              (group) => `<div class="wd-section-small">${group ? `<h3>${esc(group)}</h3>` : ''}<div class="wd-list">
+      ${tasks
+        .filter((task) => (task.milestone || '') === group)
+        .map(
+          (task) => `<div class="wd-list-item">
         <label class="checkbox-field wd-task"><input type="checkbox" data-action="task-toggle" data-id="${esc(task.id)}" ${task.completed ? 'checked' : ''}><span class="${task.completed ? 'wd-done' : ''}">${esc(task.title)}</span></label>
         <div class="wd-row">${button('Edit', 'task-edit', task.id, 'quiet')}${button('Delete', 'task-delete', task.id, 'quiet')}</div>
-      </div>`).join('')}</div></div>`).join('') : '<p class="small-muted wd-section-small">Break your project into small tasks.</p>'}
+      </div>`,
+        )
+        .join('')}</div></div>`,
+            )
+            .join('')
+        : '<p class="small-muted wd-section-small">Break your project into small tasks.</p>'
+    }
   </section>
   <details class="wd-panel wd-section" ${web.documentation ? 'open' : ''}><summary>Project documentation</summary>
     <div class="wd-section-small">${web.documentation ? `<div class="wd-prose">${esc(web.documentation)}</div>` : '<p class="small-muted">Record decisions and what you learned while building this project.</p>'}
@@ -485,22 +578,34 @@ function projectHtml(e) {
 
 async function copyNote(api, e) {
   const ui = uiFor(api);
-  const challenges = (await getAll('challenges')).filter((challenge) =>
-    !challenge.deletedAt && challenge.moduleId === 'web-development' && challenge.id !== api.context.challenge.id);
+  const challenges = (await getAll('challenges')).filter(
+    (challenge) =>
+      !challenge.deletedAt && challenge.moduleId === 'web-development' && challenge.id !== api.context.challenge.id,
+  );
   if (!challenges.length) {
     ui.showToast('Create another Web Development challenge to copy this note.', 'info');
     return;
   }
   openForm(ui, {
     title: 'Copy to another challenge',
-    fields: [{ name: 'target', label: 'Destination challenge', type: 'select', full: true, options: challenges.map((challenge) => [challenge.id, challenge.title]) }],
+    fields: [
+      {
+        name: 'target',
+        label: 'Destination challenge',
+        type: 'select',
+        full: true,
+        options: challenges.map((challenge) => [challenge.id, challenge.title]),
+      },
+    ],
     submit: 'Copy note',
     onSubmit: async ({ target }) => {
       const challenge = challenges.find((item) => item.id === target);
       const initialized = await initializeSyllabus(target);
       const storage = createStorage({ challenge, shared: api.context.shared }, 'web-development');
       if (initialized) storage.sync(initialized.writes);
-      const siblings = (await getAll('entries')).filter((item) => item.challengeId === target && !item.parentId && !item.deletedAt);
+      const siblings = (await getAll('entries')).filter(
+        (item) => item.challengeId === target && !item.parentId && !item.deletedAt,
+      );
       const order = siblings.reduce((max, item) => Math.max(max, Number(item.sortOrder) || 0), -1) + 1;
       const t = dateNow();
       const copy = {
@@ -526,17 +631,24 @@ function activity(e, api) {
   if (e.type === 'lesson' || e.type === 'note') {
     const extra = blocksHtml(e);
     const related = relatedHtml(e, api);
-    const copy = e.type === 'note' ? `<div class="wd-row wd-section">${button('Copy to another challenge', 'copy-note', '', 'quiet')}</div>` : '';
+    const copy =
+      e.type === 'note'
+        ? `<div class="wd-row wd-section">${button('Copy to another challenge', 'copy-note', '', 'quiet')}</div>`
+        : '';
     if (!extra && !related && !copy) return null;
     return {
       append: `<div class="web-development wd-syllabus-content">${extra}${related}${copy}</div>`,
       mount(root) {
         const container = root.querySelector('.wd-syllabus-content');
-        bindActions(container, {
-          'try-example': (id) => tryExample(api, api.entry(e.id) || e, id),
-          'open-related': (id) => api.openEntry(id),
-          'copy-note': () => copyNote(api, e),
-        }, ui);
+        bindActions(
+          container,
+          {
+            'try-example': (id) => tryExample(api, api.entry(e.id) || e, id),
+            'open-related': (id) => api.openEntry(id),
+            'copy-note': () => copyNote(api, e),
+          },
+          ui,
+        );
         enhanceCode(container, ui);
       },
     };
@@ -568,65 +680,102 @@ function activity(e, api) {
         };
         updateAttempts = refreshAttempts;
 
-        const taskForm = (task = null) => openForm(ui, {
-          title: task ? 'Edit task' : 'Add task',
-          values: task || {},
-          fields: [
-            { name: 'title', label: 'Task', required: true, full: true },
-            { name: 'milestone', label: 'Milestone (optional)', full: true, placeholder: 'For example, First version' },
-          ],
-          onSubmit: async (values) => {
-            await updateEntry(api, e.id, (next) => {
-              next.web.tasks ||= [];
-              if (task) Object.assign(next.web.tasks.find((item) => item.id === task.id), { title: values.title, milestone: values.milestone });
-              else next.web.tasks.push({ id: uid(), title: values.title, milestone: values.milestone, completed: false });
-            });
-            ui.closeDialog();
-            await api.refresh();
-          },
-        });
-
-        bindActions(container, {
-          'open-related': (id) => api.openEntry(id),
-          'task-add': () => taskForm(),
-          'task-edit': (id) => taskForm(api.entry(e.id).web.tasks.find((task) => task.id === id)),
-          'task-toggle': async (id, target) => {
-            const completed = target.checked;
-            await updateEntry(api, e.id, (next) => {
-              next.web.tasks.find((task) => task.id === id).completed = completed;
-            });
-            await api.refresh();
-          },
-          'task-delete': async (id) => {
-            if (!(await ui.confirmAction({ title: 'Delete this task?', message: 'This task will be removed from the project.' }))) return;
-            await updateEntry(api, e.id, (next) => {
-              next.web.tasks = next.web.tasks.filter((task) => task.id !== id);
-            });
-            await api.refresh();
-          },
-          'project-docs': () => openForm(ui, {
-            title: 'Project documentation',
-            wide: true,
-            values: { documentation: api.entry(e.id).web.documentation || '' },
-            fields: [{ name: 'documentation', label: 'Documentation', type: 'textarea', rows: 12 }],
+        const taskForm = (task = null) =>
+          openForm(ui, {
+            title: task ? 'Edit task' : 'Add task',
+            values: task || {},
+            fields: [
+              { name: 'title', label: 'Task', required: true, full: true },
+              {
+                name: 'milestone',
+                label: 'Milestone (optional)',
+                full: true,
+                placeholder: 'For example, First version',
+              },
+            ],
             onSubmit: async (values) => {
-              await updateEntry(api, e.id, (next) => { next.web.documentation = values.documentation; });
+              await updateEntry(api, e.id, (next) => {
+                next.web.tasks ||= [];
+                if (task)
+                  Object.assign(
+                    next.web.tasks.find((item) => item.id === task.id),
+                    { title: values.title, milestone: values.milestone },
+                  );
+                else
+                  next.web.tasks.push({
+                    id: uid(),
+                    title: values.title,
+                    milestone: values.milestone,
+                    completed: false,
+                  });
+              });
               ui.closeDialog();
               await api.refresh();
             },
-          }),
-          'restore-attempt': async (id) => {
-            const attempt = api.sessions.find((session) => session.id === id);
-            if (!attempt) return;
-            if (!(await ui.confirmAction({ title: 'Restore this attempt?', message: 'Your current code will be replaced by the selected attempt.', confirmText: 'Restore attempt', danger: false }))) return;
-            await updateEntry(api, e.id, (next) => {
-              next.web.code ||= newCode(attempt.files);
-              next.web.code.files = clone(attempt.files);
-              next.web.code.activeFileId = attempt.files[0].id;
-            });
-            await api.refresh();
+          });
+
+        bindActions(
+          container,
+          {
+            'open-related': (id) => api.openEntry(id),
+            'task-add': () => taskForm(),
+            'task-edit': (id) => taskForm(api.entry(e.id).web.tasks.find((task) => task.id === id)),
+            'task-toggle': async (id, target) => {
+              const completed = target.checked;
+              await updateEntry(api, e.id, (next) => {
+                next.web.tasks.find((task) => task.id === id).completed = completed;
+              });
+              await api.refresh();
+            },
+            'task-delete': async (id) => {
+              if (
+                !(await ui.confirmAction({
+                  title: 'Delete this task?',
+                  message: 'This task will be removed from the project.',
+                }))
+              )
+                return;
+              await updateEntry(api, e.id, (next) => {
+                next.web.tasks = next.web.tasks.filter((task) => task.id !== id);
+              });
+              await api.refresh();
+            },
+            'project-docs': () =>
+              openForm(ui, {
+                title: 'Project documentation',
+                wide: true,
+                values: { documentation: api.entry(e.id).web.documentation || '' },
+                fields: [{ name: 'documentation', label: 'Documentation', type: 'textarea', rows: 12 }],
+                onSubmit: async (values) => {
+                  await updateEntry(api, e.id, (next) => {
+                    next.web.documentation = values.documentation;
+                  });
+                  ui.closeDialog();
+                  await api.refresh();
+                },
+              }),
+            'restore-attempt': async (id) => {
+              const attempt = api.sessions.find((session) => session.id === id);
+              if (!attempt) return;
+              if (
+                !(await ui.confirmAction({
+                  title: 'Restore this attempt?',
+                  message: 'Your current code will be replaced by the selected attempt.',
+                  confirmText: 'Restore attempt',
+                  danger: false,
+                }))
+              )
+                return;
+              await updateEntry(api, e.id, (next) => {
+                next.web.code ||= newCode(attempt.files);
+                next.web.code.files = clone(attempt.files);
+                next.web.code.activeFileId = attempt.files[0].id;
+              });
+              await api.refresh();
+            },
           },
-        }, ui);
+          ui,
+        );
         enhanceCode(container, ui);
         return () => {
           mounted?.cleanup();
@@ -644,7 +793,10 @@ function activity(e, api) {
         const d = createDraft(api, e.id);
         mountUtilities(root, ui, (values) => mark(d, values));
         return () => {
-          if (d.dirty) flushDraft(d).then((ok) => { if (ok && !d.dirty) drafts.delete(d); });
+          if (d.dirty)
+            flushDraft(d).then((ok) => {
+              if (ok && !d.dirty) drafts.delete(d);
+            });
           else drafts.delete(d);
         };
       },
@@ -654,13 +806,17 @@ function activity(e, api) {
 }
 
 function revealInvalid(form) {
-  form.addEventListener('invalid', (event) => {
-    let parent = event.target.parentElement;
-    while (parent && parent !== form) {
-      if (parent.tagName === 'DETAILS') parent.open = true;
-      parent = parent.parentElement;
-    }
-  }, true);
+  form.addEventListener(
+    'invalid',
+    (event) => {
+      let parent = event.target.parentElement;
+      while (parent && parent !== form) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+        parent = parent.parentElement;
+      }
+    },
+    true,
+  );
 }
 
 const formExtension = {
@@ -698,12 +854,20 @@ const formExtension = {
 };
 
 function lines(value) {
-  return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return String(value || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
   const ui = uiFor(api);
-  const label = { exercise: 'Exercise', 'coding-workspace': 'Coding Workspace', project: 'Project', 'developer-utility': 'Developer Utility' }[type];
+  const label = {
+    exercise: 'Exercise',
+    'coding-workspace': 'Coding Workspace',
+    project: 'Project',
+    'developer-utility': 'Developer Utility',
+  }[type];
   if (!label) return false;
   if (type === 'exercise' && old && !isCoding(old)) return false;
   const title = `${old ? 'Edit' : 'Add'} ${label}`;
@@ -716,17 +880,34 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
       values: { title: old?.title || '', start: 'web' },
       fields: [
         { name: 'title', label: 'Title', required: true, full: true, placeholder: 'For example, My first web page' },
-        ...(old ? [] : [{ name: 'start', label: 'Start with', type: 'select', full: true, options: [
-          ['web', 'HTML, CSS, and JavaScript'], ['html', 'HTML and CSS'], ['javascript', 'JavaScript'],
-        ] }]),
+        ...(old
+          ? []
+          : [
+              {
+                name: 'start',
+                label: 'Start with',
+                type: 'select',
+                full: true,
+                options: [
+                  ['web', 'HTML, CSS, and JavaScript'],
+                  ['html', 'HTML and CSS'],
+                  ['javascript', 'JavaScript'],
+                ],
+              },
+            ]),
       ],
       extra: intro,
       submit: old ? 'Save changes' : 'Create',
-      onSubmit: (values) => save(old ? { title: values.title } : {
-        title: values.title,
-        completed: false,
-        web: { code: newCode(starterFor(values.start)) },
-      }),
+      onSubmit: (values) =>
+        save(
+          old
+            ? { title: values.title }
+            : {
+                title: values.title,
+                completed: false,
+                web: { code: newCode(starterFor(values.start)) },
+              },
+        ),
     });
     form.querySelector('.form-grid').prepend(form.querySelector('.dialog-copy'));
     return true;
@@ -742,11 +923,12 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
       ],
       extra: intro,
       submit: old ? 'Save changes' : 'Create',
-      onSubmit: (values) => save({
-        title: values.title,
-        completed: old?.completed || false,
-        web: { ...web, utility: values.utility, input: web.input || '' },
-      }),
+      onSubmit: (values) =>
+        save({
+          title: values.title,
+          completed: old?.completed || false,
+          web: { ...web, utility: values.utility, input: web.input || '' },
+        }),
     });
     form.querySelector('.form-grid').prepend(form.querySelector('.dialog-copy'));
     return true;
@@ -767,10 +949,27 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
       fields: [
         { name: 'title', label: 'Project title', required: true, full: true },
         { name: 'description', label: 'What do you want to build?', type: 'textarea', rows: 3 },
-        { name: 'kind', label: 'Where will you build it?', type: 'select', full: true, options: [
-          ['internal', 'Here in Learnium'], ['external', 'On my computer'],
-        ] },
-        ...(old ? [] : [{ name: 'tasksText', label: 'Tasks (optional)', type: 'textarea', rows: 3, hint: 'Enter one task per line.' }]),
+        {
+          name: 'kind',
+          label: 'Where will you build it?',
+          type: 'select',
+          full: true,
+          options: [
+            ['internal', 'Here in Learnium'],
+            ['external', 'On my computer'],
+          ],
+        },
+        ...(old
+          ? []
+          : [
+              {
+                name: 'tasksText',
+                label: 'Tasks (optional)',
+                type: 'textarea',
+                rows: 3,
+                hint: 'Enter one task per line.',
+              },
+            ]),
       ],
       extra: `${intro}<details class="wd-extra-fields full-width"><summary>Project links (optional)</summary><div class="form-grid wd-section-small">
         ${field({ name: 'repositoryUrl', label: 'Repository link', type: 'url', placeholder: 'https://github.com/…' }, web.repositoryUrl || '')}
@@ -784,7 +983,7 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
         for (const link of [repositoryUrl, deploymentUrl]) {
           if (link && !safeUrl(link)) throw new Error('Project links must use http or https.');
         }
-        const current = old ? (api.entry(old.id)?.web || web) : web;
+        const current = old ? api.entry(old.id)?.web || web : web;
         await save({
           title: values.title,
           description: values.description,
@@ -794,7 +993,9 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
             kind: values.kind,
             repositoryUrl: safeUrl(repositoryUrl),
             deploymentUrl: safeUrl(deploymentUrl),
-            tasks: old ? current.tasks || [] : lines(values.tasksText).map((task) => ({ id: uid(), title: task, milestone: '', completed: false })),
+            tasks: old
+              ? current.tasks || []
+              : lines(values.tasksText).map((task) => ({ id: uid(), title: task, milestone: '', completed: false })),
             documentation: current.documentation || '',
             code: current.code || (values.kind === 'internal' ? newCode(starterWeb()) : null),
           },
@@ -827,8 +1028,31 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
         <summary>Hints, automatic checks, and solution (optional)</summary>
         <div class="form-grid wd-section-small">
           ${field({ name: 'hintsText', label: 'Hints', type: 'textarea', rows: 3, hint: 'Enter one hint per line.' }, (web.hints || []).join('\n'))}
-          ${field({ name: 'kind', label: 'Exercise type', type: 'select', options: [['coding', 'Coding'], ['debugging', 'Debugging']] }, web.kind || 'coding')}
-          ${field({ name: 'difficulty', label: 'Difficulty', type: 'select', options: [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']] }, web.difficulty || 'beginner')}
+          ${field(
+            {
+              name: 'kind',
+              label: 'Exercise type',
+              type: 'select',
+              options: [
+                ['coding', 'Coding'],
+                ['debugging', 'Debugging'],
+              ],
+            },
+            web.kind || 'coding',
+          )}
+          ${field(
+            {
+              name: 'difficulty',
+              label: 'Difficulty',
+              type: 'select',
+              options: [
+                ['beginner', 'Beginner'],
+                ['intermediate', 'Intermediate'],
+                ['advanced', 'Advanced'],
+              ],
+            },
+            web.difficulty || 'beginner',
+          )}
           ${testEditor(web.tests || [])}
           ${fileEditor('solution', web.solution || [], { label: 'Reference solution (optional)', allowEmpty: true })}
         </div>
@@ -889,7 +1113,11 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
 
 function importedFiles(row, prefix = '') {
   const result = [];
-  for (const [column, path] of [['HTML', 'index.html'], ['CSS', 'style.css'], ['JavaScript', 'script.js']]) {
+  for (const [column, path] of [
+    ['HTML', 'index.html'],
+    ['CSS', 'style.css'],
+    ['JavaScript', 'script.js'],
+  ]) {
     const value = String(row[prefix + column] || '');
     if (value.trim()) result.push(makeFile(path, value));
   }
@@ -901,7 +1129,19 @@ const baseHeaders = ['Title', 'Parent Path', 'Order'];
 const importHeaders = {
   lesson: [...baseHeaders, 'Content', 'HTML', 'CSS', 'JavaScript'],
   note: [...baseHeaders, 'Content', 'HTML', 'CSS', 'JavaScript'],
-  exercise: [...baseHeaders, 'Instructions', 'Reference Answer', 'Self-check Criteria', 'HTML', 'CSS', 'JavaScript', 'Hints', 'Solution HTML', 'Solution CSS', 'Solution JavaScript'],
+  exercise: [
+    ...baseHeaders,
+    'Instructions',
+    'Reference Answer',
+    'Self-check Criteria',
+    'HTML',
+    'CSS',
+    'JavaScript',
+    'Hints',
+    'Solution HTML',
+    'Solution CSS',
+    'Solution JavaScript',
+  ],
   'coding-workspace': [...baseHeaders, 'HTML', 'CSS', 'JavaScript'],
   project: [...baseHeaders, 'Description', 'Type', 'Tasks', 'Repository', 'Deployment'],
   'developer-utility': [...baseHeaders, 'Utility', 'Input'],
@@ -936,9 +1176,15 @@ function importRow(type, row) {
       criteria: lines(row['Self-check Criteria']),
       responseEnabled: false,
       web: {
-        coding: true, kind: 'coding', difficulty: 'beginner',
-        files: code, solution: importedFiles(row, 'Solution '),
-        tests: [], hints: lines(row.Hints), usedHints: 0, usedSolution: false,
+        coding: true,
+        kind: 'coding',
+        difficulty: 'beginner',
+        files: code,
+        solution: importedFiles(row, 'Solution '),
+        tests: [],
+        hints: lines(row.Hints),
+        usedHints: 0,
+        usedSolution: false,
         code: newCode(code),
       },
       detail: 'Coding exercise',
@@ -950,8 +1196,11 @@ function importRow(type, row) {
     return { web: { code: newCode(initial) }, detail: initial.map((file) => file.path).join(', ') };
   }
   if (type === 'project') {
-    const kind = String(row.Type || 'internal').trim().toLowerCase();
-    if (!['internal', 'external', ''].includes(kind)) throw new Error(`Project “${row.Title}”: Type must be internal or external.`);
+    const kind = String(row.Type || 'internal')
+      .trim()
+      .toLowerCase();
+    if (!['internal', 'external', ''].includes(kind))
+      throw new Error(`Project “${row.Title}”: Type must be internal or external.`);
     for (const link of [row.Repository, row.Deployment]) {
       if (link && !safeUrl(link)) throw new Error('Project links must use http or https.');
     }
@@ -969,7 +1218,9 @@ function importRow(type, row) {
     };
   }
   if (type === 'developer-utility') {
-    const raw = String(row.Utility || 'json').trim().toLowerCase();
+    const raw = String(row.Utility || 'json')
+      .trim()
+      .toLowerCase();
     const match = UTILITY_OPTIONS.find(([id, label]) => id === raw || label.toLowerCase() === raw);
     if (!match) throw new Error(`Unknown utility “${row.Utility}”. Use json, url, base64, or timestamp.`);
     return { web: { utility: match[0], input: row.Input || '' }, detail: match[1] };
@@ -1005,7 +1256,8 @@ function importCodeFiles(type, pid, api) {
       }
       selected = await Promise.all(list.map(async (file) => makeFile(file.name, await file.text())));
       validateFiles(selected);
-      body.querySelector('[data-code-preview]').innerHTML = `<ul>${selected.map((file) => `<li>${esc(file.path)}</li>`).join('')}</ul>`;
+      body.querySelector('[data-code-preview]').innerHTML =
+        `<ul>${selected.map((file) => `<li>${esc(file.path)}</li>`).join('')}</ul>`;
       if (selected.length === 1) body.querySelector('[data-code-title]').value = selected[0].path;
       commit.disabled = false;
     } catch (err) {
@@ -1025,8 +1277,12 @@ function importCodeFiles(type, pid, api) {
     try {
       const entry = api.makeEntry('coding-workspace', pid, { title, web: { code: newCode(selected) } });
       const log = {
-        id: uid(), challengeId: api.context.challenge.id, type: 'coding-workspace',
-        fileName: selected.map((file) => file.path).join(', '), count: 1, createdAt: dateNow(),
+        id: uid(),
+        challengeId: api.context.challenge.id,
+        type: 'coding-workspace',
+        fileName: selected.map((file) => file.path).join(', '),
+        count: 1,
+        createdAt: dateNow(),
       };
       await api.save({ entries: [entry], imports: [log] });
       ui.closeDialog();
@@ -1071,7 +1327,8 @@ const syllabus = createSyllabus({
   specialisedLabel: 'Web Development tools',
   types: SPECIAL_TYPES,
   dashboard: dashboardPanel,
-  emptyText: 'Use Add to create Items for your topics, then add lessons, notes, exercises, and coding workspaces inside them.',
+  emptyText:
+    'Use Add to create Items for your topics, then add lessons, notes, exercises, and coding workspaces inside them.',
   initialize,
   formExtension,
   openForm: openSpecialForm,
@@ -1082,8 +1339,12 @@ const syllabus = createSyllabus({
   preview(e) {
     if (e.type === 'coding-workspace') return (e.web?.code?.files || []).map((file) => file.path).join(' · ');
     if (e.type === 'project') return e.description || `${e.web?.tasks?.length || 0} tasks`;
-    if (e.type === 'developer-utility') return UTILITY_OPTIONS.find(([id]) => id === e.web?.utility)?.[1] || 'Developer Utility';
+    if (e.type === 'developer-utility')
+      return UTILITY_OPTIONS.find(([id]) => id === e.web?.utility)?.[1] || 'Developer Utility';
     if (isCoding(e)) return e.instructions || 'Coding exercise';
+    if (['lesson', 'note'].includes(e.type) && e.content) {
+      return textContent(e.content.replace(/<\/?(p|h2|h3|br|li|ul|ol|blockquote)\b[^>]*>/gi, ' ')).slice(0, 110);
+    }
     if (['lesson', 'note'].includes(e.type) && !e.content) {
       const block = e.web?.blocks?.[0];
       return block?.title || block?.content?.slice(0, 110) || '';

@@ -1,6 +1,6 @@
-import { createWorkspace, removeItem, setCompletion } from '../data/storage.js';
-import { badge, button, empty, loadEditor, openForm } from '../components/ui.js';
-import { clone, dateLabel, dateNow, downloadFile, esc, explainError, files, languageOf, makeFile, stamp, uid, validateFiles, validatePath, LIMITS } from '../utils/index.js';
+import { setCompletion } from '../data/storage.js';
+import { button, loadEditor, openForm } from '../components/ui.js';
+import { clone, dateNow, downloadFile, esc, explainError, languageOf, makeFile, stamp, uid, validateFiles, validatePath, LIMITS } from '../utils/index.js';
 import { createRunner, standaloneHtml } from './runner.js';
 import { sanitizeRichText as cleanHtml } from '../../../core/utils.js';
 
@@ -57,7 +57,12 @@ function instructions(app, workspace) {
     }
   }
   if (page === 'project') return '';
-  return `<details class="wd-panel wd-instructions" ${state(app).instructions ? 'open' : ''} data-instructions>
+  const s = state(app);
+  if (s.instructionSource !== `${page}:${item.id}`) {
+    s.instructionSource = `${page}:${item.id}`;
+    s.instructions = page === 'exercise';
+  }
+  return `<details class="wd-panel wd-instructions" ${s.instructions ? 'open' : ''} data-instructions>
     <summary>${esc({ lesson: 'Lesson', exercise: 'Exercise', project: 'Project', libraryItem: 'Library item' }[page])}: ${esc(item.title)}</summary>
     <div class="wd-instructions-body">${body}${['exercises', 'projects'].includes(workspace.source?.type) ? '' : `<div class="wd-section-small">${button('Open related content', 'go', item.id, 'quiet', `data-page="${page}"`)}</div>`}</div>
   </details>`;
@@ -77,21 +82,6 @@ function explorer(workspace) {
 }
 
 export const studio = {
-  list(app) {
-    const workspaces = [...app.data.workspaces].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    return `<div class="wd-toolbar"><div><h2>Coding Studio</h2><p class="small-muted">Experiment with a small piece of code or build a workspace with multiple files.</p></div>
-      <div class="wd-row">${button('＋ Quick experiment', 'quick-new', '', 'primary')}${button('＋ Multi-file workspace', 'workspace-new')}</div></div>
-      ${workspaces.length ? `<div class="wd-grid">${workspaces.map((workspace) => {
-        const source = sourceInfo(app, workspace);
-        return `<article class="wd-panel wd-card"><div class="wd-row wd-between">${badge(workspace.mode === 'quick' ? 'Quick experiment' : 'Multi-file workspace')}<span class="small-muted">${esc(dateLabel(workspace.updatedAt))}</span></div>
-          <h3>${esc(workspace.title)}</h3>
-          <p class="small-muted wd-break">${workspace.files.map((file) => esc(file.path)).join(' · ')}</p>
-          ${source ? `<p class="small-muted">From: ${esc(source.item.title)}</p>` : ''}
-          <div class="wd-card-actions">${button('Open', 'go', workspace.id, 'primary', 'data-page="workspace"')}${button('Duplicate', 'workspace-duplicate', workspace.id)}${button('Delete', 'workspace-delete', workspace.id, 'quiet')}</div>
-        </article>`;
-      }).join('')}</div>` : empty('No experiments yet', 'Create a quick JavaScript experiment or a workspace with HTML, CSS, and JavaScript files.', button('＋ Quick experiment', 'quick-new', '', 'primary'))}`;
-  },
-
   detail(app) {
     const workspace = current(app);
     const s = state(app);
@@ -358,13 +348,6 @@ export const studio = {
   register(app) {
     const { actions, ui } = app;
 
-    async function create(mode, title, initial) {
-      const workspace = createWorkspace({ title, mode, files: initial });
-      if (await app.change((next) => { next.workspaces.push(workspace); }, { render: false })) {
-        await app.navigate('workspace', workspace.id);
-      }
-    }
-
     async function reset(kind) {
       const ws = current(app);
       const id = ws.id;
@@ -378,34 +361,6 @@ export const studio = {
     }
 
     Object.assign(actions, {
-      'quick-new': () => {
-        openForm(ui, {
-          title: 'New quick experiment',
-          values: { title: 'Quick experiment', type: 'javascript' },
-          fields: [
-            { name: 'title', label: 'Title', required: true, full: true },
-            { name: 'type', label: 'Start with', type: 'select', full: true, options: [
-              ['javascript', 'JavaScript'], ['web', 'HTML, CSS, and JavaScript'], ['html', 'HTML and CSS'],
-            ] },
-          ],
-          submit: 'Create experiment',
-          onSubmit: async (values) => {
-            const initial = values.type === 'javascript'
-              ? files('script.js', 'function greet(name) {\n  return `Hello, ${name}!`;\n}\n\nconsole.log(greet("world"));\n')
-              : values.type === 'html'
-                ? files('index.html', '<h1>Hello, web!</h1>\n', 'style.css', 'h1 {\n  color: #1d3558;\n}\n')
-                : starterWeb();
-            await create('quick', values.title, initial);
-          },
-        });
-      },
-      'workspace-new': () => openForm(ui, {
-        title: 'New multi-file workspace',
-        values: { title: 'New workspace' },
-        fields: [{ name: 'title', label: 'Title', required: true, full: true }],
-        submit: 'Create workspace',
-        onSubmit: (values) => create('project', values.title, starterWeb()),
-      }),
       run: () => run(app),
       stop: () => {
         const s = state(app);
@@ -413,26 +368,6 @@ export const studio = {
         s.runner.stop();
         const preview = app.root.querySelector('[data-preview]');
         if (preview) preview.innerHTML = '<div class="wd-preview-placeholder">Execution stopped.</div>';
-      },
-      'workspace-rename': () => {
-        const ws = current(app);
-        openForm(ui, {
-          title: 'Rename workspace', values: ws,
-          fields: [{ name: 'title', label: 'Title', required: true, full: true }],
-          onSubmit: (values) => app.commit((next) => {
-            Object.assign(next.workspaces.find((item) => item.id === ws.id), { title: values.title, updatedAt: dateNow() });
-          }),
-        });
-      },
-      'workspace-duplicate': async (id) => {
-        const ws = app.find('workspaces', id);
-        const copy = createWorkspace({ title: `${ws.title} (copy)`, mode: ws.mode, files: clone(ws.files), topicId: ws.topicId || '' });
-        await app.change((next) => { next.workspaces.push(copy); }, { message: 'Workspace duplicated.' });
-      },
-      'workspace-delete': async (id) => {
-        const ws = app.find('workspaces', id);
-        if (!await ui.confirmAction({ title: 'Delete this workspace?', message: `“${ws.title}” and its files will be deleted. Linked projects and exercises will remain.` })) return;
-        await app.change((next) => removeItem(next, 'workspaces', id), { message: 'Workspace deleted.' });
       },
       'workspace-checkpoint': async () => {
         const id = current(app).id;
@@ -555,14 +490,6 @@ export const studio = {
     });
   },
 };
-
-function starterWeb() {
-  return files(
-    'index.html', '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>My page</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello, web!</h1>\n  <button id="hello">Click me</button>\n  <script src="script.js"></script>\n</body>\n</html>\n',
-    'style.css', 'body {\n  font-family: Arial, sans-serif;\n  padding: 24px;\n}\n',
-    'script.js', 'document.querySelector("#hello").addEventListener("click", () => {\n  console.log("Button clicked");\n});\n',
-  );
-}
 
 function fileTabs(workspace) {
   return workspace.files.map((file) => `<button type="button" class="wd-file-tab ${file.id === workspace.activeFileId ? 'active' : ''}" data-action="file-select" data-id="${esc(file.id)}" aria-pressed="${file.id === workspace.activeFileId}">${esc(file.path)}</button>`).join('');

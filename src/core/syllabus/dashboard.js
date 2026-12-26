@@ -68,7 +68,7 @@ export function getDashboardData(entries = [], sessions = [], title = 'This chal
       {
         title: 'Recent activity',
         items: recent.map((session) => ({
-          label: TYPES.find((type) => type.id === session.kind)?.label || 'Practice',
+          label: TYPES.find((type) => type.id === session.kind)?.label || (session.kind === 'coding' ? 'Coding exercise' : 'Practice'),
           value: rows.find((entry) => entry.id === session.entryId)?.title || 'Learning content',
           description: session.completedAt ? formatDate(String(session.completedAt).slice(0, 10)) : '',
         })),
