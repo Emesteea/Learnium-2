@@ -1,12 +1,13 @@
 // Run with a local Vite server: node tests/google-drive-sync.browser.cjs
 // Requires Playwright. Set PLAYWRIGHT_MODULE, CHROMIUM_PATH, and LEARNIUM_TEST_URL as needed.
+// Set LEARNIUM_TEST_AUTH_URL if the server uses a custom VITE_GOOGLE_AUTH_URL.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('assert');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
 const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/';
-const AUTH = 'https://learnium-auth.test';
+const AUTH = process.env.LEARNIUM_TEST_AUTH_URL || 'https://learnium-2-auth.emesteea29nov.workers.dev';
 const files = new Map();
 let changes = [];
 let seq = 0;
@@ -238,7 +239,11 @@ function addFile(metadata, content) {
   async function connect(d) {
     await d.page.click('#settings-button');
     await d.page.click('[data-sync-settings]');
-    await d.page.fill('input[name=serviceUrl]', AUTH);
+    await d.page.waitForSelector('[data-sync-connect-form]');
+    assert.equal(await d.page.locator('[data-sync-connect-form] input, [data-sync-connect-form] details').count(), 0);
+    const dialogText = await d.page.locator('#modal-root').innerText();
+    assert(!dialogText.includes('Connection service'));
+    assert(!dialogText.includes('Authentication service address'));
     await d.page.click('[data-sync-connect-form] button[type=submit]');
     await d.page.waitForURL(BASE);
     await d.page.waitForSelector('#sync-button:not([hidden])');

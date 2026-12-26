@@ -1,7 +1,24 @@
 import test, { before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import worker from '../workers/google-drive-auth/worker.js';
+
+// Supply Vite's build-time environment when running the app modules in Node.
+const viteEnv = {};
+globalThis.__learniumTestViteEnv = viteEnv;
+const configHooks = registerHooks({
+  load(url, context, nextLoad) {
+    if (url === new URL('../src/core/sync/config.js', import.meta.url).href) {
+      const source = readFileSync(fileURLToPath(url), 'utf8')
+        .replaceAll('import.meta.env', 'globalThis.__learniumTestViteEnv');
+      return { format: 'module', source, shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
+});
 
 const SERVICE = 'https://learnium-auth.example.workers.dev';
 const APP = 'https://emesteea.github.io';
@@ -347,11 +364,13 @@ beforeEach(async () => {
       };
     });
   }
-  await config.setAuthServiceUrl(SERVICE);
+  viteEnv.VITE_GOOGLE_AUTH_URL = SERVICE;
   auth = await import(`../src/core/sync/auth.js?test=${++moduleVersion}`);
 });
 
 after(() => {
+  configHooks.deregister();
+  delete globalThis.__learniumTestViteEnv;
   for (const [name, descriptor] of originalGlobals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else delete globalThis[name];
@@ -435,20 +454,26 @@ test('storage uses a separate database and commits or rolls back transactions', 
 test('configuration validates and normalizes authentication service URLs', async () => {
   assert.equal(config.GOOGLE_CLIENT_ID, CLIENT_ID);
   assert.equal(config.DRIVE_SCOPE, SCOPE);
-  await storage.deleteMeta('authServiceUrl');
-  assert.equal(await config.getAuthServiceUrl(), '');
+  await storage.setMeta('authServiceUrl', 'https://previous.example.com');
+  assert.equal(await config.getAuthServiceUrl(), SERVICE);
 
-  await config.setAuthServiceUrl(' https://auth.example.com/some/path?x=1#hash ');
+  viteEnv.VITE_GOOGLE_AUTH_URL = '';
+  assert.equal(await config.getAuthServiceUrl(), 'https://learnium-2-auth.emesteea29nov.workers.dev');
+  delete viteEnv.VITE_GOOGLE_AUTH_URL;
+  assert.equal(await config.getAuthServiceUrl(), 'https://learnium-2-auth.emesteea29nov.workers.dev');
+
+  viteEnv.VITE_GOOGLE_AUTH_URL = ' https://auth.example.com/some/path?x=1#hash ';
   assert.equal(await config.getAuthServiceUrl(), 'https://auth.example.com');
   for (const url of ['http://localhost:8787', 'http://127.0.0.1:8787']) {
-    await config.setAuthServiceUrl(`${url}/`);
+    viteEnv.VITE_GOOGLE_AUTH_URL = `${url}/`;
     assert.equal(await config.getAuthServiceUrl(), url);
   }
   for (const url of ['', 'invalid', 'http://example.com', 'http://localhost.example.com',
     'javascript:alert(1)', 'https://user:password@example.com', null]) {
-    await assert.rejects(config.setAuthServiceUrl(url), /valid authentication service URL/);
+    assert.throws(() => config.normalizeAuthServiceUrl(url), /valid authentication service URL/);
   }
-  assert.equal(await config.getAuthServiceUrl(), 'http://127.0.0.1:8787');
+  viteEnv.VITE_GOOGLE_AUTH_URL = 'http://example.com';
+  await assert.rejects(config.getAuthServiceUrl(), /valid authentication service URL/);
 });
 
 test('health reports whether the worker is configured', async () => {
