@@ -297,6 +297,7 @@ export async function showSyncDialog() {
   let bodyHtml;
   if (!connection) {
     bodyHtml = `<p class="dialog-copy">Connect Google Drive to use your challenges, lessons, and practice history on your computer and phone. Learnium stores its synchronisation data in a private app folder in your Drive.</p>
+      <p class="small-muted sync-policy">Read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a> before connecting.</p>
       <form data-sync-connect-form class="sync-stack">
         <div class="form-error" data-sync-error role="alert"></div>
         <div class="dialog-actions"><button type="submit" class="button button-primary">Connect Google Drive</button></div>
