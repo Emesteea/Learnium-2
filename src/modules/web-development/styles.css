@@ -266,3 +266,14 @@
   .web-development .wd-editor-footer { flex-wrap: wrap; }
   .web-development .wd-detail-title { font-size: 22px; }
 }
+
+@media (max-width: 620px) {
+  .web-development .wd-navigation .challenge-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .web-development .wd-navigation .challenge-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+}

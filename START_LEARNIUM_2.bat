@@ -10,15 +10,20 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist "node_modules\vite\bin\vite.js" (
-  echo Installing Learnium 2 dependencies. This may take a few minutes on first run...
-  call npm install
-  if errorlevel 1 (
-    echo Dependency installation failed. Check your internet connection and try again.
-    pause
-    exit /b 1
-  )
+if not exist "node_modules\vite\bin\vite.js" goto install_dependencies
+if not exist "node_modules\codemirror\package.json" goto install_dependencies
+goto dependencies_ready
+
+:install_dependencies
+echo Installing Learnium 2 dependencies. This may take a few minutes on first run...
+call npm install
+if errorlevel 1 (
+  echo Dependency installation failed. Check your internet connection and try again.
+  pause
+  exit /b 1
 )
+
+:dependencies_ready
 
 set "APP_URL=http://localhost:5174/Learnium-2/"
 call :is_app_available

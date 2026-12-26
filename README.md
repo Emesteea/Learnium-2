@@ -51,7 +51,7 @@ The production build uses the base path `/Learnium-2/`, matching the intended `L
 
 The homepage shows platform-wide module and challenge statistics. Overall learning progress is the average progress of all non-deleted challenges. Completed challenges count as 100%; active challenges use the progress reported by their module. Each discipline module displays its own specialised dashboard.
 
-General, Web Development, Mathematics, Rubik's Cube, and Music are listed as under development. Only Chess is currently available for creating challenges.
+Chess, General, and Web Development are available for creating challenges. Mathematics, Rubik's Cube, and Music are listed as under development.
 
 
 Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and Notes. Training follows the mainline of each PGN; store alternate opening branches as separate Line entries. There is no chess engine evaluation or cloud sync in this first version.

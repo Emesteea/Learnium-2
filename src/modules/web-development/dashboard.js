@@ -48,6 +48,10 @@ export function getDashboardData(data) {
     const items = [...data.lessons, ...data.exercises, ...data.projects].filter((item) => ids.has(item.topicId));
     return items.length > 0 && items.every((item) => item.completed);
   });
+  const topicsWithContent = topics.filter((topic) => {
+    const ids = topicIds(data, topic.id);
+    return [...data.lessons, ...data.exercises, ...data.projects].some((item) => ids.has(item.topicId));
+  }).length;
   const technologies = new Set();
   for (const item of [...data.lessons, ...data.exercises, ...data.projects]) {
     if (!item.completed) continue;
@@ -64,13 +68,12 @@ export function getDashboardData(data) {
     progress: { ...getLearningProgress(data), unit: 'lessons, exercises, and projects' },
     activity: [
       { value: attempts.length, label: attempts.length === 1 ? 'saved practice attempt' : 'saved practice attempts' },
-      { value: (data.activity || []).length, label: 'recent learning events' },
     ],
     metrics: [
       { id: 'lessons', label: 'Lessons completed', ...count(data.lessons) },
       { id: 'exercises', label: 'Exercises completed', ...count(data.exercises) },
       { id: 'projects', label: 'Projects completed', ...count(data.projects) },
-      { id: 'topics', label: 'Topics completed', completed: completedTopics.length, total: topics.length },
+      { id: 'topics', label: 'Topics completed', completed: completedTopics.length, total: topicsWithContent },
       { id: 'competency', label: 'Demonstrated competencies', value: demonstrated },
     ],
     insights: [

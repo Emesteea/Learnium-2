@@ -1,18 +1,18 @@
 import { renderModuleDashboard } from '../../../core/module-dashboard.js';
-import { getLearningProgress, getDashboardData } from '../dashboard.js';
+import { getDashboardData } from '../dashboard.js';
 import { emptyData, validateData } from '../data/storage.js';
 import { starterData } from '../data/starter-content.js';
-import { clone, dateNow, esc, uid } from '../utils/index.js';
-import { badge, button, empty, enhanceCode } from '../components/ui.js';
+import { clone, esc, uid } from '../utils/index.js';
+import { button, enhanceCode } from '../components/ui.js';
 import { learning } from './learning.js';
 import { studio } from './studio.js';
 import { library } from './library.js';
 import { practice } from './practice.js';
 import { projects } from './projects.js';
 import { openUtilities } from './utilities.js';
-import { getSetting } from '../../../core/db.js';
 
 let current = null;
+let pendingClose = Promise.resolve();
 
 export async function open(context) {
   close();
@@ -26,7 +26,7 @@ export function renderCurrent() {
 }
 
 export function close() {
-  if (current) current.close();
+  if (current) pendingClose = Promise.allSettled([pendingClose, current.close()]);
   current = null;
 }
 
@@ -190,6 +190,9 @@ function createSession(context) {
       if (!closed && render) app.render();
       else updateStatus();
       if (message) ui.showToast(message);
+    } else if (!closed && editVersion !== savedVersion) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => app.flush(), 650);
     }
     return ok;
   };
@@ -434,6 +437,7 @@ function createSession(context) {
     ui.setAppContent('<section class="contents-page"><div class="loading-state" role="status">Loading…</div></section>');
     const loading = root.firstElementChild;
     try {
+      await pendingClose;
       const loaded = await context.storage.load();
       if (closed || root.firstElementChild !== loading) return;
       if (loaded) {
@@ -455,28 +459,16 @@ function createSession(context) {
 
   app.close = () => {
     app.cleanup();
-    if (data && editVersion !== savedVersion) app.flush();
+    const pending = data && editVersion !== savedVersion ? app.flush() : chain;
     closed = true;
     app.removeLibraryListeners?.();
     clearTimeout(saveTimer);
     window.removeEventListener('beforeunload', beforeUnload);
     document.removeEventListener('click', globalClick, true);
     document.removeEventListener('visibilitychange', visibility);
+    return pending;
   };
 
   return app;
 }
 
-export async function otherChallenges(context) {
-  const { getAll } = await import('../../../core/db.js');
-  const challenges = await getAll('challenges');
-  const result = [];
-  for (const challenge of challenges) {
-    if (challenge.deletedAt || challenge.moduleId !== 'web-development' || challenge.id === context.challenge.id) continue;
-    const data = await getSetting(`module:web-development:${challenge.id}`);
-    if (data) result.push({ challenge, data });
-  }
-  return result;
-}
-
-export { badge, empty, dateNow, getLearningProgress };

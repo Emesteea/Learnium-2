@@ -471,18 +471,6 @@ export function buildPreview(workspace, { runId = uid(), tests = null } = {}) {
     if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) throw new Error('Inputs must be a JSON object, for example {"name": "Sam"}.');
   }
 
-  // Show the value of a single expression in a JavaScript-only experiment.
-  let resultExpression = '';
-  if (!entry && fileList.filter((file) => languageOf(file.path) === 'javascript').length === 1) {
-    const code = fileList.find((file) => languageOf(file.path) === 'javascript').content.trim().replace(/;\s*$/, '');
-    if (code && !/[\n;]/.test(code) && !/^(?:const|let|var|function|class|import|export|if|for|while|return|throw|\/\/)/.test(code) && !/^console\s*\./.test(code)) {
-      try {
-        new Function(`return (${code}\n);`);
-        resultExpression = `(${code}\n)`;
-      } catch { /* Not a single expression. */ }
-    }
-  }
-
   const csp = [
     "default-src 'none'",
     `script-src 'unsafe-inline' 'unsafe-eval' blob: data:`,
@@ -506,8 +494,6 @@ export function buildPreview(workspace, { runId = uid(), tests = null } = {}) {
     inputs,
     tests,
     consoleLimit: 200,
-    showResult: Boolean(resultExpression),
-    resultExpression,
   };
   const bootstrap = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, '&quot;')}"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(${sandboxRuntime.toString()})(${jsonForScript(config)});<\/script>`;
   return `<!doctype html><html><head>${bootstrap}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
