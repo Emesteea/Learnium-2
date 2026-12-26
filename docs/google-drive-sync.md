@@ -37,9 +37,9 @@ Make sure the Google Drive API is enabled in that Google Cloud project. While th
 
 Download a full backup from **Settings → Backup & data** before the first synchronisation.
 
-Open **Settings → Google Drive**, enter the Worker address, and click **Connect Google Drive**. Approve access to Learnium's app data. Repeat on your other devices with the same Google account.
+Open **Settings → Google Drive** and click **Connect Google Drive**. Approve access to Learnium's app data. Repeat on your other devices with the same Google account.
 
-To configure the service for everyone using the deployed website, add a GitHub repository variable named `VITE_GOOGLE_AUTH_URL` under **Learnium-2 → Settings → Secrets and variables → Actions → Variables**. Set its value to the Worker address, then run **Deploy Learnium 2 to GitHub Pages**. For local development, the same variable can be placed in `.env.local`.
+Learnium uses the deployed authentication service at `https://learnium-2-auth.emesteea29nov.workers.dev` by default, including during local development. To use a different service, add a GitHub repository variable named `VITE_GOOGLE_AUTH_URL` under **Learnium-2 → Settings → Secrets and variables → Actions → Variables**. Set its value to the Worker address, then run **Deploy Learnium 2 to GitHub Pages**. For local development, the same variable can be placed in `.env.local`.
 
 ### 4. Keep the connection persistent
 

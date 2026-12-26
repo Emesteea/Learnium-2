@@ -2,7 +2,6 @@ import './sync.css';
 import { openDialog, closeDialog, showToast } from '../dom.js';
 import { escapeHtml as esc } from '../utils.js';
 import { beginConnection, completeConnection, disconnectConnection, getConnection } from './auth.js';
-import { getAuthServiceUrl, setAuthServiceUrl } from './config.js';
 import { getMeta } from './storage.js';
 import { syncEngine, getSyncState, resetSyncState, withSyncLock, requestFullScan } from './engine.js';
 import { pendingCount } from './local.js';
@@ -291,7 +290,6 @@ export function hideUpdateBanner() {
 
 export async function showSyncDialog() {
   connection = await getConnection();
-  const serviceUrl = await getAuthServiceUrl();
   const { state } = await getSyncState();
   const mismatch = Boolean(connection && state && state.accountId !== connection.account.id);
   const localRecovery = await getMeta('localRecovery') || [];
@@ -300,11 +298,6 @@ export async function showSyncDialog() {
   if (!connection) {
     bodyHtml = `<p class="dialog-copy">Connect Google Drive to use your challenges, lessons, and practice history on your computer and phone. Learnium stores its synchronisation data in a private app folder in your Drive.</p>
       <form data-sync-connect-form class="sync-stack">
-        <details ${serviceUrl ? '' : 'open'}><summary>Connection service</summary>
-          <label class="field"><span>Authentication service address</span>
-          <input type="url" name="serviceUrl" value="${esc(serviceUrl)}" placeholder="https://learnium-2-auth.your-account.workers.dev" required>
-          <small>The address of your Cloudflare service. Enter it once on each device, or configure it for the whole website during deployment.</small></label>
-        </details>
         <div class="form-error" data-sync-error role="alert"></div>
         <div class="dialog-actions"><button type="submit" class="button button-primary">Connect Google Drive</button></div>
       </form>`;
@@ -351,12 +344,10 @@ export async function showSyncDialog() {
     submit.disabled = true;
     errorBox.textContent = '';
     try {
-      await setAuthServiceUrl(form.elements.serviceUrl.value);
       try { await navigator.storage?.persist?.(); } catch { /* Optional persistent storage. */ }
       await beginConnection();
     } catch (error) {
       errorBox.textContent = error.message || 'Could not connect Google Drive.';
-      form.querySelector('details').open = true;
       submit.disabled = false;
     }
   });

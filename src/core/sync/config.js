@@ -1,5 +1,3 @@
-import { getMeta, setMeta } from './storage.js';
-
 export const GOOGLE_CLIENT_ID = import.meta.env?.VITE_GOOGLE_CLIENT_ID || '376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com';
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
@@ -21,13 +19,5 @@ export function normalizeAuthServiceUrl(url) {
 }
 
 export async function getAuthServiceUrl() {
-  const saved = await getMeta('authServiceUrl');
-  const url = saved || import.meta.env?.VITE_GOOGLE_AUTH_URL || '';
-  return url ? normalizeAuthServiceUrl(url) : '';
-}
-
-export async function setAuthServiceUrl(url) {
-  const normalized = normalizeAuthServiceUrl(url);
-  await setMeta('authServiceUrl', normalized);
-  return normalized;
+  return normalizeAuthServiceUrl(import.meta.env?.VITE_GOOGLE_AUTH_URL || 'https://learnium-2-auth.emesteea29nov.workers.dev');
 }
