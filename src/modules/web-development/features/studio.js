@@ -2,6 +2,7 @@ import { createWorkspace, removeItem, setCompletion } from '../data/storage.js';
 import { badge, button, empty, loadEditor, openForm } from '../components/ui.js';
 import { clone, dateLabel, dateNow, downloadFile, esc, explainError, files, languageOf, makeFile, stamp, uid, validateFiles, validatePath, LIMITS } from '../utils/index.js';
 import { createRunner, standaloneHtml } from './runner.js';
+import { sanitizeRichText as cleanHtml } from '../../../core/utils.js';
 
 function state(app) {
   app.studio ||= { editor: null, runner: createRunner(), timer: null, logs: [], workspaceId: '', output: 'preview', mobile: 'code', width: '100%', instructions: true, results: null };
@@ -35,7 +36,8 @@ function instructions(app, workspace) {
   const { item, page } = source;
   let body = '';
   if (page === 'lesson') {
-    body = item.blocks.filter((block) => block.type === 'text').map((block) =>
+    body = (item.content ? `<div class="rich-content">${cleanHtml(item.content)}</div>` : '')
+      + (item.blocks || []).filter((block) => block.type === 'text').map((block) =>
       `${block.title ? `<h3>${esc(block.title)}</h3>` : ''}<div class="wd-prose">${esc(block.content || '')}</div>`).join('');
     if (item.prediction) body += `<p class="wd-callout"><strong>Predict before running:</strong> ${esc(item.prediction)}</p>`;
   } else if (page === 'exercise') {
@@ -54,9 +56,10 @@ function instructions(app, workspace) {
       body += `<ul>${item.tasks.map((task) => `<li>${task.completed ? '✓ ' : ''}${esc(task.title)}</li>`).join('')}</ul>`;
     }
   }
+  if (page === 'project') return '';
   return `<details class="wd-panel wd-instructions" ${state(app).instructions ? 'open' : ''} data-instructions>
     <summary>${esc({ lesson: 'Lesson', exercise: 'Exercise', project: 'Project', libraryItem: 'Library item' }[page])}: ${esc(item.title)}</summary>
-    <div class="wd-instructions-body">${body}<div class="wd-section-small">${button('Open details', 'go', item.id, 'quiet', `data-page="${page}"`)}</div></div>
+    <div class="wd-instructions-body">${body}${['exercises', 'projects'].includes(workspace.source?.type) ? '' : `<div class="wd-section-small">${button('Open related content', 'go', item.id, 'quiet', `data-page="${page}"`)}</div>`}</div>
   </details>`;
 }
 
@@ -97,22 +100,26 @@ export const studio = {
     const split = Math.max(25, Math.min(75, Number(app.data.preferences?.split) || 50));
     const theme = app.data.preferences?.codeTheme || 'dark';
     return `<div class="wd-toolbar wd-studio-heading">
-        <div class="wd-row">${button('← Back', 'back', '', 'quiet')}<h2>${esc(workspace.title)}</h2>${badge(workspace.mode === 'quick' ? 'Quick experiment' : 'Multi-file workspace')}</div>
         <div class="wd-row">
           ${button('▶ Run', 'run', '', 'primary', 'title="Run (Ctrl+Enter)"')}
           ${button('Stop', 'stop')}
           ${exercise?.tests.length ? button('Check solution', 'check-solution', exercise.id, 'secondary') : ''}
-          ${button('Save as snippet', 'workspace-snippet')}
+        </div>
+        <div class="wd-row">
+          <span class="small-muted" data-save-status role="status">Saved</span>
+          ${button('Save as note', 'workspace-snippet')}
         </div>
       </div>
       ${instructions(app, workspace)}
       <div class="wd-studio" data-studio data-mobile="${esc(s.mobile)}">
-        <div class="wd-studio-toolbar">
+        <details class="wd-more-options" ${state(app).more ? 'open' : ''} data-more-options>
+          <summary>More options</summary>
+          <div class="wd-studio-toolbar">
           <div class="wd-row">
-            ${button('Rename', 'workspace-rename')}
             ${button('Save checkpoint', 'workspace-checkpoint', '', 'secondary', 'title="Save a version you can restore (Ctrl+S)"')}
             ${button('Reset', 'workspace-reset')}
             ${button('Indent code', 'workspace-indent')}
+            ${button('＋ Add file', 'file-add')}
             ${workspace.mode === 'quick' ? button('Use multiple files', 'workspace-expand') : ''}
           </div>
           <div class="wd-row">
@@ -122,7 +129,8 @@ export const studio = {
               ${[['dark', 'Dark'], ['light', 'Light'], ['warm', 'Warm']].map(([key, label]) => `<option value="${key}" ${theme === key ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
           </div>
-        </div>
+          </div>
+        </details>
         <div class="wd-mobile-tabs" role="group" aria-label="Studio view">
           ${[['code', 'Code'], ['preview', 'Preview'], ['console', 'Console']].map(([key, label]) => `<button type="button" data-action="mobile-view" data-id="${key}" class="${s.mobile === key ? 'active' : ''}">${label}</button>`).join('')}
         </div>
@@ -261,6 +269,10 @@ export const studio = {
     root.querySelector('[data-preview-width]').addEventListener('change', (event) => {
       s.width = event.target.value;
       root.querySelector('[data-preview]').style.width = s.width;
+    });
+
+    root.querySelector('[data-more-options]')?.addEventListener('toggle', (event) => {
+      s.more = event.target.open;
     });
 
     root.querySelector('[data-instructions]')?.addEventListener('toggle', (event) => {

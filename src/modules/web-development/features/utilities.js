@@ -1,4 +1,4 @@
-import { copyText } from '../utils/index.js';
+import { copyText, esc } from '../utils/index.js';
 
 export function encodeBase64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -68,27 +68,28 @@ const tools = {
   },
 };
 
-export function openUtilities(app) {
-  const body = app.ui.openDialog({
-    title: 'Developer utilities',
-    wide: true,
-    body: `<div class="web-development">
-      <label class="field"><span>Utility</span><select data-tool>${Object.entries(tools).map(([key, tool]) => `<option value="${key}">${tool.title}</option>`).join('')}</select></label>
+export const UTILITY_OPTIONS = Object.entries(tools).map(([key, tool]) => [key, tool.title]);
+
+export function utilityHtml(selected = 'json', input = '') {
+  return `<div class="wd-panel wd-utility">
+      <label class="field"><span>Utility</span><select data-tool>${Object.entries(tools).map(([key, tool]) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${tool.title}</option>`).join('')}</select></label>
       <p class="small-muted" data-tool-hint></p>
-      <label class="field"><span>Input</span><textarea class="wd-mono" rows="7" data-tool-input spellcheck="false"></textarea></label>
+      <label class="field"><span>Input</span><textarea class="wd-mono" rows="7" data-tool-input spellcheck="false">${esc(input)}</textarea></label>
       <div class="wd-row" data-tool-actions></div>
       <label class="field wd-section-small"><span>Output</span><textarea class="wd-mono" rows="7" data-tool-output readonly></textarea></label>
       <div class="form-error" data-tool-error role="alert"></div>
-      <div class="dialog-actions"><button type="button" class="button button-secondary" data-tool-copy>Copy output</button><button type="button" class="button button-quiet" data-tool-close>Close</button></div>
-    </div>`,
-  });
+      <div class="wd-row"><button type="button" class="button button-secondary button-small" data-tool-copy>Copy output</button></div>
+    </div>`;
+}
+
+export function mountUtilities(body, ui, onChange = () => {}) {
   const select = body.querySelector('[data-tool]');
   const input = body.querySelector('[data-tool-input]');
   const output = body.querySelector('[data-tool-output]');
   const error = body.querySelector('[data-tool-error]');
 
   function render() {
-    const tool = tools[select.value];
+    const tool = tools[select.value] || tools.json;
     body.querySelector('[data-tool-hint]').textContent = tool.hint;
     const actions = body.querySelector('[data-tool-actions]');
     actions.replaceChildren();
@@ -111,13 +112,14 @@ export function openUtilities(app) {
       actions.append(btn);
     }
   }
-  select.addEventListener('change', render);
-  body.querySelector('[data-tool-close]').addEventListener('click', app.ui.closeDialog);
+  const changed = () => onChange({ utility: select.value, input: input.value });
+  select.addEventListener('change', () => { render(); changed(); });
+  input.addEventListener('input', changed);
   body.querySelector('[data-tool-copy]').addEventListener('click', async () => {
     try {
       await copyText(output.value);
-      app.ui.showToast('Output copied.');
-    } catch (err) { app.ui.showToast(err.message, 'error'); }
+      ui.showToast('Output copied.');
+    } catch (err) { ui.showToast(err.message, 'error'); }
   });
   render();
 }

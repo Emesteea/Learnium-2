@@ -24,13 +24,13 @@ export const HEADERS = {
   exercise: ['Title', 'Parent Path', 'Order', 'Instructions', 'Reference Answer', 'Self-check Criteria'],
   material: ['Title', 'Parent Path', 'Order', 'Description', 'Source', 'File Name'],
 };
-export function downloadTemplate(type) {
+export function downloadTemplate(type, customHeaders, prefix = 'general') {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADERS[type]]), 'Import');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([customHeaders || HEADERS[type]]), 'Import');
   XLSX.utils.book_append_sheet(
     wb,
     XLSX.utils.aoa_to_sheet([
-      ['General Learning App import guide'],
+      [prefix === 'general' ? 'General Learning App import guide' : 'Learnium import guide'],
       [
         'Parent Path',
         'Use Item titles from the challenge root, separated with >. Example: Parts of Speech > Noun. Leave blank for the challenge root.',
@@ -41,7 +41,7 @@ export function downloadTemplate(type) {
     ]),
     'Read Me',
   );
-  XLSX.writeFile(wb, `general-${type}-import-template.xlsx`);
+  XLSX.writeFile(wb, `${prefix}-${type}-import-template.xlsx`);
 }
 export async function readWorkbook(file) {
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
@@ -50,7 +50,13 @@ export async function readWorkbook(file) {
   return XLSX.utils
     .sheet_to_json(sheet, { defval: '', raw: false })
     .map((row) =>
-      Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).trim(), String(v ?? '').trim()])),
+      Object.fromEntries(
+          Object.entries(row).map(([k, v]) => {
+            const key = String(k).trim();
+            const value = String(v ?? '');
+            return [key, ['HTML', 'CSS', 'JavaScript', 'Solution HTML', 'Solution CSS', 'Solution JavaScript'].includes(key) ? value : value.trim()];
+          }),
+        ),
     );
 }
 export function renderImportPreview(rows, type) {

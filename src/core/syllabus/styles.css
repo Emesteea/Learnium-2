@@ -384,3 +384,27 @@
     justify-content: space-between;
   }
 }
+
+.syllabus-special-heading {
+  margin-top: 8px;
+  border-bottom: 0;
+  border-top: 1px solid rgba(98, 117, 142, 0.15);
+}
+.activity-page.general-learning.syllabus-wide-activity {
+  display: block;
+  height: auto;
+  max-width: 1600px;
+  overflow: visible;
+}
+.syllabus-wide-activity .general-activity-layout {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.general-learning.syllabus-wide-activity .general-workspace {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}

@@ -167,7 +167,7 @@ export function starterData() {
   lesson('git', 'Track a project with Git', [
     text('Git records changes to files on your computer. GitHub hosts Git repositories so you can share and collaborate. Run these commands in a terminal on your computer, inside your project folder.'),
     code('Create a first commit', files('commands.txt', 'git init\ngit status\ngit add .\ngit commit -m "Create first web page"\n')),
-    text('Create an external project in the Projects section of Learn to record your repository and deployment links.'),
+    text('Use Add → Project and choose to build on your computer to record your repository and deployment links.'),
     link('GitHub: About Git', 'https://docs.github.com/en/get-started/using-git/about-git'),
   ]);
 

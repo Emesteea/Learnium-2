@@ -168,8 +168,8 @@ function blockRow(block) {
   </div>`;
 }
 
-export function blocksEditor(blocks) {
-  return `<fieldset class="wd-fieldset full-width" data-blocks-editor><legend>Lesson content</legend>
+export function blocksEditor(blocks, label = 'Lesson content') {
+  return `<fieldset class="wd-fieldset full-width" data-blocks-editor><legend>${esc(label)}</legend>
     <div data-block-list>${blocks.map(blockRow).join('')}</div>
     <div class="wd-row">
       <button type="button" class="button button-secondary button-small" data-add-block="text">＋ Explanation</button>
@@ -188,19 +188,7 @@ export function readFiles(container) {
   return result;
 }
 
-export function openForm(ui, { title, fields = [], values = {}, extra = '', submit = 'Save', wide = false, onSubmit, onMount }) {
-  const body = ui.openDialog({
-    title,
-    wide,
-    body: `<form class="challenge-form web-development wd-form"><div class="form-grid">
-      ${fields.map((def) => field(def, values[def.name] ?? def.default ?? '')).join('')}
-      ${extra}
-    </div><div class="form-error" data-error role="alert"></div>
-    <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">${esc(submit)}</button></div></form>`,
-  });
-  const form = body.querySelector('form');
-  body.querySelector('[data-cancel]').addEventListener('click', ui.closeDialog);
-
+export function bindEditors(form) {
   form.addEventListener('click', (event) => {
     const target = event.target.closest('button');
     if (!target) return;
@@ -229,6 +217,23 @@ export function openForm(ui, { title, fields = [], values = {}, extra = '', subm
       if (target.dataset.blockMove === '1' && row.nextElementSibling) row.parentElement.insertBefore(row.nextElementSibling, row);
     }
   });
+
+}
+
+export function openForm(ui, { title, fields = [], values = {}, extra = '', submit = 'Save', wide = false, onSubmit, onMount }) {
+  const body = ui.openDialog({
+    title,
+    wide,
+    body: `<form class="challenge-form web-development wd-form"><div class="form-grid">
+      ${fields.map((def) => field(def, values[def.name] ?? def.default ?? '')).join('')}
+      ${extra}
+    </div><div class="form-error" data-error role="alert"></div>
+    <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">${esc(submit)}</button></div></form>`,
+  });
+  const form = body.querySelector('form');
+  body.querySelector('[data-cancel]').addEventListener('click', ui.closeDialog);
+
+  bindEditors(form);
 
   form.addEventListener('change', (event) => {
     if (!event.target.matches('[data-test-type]')) return;
@@ -298,3 +303,12 @@ export function defaultPath(language) {
 }
 
 export { languageOf };
+
+export function readBlocks(root) {
+  return [...root.querySelectorAll('[data-block-row]')].map((row) => {
+    const block = { id: row.dataset.blockId, type: row.dataset.blockType };
+    row.querySelectorAll('[data-block]').forEach((input) => { block[input.dataset.block] = input.value; });
+    if (block.type === 'code') block.files = readFiles(row.querySelector('[data-file-editor]'));
+    return block;
+  });
+}

@@ -1,4 +1,4 @@
-import './styles.css';
+import '../../core/syllabus/styles.css';
 import { formatDate } from '../../core/utils.js';
 import { generalData } from './data/storage.js';
 import { getLearningProgress } from './dashboard.js';
