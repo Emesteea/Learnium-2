@@ -1,8 +1,9 @@
+import { getCurrentProfileId, getProfile, profileKey } from '../profiles.js';
 import { openDatabase } from '../db.js';
 import { listModules } from '../modules.js';
 import { getMeta, setMeta, syncTransaction } from './storage.js';
 import { getConnection } from './auth.js';
-import { createDriveClient, SyncError } from './drive.js';
+import { createDriveClient, profileDriveApp, SyncError } from './drive.js';
 import {
   FORMAT, VERSION, canonical, sha256, encodeRecord, decodeRecord, blobReferences,
   mergeHeads, winner, versionContent, makeVersion, verifyVersion, isObject,
@@ -23,7 +24,7 @@ export function requestFullScan() {
 
 export async function withSyncLock(callback) {
   if (globalThis.navigator?.locks) {
-    return navigator.locks.request('learnium-2-sync', callback);
+    return navigator.locks.request(profileKey('learnium-2-sync'), callback);
   }
   while (activePromise) await activePromise.catch(() => {});
   const promise = Promise.resolve().then(callback);
@@ -180,7 +181,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
         const changes = await drive.changes(cursor);
         for (const change of changes.changes) {
           if (change.removed || change.file?.trashed) delete files[change.fileId];
-          else if (change.file?.appProperties?.learniumApp === 'learnium-2') files[change.fileId] = change.file;
+          else if (change.file?.appProperties?.learniumApp === profileDriveApp()) files[change.fileId] = change.file;
         }
         cursor = changes.cursor;
       } catch (error) {
@@ -441,6 +442,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
   }
 
   async function run({ full = false } = {}) {
+    if (getProfile(getCurrentProfileId())?.deleted) return { connected: false };
     const connected = await connection();
     if (!connected) return { connected: false };
     setTrackingEnabled(true);

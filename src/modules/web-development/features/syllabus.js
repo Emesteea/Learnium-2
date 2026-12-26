@@ -1395,3 +1395,4 @@ export async function open(context) {
 }
 export const renderCurrent = () => syllabus.renderCurrent();
 export const close = () => syllabus.close();
+export const flush = () => flushAll();

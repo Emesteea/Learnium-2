@@ -6,6 +6,9 @@ import { getMeta } from './storage.js';
 import { syncEngine, getSyncState, resetSyncState, withSyncLock, requestFullScan } from './engine.js';
 import { pendingCount } from './local.js';
 import { onLocalChange } from './tracking.js';
+import { getCurrentProfileId, getProfile, listProfiles, markAllProfilesDirty, onProfilesChanged, setWorkspaceOwner, DEFAULT_PROFILE_ID } from '../profiles.js';
+import { callProfile } from '../profile-bridge.js';
+import { syncProfileList, withAccountSyncLock } from './profiles.js';
 
 let callbacks = {};
 let connection = null;
@@ -107,7 +110,55 @@ export async function runSync(options = {}) {
     }
     setStatus('syncing', 'Synchronising with Google Drive…');
     try {
-      const result = await syncEngine.sync(options);
+      const result = await withAccountSyncLock(async () => {
+        const connected = await getConnection();
+        if (!connected) return { connected: false };
+        const currentState = await getSyncState();
+        if (currentState.state && currentState.state.accountId !== connected.account.id) {
+          throw Object.assign(new Error('This device was previously synchronised with a different Google account.'), { code: 'account_mismatch' });
+        }
+
+        let firstError = null;
+        try {
+          await syncProfileList();
+        } catch (error) {
+          if (error.code === 'reconnect_required') throw error;
+          firstError = error;
+        }
+
+        let combined = { connected: true, changed: false, concurrent: false, uploaded: 0, downloaded: 0, conflicts: 0, snapshotError: null };
+        const currentId = getCurrentProfileId();
+        const profiles = listProfiles();
+        profiles.sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId));
+        let otherConflicts = 0;
+
+        for (const profile of profiles) {
+          if (getProfile(profile.id)?.deleted) continue;
+          try {
+            const item = profile.id === currentId
+              ? await syncEngine.sync(options)
+              : await callProfile(profile.id, 'sync', { full: Boolean(options.full) });
+            if (!item?.connected) continue;
+            combined.changed ||= Boolean(item.changed && profile.id === currentId);
+            combined.concurrent ||= Boolean(item.concurrent);
+            combined.uploaded += item.uploaded || 0;
+            combined.downloaded += item.downloaded || 0;
+            combined.snapshotError ||= item.snapshotError || null;
+            if (profile.id !== currentId) otherConflicts += item.conflicts || 0;
+          } catch (error) {
+            if (getProfile(profile.id)?.deleted) continue;
+            if (error.code === 'reconnect_required') throw error;
+            if (profile.id === currentId && !firstError) firstError = error;
+            else if (!firstError) {
+              firstError = Object.assign(new Error(`${profile.name}: ${error.message}`), { code: error.code });
+            }
+          }
+        }
+        if (combined.changed) await callbacks.onDataChanged?.();
+        if (firstError) throw firstError;
+        combined.otherConflicts = otherConflicts;
+        return combined;
+      });
       connection = await getConnection();
       if (!connection) {
         conflictCount = 0;
@@ -115,17 +166,18 @@ export async function runSync(options = {}) {
         return null;
       }
       const { state } = await getSyncState();
-      lastSyncAt = state?.lastSyncAt || null;
-      conflictCount = state ? Object.keys(state.conflicts).length : 0;
+      lastSyncAt = state?.lastSyncAt || result?.lastSyncAt || null;
+      conflictCount = (state ? Object.keys(state.conflicts).length : 0) + (result?.otherConflicts || 0);
       retryCount = 0;
       clearTimeout(retryTimer);
-      if (result?.changed) await callbacks.onDataChanged?.();
       if (result?.snapshotError) {
         setStatus('synced', `Your data is synchronised. The recovery snapshot could not be saved: ${result.snapshotError}`);
       } else {
-        setStatus('synced', conflictCount
-          ? 'Synchronised. Some content was edited on more than one device; both versions have been preserved.'
-          : 'Your data is synchronised with Google Drive.');
+        setStatus('synced', result?.otherConflicts
+          ? 'Synchronised. Another profile has synchronisation conflicts. Switch to that profile to review them.'
+          : conflictCount
+            ? 'Synchronised. Some content was edited on more than one device; both versions have been preserved.'
+            : 'Your data is synchronised with Google Drive.');
       }
       return result;
     } catch (error) {
@@ -232,6 +284,14 @@ export function startSync() {
     }
     if (status.kind !== 'reconnect') schedule();
   });
+  let profileSignature = JSON.stringify(listProfiles({ includeDeleted: true }).map(({ id, name, deleted, updatedAt }) => [id, name, deleted, updatedAt]));
+  onProfilesChanged(() => {
+    const profiles = listProfiles({ includeDeleted: true });
+    const next = JSON.stringify(profiles.map(({ id, name, deleted, updatedAt }) => [id, name, deleted, updatedAt]));
+    if (next === profileSignature) return;
+    profileSignature = next;
+    if (connection && profiles.some((profile) => profile.dirty) && status.kind !== 'reconnect') schedule(1000);
+  });
   window.addEventListener('online', () => { if (connection) runSync(); });
   window.addEventListener('offline', () => {
     if (connection) setStatus('offline', 'You are offline. Changes are saved on this device and will sync when you reconnect.');
@@ -286,6 +346,22 @@ export function showUpdateBanner(onShow) {
 
 export function hideUpdateBanner() {
   if (updateBanner) updateBanner.hidden = true;
+}
+
+export async function disconnectAccount() {
+  clearTimeout(debounceTimer);
+  clearTimeout(retryTimer);
+  rerun = false;
+  await withAccountSyncLock(async () => {
+    await withSyncLock(async () => { await disconnectConnection(); });
+  });
+  clearTimeout(debounceTimer);
+  clearTimeout(retryTimer);
+  rerun = false;
+  connection = null;
+  conflictCount = 0;
+  setStatus('disconnected', 'Google Drive is not connected.');
+  window.dispatchEvent(new Event('learnium-account-changed'));
 }
 
 export async function showSyncDialog() {
@@ -357,18 +433,27 @@ export async function showSyncDialog() {
   action('[data-sync-reconnect]', async () => { await beginConnection(); });
   action('[data-sync-conflicts]', showConflicts);
   action('[data-sync-disconnect]', async () => {
-    clearTimeout(debounceTimer);
-    clearTimeout(retryTimer);
-    rerun = false;
-    await withSyncLock(async () => { await disconnectConnection(); });
-    connection = null;
-    conflictCount = 0;
-    setStatus('disconnected', 'Google Drive is not connected.');
+    await disconnectAccount();
     showToast('Google Drive disconnected. Your data remains on this device.');
     await showSyncDialog();
   });
   action('[data-sync-merge]', async () => {
-    await withSyncLock(resetSyncState);
+    await withAccountSyncLock(async () => {
+      for (const profile of listProfiles()) {
+        if (profile.id === getCurrentProfileId()) await withSyncLock(resetSyncState);
+        else await callProfile(profile.id, 'resetSync');
+      }
+      if (getCurrentProfileId() !== DEFAULT_PROFILE_ID) {
+        const { accountTransaction } = await import('./storage.js');
+        await accountTransaction(['meta', 'records'], 'readwrite', (tx) => {
+          tx.objectStore('records').clear();
+          for (const key of ['engine', 'pendingSync']) tx.objectStore('meta').delete(key);
+        });
+      }
+      markAllProfilesDirty();
+      const current = await getConnection();
+      if (current) setWorkspaceOwner(current.account);
+    });
     requestFullScan();
     await showSyncDialog();
     await runSync({ full: true });

@@ -1014,6 +1014,7 @@ export default {
     return syllabus.open(context);
   },
   render: syllabus.renderCurrent,
+  flush: flushAll,
   close() {
     syllabus.close();
     document.removeEventListener("click", headerHome, true);

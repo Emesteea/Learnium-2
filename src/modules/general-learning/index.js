@@ -2,7 +2,7 @@ import '../../core/syllabus/styles.css';
 import { formatDate } from '../../core/utils.js';
 import { generalData } from './data/storage.js';
 import { getLearningProgress } from './dashboard.js';
-import { open, renderCurrent, close } from './features/workspace.js';
+import { open, renderCurrent, close, flush } from './features/workspace.js';
 import { duration } from './utils/index.js';
 
 export default {
@@ -39,4 +39,5 @@ export default {
   open,
   render: renderCurrent,
   close,
+  flush,
 };

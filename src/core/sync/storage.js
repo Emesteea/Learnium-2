@@ -1,7 +1,9 @@
-const DB_NAME = 'learnium-2-sync';
+import { DEFAULT_PROFILE_ID, syncDatabaseName } from '../profiles.js';
+const DB_NAME = syncDatabaseName();
+const ACCOUNT_DB_NAME = syncDatabaseName(DEFAULT_PROFILE_ID);
 const DB_VERSION = 1;
 
-let databasePromise;
+const databases = new Map();
 
 export function idbRequest(request) {
   return new Promise((resolve, reject) => {
@@ -10,10 +12,10 @@ export function idbRequest(request) {
   });
 }
 
-function openDatabase() {
-  if (databasePromise) return databasePromise;
+function openDatabase(name = DB_NAME) {
+  if (databases.has(name)) return databases.get(name);
   const opening = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(name, DB_VERSION);
     let settled = false;
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -28,7 +30,7 @@ function openDatabase() {
       }
       settled = true;
       const reset = () => {
-        if (databasePromise === opening) databasePromise = undefined;
+        if (databases.get(name) === opening) databases.delete(name);
       };
       db.onversionchange = () => {
         db.close();
@@ -46,16 +48,16 @@ function openDatabase() {
       reject(new Error('Sync storage is blocked by another tab. Close other Learnium tabs and retry.'));
     };
   });
-  databasePromise = opening;
+  databases.set(name, opening);
   opening.catch(() => {
-    if (databasePromise === opening) databasePromise = undefined;
+    if (databases.get(name) === opening) databases.delete(name);
   });
   return opening;
 }
 
 // The callback may chain IndexedDB requests, but must not await other asynchronous work.
-export async function syncTransaction(stores, mode, callback) {
-  const db = await openDatabase();
+export async function syncTransaction(stores, mode, callback, name = DB_NAME) {
+  const db = await openDatabase(name);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, mode || 'readonly');
     let result;
@@ -116,4 +118,24 @@ export async function deleteMeta(key) {
 
 export async function getAllSync(store) {
   return syncTransaction(store, 'readonly', (tx) => idbRequest(tx.objectStore(store).getAll()));
+}
+
+// All profiles in one Learnium account share the original profile's Google connection.
+export function accountTransaction(stores, mode, callback, workspace) {
+  const name = workspace === undefined ? ACCOUNT_DB_NAME : syncDatabaseName(DEFAULT_PROFILE_ID, workspace);
+  return syncTransaction(stores, mode, callback, name);
+}
+
+export async function getAccountMeta(key, workspace) {
+  const row = await accountTransaction('meta', 'readonly', (tx) => idbRequest(tx.objectStore('meta').get(key)), workspace);
+  return row?.value;
+}
+
+export async function closeSyncDatabases() {
+  const openings = [...databases.values()];
+  databases.clear();
+  for (const opening of openings) {
+    const db = await opening.catch(() => null);
+    db?.close();
+  }
 }

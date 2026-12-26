@@ -1,6 +1,7 @@
-import './styles.css';
-import './core/info-links.js';
-import { startApp } from './core/controller.js';
-import modules from './modules/registry.js';
+import { isBackgroundProfile } from './core/profiles.js';
 
-startApp(modules);
+if (isBackgroundProfile()) {
+  import('./core/profile-bridge.js').then(({ startProfileBridge }) => startProfileBridge());
+} else {
+  import('./start.js');
+}
