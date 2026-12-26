@@ -1,0 +1,65 @@
+# Learnium 2
+
+**Multi-Learning Platform**
+
+A local-first learning app based on Chess Notebook. Learnium Core manages challenges and shared services, while discipline modules provide their own learning environments. Chess is the first available module.
+
+## Open it on Windows
+
+1. Extract the ZIP file.
+2. Install Node.js if it is not already installed.
+3. Double-click `START_LEARNIUM_2.bat`.
+
+The opener installs dependencies the first time, starts the local server, and opens the app at `http://localhost:5174/Learnium-2/`. Keep the server window open while using Learnium 2. Close that window to stop it.
+
+Use the same browser and exact address each time. The app stores its working data in that browser's IndexedDB; changing `localhost` to `127.0.0.1` or changing the port creates a separate local database.
+
+You can also run it manually from this folder with `npm install` once and `npm run dev`.
+
+## Data safety
+
+- Use **Backup & data → Download full backup** to save a portable JSON copy.
+- Restore validates the file and downloads a copy of current data before replacing it.
+- Where the browser supports folder access, connect a folder for automatic backups. The app keeps the five newest verified automatic copies there.
+- Challenges, entries, analysis comments and board marks, practice sessions, module data, and portable display preferences are included in backups. The folder permission itself stays with the current browser/device.
+- Data stays on this device unless you explicitly export or move a backup.
+- Learnium 2 opens existing Chess Notebook data and restores Chess Notebook backups. When both applications run in the same browser at the same address, they share this database. Download a full backup before switching between them.
+
+## Project layout
+
+- `src/core/controller.js` — homepage, challenge management, navigation, and settings.
+- `src/core/challenges.js` — challenge creation form and discipline selection.
+- `src/core/modules.js` — module registration and lookup.
+- `src/core/db.js` — IndexedDB storage and atomic updates.
+- `src/core/module-data.js` — storage for additional discipline modules.
+- `src/core/backup.js` — central backup, restore, and optional automatic folder copies.
+- `src/core/dom.js`, `src/core/utils.js`, `src/core/form-fields.js` — shared interface and utilities.
+- `src/core/dashboard.js` — platform-wide learning progress across disciplines.
+- `src/core/module-dashboard.js` — shared dashboard components used within discipline modules.
+- `src/modules/registry.js` — approved modules available in the application.
+- `src/modules/chess/` — the original Chess Notebook syllabus, board, training, analysis, notes, and Excel import.
+- `src/styles.css` — shared visual styling and responsive layout.
+- `templates/module/` — starting point and design guide for new discipline modules.
+
+Run `npm run build` to create a production build in `dist/`.
+
+## GitHub Pages
+
+The production build uses the base path `/Learnium-2/`, matching the intended `Learnium-2` repository. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. Then run **Deploy Learnium 2 to GitHub Pages** from the Actions tab. The workflow builds the application and publishes `dist/`.
+
+## Current scope
+
+The homepage shows platform-wide module and challenge statistics. Overall learning progress is the average progress of all non-deleted challenges. Completed challenges count as 100%; active challenges use the progress reported by their module. Each discipline module displays its own specialised dashboard.
+
+General, Web Development, Mathematics, Rubik's Cube, and Music are listed as under development. Only Chess is currently available for creating challenges.
+
+
+Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and Notes. Training follows the mainline of each PGN; store alternate opening branches as separate Line entries. There is no chess engine evaluation or cloud sync in this first version.
+
+## Possible future improvements
+
+- Add General, Web Development, Mathematics, Rubik's Cube, and Music modules using the module template.
+- Add a dedicated database store if future modules need many individual records.
+- Load module workspaces on demand if the application grows.
+- Add stricter checks for dependencies between Core and modules, and separate module-specific styles if needed.
+- Add Google Drive connection and synchronisation.

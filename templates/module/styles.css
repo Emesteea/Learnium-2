@@ -1,0 +1,8 @@
+/* Rename .example-discipline to match the module id.
+   Use the shared styles in src/styles.css first.
+   Add only discipline-specific styles here, scoped to this module. */
+
+.example-discipline .entry-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
