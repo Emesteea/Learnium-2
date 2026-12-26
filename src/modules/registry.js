@@ -1,5 +1,6 @@
 import chess from "./chess/index.js";
 import general from "./general-learning/index.js";
+import webDevelopment from "./web-development/index.js";
 
 // Add completed, approved discipline modules here.
-export default [chess, general];
+export default [chess, general, webDevelopment];
