@@ -22,7 +22,8 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - Restore validates the file and downloads a copy of current data before replacing it.
 - Where the browser supports folder access, connect a folder for automatic backups. The app keeps the five newest verified automatic copies there.
 - Challenges, entries, analysis comments and board marks, practice sessions, module data, and portable display preferences are included in backups. The folder permission itself stays with the current browser/device.
-- Data stays on this device unless you explicitly export or move a backup.
+- Data stays on this device unless you connect Google Drive, export a backup, or move a backup.
+- Optional Google Drive synchronisation keeps learning data up to date across devices. See [Google Drive synchronisation](docs/google-drive-sync.md).
 - Learnium 2 opens existing Chess Notebook data and restores Chess Notebook backups. When both applications run in the same browser at the same address, they share this database. Download a full backup before switching between them.
 
 ## Project layout
@@ -32,6 +33,8 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - `src/core/modules.js` — module registration and lookup.
 - `src/core/db.js` — IndexedDB storage and atomic updates.
 - `src/core/module-data.js` — storage for additional discipline modules.
+- `src/core/sync/` — optional Google Drive connection, incremental synchronisation, conflicts, and recovery snapshots.
+- `workers/google-drive-auth/` — Cloudflare Worker that renews Google Drive authorisation.
 - `src/core/backup.js` — central backup, restore, and optional automatic folder copies.
 - `src/core/dom.js`, `src/core/utils.js`, `src/core/form-fields.js` — shared interface and utilities.
 - `src/core/dashboard.js` — platform-wide learning progress across disciplines.
@@ -55,7 +58,7 @@ The homepage shows platform-wide module and challenge statistics. Overall learni
 Chess, General, Web Development, and Rubik's Cube are available for creating challenges. Mathematics and Music are listed as under development.
 
 
-Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and Notes. Training follows the mainline of each PGN; store alternate opening branches as separate Line entries. There is no chess engine evaluation or cloud sync in this first version.
+Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and Notes. Training follows the mainline of each PGN; store alternate opening branches as separate Line entries. There is no chess engine evaluation in this version.
 
 ## Possible future improvements
 
@@ -63,4 +66,3 @@ Chess supports Challenges, nested Items, Puzzles, Lines, Diagrams, Games, and No
 - Add a dedicated database store if future modules need many individual records.
 - Load module workspaces on demand if the application grows.
 - Add stricter checks for dependencies between Core and modules, and separate module-specific styles if needed.
-- Add Google Drive connection and synchronisation.

@@ -1,3 +1,5 @@
+import { instrumentDatabase, rawTransaction, isInternalSetting, isPortable, primaryKey, queueRow, trackingEnabled, notifyChange } from './sync/tracking.js';
+
 const DB_NAME = 'chess-notebook-local';
 const DB_VERSION = 1;
 const STORES = ['challenges', 'entries', 'sessions', 'annotations', 'settings', 'imports'];
@@ -49,7 +51,11 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
       if (!db.objectStoreNames.contains('imports')) db.createObjectStore('imports', { keyPath: 'id' });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = instrumentDatabase(request.result);
+      db.onversionchange = () => { db.close(); databasePromise = null; };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
     request.onblocked = () => reject(new Error('The database is being upgraded in another tab. Close other app tabs and retry.'));
   });
@@ -60,7 +66,7 @@ export async function getAll(storeName) {
   const db = await openDatabase();
   const tx = db.transaction(storeName, 'readonly');
   const result = await requestResult(tx.objectStore(storeName).getAll());
-  return result;
+  return storeName === 'settings' ? result.filter((row) => !isInternalSetting(row.key)) : result;
 }
 
 export async function getById(storeName, id) {
@@ -112,17 +118,42 @@ export async function deleteRecord(storeName, id) {
 
 export async function replaceAllData(data, preservedSettings = []) {
   const db = await openDatabase();
-  const names = ['challenges', 'entries', 'sessions', 'annotations', 'settings', 'imports'];
-  const tx = db.transaction(names, 'readwrite');
+  const names = [...STORES];
+  const tx = rawTransaction(db, names, 'readwrite');
   const done = transactionDone(tx, 'Restore failed.');
   try {
+    const previousSettings = await requestResult(tx.objectStore('settings').getAll());
+    const internal = previousSettings.filter((row) => isInternalSetting(row.key));
+    const tracking = trackingEnabled();
+    const previous = {};
+    if (tracking) {
+      for (const name of names) previous[name] = await requestResult(tx.objectStore(name).getAllKeys());
+    }
     for (const name of names) {
       const store = tx.objectStore(name);
       store.clear();
-      for (const record of (data[name] || [])) store.put(record);
+      for (const record of (data[name] || [])) {
+        if (name === 'settings' && isInternalSetting(record.key)) continue;
+        store.put(record);
+      }
     }
-    for (const setting of preservedSettings) tx.objectStore('settings').put(setting);
+    for (const setting of preservedSettings) {
+      if (!isInternalSetting(setting.key)) tx.objectStore('settings').put(setting);
+    }
+    const settings = tx.objectStore('settings');
+    for (const row of internal) settings.put(row);
+    if (tracking) {
+      for (const name of names) {
+        const ids = new Set([
+          ...previous[name],
+          ...(data[name] || []).map((row) => primaryKey(name, row)),
+          ...(name === 'settings' ? preservedSettings.map((row) => row.key) : []),
+        ]);
+        for (const id of ids) if (isPortable(name, id)) settings.put(queueRow(name, id));
+      }
+    }
     await done;
+    if (tracking) notifyChange({ type: 'local', restored: true });
   } catch (error) {
     try { tx.abort(); } catch { /* transaction already closed */ }
     await done.catch(() => {});

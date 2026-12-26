@@ -1,5 +1,7 @@
+import { rememberBeforeRestore } from './sync/engine.js';
 import { getAll, getSetting, replaceAllData, setSetting, STORE_NAMES } from './db.js';
 import { listModules } from './modules.js';
+import { isInternalSetting } from './sync/tracking.js';
 import { safeFilename, startOfDayStamp } from './utils.js';
 
 const FORMAT = 'chess-notebook-backup';
@@ -106,7 +108,7 @@ export async function restoreBackupFile(file) {
     }
   }
   if (data.challenges.some((item) => !item.id) || data.entries.some((item) => !item.id)) throw new Error('The backup is missing required record IDs.');
-  data.settings = data.settings.filter((item) => item.key !== 'backupFolder');
+  data.settings = data.settings.filter((item) => item.key !== 'backupFolder' && !isInternalSetting(item.key));
   validateBackupRecords(data);
   for (const module of listModules()) {
     await module.data?.prepareRestore?.(data);
@@ -122,6 +124,7 @@ export async function restoreBackupFile(file) {
   const settings = await getAll('settings');
   const preservedSettings = settings.filter((item) => item.key === 'backupFolder');
   await downloadFullBackup();
+  await rememberBeforeRestore();
   await replaceAllData(data, preservedSettings);
   announce('success', 'Backup restored. Reload the app to see restored data.');
 }
