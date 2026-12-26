@@ -1,3 +1,4 @@
+import { openDatabase } from '../db.js';
 import { listModules } from '../modules.js';
 import { getMeta, setMeta, syncTransaction } from './storage.js';
 import { getConnection } from './auth.js';
@@ -293,15 +294,22 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     return touched;
   }
 
-  async function finishPending(journal) {
+  async function finishPending(journal, recovering = false) {
     for (const file of journal.uploads) {
-      const saved = await drive.upload(file);
+      if (recovering) file.attempted = true;
+      const saved = await drive.upload(file, { checkExisting: Boolean(file.attempted) });
       journal.state.files[saved.id] = saved;
       if (fileKind(saved) === 'changes' && !journal.state.seen.includes(saved.id)) {
         journal.state.seen.push(saved.id);
       }
     }
     const applied = await applyLocal(journal);
+    // If the user edited a record while a remote change was arriving, retain the
+    // earlier ancestry so the next synchronisation records both versions.
+    for (const key of applied.skipped || []) {
+      const row = journal.records.find((record) => record.key === key);
+      if (row) row.localBaseHeads = journal.previousHeads?.[key] || [];
+    }
     await syncTransaction(['meta', 'records'], 'readwrite', (tx) => {
       const records = tx.objectStore('records');
       for (const row of journal.records) records.put(row);
@@ -445,7 +453,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     let changed = false;
     let concurrent = false;
     if (loaded.pending) {
-      const recovered = await finishPending(loaded.pending);
+      const recovered = await finishPending(loaded.pending, true);
       changed ||= recovered.changed;
       concurrent ||= recovered.concurrent;
       loaded = await loadState();
@@ -466,6 +474,9 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       ? new Set([...localMap.keys(), ...records.keys(), ...local.queue.keys()])
       : new Set(local.queue.keys());
 
+    for (const [key, row] of records) {
+      if (row.localBaseHeads) candidates.add(key);
+    }
     const localEncoded = new Map();
     for (const key of candidates) {
       const item = localMap.get(key);
@@ -474,7 +485,10 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       const base = originalRecords.get(key);
       const encoded = await encode(item?.value ?? null, blobs);
       localEncoded.set(key, encoded);
-      if (encoded.hash === (base?.localHash ?? null)) continue;
+      if (encoded.hash === (base?.localHash ?? null)) {
+        if (base?.localBaseHeads) touched.add(key);
+        continue;
+      }
 
       const current = records.get(key) || { key, store, id, heads: [], localHash: null };
       const remoteWinner = winner(current.heads);
@@ -488,7 +502,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       }
 
       const version = makeVersion({
-        heads: base?.heads || [],
+        heads: base?.localBaseHeads ?? base?.heads ?? [],
         data: encoded.data,
         hash: encoded.hash,
         device: state.deviceId,
@@ -600,7 +614,9 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       else beforeHash = (await encode(before, blobs)).hash;
 
       if (beforeHash !== hash) writes.push({ store: row.store, id: row.id, value: after });
-      updatedRecords.push({ ...row, localHash: hash });
+      const updated = { ...row, localHash: hash };
+      delete updated.localBaseHeads;
+      updatedRecords.push(updated);
     }
 
     const uploads = [];
@@ -644,6 +660,11 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       uploads,
       records: updatedRecords,
       writes,
+      previousHeads: Object.fromEntries(writes.map((write) => {
+        const key = recordKey(write.store, write.id);
+        const base = originalRecords.get(key);
+        return [key, base?.localBaseHeads ?? base?.heads ?? []];
+      })),
       queue: [...local.queue].map(([key, row]) => [key, row.value.token]),
       state,
     };
@@ -733,7 +754,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     return withSyncLock(async () => {
       let loaded = await loadState();
       if (loaded.pending) {
-        await finishPending(loaded.pending);
+        await finishPending(loaded.pending, true);
         loaded = await loadState();
       }
       const { state, records } = loaded;
@@ -783,7 +804,6 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
 
       // Use normal tracked writes. Persist the resolution only after those writes succeed.
       if (writes.length) {
-        const { openDatabase } = await import('../db.js');
         const db = await openDatabase();
         await new Promise((resolve, reject) => {
           const names = [...new Set(writes.map((write) => write.store))];

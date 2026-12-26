@@ -46,6 +46,7 @@ export async function applyLocal(journal) {
   const finished = done(tx);
   let changed = false;
   let concurrent = false;
+  let skipped = [];
   try {
     const settings = tx.objectStore('settings');
     const marker = await result(settings.get(APPLIED_KEY));
@@ -68,6 +69,7 @@ export async function applyLocal(journal) {
         const currentToken = currentQueue.get(key)?.value.token;
         if (currentToken !== expected.get(key)) {
           concurrent = true;
+          skipped.push(key);
           continue;
         }
         const store = tx.objectStore(write.store);
@@ -79,7 +81,9 @@ export async function applyLocal(journal) {
         const current = currentQueue.get(key);
         if (current && current.value.token === token) settings.delete(current.key);
       }
-      settings.put({ key: APPLIED_KEY, value: journal.id });
+      settings.put({ key: APPLIED_KEY, value: journal.id, skipped });
+    } else {
+      skipped = marker.skipped || [];
     }
     await finished;
   } catch (error) {
@@ -88,7 +92,7 @@ export async function applyLocal(journal) {
     throw error;
   }
   if (changed) notifyChange({ type: 'remote' });
-  return { changed, concurrent };
+  return { changed, concurrent, skipped };
 }
 
 export async function pendingCount() {

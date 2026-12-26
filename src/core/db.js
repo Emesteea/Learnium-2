@@ -8,11 +8,7 @@ let databasePromise;
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => {
-      const db = instrumentDatabase(request.result);
-      db.onversionchange = () => { db.close(); databasePromise = null; };
-      resolve(db);
-    };
+    request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Database request failed.'));
   });
 }
@@ -55,7 +51,11 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
       if (!db.objectStoreNames.contains('imports')) db.createObjectStore('imports', { keyPath: 'id' });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = instrumentDatabase(request.result);
+      db.onversionchange = () => { db.close(); databasePromise = null; };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
     request.onblocked = () => reject(new Error('The database is being upgraded in another tab. Close other app tabs and retry.'));
   });

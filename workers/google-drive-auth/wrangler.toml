@@ -1,0 +1,11 @@
+name = "learnium-2-auth"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+GOOGLE_CLIENT_ID = "376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com"
+ALLOWED_ORIGINS = ""
+
+# Set the required secret with:
+# wrangler secret put GOOGLE_CLIENT_SECRET
+# Optional secret: ENCRYPTION_KEY

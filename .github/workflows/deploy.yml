@@ -31,6 +31,9 @@ jobs:
 
       - name: Build application
         run: npm run build
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_AUTH_URL: ${{ vars.VITE_GOOGLE_AUTH_URL }}
 
       - name: Upload production artifact
         uses: actions/upload-pages-artifact@v3

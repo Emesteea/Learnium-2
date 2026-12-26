@@ -6,6 +6,7 @@ import { showCreateChallengeForm } from './challenges.js';
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
 import { registerModules, listModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
 import { createModuleStorage } from './module-data.js';
+import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
 
 const state = {
   view: 'home',
@@ -228,10 +229,13 @@ async function deleteChallenge(id) {
 }
 
 let activeModule = null;
+let activeContext = null;
 
 function leaveModule() {
   if (activeModule?.close) activeModule.close();
   activeModule = null;
+  activeContext = null;
+  hideUpdateBanner();
 }
 
 function moduleContext(challenge, module) {
@@ -265,6 +269,11 @@ function showModuleError(message) {
 }
 
 async function openChallenge(id) {
+  if (pendingViewRefresh) {
+    state.appData = await loadData();
+    pendingViewRefresh = false;
+    hideUpdateBanner();
+  }
   const challenge = state.appData.challenges.find((item) => item.id === id && !item.deletedAt);
   const moduleId = getChallengeModuleId(challenge);
   const module = getModule(moduleId);
@@ -280,7 +289,8 @@ async function openChallenge(id) {
   state.challengeId = id;
   state.view = 'module';
   try {
-    await module.open(moduleContext(challenge, module));
+    activeContext = moduleContext(challenge, module);
+    await module.open(activeContext);
   } catch (error) {
     showModuleError(error.message || 'The discipline could not be loaded.');
   }
@@ -302,6 +312,7 @@ function applyTheme(theme) {
 async function showSettingsDialog() {
   const theme = await getSetting('appearance-theme') || 'light';
   const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
+    <section class="settings-section"><div><h3>Google Drive</h3><p>Synchronise your learning data across your devices.</p></div><button type="button" class="button button-secondary" data-sync-settings>Open Google Drive</button></section>
     <section class="settings-section"><div><h3>Backup & data</h3><p>Download, restore, or connect an automatic backup folder.</p></div><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button></section>
     <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>` });
   const themeSelect = body.querySelector('[data-theme]');
@@ -312,6 +323,7 @@ async function showSettingsDialog() {
     scheduleAutomaticBackup();
   });
   body.querySelector('[data-backup-settings]').addEventListener('click', () => showBackupDialog());
+  body.querySelector('[data-sync-settings]').addEventListener('click', () => showSyncDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-reset-all-completion]').addEventListener('click', resetAllCompletionMarks);
   body.querySelector('[data-clear-all-history]').addEventListener('click', clearAllPracticeHistory);
 }
@@ -397,7 +409,7 @@ async function showBackupDialog() {
   body.querySelector('[data-restore]').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const ok = await confirmAction({ title: 'Restore this backup?', message: 'Restoring replaces the current challenges and content. A download of the current data is created first.' });
+    const ok = await confirmAction({ title: 'Restore this backup?', message: 'Restoring replaces the current challenges and content. A download of the current data is created first. If Google Drive is connected, the restored data will also synchronise to your other devices.' });
     if (!ok) return;
     try {
       await restoreBackupFile(file);
@@ -413,7 +425,22 @@ async function showBackupDialog() {
   });
 }
 
-function goHome() { leaveModule(); state.view = 'home'; state.challengeId = null; state.parentId = null; render(); }
+function goHome() {
+  leaveModule();
+  state.view = 'home';
+  state.challengeId = null;
+  state.parentId = null;
+  hideUpdateBanner();
+  if (pendingViewRefresh) {
+    pendingViewRefresh = false;
+    loadData().then((loaded) => {
+      state.appData = loaded;
+      if (state.view === 'home') render();
+    }).catch((error) => showToast(error.message, 'error'));
+    return;
+  }
+  render();
+}
 
 function render() {
   if (state.view === 'home') renderHome();
@@ -430,9 +457,72 @@ async function loadData() {
   return { challenges, entries, sessions, annotations, moduleData };
 }
 
+let pendingViewRefresh = false;
+let appStarted = false;
+
+async function refreshSyncedView() {
+  state.appData = await loadData();
+  state.challengeSort = await getSetting('challenge-sort') || 'manual';
+  applyTheme(await getSetting('appearance-theme') || 'light');
+  pendingViewRefresh = false;
+  hideUpdateBanner();
+  if (state.view === 'home') {
+    renderHome();
+    return;
+  }
+  const challenge = getChallengeFrom(state.challengeId);
+  if (!challenge || challenge.deletedAt) {
+    goHome();
+    showToast('This challenge was deleted on another device.', 'info');
+    return;
+  }
+  if (activeModule?.render) {
+    // Keep the module context's challenge current while preserving the open view.
+    if (activeContext) {
+      for (const key of Object.keys(activeContext.challenge)) delete activeContext.challenge[key];
+      Object.assign(activeContext.challenge, challenge);
+      state.appData.challenges = state.appData.challenges.map((item) => item.id === challenge.id ? activeContext.challenge : item);
+    }
+    await activeModule.render();
+  }
+}
+
+let changedDuringStartup = false;
+
+async function receiveSyncedData(options = {}) {
+  if (!appStarted) {
+    changedDuringStartup = true;
+    return;
+  }
+  const loaded = await loadData();
+  state.appData = loaded;
+  state.challengeSort = await getSetting('challenge-sort') || 'manual';
+  applyTheme(await getSetting('appearance-theme') || 'light');
+  pendingViewRefresh = true;
+  if (state.view === 'home') {
+    if (!document.querySelector('#modal-root .dialog')) {
+      const scroll = window.scrollY;
+      pendingViewRefresh = false;
+      renderHome();
+      window.scrollTo(0, scroll);
+    }
+    return;
+  }
+  if (options.force) {
+    await refreshSyncedView();
+    return;
+  }
+  showUpdateBanner(refreshSyncedView);
+}
+
 export async function startApp(modules = []) {
   try {
     registerModules(modules);
+    try {
+      await prepareSync({ onDataChanged: receiveSyncedData });
+    } catch (error) {
+      console.warn('Could not start Google Drive synchronisation:', error);
+    }
     state.appData = await loadData();
     state.challengeSort = await getSetting('challenge-sort') || 'manual';
     applyTheme(await getSetting('appearance-theme') || 'light');
@@ -442,6 +532,14 @@ export async function startApp(modules = []) {
     document.querySelector('#home-button').addEventListener('click', goHome);
     document.querySelector('#settings-button').addEventListener('click', showSettingsDialog);
     render();
+    appStarted = true;
+    startSync();
+    if (changedDuringStartup) await receiveSyncedData();
+    new MutationObserver(() => {
+      if (pendingViewRefresh && state.view === 'home' && !document.querySelector('#modal-root .dialog')) {
+        receiveSyncedData().catch((error) => showToast(error.message, 'error'));
+      }
+    }).observe(document.querySelector('#modal-root'), { childList: true });
   } catch (error) {
     setAppContent(`<div class="fatal-state"><h1>Learnium 2 could not open local storage</h1><p>${escapeHtml(error.message)}</p><button class="button button-primary" onclick="location.reload()">Try again</button></div>`);
   }

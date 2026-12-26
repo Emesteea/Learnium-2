@@ -140,15 +140,17 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
     };
   }
 
-  async function upload(file) {
-    const existingResponse = await request(`${API}/files/${encodeURIComponent(file.id)}?fields=${encodeURIComponent(FIELDS)}`, {}, [404]);
-    if (existingResponse.ok) {
-      const existing = await existingResponse.json();
-      if (!isOwnFile(existing) || existing.appProperties?.sha256 !== file.metadata.appProperties.sha256) {
-        throw new SyncError('An existing Google Drive file does not match the pending upload.', { code: 'integrity' });
+  async function upload(file, { checkExisting = false } = {}) {
+    if (checkExisting) {
+      const existingResponse = await request(`${API}/files/${encodeURIComponent(file.id)}?fields=${encodeURIComponent(FIELDS)}`, {}, [404]);
+      if (existingResponse.ok) {
+        const existing = await existingResponse.json();
+        if (!isOwnFile(existing) || existing.appProperties?.sha256 !== file.metadata.appProperties.sha256) {
+          throw new SyncError('An existing Google Drive file does not match the pending upload.', { code: 'integrity' });
+        }
+        await download(existing);
+        return existing;
       }
-      await download(existing);
-      return existing;
     }
 
     const size = new TextEncoder().encode(file.content).length;
