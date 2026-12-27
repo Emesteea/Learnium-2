@@ -2,7 +2,7 @@
 // workers/google-drive-auth/worker.js
 var DEFAULT_CLIENT_ID$1 = "376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com";
 var SCOPE = "https://www.googleapis.com/auth/drive.appdata";
-var PUBLISH_SCOPE = "https://www.googleapis.com/auth/drive.file";
+var PUBLISH_SCOPE$1 = "https://www.googleapis.com/auth/drive.file";
 var DEFAULT_ORIGINS$1 = [
 	"https://emesteea.github.io",
 	"http://localhost:5174",
@@ -332,7 +332,7 @@ async function start(request, url, env) {
 		client_id: clientId(env),
 		redirect_uri: callback,
 		response_type: "code",
-		scope: mode === "identity" ? "openid email profile" : publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
+		scope: mode === "identity" ? "openid email profile" : publishing ? `${SCOPE} ${PUBLISH_SCOPE$1}` : SCOPE,
 		access_type: mode === "identity" ? "online" : "offline",
 		prompt: mode === "identity" ? "select_account" : mode === "drive" && !loginHint ? "select_account consent" : "consent",
 		...loginHint ? { login_hint: loginHint } : {},
@@ -395,7 +395,7 @@ async function complete(request, env) {
 			expiresAt: Date.now() + 3e5
 		}, env) });
 	}
-	if (pack.publishing && (typeof tokens.scope !== "string" || !tokens.scope.split(/\s+/).includes(PUBLISH_SCOPE))) throw new AuthError("insufficient_scope", "Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.", 403);
+	if (pack.publishing && (typeof tokens.scope !== "string" || !tokens.scope.split(/\s+/).includes(PUBLISH_SCOPE$1))) throw new AuthError("insufficient_scope", "Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.", 403);
 	if (typeof tokens.refresh_token !== "string" || !tokens.refresh_token) throw new AuthError("offline_access_missing", MESSAGES.offline_access_missing, 502);
 	const about = await googleJson$1(ABOUT_URL$1, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
 	if (!about.ok) {
@@ -697,7 +697,7 @@ function profileValue(row) {
 		deleted: Boolean(row.deleted)
 	};
 }
-async function stateOf(db, accountId) {
+async function stateOf$1(db, accountId) {
 	const account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", accountId);
 	const profiles = (await db.all("SELECT * FROM learnium_profiles WHERE account_id = ? ORDER BY created_at, id", accountId)).map(profileValue);
 	const active = profiles.filter((p) => !p.deleted);
@@ -778,7 +778,14 @@ async function attachLegacyIdentity(db, account, driveId) {
 				["community_feedback", "user_id"],
 				["community_feedback_replies", "user_id"],
 				["community_activity", "user_id"],
-				["app_daily_users", "user_id"]
+				["app_daily_users", "user_id"],
+				["announcement_details", "author_id"],
+				["announcement_media", "uploader_id"],
+				["announcement_reads", "user_id"],
+				["announcement_reactions", "user_id"],
+				["announcement_votes", "user_id"],
+				["announcement_comments", "user_id"],
+				["announcement_reports", "reporter_id"]
 			];
 			const statements = [];
 			for (const [table, column] of columns) {
@@ -1013,7 +1020,7 @@ async function syncProfiles(db, account, body) {
 		await db.run(`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
       VALUES (?, ?, 'My profile', '#1d3558', ?, ?, 0)`, account.id, crypto.randomUUID(), timestamp, timestamp);
 	}
-	return stateOf(db, account.id);
+	return stateOf$1(db, account.id);
 }
 async function rememberLegacyIdentity(env, identity) {
 	if (!identity.email) return;
@@ -1103,7 +1110,7 @@ async function completeIdentity(request, env, identityValue, initializeCommunity
 		return finish(json$1({
 			session: await createSession(db, account.id, origin),
 			created,
-			...await stateOf(db, account.id)
+			...await stateOf$1(db, account.id)
 		}), request, env);
 	} catch (error) {
 		return finish(errorResponse(error), request, env);
@@ -1141,11 +1148,11 @@ async function accountFetch(request, env, initializeCommunity) {
 			response = json$1({
 				session: await createSession(db, account.id, origin),
 				created: false,
-				...await stateOf(db, account.id)
+				...await stateOf$1(db, account.id)
 			});
 		} else {
 			const { account, tokenHash } = await readSession(request, env);
-			if (path === "/account" && request.method === "GET") response = json$1(await stateOf(db, account.id));
+			if (path === "/account" && request.method === "GET") response = json$1(await stateOf$1(db, account.id));
 			else if (path === "/account/sync" && request.method === "POST") response = json$1(await syncProfiles(db, account, await bodyOf$1(request)));
 			else if (path === "/account/signout" && request.method === "POST") {
 				await db.run("DELETE FROM learnium_sessions WHERE token_hash = ?", tokenHash);
@@ -1153,11 +1160,11 @@ async function accountFetch(request, env, initializeCommunity) {
 			} else if (path === "/account/drive/link" && request.method === "POST") {
 				const body = await bodyOf$1(request);
 				await linkDrive(db, account, request, env, body.credential, body.scope);
-				response = json$1(await stateOf(db, account.id));
+				response = json$1(await stateOf$1(db, account.id));
 			} else if (path === "/account/drive/disconnect" && request.method === "POST") {
 				await db.run(`UPDATE learnium_accounts SET drive_credential = NULL, drive_revision = drive_revision + 1,
           updated_at = ? WHERE id = ?`, now$1(), account.id);
-				response = json$1(await stateOf(db, account.id));
+				response = json$1(await stateOf$1(db, account.id));
 			} else if (path === "/account/drive/token" && request.method === "POST") {
 				const token = await refreshDrive(account, env, (await bodyOf$1(request)).force === true);
 				response = json$1({
@@ -1171,6 +1178,1449 @@ async function accountFetch(request, env, initializeCommunity) {
 		response = errorResponse(error);
 	}
 	return finish(response, request, env);
+}
+// workers/community/announcement-media.js
+var MB = 1048576;
+var MEDIA_LIMITS = {
+	image: 5 * MB,
+	video: 15 * MB,
+	file: 10 * MB
+};
+var ascii = (bytes, start, end) => String.fromCharCode(...bytes.subarray(start, end));
+var ATTACHMENT_TYPES = {
+	pdf: "application/pdf",
+	txt: "text/plain",
+	md: "text/markdown",
+	csv: "text/csv",
+	json: "application/json",
+	pgn: "application/x-chess-pgn",
+	zip: "application/zip",
+	doc: "application/msword",
+	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	xls: "application/vnd.ms-excel",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	ppt: "application/vnd.ms-powerpoint",
+	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	webp: "image/webp"
+};
+function detectType(bytes) {
+	if (bytes.length >= 8 && bytes[0] === 137 && ascii(bytes, 1, 4) === "PNG") return "image/png";
+	if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+	if (bytes.length >= 6 && ["GIF87a", "GIF89a"].includes(ascii(bytes, 0, 6))) return "image/gif";
+	if (bytes.length >= 12 && ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP") return "image/webp";
+	if (bytes.length >= 12 && ascii(bytes, 4, 8) === "ftyp") return "video/mp4";
+	if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
+	return "";
+}
+function mp4Info(bytes) {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let duration = 0;
+	let width = 0;
+	let height = 0;
+	const walk = (start, end, depth) => {
+		if (depth > 4) return;
+		let offset = start;
+		while (offset + 8 <= end) {
+			let size = view.getUint32(offset);
+			const type = ascii(bytes, offset + 4, offset + 8);
+			let header = 8;
+			if (size === 1) {
+				if (offset + 16 > end) break;
+				size = Number(view.getBigUint64(offset + 8));
+				header = 16;
+			} else if (size === 0) size = end - offset;
+			if (!Number.isFinite(size) || size < header || offset + size > end) break;
+			const p = offset + header;
+			const stop = offset + size;
+			if ([
+				"moov",
+				"trak",
+				"mdia"
+			].includes(type)) walk(p, stop, depth + 1);
+			else if (type === "mvhd" || type === "mdhd") {
+				const version = bytes[p];
+				if (version === 0 && p + 20 <= stop) {
+					const scale = view.getUint32(p + 12);
+					const value = view.getUint32(p + 16);
+					if (scale && value !== 0xffffffff) duration = Math.max(duration, value / scale);
+				} else if (version === 1 && p + 32 <= stop) {
+					const scale = view.getUint32(p + 20);
+					const value = Number(view.getBigUint64(p + 24));
+					if (scale) duration = Math.max(duration, value / scale);
+				}
+			} else if (type === "tkhd") {
+				const matrix = p + (bytes[p] === 1 ? 52 : 40);
+				if (matrix + 44 <= stop) {
+					const w = view.getUint32(matrix + 36) / 65536;
+					const h = view.getUint32(matrix + 40) / 65536;
+					if (w > 0 && h > 0 && !width) {
+						const a = view.getInt32(matrix);
+						const b = view.getInt32(matrix + 4);
+						const rotated = a === 0 && b !== 0;
+						width = rotated ? h : w;
+						height = rotated ? w : h;
+					}
+				}
+			}
+			offset = stop;
+		}
+	};
+	walk(0, bytes.length, 0);
+	return {
+		duration,
+		width,
+		height
+	};
+}
+function webmInfo(bytes) {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let scale = 1e6;
+	let duration = 0;
+	let width = 0;
+	let height = 0;
+	let lastCluster = 0;
+	const vint = (p, end, keepMarker = false) => {
+		if (p >= end) return null;
+		const first = bytes[p];
+		if (!first) return null;
+		let length = 1;
+		let mask = 128;
+		while (!(first & mask)) {
+			length += 1;
+			mask >>= 1;
+		}
+		if (length > 8 || p + length > end) return null;
+		let value = keepMarker ? first : first & mask - 1;
+		let unknown = !keepMarker && value === mask - 1;
+		for (let i = 1; i < length; i++) {
+			value = value * 256 + bytes[p + i];
+			if (bytes[p + i] !== 255) unknown = false;
+		}
+		return {
+			value,
+			length,
+			unknown
+		};
+	};
+	const uint = (p, end) => {
+		let value = 0;
+		for (let i = p; i < end && i < p + 8; i++) value = value * 256 + bytes[i];
+		return value;
+	};
+	const containers = /* @__PURE__ */ new Set([
+		408125543,
+		357149030,
+		374648427,
+		174,
+		224,
+		524531317,
+		160
+	]);
+	const walk = (start, end, depth, clusterTime = 0) => {
+		if (depth > 6) return;
+		let p = start;
+		while (p < end) {
+			const key = vint(p, end, true);
+			if (!key) return;
+			const size = vint(p + key.length, end);
+			if (!size) return;
+			const data = p + key.length + size.length;
+			const stop = size.unknown ? end : Math.min(end, data + size.value);
+			const k = key.value;
+			if (containers.has(k)) walk(data, stop, depth + 1, clusterTime);
+			else if (k === 2807729) scale = uint(data, stop) || scale;
+			else if (k === 17545) {
+				if (stop - data === 4) duration = view.getFloat32(data);
+				else if (stop - data === 8) duration = view.getFloat64(data);
+			} else if (k === 176) width = uint(data, stop);
+			else if (k === 186) height = uint(data, stop);
+			else if (k === 231) clusterTime = uint(data, stop);
+			else if (k === 163 || k === 161) {
+				const track = vint(data, stop);
+				if (track && data + track.length + 2 <= stop) {
+					const relative = view.getInt16(data + track.length);
+					lastCluster = Math.max(lastCluster, clusterTime + relative);
+				}
+			}
+			p = stop;
+		}
+	};
+	walk(0, bytes.length, 0);
+	return {
+		duration: Math.max(duration, lastCluster) * scale / 1e9,
+		width,
+		height
+	};
+}
+function inspectMedia(bytes, type, name, hints = {}) {
+	if (!Object.hasOwn(MEDIA_LIMITS, type)) throw new Error("Choose an image, video, or attachment.");
+	if (!bytes.length) throw new Error("The selected file is empty.");
+	if (bytes.length > MEDIA_LIMITS[type]) throw new Error(`${type === "image" ? "Images" : type === "video" ? "Videos" : "Attachments"} must be ${MEDIA_LIMITS[type] / MB} MB or smaller.`);
+	const detected = detectType(bytes);
+	if (type === "image") {
+		if (![
+			"image/png",
+			"image/jpeg",
+			"image/gif",
+			"image/webp"
+		].includes(detected)) throw new Error("Choose a PNG, JPEG, GIF, or WebP image.");
+		return {
+			mimeType: detected,
+			duration: null,
+			orientation: ""
+		};
+	}
+	if (type === "video") {
+		if (!["video/mp4", "video/webm"].includes(detected)) throw new Error("Choose an MP4 or WebM video.");
+		let info;
+		try {
+			info = detected === "video/mp4" ? mp4Info(bytes) : webmInfo(bytes);
+		} catch {
+			throw new Error("The video could not be read.");
+		}
+		const hinted = Number(hints.duration);
+		const duration = info.duration > 0 ? info.duration : hinted;
+		if (!Number.isFinite(duration) || duration <= 0) throw new Error("The video duration could not be read. Choose another MP4 or WebM video.");
+		if (duration > 61 || Number.isFinite(hinted) && hinted > 61) throw new Error("Videos must be about 60 seconds or shorter.");
+		const orientation = info.width && info.height ? info.height > info.width ? "vertical" : "landscape" : hints.orientation === "vertical" ? "vertical" : "landscape";
+		return {
+			mimeType: detected,
+			duration: Math.round(duration * 100) / 100,
+			orientation
+		};
+	}
+	const extension = String(name || "").split(".").pop().toLowerCase();
+	if (!String(name || "").includes(".") || !Object.hasOwn(ATTACHMENT_TYPES, extension)) throw new Error("Choose a PDF, text, spreadsheet, presentation, document, image, PGN, or ZIP attachment.");
+	return {
+		mimeType: ATTACHMENT_TYPES[extension],
+		duration: null,
+		orientation: ""
+	};
+}
+// workers/community/announcements.js
+var DRIVE$1 = "https://www.googleapis.com/drive/v3";
+var UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+var APP = "learnium-2-announcements";
+var PUBLISH_SCOPE = "https://www.googleapis.com/auth/drive.file";
+var TEAM = [
+	"owner",
+	"administrator",
+	"developer",
+	"moderator"
+];
+var REACTIONS = [
+	"like",
+	"celebrate",
+	"helpful"
+];
+var canPublishAnnouncements = (u) => Boolean(u && !u.suspended && ["owner", "administrator"].includes(u.role));
+var isTeam = (u) => Boolean(u && !u.suspended && TEAM.includes(u.role));
+var canModerate$1 = (u) => Boolean(u && !u.suspended && [
+	"owner",
+	"administrator",
+	"moderator"
+].includes(u.role));
+var SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled,
+  COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
+  FROM community_announcements a
+  LEFT JOIN announcement_details d ON d.announcement_id=a.id
+  LEFT JOIN community_users u ON u.id=d.author_id`;
+var ACTIVE = "a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)";
+function stateOf(a) {
+	if (a.enabled) return "published";
+	if (a.detail_state && a.detail_state !== "published") return a.detail_state;
+	return "unpublished";
+}
+function active(a, time = (/* @__PURE__ */ new Date()).toISOString()) {
+	return Boolean(a.enabled && a.starts_at <= time && (!a.ends_at || a.ends_at > time));
+}
+function audienceMatches(a, user) {
+	return a.audience === "all" || (a.audience === "signed-in" ? Boolean(user) : !user);
+}
+function ownDraft(u, a) {
+	return isTeam(u) && a.author_id === u.id && ["draft", "pending"].includes(stateOf(a));
+}
+function canViewPrivate(u, a) {
+	return canPublishAnnouncements(u) || ownDraft(u, a);
+}
+function readable(u, a) {
+	return active(a) && audienceMatches(a, u) || canViewPrivate(u, a) || active(a) && isTeam(u);
+}
+function deleteAnnouncementData(target) {
+	return [
+		["DELETE FROM community_authors WHERE target_type='announcement-comment' AND target_id IN (SELECT id FROM announcement_comments WHERE announcement_id=?)", target],
+		...[
+			"announcement_details",
+			"announcement_reads",
+			"announcement_reactions",
+			"announcement_votes",
+			"announcement_comments",
+			"announcement_reports"
+		].map((table) => [`DELETE FROM ${table} WHERE announcement_id=?`, target]),
+		["UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id=?", target]
+	];
+}
+function createAnnouncementService(h) {
+	const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload } = h;
+	const requireUser = (user) => {
+		if (!user) fail(401, "sign_in_required", "Sign in with Google to interact with announcements.");
+		if (user.suspended) fail(403, "suspended", "Your Community account is suspended.");
+	};
+	const requireCheck = (user, check) => {
+		requireUser(user);
+		if (!check(user)) fail(403, "forbidden", "You do not have permission to perform this action.");
+	};
+	const list = (value) => String(value || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+	async function get(db, target) {
+		const row = await db.first(`${SELECT} WHERE a.id=?`, target);
+		if (!row) fail(404, "not_found", "This announcement is no longer available.");
+		return row;
+	}
+	async function readableAnnouncement(db, target, user) {
+		const row = await get(db, target);
+		if (!readable(user, row)) fail(404, "not_found", "This announcement is no longer available.");
+		return row;
+	}
+	async function interactive(db, target, user) {
+		requireUser(user);
+		const row = await get(db, target);
+		if (!active(row) || !audienceMatches(row, user)) fail(404, "not_found", "This announcement is not available for interaction.");
+		return row;
+	}
+	function mediaView(m, team = false) {
+		return {
+			id: m.id,
+			type: m.type,
+			name: m.name,
+			mimeType: m.mime_type,
+			size: m.size,
+			duration: m.duration,
+			orientation: m.orientation,
+			...team ? { storage: m.storage } : {}
+		};
+	}
+	async function presentMany(db, rows, user) {
+		if (!rows.length) return [];
+		const ids = JSON.stringify(rows.map((r) => r.id));
+		const viewer = user?.id || "";
+		const [media, reactions, votes, comments, reads] = await Promise.all([
+			db.all("SELECT * FROM announcement_media WHERE announcement_id IN (SELECT value FROM json_each(?))", ids),
+			db.all("SELECT announcement_id, reaction, COUNT(*) AS n, MAX(user_id=?) AS mine FROM announcement_reactions WHERE announcement_id IN (SELECT value FROM json_each(?)) GROUP BY announcement_id, reaction", viewer, ids),
+			db.all("SELECT announcement_id, block_id, option_id, COUNT(*) AS n, MAX(user_id=?) AS mine FROM announcement_votes WHERE announcement_id IN (SELECT value FROM json_each(?)) GROUP BY announcement_id, block_id, option_id", viewer, ids),
+			db.all(`SELECT c.announcement_id, COUNT(*) AS n FROM announcement_comments c JOIN community_users u ON u.id=c.user_id
+        WHERE c.announcement_id IN (SELECT value FROM json_each(?)) AND c.deleted=0 AND u.suspended=0 AND c.kind='comment' GROUP BY c.announcement_id`, ids),
+			user ? db.all("SELECT announcement_id FROM announcement_reads WHERE user_id=? AND announcement_id IN (SELECT value FROM json_each(?))", user.id, ids) : []
+		]);
+		const mediaMap = new Map(media.map((m) => [m.id, m]));
+		const readSet = new Set(reads.map((r) => r.announcement_id));
+		const time = now();
+		return rows.map((a) => {
+			const teamView = canViewPrivate(user, a);
+			let blocks = [];
+			try {
+				blocks = JSON.parse(a.blocks || "[]");
+			} catch {}
+			const reactionCounts = Object.fromEntries(REACTIONS.map((r) => [r, 0]));
+			let myReaction = "";
+			for (const r of reactions.filter((r) => r.announcement_id === a.id)) {
+				reactionCounts[r.reaction] = Number(r.n);
+				if (r.mine) myReaction = r.reaction;
+			}
+			const state = stateOf(a);
+			let status = state;
+			if (state === "published") {
+				if (a.ends_at && a.ends_at <= time) status = "expired";
+				else if (a.starts_at > time) status = "scheduled";
+			}
+			const result = {
+				id: a.id,
+				title: a.title,
+				body: a.body,
+				kind: a.kind,
+				audience: a.audience,
+				startsAt: a.starts_at,
+				endsAt: a.ends_at,
+				createdAt: a.created_at,
+				updatedAt: a.updated_at,
+				pinned: Boolean(a.pinned),
+				commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
+				banner: a.banner == null ? true : Boolean(a.banner),
+				status,
+				available: active(a, time),
+				read: user ? readSet.has(a.id) : false,
+				reactions: reactionCounts,
+				myReaction,
+				comments: Number(comments.find((c) => c.announcement_id === a.id)?.n || 0),
+				blocks: blocks.map((b) => {
+					if ([
+						"image",
+						"video",
+						"file"
+					].includes(b.type)) {
+						const m = mediaMap.get(b.mediaId);
+						return {
+							...b,
+							media: m ? mediaView(m, teamView) : null
+						};
+					}
+					if (b.type === "poll") {
+						const counts = votes.filter((v) => v.announcement_id === a.id && v.block_id === b.id);
+						return {
+							...b,
+							options: b.options.map((o) => ({
+								...o,
+								votes: Number(counts.find((v) => v.option_id === o.id)?.n || 0)
+							})),
+							totalVotes: counts.reduce((sum, v) => sum + Number(v.n), 0),
+							myVote: counts.find((v) => v.mine)?.option_id || ""
+						};
+					}
+					return b;
+				})
+			};
+			if (teamView) {
+				result.revision = Number(a.revision || 0);
+				result.reviewNote = a.review_note || "";
+				result.scheduled = a.detail_state ? Boolean(a.scheduled) : a.starts_at > time;
+				result.author = {
+					id: a.author_id || "",
+					name: a.author_name || "Learnium team"
+				};
+				result.canEdit = canPublishAnnouncements(user) || ownDraft(user, a);
+				result.canManage = canPublishAnnouncements(user);
+			}
+			return result;
+		});
+	}
+	const present = async (db, row, user) => (await presentMany(db, [row], user))[0];
+	async function ownerStorage(env, user) {
+		const db = await initializeAccounts(env);
+		if ((await db.first("SELECT value FROM community_settings WHERE key='announcementOwnerDrive'"))?.value === "false") return null;
+		const emails = [.../* @__PURE__ */ new Set([...ADMINS.filter((a) => a.role === "owner").map((a) => a.email.toLowerCase()), ...list(env.COMMUNITY_OWNER_EMAIL)])];
+		const owners = list(env.COMMUNITY_OWNER_IDS);
+		const eligible = (await db.all(`SELECT la.id, la.drive_scope FROM learnium_accounts la
+       LEFT JOIN community_users cu ON cu.id=la.community_user_id
+       WHERE la.drive_credential IS NOT NULL AND
+       (lower(la.email) IN (SELECT value FROM json_each(?)) OR lower(cu.google_id) IN (SELECT value FROM json_each(?)))
+       ORDER BY la.created_at`, JSON.stringify(emails), JSON.stringify(owners))).filter((r) => String(r.drive_scope || "").split(/\s+/).includes(PUBLISH_SCOPE));
+		eligible.sort((a, b) => Number(b.id === user?.learniumAccount) - Number(a.id === user?.learniumAccount));
+		return eligible;
+	}
+	async function driveJson(token, url, options = {}) {
+		const response = await googleFetch(url, {
+			...options,
+			headers: {
+				...options.headers || {},
+				Authorization: `Bearer ${token}`
+			}
+		});
+		if (!response.ok) {
+			await response.body?.cancel();
+			const error = /* @__PURE__ */ new Error(`Google Drive could not complete the request (${response.status}).`);
+			error.driveStatus = response.status;
+			throw error;
+		}
+		if (response.status === 204) return {};
+		const text = await response.text();
+		return text ? JSON.parse(text) : {};
+	}
+	async function tokenFor(env, accountId) {
+		if (!accountId) return null;
+		try {
+			return await communityDriveToken(env, accountId);
+		} catch {
+			return null;
+		}
+	}
+	async function uploadToDrive(token, bytes, metadata) {
+		let parent = (await driveJson(token, `${DRIVE$1}/files?${new URLSearchParams({
+			spaces: "drive",
+			pageSize: "10",
+			fields: "files(id,name)",
+			q: `trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='learniumApp' and value='${APP}' }`
+		})}`)).files?.[0]?.id;
+		if (!parent) parent = (await driveJson(token, `${DRIVE$1}/files?fields=id`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				name: "Learnium Announcements",
+				mimeType: "application/vnd.google-apps.folder",
+				appProperties: {
+					learniumApp: APP,
+					kind: "folder"
+				}
+			})
+		})).id;
+		const meta = {
+			...metadata,
+			parents: [parent]
+		};
+		if (bytes.length <= 4194304) {
+			const boundary = `learnium-${id()}`;
+			const enc = new TextEncoder();
+			const before = enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${metadata.mimeType}\r\n\r\n`);
+			const after = enc.encode(`\r\n--${boundary}--\r\n`);
+			const body = new Uint8Array(before.length + bytes.length + after.length);
+			body.set(before, 0);
+			body.set(bytes, before.length);
+			body.set(after, before.length + bytes.length);
+			return driveJson(token, `${UPLOAD}?uploadType=multipart&fields=id`, {
+				method: "POST",
+				headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+				body
+			});
+		}
+		const start = await googleFetch(`${UPLOAD}?uploadType=resumable&fields=id`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${token}`,
+				"Content-Type": "application/json",
+				"X-Upload-Content-Type": metadata.mimeType,
+				"X-Upload-Content-Length": String(bytes.length)
+			},
+			body: JSON.stringify(meta)
+		});
+		if (!start.ok) {
+			await start.body?.cancel();
+			throw new Error(`Google Drive could not start the upload (${start.status}).`);
+		}
+		const location = new URL(start.headers.get("Location") || "about:blank");
+		if (location.protocol !== "https:" || location.hostname !== "www.googleapis.com") throw new Error("Google Drive returned an unexpected upload address.");
+		return driveJson(token, location.href, {
+			method: "PUT",
+			headers: { "Content-Type": metadata.mimeType },
+			body: bytes
+		});
+	}
+	async function setShared(env, db, m, shared) {
+		if (Boolean(m.shared) === Boolean(shared)) return true;
+		const token = await tokenFor(env, m.storage_account_id);
+		if (!token) return false;
+		try {
+			if (shared) await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}/permissions?fields=id`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					type: "anyone",
+					role: "reader"
+				})
+			});
+			else {
+				const file = await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}?fields=permissions(id,type)`);
+				for (const p of file.permissions || []) if (p.type === "anyone") await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}/permissions/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+			}
+			await db.run("UPDATE announcement_media SET shared=? WHERE id=?", Number(shared), m.id);
+			m.shared = Number(shared);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	async function shareFor(env, db, announcementId, extraIds = []) {
+		const rows = await db.all("SELECT * FROM announcement_media WHERE announcement_id=? OR id IN (SELECT value FROM json_each(?))", announcementId, JSON.stringify(extraIds));
+		for (const m of rows) if (!await setShared(env, db, m, true)) fail(409, "drive_required", "Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.");
+	}
+	async function hideMedia(env, db, announcementId) {
+		const rows = await db.all("SELECT * FROM announcement_media WHERE announcement_id=?", announcementId);
+		let failed = 0;
+		for (const m of rows) if (!await setShared(env, db, m, false)) failed += 1;
+		return failed;
+	}
+	function cleanName(value) {
+		return str(value, "File name", 255, { required: true }).replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(-180);
+	}
+	function inspect(bytes, type, name, hints) {
+		try {
+			return inspectMedia(bytes, type, name, hints);
+		} catch (error) {
+			return bad(error.message);
+		}
+	}
+	async function saveMedia(db, user, values) {
+		const mediaId = id();
+		await db.run(`INSERT INTO announcement_media (id,drive_file_id,uploader_id,storage_account_id,storage,type,name,mime_type,size,checksum,duration,orientation,shared,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, mediaId, values.driveFileId, user.id, values.storageAccountId || null, values.storage, values.type, values.name, values.info.mimeType, values.size, values.checksum, values.info.duration, values.info.orientation, Number(Boolean(values.shared)), now());
+		return db.first("SELECT * FROM announcement_media WHERE id=?", mediaId);
+	}
+	async function upload(ctx) {
+		const { db, user, env, request, url } = ctx;
+		requireCheck(user, isTeam);
+		const type = url.searchParams.get("type") || "";
+		if (!Object.hasOwn(MEDIA_LIMITS, type)) bad("Choose an image, video, or attachment.");
+		const name = cleanName(url.searchParams.get("name"));
+		await limit(db, user, "announcement-upload", 40);
+		const contentType = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+		if (contentType === "application/json") {
+			const body = await bodyOf(request);
+			const fileId = body.fileId;
+			if (typeof fileId !== "string" || !/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) bad("The Google Drive file is invalid.");
+			if (await db.first("SELECT id FROM announcement_media WHERE drive_file_id=?", fileId) || await db.first("SELECT file_id FROM community_files WHERE file_id=?", fileId)) fail(409, "file_in_use", "This Google Drive file is already in use.");
+			let token = user.token;
+			if (!token && user.learniumAccount) token = await tokenFor(env, user.learniumAccount);
+			if (!token) fail(409, "drive_required", "Connect your Google Drive before uploading announcement media.");
+			let file;
+			try {
+				file = await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(fileId)}?fields=${encodeURIComponent("id,mimeType,trashed,size,ownedByMe,appProperties,permissions(type,role)")}`);
+			} catch {
+				fail(400, "file_unavailable", "Learnium could not read the file in your Google Drive.");
+			}
+			if (file.ownedByMe !== true || file.trashed || file.appProperties?.learniumApp !== APP || file.appProperties?.kind !== "announcement") fail(403, "invalid_file", "Upload an announcement file created by Learnium in your own Google Drive.");
+			if (Number(file.size || 0) > MEDIA_LIMITS[type]) fail(413, "too_large", "The content is too large.");
+			const response = await googleFetch(`${DRIVE$1}/files/${encodeURIComponent(fileId)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+			if (!response.ok) fail(400, "file_unavailable", "Learnium could not read the file in your Google Drive.");
+			const bytes = await readBytes(response.body, MEDIA_LIMITS[type]);
+			const info = inspect(bytes, type, name, {
+				duration: body.duration,
+				orientation: body.orientation
+			});
+			const checksum = await hash(bytes);
+			if (checksum !== file.appProperties.sha256) bad("The Google Drive file failed its integrity check.");
+			const shared = Boolean(file.permissions?.some((p) => p.type === "anyone" && p.role === "reader"));
+			if (!user.learniumAccount && !shared) bad("The announcement file must be readable by anyone with its link.");
+			const m = await saveMedia(db, user, {
+				driveFileId: fileId,
+				storageAccountId: user.learniumAccount || null,
+				storage: "publisher",
+				type,
+				name,
+				info,
+				size: bytes.length,
+				checksum,
+				shared
+			});
+			return json({ media: mediaView(m, true) }, 201);
+		}
+		if (contentType !== "application/octet-stream") fail(415, "invalid_request", "Expected a file upload.");
+		const bytes = await readBytes(request.body, MEDIA_LIMITS[type]);
+		const info = inspect(bytes, type, name, {
+			duration: url.searchParams.get("duration"),
+			orientation: url.searchParams.get("orientation")
+		});
+		const checksum = await hash(bytes);
+		const candidates = await ownerStorage(env, user) || [];
+		for (const candidate of candidates) {
+			const token = await tokenFor(env, candidate.id);
+			if (!token) continue;
+			let uploaded;
+			try {
+				uploaded = await uploadToDrive(token, bytes, {
+					name,
+					mimeType: info.mimeType,
+					appProperties: {
+						learniumApp: APP,
+						kind: "announcement",
+						sha256: checksum
+					}
+				});
+				if (!uploaded?.id) throw new Error("Google Drive did not confirm the upload.");
+			} catch {
+				continue;
+			}
+			try {
+				const m = await saveMedia(db, user, {
+					driveFileId: uploaded.id,
+					storageAccountId: candidate.id,
+					storage: "owner",
+					type,
+					name,
+					info,
+					size: bytes.length,
+					checksum,
+					shared: false
+				});
+				return json({ media: mediaView(m, true) }, 201);
+			} catch (error) {
+				await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(uploaded.id)}`, { method: "DELETE" }).catch(() => {});
+				throw error;
+			}
+		}
+		fail(409, "owner_drive_unavailable", "The owner’s Google Drive is not available for announcement media. Use your own Google Drive to upload this file.");
+	}
+	async function serveMedia(ctx, mediaId) {
+		const { db, user, env } = ctx;
+		const m = await db.first("SELECT * FROM announcement_media WHERE id=?", mediaId);
+		if (!m) fail(404, "not_found", "This file is no longer available.");
+		let allowed = false;
+		let isPublic = false;
+		if (m.announcement_id) {
+			const a = await db.first(`${SELECT} WHERE a.id=?`, m.announcement_id);
+			if (a) {
+				allowed = readable(user, a);
+				isPublic = active(a);
+			}
+		} else allowed = isTeam(user) && (m.uploader_id === user.id || canPublishAnnouncements(user));
+		if (!allowed) fail(404, "not_found", "This file is no longer available.");
+		let bytes = null;
+		const authenticated = async () => {
+			const token = await tokenFor(env, m.storage_account_id);
+			if (!token) return null;
+			try {
+				const response = await googleFetch(`${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+				if (!response.ok) {
+					await response.body?.cancel();
+					return null;
+				}
+				return await readBytes(response.body, MEDIA_LIMITS[m.type]);
+			} catch {
+				return null;
+			}
+		};
+		if (m.shared) {
+			try {
+				bytes = await publicDownload(m.drive_file_id, env);
+			} catch {
+				bytes = null;
+			}
+			if (!bytes) bytes = await authenticated();
+		} else {
+			bytes = await authenticated();
+			if (!bytes && isPublic) try {
+				bytes = await publicDownload(m.drive_file_id, env);
+			} catch {
+				bytes = null;
+			}
+		}
+		if (!bytes) fail(410, "content_unavailable", "This file is unavailable in Google Drive.");
+		if (await hash(bytes) !== m.checksum) fail(409, "content_changed", "This file in Google Drive has changed or is unavailable.");
+		if (isPublic && !m.shared) {
+			const sharing = setShared(env, db, m, true);
+			if (ctx.execution?.waitUntil) ctx.execution.waitUntil(sharing);
+			else await sharing;
+		}
+		const encoded = encodeURIComponent(m.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+		return new Response(bytes, { headers: {
+			"Content-Type": m.type === "file" ? "application/octet-stream" : m.mime_type,
+			"Content-Disposition": `${m.type === "file" ? "attachment" : "inline"}; filename*=UTF-8''${encoded}`,
+			"X-Learnium-Checksum": m.checksum
+		} });
+	}
+	function parseDate(value, name) {
+		if (value == null || value === "") return null;
+		if (typeof value !== "string" || Number.isNaN(Date.parse(value))) bad(`${name} is invalid.`);
+		return new Date(value).toISOString();
+	}
+	async function validateBlocks(db, input, user, previous) {
+		if (input === void 0) input = previous ? JSON.parse(previous.blocks || "[]") : [];
+		if (!Array.isArray(input) || input.length > 12) bad("Add up to 12 content elements.");
+		const old = previous ? JSON.parse(previous.blocks || "[]") : [];
+		const seen = /* @__PURE__ */ new Set();
+		const mediaIds = /* @__PURE__ */ new Set();
+		const blocks = [];
+		for (const b of input) {
+			if (!isObject(b)) bad("The announcement content is invalid.");
+			let blockId = typeof b.id === "string" && /^[A-Za-z0-9-]{1,80}$/.test(b.id) ? b.id : id();
+			if (seen.has(blockId)) bad("Each content element must be unique.");
+			seen.add(blockId);
+			if (b.type === "text") blocks.push({
+				id: blockId,
+				type: "text",
+				text: str(b.text, "Text", 5e3, { required: true })
+			});
+			else if (b.type === "callout") blocks.push({
+				id: blockId,
+				type: "callout",
+				text: str(b.text, "Important note", 1e3, { required: true })
+			});
+			else if ([
+				"image",
+				"video",
+				"file"
+			].includes(b.type)) {
+				const mediaId = str(b.mediaId, "File", 100, { required: true });
+				if (mediaIds.has(mediaId)) bad("Each uploaded file can be added only once.");
+				mediaIds.add(mediaId);
+				const m = await db.first("SELECT * FROM announcement_media WHERE id=?", mediaId);
+				if (!m || m.type !== b.type) bad("Upload the file again before saving.");
+				if (!(previous && m.announcement_id === previous.id) && (m.announcement_id || m.uploader_id !== user.id)) fail(403, "forbidden", "You cannot use this uploaded file.");
+				blocks.push({
+					id: blockId,
+					type: b.type,
+					mediaId,
+					caption: str(b.caption, "Caption", 500)
+				});
+			} else if (b.type === "link") {
+				const raw = str(b.url, "Link", 2e3, { required: true });
+				let url;
+				try {
+					url = new URL(raw);
+				} catch {
+					bad("Enter a valid web link.");
+				}
+				if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) bad("Links must start with https:// or http://.");
+				blocks.push({
+					id: blockId,
+					type: "link",
+					url: url.href,
+					label: str(b.label, "Link title", 160) || url.hostname,
+					description: str(b.description, "Link description", 500)
+				});
+			} else if (b.type === "poll") {
+				if (!Array.isArray(b.options) || b.options.length < 2 || b.options.length > 8) bad("A poll needs between 2 and 8 options.");
+				const labels = b.options.map((o) => str(isObject(o) ? o.label : o, "Poll option", 120, { required: true }));
+				if (new Set(labels.map((l) => l.toLowerCase())).size !== labels.length) bad("Poll options must be different.");
+				const question = str(b.question, "Poll question", 300, { required: true });
+				const before = old.find((o) => o.id === blockId && o.type === "poll");
+				const same = before && before.question === question && JSON.stringify(before.options.map((o) => o.label)) === JSON.stringify(labels);
+				if (before && !same && previous) {
+					if (await db.first("SELECT 1 AS yes FROM announcement_votes WHERE announcement_id=? AND block_id=? LIMIT 1", previous.id, blockId)) fail(409, "poll_has_votes", "This poll already has votes. Keep its question and options, or remove the poll and add a new one.");
+				}
+				blocks.push({
+					id: blockId,
+					type: "poll",
+					question,
+					options: labels.map((label, i) => ({
+						id: same ? before.options[i].id : id(),
+						label
+					})),
+					closed: bool(b.closed, "Poll closed", false)
+				});
+			} else if (b.type === "qa") {
+				const entries = b.entries === void 0 ? [] : b.entries;
+				if (!Array.isArray(entries) || entries.length > 10) bad("Add up to 10 prepared questions and answers.");
+				blocks.push({
+					id: blockId,
+					type: "qa",
+					prompt: str(b.prompt, "Questions and answers heading", 300) || "Questions and answers",
+					entries: entries.map((e) => {
+						if (!isObject(e)) bad("The question and answer are invalid.");
+						return {
+							question: str(e.question, "Question", 500, { required: true }),
+							answer: str(e.answer, "Answer", 2e3, { required: true })
+						};
+					}),
+					allowQuestions: bool(b.allowQuestions, "Allow questions", true)
+				});
+			} else bad("Choose a supported content element.");
+		}
+		return blocks;
+	}
+	function checkRevision(previous, body) {
+		if (!previous) return;
+		if (body.revision !== void 0 && Number(body.revision) !== Number(previous.revision || 0)) fail(409, "conflict", "This announcement was changed by another team member. Reopen it and try again.");
+	}
+	async function commit(db, previous, target, values, extra = [], user, action, reason = "") {
+		const time = now();
+		const token = id();
+		const statements = [];
+		if (!previous) statements.push([
+			"INSERT INTO community_announcements (id,title,body,kind,audience,starts_at,ends_at,enabled,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+			target,
+			values.title,
+			values.body,
+			values.kind,
+			values.audience,
+			values.startsAt,
+			values.endsAt,
+			Number(values.state === "published"),
+			time,
+			time
+		], [
+			`INSERT INTO announcement_details (announcement_id,author_id,state,blocks,banner,pinned,comments_enabled,review_note,scheduled,revision,write_token)
+          VALUES (?,?,?,?,?,?,?,?,?,1,?)`,
+			target,
+			user.id,
+			values.state,
+			JSON.stringify(values.blocks),
+			Number(values.banner),
+			Number(values.pinned),
+			Number(values.commentsEnabled),
+			values.reviewNote || "",
+			Number(values.scheduled),
+			token
+		]);
+		else {
+			if (!previous.detail_state) statements.push([
+				`INSERT OR IGNORE INTO announcement_details (announcement_id,author_id,state,blocks,banner,revision)
+          VALUES (?,NULL,?,'[]',1,0)`,
+				target,
+				stateOf(previous)
+			]);
+			statements.push([
+				`UPDATE announcement_details SET state=?,blocks=?,banner=?,pinned=?,comments_enabled=?,review_note=?,scheduled=?,revision=revision+1,write_token=?
+         WHERE announcement_id=? AND revision=?`,
+				values.state,
+				JSON.stringify(values.blocks),
+				Number(values.banner),
+				Number(values.pinned),
+				Number(values.commentsEnabled),
+				values.reviewNote || "",
+				Number(values.scheduled),
+				token,
+				target,
+				Number(previous.revision || 0)
+			]);
+			statements.push([
+				`UPDATE community_announcements SET title=?,body=?,kind=?,audience=?,starts_at=?,ends_at=?,enabled=?,updated_at=?
+         WHERE id=? AND EXISTS (SELECT 1 FROM announcement_details d WHERE d.announcement_id=? AND d.write_token=?)`,
+				values.title,
+				values.body,
+				values.kind,
+				values.audience,
+				values.startsAt,
+				values.endsAt,
+				Number(values.state === "published"),
+				time,
+				target,
+				target,
+				token
+			]);
+		}
+		for (const statement of extra) {
+			const [sql, ...args] = statement;
+			statements.push([sql.replaceAll("/*guard*/", "EXISTS (SELECT 1 FROM announcement_details guard WHERE guard.announcement_id=? AND guard.write_token=?)"), ...insertGuard(sql, args, target, token)]);
+		}
+		statements.push([
+			`INSERT INTO community_audit (id,actor_id,action,target_type,target_id,reason,created_at)
+       SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM announcement_details WHERE announcement_id=? AND write_token=?)`,
+			id(),
+			user.id,
+			`announcement-${action}`,
+			"announcement",
+			target,
+			reason,
+			time,
+			target,
+			token
+		]);
+		await db.batch(statements);
+		if ((await db.first("SELECT write_token FROM announcement_details WHERE announcement_id=?", target))?.write_token !== token) fail(409, "conflict", "This announcement was changed by another team member. Reopen it and try again.");
+	}
+	function insertGuard(sql, args, target, token) {
+		const index = sql.indexOf("/*guard*/");
+		if (index < 0) throw new Error("Missing announcement write guard.");
+		const before = (sql.slice(0, index).match(/\?/g) || []).length;
+		return [
+			...args.slice(0, before),
+			target,
+			token,
+			...args.slice(before)
+		];
+	}
+	function currentValues(a) {
+		return {
+			title: a.title,
+			body: a.body,
+			kind: a.kind,
+			audience: a.audience,
+			startsAt: a.starts_at,
+			endsAt: a.ends_at,
+			state: stateOf(a),
+			blocks: JSON.parse(a.blocks || "[]"),
+			banner: a.banner == null ? true : Boolean(a.banner),
+			pinned: Boolean(a.pinned),
+			commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
+			reviewNote: a.review_note || "",
+			scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now()
+		};
+	}
+	async function save(ctx, target = null) {
+		const { db, user, env, request } = ctx;
+		requireCheck(user, isTeam);
+		const body = await bodyOf(request);
+		const publisher = canPublishAnnouncements(user);
+		const previous = target ? await get(db, target) : null;
+		if (previous && !publisher && !ownDraft(user, previous)) fail(403, "forbidden", "You can edit only your own drafts.");
+		checkRevision(previous, body);
+		const old = previous ? currentValues(previous) : null;
+		const action = body.action || "draft";
+		if (![
+			"draft",
+			"submit",
+			"publish",
+			"schedule",
+			"save"
+		].includes(action)) bad("Choose how to save the announcement.");
+		if (!publisher && !["draft", "submit"].includes(action)) fail(403, "forbidden", "Developers and moderators can save drafts and submit them for approval.");
+		await limit(db, user, "announcement-save", 60);
+		const title = str(body.title ?? old?.title, "Title", 120, { required: true });
+		const text = str(body.body !== void 0 ? body.body : old?.body, "Message", 5e3);
+		const kind = body.kind ?? old?.kind ?? "info";
+		const audience = body.audience ?? old?.audience ?? "all";
+		if (![
+			"info",
+			"warning",
+			"maintenance"
+		].includes(kind)) bad("Choose a valid announcement type.");
+		if (![
+			"all",
+			"signed-in",
+			"signed-out"
+		].includes(audience)) bad("Choose a valid audience.");
+		const blocks = await validateBlocks(db, body.blocks, user, previous);
+		if (!text && !blocks.length) bad("Add text or at least one content element.");
+		const time = now();
+		let state;
+		let startsAt;
+		let scheduled = false;
+		const endsAt = parseDate(body.endsAt !== void 0 ? body.endsAt : old?.endsAt, "Expiration date");
+		if (action === "publish") {
+			state = "published";
+			startsAt = previous && old.state === "published" && old.startsAt <= time && body.keepStart !== false ? old.startsAt : time;
+		} else if (action === "schedule") {
+			state = "published";
+			startsAt = parseDate(body.startsAt, "Publication date");
+			if (!startsAt || startsAt <= time) bad("Choose a future publication date and time.");
+			scheduled = true;
+		} else if (action === "save") {
+			if (!previous) bad("Choose how to save the announcement.");
+			state = old.state;
+			if (state === "archived") fail(409, "invalid_status", "Restore this archived announcement before editing it.");
+			startsAt = old.startsAt;
+			scheduled = old.scheduled;
+			if (body.startsAt !== void 0 && body.startsAt !== null && body.startsAt !== "") {
+				const requested = parseDate(body.startsAt, "Publication date");
+				if (requested !== old.startsAt) {
+					if (state === "published" && old.startsAt > time && requested <= time) bad("Choose a future publication date and time, or publish now.");
+					startsAt = requested;
+				}
+			}
+		} else {
+			state = action === "submit" ? "pending" : "draft";
+			if (previous && !["draft", "pending"].includes(old.state)) fail(409, "invalid_status", "Unpublish this announcement before saving it as a draft.");
+			const proposed = parseDate(body.startsAt, "Publication date");
+			startsAt = proposed || time;
+			scheduled = Boolean(proposed);
+		}
+		if (endsAt && endsAt <= startsAt) bad("The expiration date must be after the publication date.");
+		if (state === "published" && endsAt && endsAt <= time && !(action === "save" && old?.endsAt === endsAt)) bad("Choose an expiration date in the future.");
+		if (!previous) {
+			if ((await db.first("SELECT COUNT(*) AS n FROM community_announcements")).n >= 1e3) fail(429, "limit_reached", "Delete an older announcement before adding another.");
+		}
+		const announcementId = target || id();
+		const mediaIds = blocks.filter((b) => b.mediaId).map((b) => b.mediaId);
+		const removed = (previous ? await db.all("SELECT * FROM announcement_media WHERE announcement_id=?", announcementId) : []).filter((m) => !mediaIds.includes(m.id));
+		if (state === "published" && startsAt <= time && (!endsAt || endsAt > time)) for (const mediaId of mediaIds) {
+			const m = await db.first("SELECT * FROM announcement_media WHERE id=?", mediaId);
+			if (m && !await setShared(env, db, m, true)) fail(409, "drive_required", "Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.");
+		}
+		const values = {
+			title,
+			body: text,
+			kind,
+			audience,
+			startsAt,
+			endsAt,
+			state,
+			blocks,
+			scheduled,
+			banner: bool(body.banner, "Banner", old?.banner ?? false),
+			pinned: bool(body.pinned, "Pinned", old?.pinned ?? false),
+			commentsEnabled: bool(body.commentsEnabled, "Comments", old?.commentsEnabled ?? true),
+			reviewNote: action === "submit" ? "" : old?.reviewNote || ""
+		};
+		const mediaJson = JSON.stringify(mediaIds);
+		const extra = [[
+			`UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id=? AND id NOT IN (SELECT value FROM json_each(?)) AND /*guard*/`,
+			announcementId,
+			mediaJson
+		], [
+			`UPDATE announcement_media SET announcement_id=? WHERE id IN (SELECT value FROM json_each(?)) AND (announcement_id IS NULL OR announcement_id=?) AND /*guard*/`,
+			announcementId,
+			mediaJson,
+			announcementId
+		]];
+		const pollIds = blocks.filter((b) => b.type === "poll").map((b) => b.id);
+		extra.push([
+			`DELETE FROM announcement_votes WHERE announcement_id=? AND block_id NOT IN (SELECT value FROM json_each(?)) AND /*guard*/`,
+			announcementId,
+			JSON.stringify(pollIds)
+		]);
+		await commit(db, previous, announcementId, values, extra, user, previous ? "edit" : action, title);
+		for (const m of removed) await setShared(env, db, m, false);
+		if (state === "published" && startsAt > time) await hideMedia(env, db, announcementId);
+		return json({ announcement: await present(db, await get(db, announcementId), user) }, previous ? 200 : 201);
+	}
+	async function changeState(ctx, target) {
+		const { db, user, env, request } = ctx;
+		requireCheck(user, isTeam);
+		const body = await bodyOf(request);
+		const a = await get(db, target);
+		const publisher = canPublishAnnouncements(user);
+		const action = body.action;
+		checkRevision(a, body);
+		await limit(db, user, "announcement-save", 60);
+		const values = currentValues(a);
+		const time = now();
+		if (!publisher) {
+			if (!(ownDraft(user, a) && [
+				"submit",
+				"withdraw",
+				"delete"
+			].includes(action))) fail(403, "forbidden", "Only the owner or an administrator can manage published announcements.");
+		}
+		if (action === "delete") {
+			await hideMedia(env, db, target);
+			await db.batch([
+				...deleteAnnouncementData(target),
+				["DELETE FROM community_announcements WHERE id=?", target],
+				audit(user, "announcement-delete", "announcement", target, a.title)
+			]);
+			return json({ ok: true });
+		}
+		if (action === "submit") {
+			if (!["draft", "pending"].includes(values.state)) fail(409, "invalid_status", "Only drafts can be submitted for approval.");
+			values.state = "pending";
+			values.reviewNote = "";
+		} else if (action === "withdraw") {
+			if (values.state !== "pending") fail(409, "invalid_status", "This announcement is not awaiting approval.");
+			values.state = "draft";
+		} else if (action === "reject") {
+			if (values.state !== "pending") fail(409, "invalid_status", "This announcement is not awaiting approval.");
+			values.state = "draft";
+			values.reviewNote = str(body.reason, "Reason", 1e3, { required: true });
+		} else if (action === "publish" || action === "approve") {
+			if (values.state === "archived") fail(409, "invalid_status", "Restore this archived announcement before publishing it.");
+			if (action === "approve" && values.state !== "pending") fail(409, "invalid_status", "This announcement is not awaiting approval.");
+			if (action === "approve" && values.scheduled && values.startsAt > time) values.scheduled = true;
+			else {
+				values.startsAt = time;
+				values.scheduled = false;
+			}
+			if (values.endsAt && values.endsAt <= time) bad("Edit the announcement and choose a future expiration date before publishing.");
+			values.state = "published";
+			values.reviewNote = "";
+		} else if (action === "unpublish") {
+			if (values.state !== "published") fail(409, "invalid_status", "This announcement is not published.");
+			values.state = "unpublished";
+		} else if (action === "archive") values.state = "archived";
+		else if (action === "restore") {
+			if (!["archived", "unpublished"].includes(values.state)) fail(409, "invalid_status", "This announcement cannot be restored as a draft.");
+			values.state = "draft";
+		} else bad("Unknown announcement action.");
+		if (values.state === "published" && values.startsAt <= time) await shareFor(env, db, target);
+		await commit(db, a, target, values, [], user, action, values.reviewNote || a.title);
+		let mediaWarning = false;
+		if (values.state !== "published") mediaWarning = await hideMedia(env, db, target) > 0;
+		return json({
+			announcement: await present(db, await get(db, target), user),
+			mediaWarning
+		});
+	}
+	function commentSelect() {
+		return `SELECT c.*, ${authorSql("announcement-comment", "c")} AS author_name,
+      ${anonymousSql("announcement-comment", "c")} AS anonymous, u.suspended
+      FROM announcement_comments c JOIN community_users u ON u.id=c.user_id`;
+	}
+	function commentView(c, user) {
+		const mine = Boolean(user && c.user_id === user.id);
+		return {
+			id: c.id,
+			announcementId: c.announcement_id,
+			kind: c.kind,
+			blockId: c.block_id,
+			body: c.body,
+			author: c.author_name,
+			anonymous: Boolean(c.anonymous),
+			answer: c.answer,
+			answeredAt: c.answered_at,
+			createdAt: c.created_at,
+			updatedAt: c.updated_at,
+			isMine: mine,
+			canDelete: Boolean(user && !user.suspended && (mine || canModerate$1(user)))
+		};
+	}
+	async function comments(ctx, target) {
+		const { db, user, method, request, url } = ctx;
+		const a = await readableAnnouncement(db, target, user);
+		if (method === "GET") {
+			const kind = url.searchParams.get("kind") === "question" ? "question" : "comment";
+			const block = url.searchParams.get("block") || "";
+			const page = pageOf(url);
+			const rows = await db.all(`${commentSelect()} WHERE c.announcement_id=? AND c.deleted=0 AND u.suspended=0 AND c.kind=? AND (?='' OR c.block_id=?)
+         ORDER BY c.created_at DESC, c.id DESC LIMIT 21 OFFSET ?`, target, kind, block, block, (page - 1) * 20);
+			return json({
+				items: rows.slice(0, 20).map((c) => commentView(c, user)),
+				page,
+				hasMore: rows.length > 20
+			});
+		}
+		if (method === "POST") {
+			await interactive(db, target, user);
+			const body = await bodyOf(request);
+			const kind = body.kind === "question" ? "question" : "comment";
+			let blockId = null;
+			if (kind === "comment") {
+				if (a.comments_enabled === 0) fail(403, "comments_disabled", "Comments are turned off for this announcement.");
+			} else {
+				const block = JSON.parse(a.blocks || "[]").find((b) => b.type === "qa" && b.id === body.blockId);
+				if (!block || !block.allowQuestions) fail(403, "questions_disabled", "Questions are turned off for this announcement.");
+				blockId = block.id;
+			}
+			const text = str(body.body, kind === "question" ? "Question" : "Comment", 2e3, { required: true });
+			const identity = parseIdentity(body, user);
+			await limit(db, user, "announcement-comments", 30);
+			const commentId = id();
+			const time = now();
+			await db.batch([[
+				"INSERT INTO announcement_comments (id,announcement_id,user_id,kind,block_id,body,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+				commentId,
+				target,
+				user.id,
+				kind,
+				blockId,
+				text,
+				time,
+				time
+			], ...identityStatements(db, user, "announcement-comment", commentId, identity)]);
+			return json({
+				ok: true,
+				id: commentId
+			}, 201);
+		}
+		fail(404, "not_found", "Unknown announcement address.");
+	}
+	async function commentAction(ctx, commentId, action) {
+		const { db, user, request } = ctx;
+		requireUser(user);
+		const c = await db.first("SELECT * FROM announcement_comments WHERE id=? AND deleted=0", commentId);
+		if (!c) fail(404, "not_found", "This comment no longer exists.");
+		const body = await bodyOf(request);
+		const time = now();
+		if (action === "delete") {
+			if (c.user_id !== user.id && !canModerate$1(user)) fail(403, "forbidden", "You cannot delete this comment.");
+			await limit(db, user, "announcement-interaction", 120);
+			await db.batch([
+				[
+					"UPDATE announcement_comments SET deleted=1, body='', answer='', updated_at=? WHERE id=?",
+					time,
+					c.id
+				],
+				["DELETE FROM community_authors WHERE target_type='announcement-comment' AND target_id=?", c.id],
+				["UPDATE announcement_reports SET status='resolved' WHERE comment_id=? AND status='open'", c.id],
+				...c.user_id !== user.id ? [audit(user, "announcement-comment-delete", "announcement", c.announcement_id)] : []
+			]);
+			return json({ ok: true });
+		}
+		if (action === "edit") {
+			if (c.user_id !== user.id) fail(403, "forbidden", "You can edit only your own comments.");
+			const a = await interactive(db, c.announcement_id, user);
+			if (c.kind === "comment" && a.comments_enabled === 0) fail(403, "comments_disabled", "Comments are turned off for this announcement.");
+			const text = str(body.body, "Comment", 2e3, { required: true });
+			await limit(db, user, "announcement-comments", 30);
+			await db.run("UPDATE announcement_comments SET body=?, updated_at=? WHERE id=?", text, time, c.id);
+			return json({ ok: true });
+		}
+		if (action === "answer") {
+			requireCheck(user, isTeam);
+			if (c.kind !== "question") bad("Only questions can receive a team answer.");
+			await readableAnnouncement(db, c.announcement_id, user);
+			const answer = str(body.answer, "Answer", 2e3);
+			await limit(db, user, "announcement-answers", 60);
+			await db.batch([[
+				"UPDATE announcement_comments SET answer=?, answered_at=? WHERE id=?",
+				answer,
+				answer ? time : null,
+				c.id
+			], audit(user, "announcement-answer", "announcement", c.announcement_id)]);
+			return json({ ok: true });
+		}
+		if (action === "report") {
+			await readableAnnouncement(db, c.announcement_id, user);
+			if (![
+				"spam",
+				"inappropriate",
+				"privacy",
+				"other"
+			].includes(body.reason)) bad("Choose a reason for the report.");
+			await limit(db, user, "reports", 20);
+			await db.run(`INSERT OR IGNORE INTO announcement_reports (id,announcement_id,comment_id,reporter_id,reason,details,created_at)
+        VALUES (?,?,?,?,?,?,?)`, id(), c.announcement_id, c.id, user.id, body.reason, str(body.details, "Details", 1e3), time);
+			return json({ ok: true }, 201);
+		}
+		fail(404, "not_found", "Unknown announcement address.");
+	}
+	async function route(ctx, parts) {
+		const { db, env, method, request, url } = ctx;
+		let { user } = ctx;
+		const target = parts[1];
+		const action = parts[2];
+		const time = now();
+		if (parts.length === 1 && method === "GET") {
+			const page = pageOf(url);
+			const audience = user ? "signed-in" : "signed-out";
+			const q = str(url.searchParams.get("q"), "Search", 200).toLowerCase();
+			const kind = url.searchParams.get("kind") || "";
+			if (kind && ![
+				"info",
+				"warning",
+				"maintenance"
+			].includes(kind)) bad("Choose a valid announcement type.");
+			const rows = await db.all(`${SELECT} WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         AND (?='' OR instr(lower(a.title || ' ' || a.body),?)>0) AND (?='' OR a.kind=?)
+         ORDER BY COALESCE(d.pinned,0) DESC, a.starts_at DESC, a.id DESC LIMIT 11 OFFSET ?`, time, time, audience, q, q, kind, kind, (page - 1) * 10);
+			return json({
+				version: 1,
+				items: await presentMany(db, rows.slice(0, 10), user),
+				page,
+				hasMore: rows.length > 10,
+				role: user?.role || ""
+			});
+		}
+		if (parts.length === 1 && method === "POST") return save(ctx);
+		if (parts.length === 2 && target === "summary" && method === "GET") {
+			const audience = user ? "signed-in" : "signed-out";
+			const rows = await db.all(`SELECT a.id, a.starts_at, a.ends_at,
+          EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read
+         FROM community_announcements a WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || "", time, time, audience);
+			return json({
+				version: 1,
+				items: rows.map((r) => ({
+					id: r.id,
+					startsAt: r.starts_at,
+					endsAt: r.ends_at,
+					read: Boolean(r.is_read)
+				})),
+				unread: rows.filter((r) => !r.is_read).length
+			});
+		}
+		if (parts.length === 2 && target === "read" && method === "POST") {
+			requireUser(user);
+			const body = await bodyOf(request);
+			await limit(db, user, "announcement-read", 300);
+			if (body.all === true) await db.run(`INSERT OR IGNORE INTO announcement_reads (announcement_id,user_id,read_at)
+          SELECT a.id, ?, ? FROM community_announcements a WHERE ${ACTIVE} AND a.audience IN ('all','signed-in')`, user.id, time, time, time);
+			else {
+				if (!Array.isArray(body.ids) || body.ids.length > 100) bad("Choose the announcements you have read.");
+				const ids = body.ids.map((v) => str(v, "Announcement", 100, { required: true }));
+				await db.run(`INSERT OR IGNORE INTO announcement_reads (announcement_id,user_id,read_at)
+          SELECT a.id, ?, ? FROM community_announcements a WHERE a.id IN (SELECT value FROM json_each(?))
+          AND ${ACTIVE} AND a.audience IN ('all','signed-in')`, user.id, time, JSON.stringify(ids), time, time);
+			}
+			return json({ ok: true });
+		}
+		if (parts.length === 2 && target === "manage" && method === "GET") {
+			requireCheck(user, isTeam);
+			const page = pageOf(url);
+			const filter = url.searchParams.get("status") || "";
+			const conditions = [];
+			const args = [];
+			if (!canPublishAnnouncements(user)) {
+				conditions.push("d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')");
+				args.push(user.id);
+			}
+			if (filter === "pending") conditions.push("a.enabled=0 AND d.state='pending'");
+			else if (filter === "draft") conditions.push("a.enabled=0 AND d.state='draft'");
+			else if (filter === "archived") conditions.push("a.enabled=0 AND d.state='archived'");
+			else if (filter === "published") conditions.push("a.enabled=1");
+			else if (filter === "unpublished") conditions.push("a.enabled=0 AND (d.state IS NULL OR d.state IN ('unpublished','published'))");
+			else if (filter) bad("Choose a valid status.");
+			const rows = await db.all(`${SELECT} ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
+        ORDER BY CASE WHEN a.enabled=0 AND d.state='pending' THEN 0 ELSE 1 END, a.updated_at DESC, a.id DESC LIMIT 21 OFFSET ?`, ...args, (page - 1) * 20);
+			const storage = await ownerStorage(env, user);
+			const setting = await db.first("SELECT value FROM community_settings WHERE key='announcementOwnerDrive'");
+			return json({
+				items: await presentMany(db, rows.slice(0, 20), user),
+				page,
+				hasMore: rows.length > 20,
+				storage: {
+					ownerDrive: Boolean(storage?.length),
+					ownerDriveEnabled: setting?.value !== "false"
+				}
+			});
+		}
+		if (parts.length === 2 && target === "settings" && method === "POST") {
+			requireCheck(user, (u) => u.role === "owner");
+			const body = await bodyOf(request);
+			const enabled = bool(body.ownerDriveEnabled, "Owner Drive storage", void 0);
+			if (typeof enabled !== "boolean") bad("Choose a media storage setting.");
+			await db.batch([["INSERT INTO community_settings (key,value) VALUES ('announcementOwnerDrive',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", String(enabled)], audit(user, "announcement-storage", "settings", "announcementOwnerDrive", String(enabled))]);
+			return json({ ok: true });
+		}
+		if (parts.length === 2 && target === "moderation" && method === "GET") {
+			requireCheck(user, canModerate$1);
+			const page = pageOf(url);
+			const rows = await db.all(`SELECT r.*, a.title FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id
+         WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 21 OFFSET ?`, (page - 1) * 20);
+			const items = [];
+			for (const r of rows.slice(0, 20)) {
+				const c = await db.first(`${commentSelect()} WHERE c.id=?`, r.comment_id);
+				items.push({
+					id: r.id,
+					announcementId: r.announcement_id,
+					title: r.title,
+					reason: r.reason,
+					details: r.details,
+					createdAt: r.created_at,
+					comment: c ? commentView(c, user) : null
+				});
+			}
+			return json({
+				items,
+				page,
+				hasMore: rows.length > 20
+			});
+		}
+		if (parts.length === 3 && target === "moderation" && method === "POST") {
+			requireCheck(user, canModerate$1);
+			const body = await bodyOf(request);
+			const report = await db.first("SELECT * FROM announcement_reports WHERE id=?", action);
+			if (!report) fail(404, "not_found", "This report no longer exists.");
+			if (!["remove", "dismiss"].includes(body.action)) bad("Choose a moderation action.");
+			await limit(db, user, "announcement-interaction", 120);
+			const statements = [];
+			if (body.action === "remove") statements.push([
+				"UPDATE announcement_comments SET deleted=1,body='',answer='',updated_at=? WHERE id=?",
+				time,
+				report.comment_id
+			], ["DELETE FROM community_authors WHERE target_type='announcement-comment' AND target_id=?", report.comment_id]);
+			statements.push(["UPDATE announcement_reports SET status='resolved' WHERE comment_id=? AND status='open'", report.comment_id], audit(user, `announcement-report-${body.action}`, "announcement", report.announcement_id));
+			await db.batch(statements);
+			return json({ ok: true });
+		}
+		if (parts.length === 2 && target === "media" && method === "POST") return upload(ctx);
+		if (parts.length === 3 && target === "media" && method === "GET") return serveMedia(ctx, action);
+		if (parts.length === 3 && target === "media" && method === "POST") {
+			requireCheck(user, isTeam);
+			const m = await db.first("SELECT * FROM announcement_media WHERE id=?", action);
+			if (!m) return json({ ok: true });
+			if (m.uploader_id !== user.id || m.announcement_id) fail(403, "forbidden", "You cannot remove this file.");
+			await setShared(env, db, m, false);
+			return json({ ok: true });
+		}
+		if (parts.length === 4 && target === "comments" && method === "POST") return commentAction(ctx, action, parts[3]);
+		if (parts.length === 2 && method === "GET") {
+			const a = await readableAnnouncement(db, target, user);
+			return json({
+				announcement: await present(db, a, user),
+				role: user?.role || ""
+			});
+		}
+		if (parts.length === 3 && method === "POST" && action === "edit") return save(ctx, target);
+		if (parts.length === 3 && method === "POST" && action === "action") return changeState(ctx, target);
+		if (parts.length === 3 && action === "comments") return comments(ctx, target);
+		if (parts.length === 3 && method === "POST" && action === "reaction") {
+			await interactive(db, target, user);
+			const body = await bodyOf(request);
+			if (body.reaction !== null && !REACTIONS.includes(body.reaction)) bad("Choose a valid reaction.");
+			await limit(db, user, "announcement-interaction", 120);
+			if (body.reaction === null) await db.run("DELETE FROM announcement_reactions WHERE announcement_id=? AND user_id=?", target, user.id);
+			else await db.run(`INSERT INTO announcement_reactions (announcement_id,user_id,reaction,created_at) VALUES (?,?,?,?)
+        ON CONFLICT(announcement_id,user_id) DO UPDATE SET reaction=excluded.reaction`, target, user.id, body.reaction, time);
+			return json({ announcement: await present(db, await get(db, target), user) });
+		}
+		if (parts.length === 3 && method === "POST" && action === "vote") {
+			const a = await interactive(db, target, user);
+			const body = await bodyOf(request);
+			const poll = JSON.parse(a.blocks || "[]").find((b) => b.type === "poll" && b.id === body.blockId);
+			if (!poll) fail(404, "not_found", "This poll is no longer available.");
+			if (poll.closed) fail(409, "poll_closed", "This poll is closed.");
+			if (!poll.options.some((o) => o.id === body.optionId)) bad("Choose a poll option.");
+			await limit(db, user, "announcement-interaction", 120);
+			await db.run(`INSERT INTO announcement_votes (announcement_id,block_id,user_id,option_id,created_at) VALUES (?,?,?,?,?)
+        ON CONFLICT(announcement_id,block_id,user_id) DO UPDATE SET option_id=excluded.option_id`, target, poll.id, user.id, body.optionId, time);
+			return json({ announcement: await present(db, await get(db, target), user) });
+		}
+		fail(404, "not_found", "Unknown announcement address.");
+	}
+	return {
+		route,
+		hideMedia
+	};
 }
 // workers/community/worker.js
 var DEFAULT_CLIENT_ID = "376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com";
@@ -1377,6 +2827,87 @@ CREATE TABLE IF NOT EXISTS community_file_checks (
   checked_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS announcement_details (
+  announcement_id TEXT PRIMARY KEY,
+  author_id TEXT,
+  state TEXT NOT NULL,
+  blocks TEXT NOT NULL DEFAULT '[]',
+  banner INTEGER NOT NULL DEFAULT 0,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  comments_enabled INTEGER NOT NULL DEFAULT 1,
+  review_note TEXT NOT NULL DEFAULT '',
+  scheduled INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1,
+  write_token TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS announcement_media (
+  id TEXT PRIMARY KEY,
+  drive_file_id TEXT NOT NULL UNIQUE,
+  uploader_id TEXT NOT NULL,
+  storage_account_id TEXT,
+  storage TEXT NOT NULL,
+  announcement_id TEXT,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  duration REAL,
+  orientation TEXT NOT NULL DEFAULT '',
+  shared INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_media_announcement ON announcement_media(announcement_id);
+CREATE TABLE IF NOT EXISTS announcement_reads (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reactions (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  reaction TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reactions_user ON announcement_reactions(user_id);
+CREATE TABLE IF NOT EXISTS announcement_votes (
+  announcement_id TEXT NOT NULL,
+  block_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, block_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_votes_user ON announcement_votes(user_id);
+CREATE TABLE IF NOT EXISTS announcement_comments (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'comment',
+  block_id TEXT,
+  body TEXT NOT NULL,
+  answer TEXT NOT NULL DEFAULT '',
+  answered_at TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_comments_announcement ON announcement_comments(announcement_id, created_at);
+CREATE INDEX IF NOT EXISTS announcement_comments_user ON announcement_comments(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reports (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  comment_id TEXT NOT NULL,
+  reporter_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS announcement_reports_open ON announcement_reports(reporter_id, comment_id) WHERE status='open';
 `;
 var CommunityError = class extends Error {
 	constructor(status, code, message) {
@@ -1577,14 +3108,20 @@ async function applyOwner(user, env, db) {
 	return user;
 }
 var isOwner = (u) => u?.role === "owner";
-var canOfficial = (u) => ["owner", "developer"].includes(u?.role);
+var isAdmin = (u) => ["owner", "administrator"].includes(u?.role);
+var canOfficial = (u) => [
+	"owner",
+	"administrator",
+	"developer"
+].includes(u?.role);
 var canModerate = (u) => [
 	"owner",
-	"developer",
+	"administrator",
 	"moderator"
-].includes(u?.role) && u.role !== "developer";
+].includes(u?.role);
 var isStaff = (u) => [
 	"owner",
+	"administrator",
 	"developer",
 	"moderator"
 ].includes(u?.role);
@@ -1749,7 +3286,7 @@ function listingSelect(user) {
 }
 function canManage(user, row) {
 	if (!user || !row) return false;
-	return row.owner_id === user.id || isOwner(user) || row.source === "official" && user.role === "developer" || row.source === "community" && user.role === "moderator";
+	return row.owner_id === user.id || isAdmin(user) || row.source === "official" && user.role === "developer" || row.source === "community" && user.role === "moderator";
 }
 function visible(row) {
 	return row && row.status === "published" && !row.owner_suspended;
@@ -2422,7 +3959,7 @@ async function adminRoute(ctx, parts) {
 	if (method === "POST" && section === "listings" && target) {
 		const body = await bodyOf(request);
 		const row = await getListing(db, target, user);
-		requireRole(user, (u) => isOwner(u) || (row.source === "official" ? u.role === "developer" : u.role === "moderator"));
+		requireRole(user, (u) => isAdmin(u) || (row.source === "official" ? u.role === "developer" : u.role === "moderator"));
 		const action = body.action;
 		const reason = str(body.reason, "Reason", 1e3);
 		const time = now();
@@ -2522,7 +4059,7 @@ async function adminRoute(ctx, parts) {
 		if (body.action === "remove") {
 			const listing = await db.first("SELECT * FROM community_listings WHERE id=?", report.listing_id);
 			if (report.target_type === "listing") {
-				if (listing?.source === "official" && !isOwner(user)) fail(403, "forbidden", "Only the owner can hide an official challenge.");
+				if (listing?.source === "official" && !isAdmin(user)) fail(403, "forbidden", "Only the owner or an administrator can hide an official challenge.");
 				statements.push([
 					"UPDATE community_listings SET status='hidden', moderation_reason=?, updated_at=? WHERE id=? AND status != 'deleted'",
 					reason || "Hidden after a community report.",
@@ -2556,7 +4093,7 @@ async function adminRoute(ctx, parts) {
 			q
 		];
 		if (filter === "suspended") conditions.push("u.suspended=1");
-		else if (filter === "team") conditions.push("u.role IN ('owner','developer','moderator')");
+		else if (filter === "team") conditions.push("u.role IN ('owner','administrator','developer','moderator')");
 		else if (filter === "active") {
 			conditions.push("a.last_seen >= ?");
 			args.push(`${dayOffset(today(), -29)}T00:00:00.000Z`);
@@ -2593,6 +4130,7 @@ async function adminRoute(ctx, parts) {
 			requireRole(user, isOwner);
 			if (![
 				"user",
+				"administrator",
 				"developer",
 				"moderator"
 			].includes(body.role)) bad("Choose a valid role.");
@@ -3170,7 +4708,7 @@ async function extraAdminRoute(ctx, parts) {
 		const rows = [];
 		for (const listingId of ids) {
 			const row = await getListing(db, listingId, user);
-			requireRole(user, (u) => isOwner(u) || (row.source === "official" ? u.role === "developer" : u.role === "moderator"));
+			requireRole(user, (u) => isAdmin(u) || (row.source === "official" ? u.role === "developer" : u.role === "moderator"));
 			if (!(action === "hide" ? ["published", "pending"].includes(row.status) : action === "restore" ? ["hidden", "rejected"].includes(row.status) : action === "approve" ? row.status === "pending" || row.status === "published" && Boolean(row.pending_content) : row.status === "published")) fail(409, "invalid_status", `This action does not apply to “${row.title}”. No challenges were changed.`);
 			rows.push(row);
 		}
@@ -3259,7 +4797,7 @@ async function extraAdminRoute(ctx, parts) {
 		"files",
 		"health"
 	].includes(section)) return null;
-	requireRole(user, isOwner);
+	requireRole(user, section === "announcements" ? isAdmin : isOwner);
 	if (section === "statistics" && method === "GET") return statistics(ctx);
 	if (section === "feedback") {
 		if (method === "GET" && !target) {
@@ -3340,11 +4878,19 @@ async function extraAdminRoute(ctx, parts) {
 		}
 	}
 	if (section === "announcements") {
-		if (method === "GET" && !target) return json({ items: (await db.all("SELECT * FROM community_announcements ORDER BY created_at DESC LIMIT 100")).map(presentAnnouncement) });
+		if (method === "GET" && !target) return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+        LEFT JOIN announcement_details d ON d.announcement_id=a.id
+        WHERE d.announcement_id IS NULL
+        ORDER BY a.created_at DESC LIMIT 100`)).map(presentAnnouncement) });
 		if (method === "POST") {
 			const body = await bodyOf(request);
 			if (target && body.action === "delete") {
-				await db.batch([["DELETE FROM community_announcements WHERE id=?", target], audit(user, "announcement-delete", "announcement", target)]);
+				await announcements.hideMedia(env, db, target);
+				await db.batch([
+					...deleteAnnouncementData(target),
+					["DELETE FROM community_announcements WHERE id=?", target],
+					audit(user, "announcement-delete", "announcement", target)
+				]);
 				return json({ ok: true });
 			}
 			const title = str(body.title, "Title", 120, { required: true });
@@ -3373,6 +4919,7 @@ async function extraAdminRoute(ctx, parts) {
 			const enabled = bool(body.enabled, "Enabled", true);
 			if (target) {
 				if (!await db.first("SELECT id FROM community_announcements WHERE id=?", target)) fail(404, "not_found", "This announcement no longer exists.");
+				if (await db.first("SELECT state FROM announcement_details WHERE announcement_id=?", target)) fail(409, "extended_announcement", "Edit this announcement in the Announcements section.");
 				await db.batch([[
 					"UPDATE community_announcements SET title=?, body=?, kind=?, audience=?, starts_at=?, ends_at=?, enabled=?, updated_at=? WHERE id=?",
 					title,
@@ -3390,7 +4937,7 @@ async function extraAdminRoute(ctx, parts) {
 					id: target
 				});
 			}
-			if ((await db.first("SELECT COUNT(*) AS n FROM community_announcements")).n >= 100) fail(429, "limit_reached", "Delete an older announcement before adding another.");
+			if ((await db.first("SELECT COUNT(*) AS n FROM community_announcements a WHERE NOT EXISTS (SELECT 1 FROM announcement_details d WHERE d.announcement_id=a.id)")).n >= 100) fail(429, "limit_reached", "Delete an older announcement before adding another.");
 			const announcementId = id();
 			await db.batch([[
 				"INSERT INTO community_announcements (id,title,body,kind,audience,starts_at,ends_at,enabled,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -3493,6 +5040,45 @@ async function extraAdminRoute(ctx, parts) {
 	}
 	fail(404, "not_found", "Unknown administration action.");
 }
+function announcementDeletionForUser(userId) {
+	const drafts = `SELECT d.announcement_id FROM announcement_details d JOIN community_announcements a ON a.id=d.announcement_id
+    WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
+	return [
+		["UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (" + drafts + ")", userId],
+		...[
+			"announcement_reads",
+			"announcement_reactions",
+			"announcement_votes",
+			"announcement_comments",
+			"announcement_reports"
+		].map((table) => [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
+		[`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
+		["DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)"],
+		["UPDATE announcement_details SET author_id=NULL WHERE author_id=?", userId]
+	];
+}
+var announcements = createAnnouncementService({
+	fail,
+	bad,
+	now,
+	id,
+	isObject,
+	json,
+	str,
+	bool,
+	bodyOf,
+	readBytes,
+	hash,
+	googleFetch,
+	limit,
+	audit,
+	pageOf,
+	parseIdentity,
+	identityStatements,
+	authorSql,
+	anonymousSql,
+	publicDownload
+});
 async function route(request, env, execution) {
 	const url = new URL(request.url);
 	const method = request.method;
@@ -3511,7 +5097,7 @@ async function route(request, env, execution) {
 	if (!env.COMMUNITY_DB) fail(503, "not_configured", "Community is not available yet. Your personal challenges still work.");
 	await initialize(env.COMMUNITY_DB);
 	const db = database(env.COMMUNITY_DB);
-	const publicRead = method === "GET" && (parts[0] === "listings" || parts[0] === "announcements") || method === "POST" && parts[0] === "analytics";
+	const publicRead = method === "GET" && (parts[0] === "listings" || parts[0] === "announcements" || parts[0] === "announcement-feed") || method === "POST" && parts[0] === "analytics";
 	if (method === "POST" && parts[0] === "analytics" && parts[1] === "delete" && parts.length === 2) {
 		const visitor = str((await bodyOf(request)).visitor, "Visitor", 80, { required: true });
 		await db.batch([["DELETE FROM app_daily_visitors WHERE visitor_id=?", visitor], ["DELETE FROM app_visitors WHERE id=?", visitor]]);
@@ -3520,8 +5106,31 @@ async function route(request, env, execution) {
 	const user = await authenticate(request, env, db, !publicRead);
 	if (parts[0] === "announcements" && parts.length === 1 && method === "GET") {
 		const time = now();
-		return json({ items: (await db.all(`SELECT * FROM community_announcements WHERE enabled=1 AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)
-       ORDER BY starts_at DESC LIMIT 100`, time, time)).map(presentAnnouncement) });
+		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+       LEFT JOIN announcement_details d ON d.announcement_id=a.id
+       WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
+       AND (d.announcement_id IS NULL OR d.banner=1)
+       ORDER BY a.starts_at DESC LIMIT 100`, time, time)).map((a) => {
+			const result = presentAnnouncement(a);
+			if (a.extended) {
+				result.extended = true;
+				if (result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+			}
+			return result;
+		}) });
+	}
+	if (parts[0] === "announcement-feed") {
+		const viewer = user?.suspended && method === "GET" ? null : user;
+		if (user?.suspended && method !== "GET") fail(403, "suspended", "Your Community account is suspended. Your personal challenges still work.");
+		return announcements.route({
+			db,
+			user: viewer,
+			method,
+			request,
+			env,
+			url,
+			execution
+		}, parts);
 	}
 	if (user?.suspended) {
 		if (!(method === "GET" && parts[0] === "me")) fail(403, "suspended", "Your Community account is suspended. Your personal challenges still work.");
@@ -3624,6 +5233,12 @@ async function route(request, env, execution) {
 				["UPDATE community_listings SET status='deleted', title='', description='', tags='[]', attribution=NULL, pending_content=NULL, moderation_reason='' WHERE owner_id=?", user.id],
 				["DELETE FROM community_comments WHERE user_id=?", user.id],
 				["DELETE FROM community_reactions WHERE user_id=?", user.id],
+				["DELETE FROM announcement_reads WHERE user_id=?", user.id],
+				["DELETE FROM announcement_reactions WHERE user_id=?", user.id],
+				["DELETE FROM announcement_votes WHERE user_id=?", user.id],
+				["DELETE FROM announcement_reports WHERE reporter_id=?", user.id],
+				["DELETE FROM announcement_comments WHERE user_id=?", user.id],
+				...announcementDeletionForUser(user.id),
 				["DELETE FROM community_reports WHERE reporter_id=?", user.id],
 				["DELETE FROM community_files WHERE owner_id=?", user.id],
 				["DELETE FROM community_feedback_replies WHERE feedback_id IN (SELECT id FROM community_feedback WHERE user_id=?)", user.id],

@@ -181,3 +181,9 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Added **Official Challenges** and **Community challenges** tabs to Community. **Discover** remains the default and shows a selection of official challenges first, followed by community challenges. Official challenges use purple cards and a badge identifying the Learnium team.
 - **Decisions and reasons:** Discover introduces learners to both kinds of challenges, while dedicated tabs keep official and learner-created content separate. Existing search, filters, favourites, publishing, and administration remain available. The tabs use the existing Community API, so they work with the previously deployed Worker.
 - **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Announcement service and administrator role
+
+- **Changes:** Added a Worker service for announcement drafts, approval, scheduling, expiration, archiving, media, reactions, comments, polls, questions, and moderation. The owner can assign an administrator role.
+- **Decisions and reasons:** Existing announcements remain in their original D1 table, with additional information in new tables. Media is stored in Google Drive, preferring the owner's connected Drive.
+- **References:** Local branch `cursor/stage1-community-1957`.
