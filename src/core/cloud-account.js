@@ -317,7 +317,7 @@ export function syncCloudAccount(extra = {}) {
       const profiles = portableProfiles(local).filter((p) => {
         const remote = currentAccountSession()?.state?.profiles?.find((item) => item.id === p.id);
         return !remote || p.deleted !== Boolean(remote.deleted) ||
-          Date.parse(p.updatedAt || '') > Date.parse(remote.updatedAt || '');
+          (Date.parse(p.updatedAt || '') || 0) > (Date.parse(remote.updatedAt || '') || 0);
       });
       const hasChanges = profiles.length || activeProfile || Object.keys(bodyExtra).length;
       result = hasChanges

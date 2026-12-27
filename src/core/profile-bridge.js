@@ -89,6 +89,9 @@ async function createApi() {
         lastSyncAt: state?.lastSyncAt || null,
       };
     },
+    async purgeChallenges(ids) {
+      return engine.syncEngine.purgeChallenges(ids);
+    },
     async resetSync() {
       await engine.withSyncLock(engine.resetSyncState);
       engine.requestFullScan();

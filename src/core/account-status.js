@@ -81,18 +81,6 @@ function banner(id) {
   return element;
 }
 
-function setBanner(element, html, handler) {
-  if (!html) {
-    element.hidden = true;
-    element.innerHTML = '';
-    return;
-  }
-  element.hidden = false;
-  if (element.innerHTML !== html) element.innerHTML = html;
-  element.querySelector('button')?.addEventListener('click', handler, { once: false });
-  // Replace the button listener by assigning onclick below.
-}
-
 function renderBanner(element, html, handler) {
   element.hidden = !html;
   if (!html) {

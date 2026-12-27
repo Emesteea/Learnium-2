@@ -561,7 +561,7 @@ async function obtainToken(entry) {
 
     const cache = tokenCache(data, state.revision);
     const credential = data.credential === undefined ? state.connection.credential : data.credential;
-    if (typeof credential !== 'string' || !credential) {
+    if (!state.connection.managed && (typeof credential !== 'string' || !credential)) {
       throw authError('service_error', 'The Google Drive authentication service returned an invalid connection. Please try again.');
     }
 

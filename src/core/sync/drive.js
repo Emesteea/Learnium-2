@@ -67,7 +67,10 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
         continue;
       }
       if (response.status === 401) throw new SyncError('Google Drive needs to be reconnected.', { code: 'reconnect_required', status: 401 });
-      if (reason === 'storageQuotaExceeded') throw new SyncError('Google Drive is full. Free some space and sync again.', { code: 'quota', status: response.status });
+      if (reason === 'storageQuotaExceeded') {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('learnium-drive-quota', { detail: { full: true } }));
+        throw new SyncError('Google Drive is full. Free some space and sync again.', { code: 'quota', status: response.status });
+      }
       throw new SyncError(`Google Drive request failed (${response.status}${reason ? `: ${reason}` : ''}).`, { code: 'drive', status: response.status });
     }
   }
@@ -221,5 +224,12 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
     await request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404]);
   }
 
-  return { list, startToken, changes, download, prepare, upload, remove, removeProfileMetadata };
+  async function removeCompacted(file) {
+    if (!isOwnFile(file) || !['changes', 'blob', 'snapshot'].includes(file.appProperties.kind)) {
+      throw new SyncError('Only Learnium 2 synchronisation files can be removed during cleanup.');
+    }
+    await request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404]);
+  }
+
+  return { list, startToken, changes, download, prepare, upload, remove, removeProfileMetadata, removeCompacted };
 }
