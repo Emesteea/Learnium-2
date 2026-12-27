@@ -173,13 +173,12 @@
 }
 @media (max-width: 860px) {
   .topbar {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
     height: auto; min-height: 0; padding-top: 10px; padding-bottom: 6px; gap: 6px 10px;
   }
-  .topbar > .brand { grid-column: 1; grid-row: 1; }
-  .topbar > .topbar-actions { grid-column: 2; grid-row: 1; }
-  .main-navigation { grid-column: 1 / -1; grid-row: 2; margin: 0; }
-  .main-navigation a { flex: 1; min-height: 32px; }
+  .topbar > .nav-toggle { grid-column: 1; grid-row: 1; }
+  .topbar > .brand { grid-column: 2; grid-row: 1; }
+  .topbar > .topbar-actions { grid-column: 3; grid-row: 1; }
   .activity-page.chess-note-viewer { height: auto; }
   .community-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .community-more-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

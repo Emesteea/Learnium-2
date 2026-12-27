@@ -231,3 +231,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Corrected the Note and Lesson editor so images can be chosen, pasted, or dropped again. Nested Size and Align labels had closed the surrounding form field, which moved the file control and blocked insertion. Quiz and flashcard editors now keep one question or card open when adding or duplicating an entry.
 - **Decisions and reasons:** The content editor uses a field group instead of a single wrapping label, so toolbar controls stay inside the editor.
 - **Verification:** `npm test`, `npm run build`, and browser checks of image insertion and viewing, the quiz editor, drawing, compact Items, challenge packages, and Add menus in General, Chess, Rubik's Cube, and Web Development.
+
+## 2026-12-27 — Navigation, dashboard, settings, and Help
+
+- **Changes:** Added a collapsible left navigation panel, a phone drawer, and a compact bottom bar. Moved overall progress to Dashboard, added Syllabus, Practice, and Progress tabs on challenge roots, regrouped Settings, and created in-app Help and Feedback. About, Privacy Policy, and Terms of Service remain available from the footer and About.
+- **Decisions and reasons:** Profile creation and switching stay in the profile menu. Challenge tabs remember the last selected section. Help stays inside the application so guidance and feedback do not depend on opening a new tab.
+- **Techniques:** Hash addresses `#/dashboard`, `#/help`, and `#/about` open the new sections. The selected challenge tab is stored as a profile setting.
+- **Limitations:** Chess and Web Development workstreams remain unfinished.
+- **Verification:** Unit tests, production build, and browser checks of navigation, Dashboard, challenge tabs, Settings, Help, and mobile layout.

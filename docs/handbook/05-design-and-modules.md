@@ -6,8 +6,8 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides **My challenges**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. On smaller screens, the navigation links appear on a second row.
-- The homepage shows overall progress and the current profile's challenges.
+- The top bar keeps the navigation button, logo, profile menu, and Settings. A collapsible left panel lists Dashboard, My challenges, Community, Announcements, Settings, Help and Feedback, and About. On smaller screens the panel becomes a drawer, and a bottom bar opens the main sections.
+- The homepage lists the current profile's challenges. Dashboard holds overall progress.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.

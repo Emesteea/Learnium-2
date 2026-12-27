@@ -1,3 +1,4 @@
+import { COMMON_ACTIVITY_IDS } from '../common-tools.js';
 import {
   TYPES as COMMON_TYPES,
   uid,
@@ -146,6 +147,7 @@ const state = {
   challengeTab: 'active',
   challengeSort: 'manual',
   listSort: 'manual',
+  section: 'syllabus',
   nestedSorts: {},
   expanded: new Set(),
   data: { challenges: [], entries: [], sessions: [], assets: [], settings: [], imports: [] },
@@ -230,16 +232,56 @@ async function renderList() {
   )
     .map((n, i) => `<span>›</span><button class="crumb" data-path-index="${i}">${esc(n)}</button>`)
     .join('')}`;
+  const section = parent ? 'syllabus' : state.section || 'syllabus';
+  const sectionTabs = parent
+    ? ''
+    : `<div class="challenge-tabs challenge-section-tabs" role="tablist" aria-label="Challenge sections">${[
+        ['syllabus', 'Syllabus'],
+        ['practice', 'Practice'],
+        ['progress', 'Progress'],
+      ]
+        .map(
+          ([id, label]) =>
+            `<button type="button" class="challenge-tab ${section === id ? 'is-active' : ''}" data-challenge-section="${id}" role="tab" aria-selected="${section === id}">${label}</button>`,
+        )
+        .join('')}</div>`;
+  const practiceRows = all.filter((entry) => {
+    const type = TYPES.find((item) => item.id === entry.type);
+    return COMMON_ACTIVITY_IDS.includes(entry.type) || Boolean(type?.specialised);
+  });
+  const syllabusBody = `${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Lessons, Notes, Quizzes, Flashcards, Exercises, References, and other Common Tools.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}`;
+  const practiceBody = practiceRows.length
+    ? `<div class="practice-list">${practiceRows
+        .map(
+          (entry) =>
+            `<button type="button" class="practice-row" data-open-practice="${entry.id}"><span class="type-icon type-${entry.type}">${meta(entry.type).icon}</span><span><strong>${esc(entry.title)}</strong><small>${esc(meta(entry.type).label)}${entry.completed ? ' · Complete' : ''}</small></span></button>`,
+        )
+        .join('')}</div>`
+    : '<div class="empty-state compact-empty"><h2>No practice activities yet</h2><p>Add quizzes, flashcards, exercises, or specialised practice Materials to this challenge.</p></div>';
+  const sectionBody =
+    section === 'practice' ? practiceBody : section === 'progress' ? `${dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}` : syllabusBody;
   setAppContent(
-    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Lessons, Notes, Quizzes, Flashcards, Exercises, References, and other Common Tools.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${sectionTabs}${sectionBody}</section>`,
   );
   const select = appRoot.querySelector('#list-sort');
-  select.value = state.listSort;
-  select.onchange = async () => {
-    state.listSort = select.value;
-    await put('settings', { key: `sort:${c.id}:${state.parentId || 'root'}`, value: state.listSort });
-    renderList();
-  };
+  if (select) {
+    select.value = state.listSort;
+    select.onchange = async () => {
+      state.listSort = select.value;
+      await put('settings', { key: `sort:${c.id}:${state.parentId || 'root'}`, value: state.listSort });
+      renderList();
+    };
+  }
+  appRoot.querySelectorAll('[data-challenge-section]').forEach((button) => {
+    button.onclick = async () => {
+      state.section = button.dataset.challengeSection;
+      await put('settings', { key: `challenge-section:${c.id}`, value: state.section });
+      renderList();
+    };
+  });
+  appRoot.querySelectorAll('[data-open-practice]').forEach((button) => {
+    button.onclick = () => openEntry(button.dataset.openPractice);
+  });
   appRoot.querySelector('[data-home]').onclick = goHome;
   appRoot.querySelector('[data-root]').onclick = async () => {
     state.parentId = null;
@@ -1675,10 +1717,12 @@ async function open(nextContext) {
   }
   const loaded = await storage.load();
   const sort = (await getSetting(`sort:${state.challengeId}:root`)) || 'manual';
+  const section = (await getSetting(`challenge-section:${state.challengeId}`)) || 'syllabus';
   if (!active || currentGeneration !== generation) return;
   state.data = loaded;
   state.data.challenges = [nextContext.challenge];
   state.listSort = sort;
+  state.section = ['syllabus', 'practice', 'progress'].includes(section) ? section : 'syllabus';
   await renderList();
 }
 

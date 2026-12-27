@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-The top bar contains the **Learnium 2** logo, which returns to the homepage, **My challenges**, **Community**, **Announcements**, the profile menu, **Help & About**, and **Settings**.
+The top bar contains a navigation button, the **Learnium 2** logo, which returns to **My challenges**, the profile menu, and **Settings**. The left navigation lists **Dashboard**, **My challenges**, **Community**, **Announcements**, **Settings**, **Help and Feedback**, and **About**. On a phone, a bottom bar opens Dashboard, Challenges, Community, and Help, and the navigation button opens the full menu.
 
 A typical learning flow is:
 
@@ -130,7 +130,7 @@ Use **Community** in the top bar to browse free official and community challenge
 
 ## Track progress
 
-Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile and progress for each discipline.
+Each challenge has **Syllabus**, **Practice**, and **Progress** tabs. Progress shows the challenge dashboard. **Dashboard** in the main navigation shows overall progress across the current profile and progress for each discipline.
 
 Overall progress is the average of all challenges, with each challenge carrying equal weight. A challenge that you mark complete counts as 100%. Otherwise, its progress comes from its module.
 
@@ -217,8 +217,8 @@ Google Drive also keeps recent recovery snapshots. Download one from **Settings 
 
 **Settings → Appearance** offers Light, Dark, and Use device setting. The theme is saved with the current profile.
 
-**Help & About** opens the public help page. The homepage footer also links to the **Privacy Policy** and **Terms of Service**.
+**Help and Feedback** opens searchable guidance, troubleshooting, and the feedback form. **About**, the **Privacy Policy**, and the **Terms of Service** stay in the footer and in the About section.
 
-Signed-in users can choose **Feedback** from the profile menu or **Send feedback** in Settings, with or without a Google Drive connection. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
+Signed-in users can choose **Feedback** from the profile menu or **Help and Feedback**. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
 
-Learnium collects general usage statistics. Turn off **Settings → Usage statistics → Share usage statistics** to stop sending them from this browser.
+Learnium collects general usage statistics. Turn off **Settings → Privacy preferences → Share usage statistics** to stop sending them from this browser.
