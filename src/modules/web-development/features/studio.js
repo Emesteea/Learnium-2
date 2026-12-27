@@ -5,7 +5,7 @@ import { createRunner, standaloneHtml } from './runner.js';
 import { sanitizeRichText as cleanHtml } from '../../../core/utils.js';
 
 function state(app) {
-  app.studio ||= { editor: null, runner: createRunner(), timer: null, logs: [], workspaceId: '', output: 'preview', mobile: 'code', width: '100%', instructions: true, results: null };
+  app.studio ||= { editor: null, runner: createRunner(), timer: null, logs: [], workspaceId: '', output: 'preview', mobile: 'code', width: '100%', instructions: true, results: null, expanded: false };
   return app.studio;
 }
 
@@ -89,7 +89,8 @@ export const studio = {
     const exercise = workspace.source?.type === 'exercises' ? app.find('exercises', workspace.source.id) : null;
     const split = Math.max(25, Math.min(75, Number(app.data.preferences?.split) || 50));
     const theme = app.data.preferences?.codeTheme || 'dark';
-    return `<div class="wd-toolbar wd-studio-heading">
+    return `<div class="wd-editor-shell${s.expanded ? ' wd-studio-expanded' : ''}" data-studio-shell>
+      <div class="wd-toolbar wd-studio-heading">
         <div class="wd-row">
           ${button('▶ Run', 'run', '', 'primary', 'title="Run (Ctrl+Enter)"')}
           ${button('Stop', 'stop')}
@@ -97,6 +98,7 @@ export const studio = {
         </div>
         <div class="wd-row">
           <span class="small-muted" data-save-status role="status">Saved</span>
+          ${button(s.expanded ? 'Restore' : 'Expand', 'workspace-fullscreen')}
           ${button('Save as note', 'workspace-snippet')}
         </div>
       </div>
@@ -166,6 +168,7 @@ export const studio = {
           </div>
         </details>
       </div>
+      </div>
       <p class="small-muted wd-section-small">Changes are saved automatically. Use Ctrl+Enter (⌘+Enter on Mac) to run. Press Escape and then Tab to leave the editor with the keyboard.</p>`;
   },
 
@@ -182,6 +185,12 @@ export const studio = {
       s.workspaceId = id;
     }
     s.logs = [];
+    const onEscape = (event) => {
+      if (event.key === 'Escape' && s.expanded) app.actions['workspace-fullscreen']?.();
+    };
+    document.addEventListener('keydown', onEscape);
+    s.escape = onEscape;
+    document.body.classList.toggle('wd-studio-expanded-open', Boolean(s.expanded));
     const host = root.querySelector('[data-editor]');
     let disposed = false;
     s.disposed = () => disposed;
@@ -340,9 +349,12 @@ export const studio = {
     clearTimeout(s.timer);
     s.timer = null;
     s.dispose?.();
+    if (s.escape) document.removeEventListener('keydown', s.escape);
+    s.escape = null;
     s.editor?.destroy();
     s.editor = null;
     s.runner.stop();
+    document.body.classList.remove('wd-studio-expanded-open');
   },
 
   register(app) {
@@ -389,6 +401,15 @@ export const studio = {
         body.querySelectorAll('[data-reset]').forEach((btn) => btn.addEventListener('click', () => reset(btn.dataset.reset)));
       },
       'workspace-indent': () => state(app).editor?.indent(),
+      'workspace-fullscreen': () => {
+        const s = state(app);
+        s.expanded = !s.expanded;
+        const studioNode = app.root.querySelector('[data-studio-shell]');
+        studioNode?.classList.toggle('wd-studio-expanded', s.expanded);
+        document.body.classList.toggle('wd-studio-expanded-open', s.expanded);
+        const buttonEl = app.root.querySelector('[data-action="workspace-fullscreen"]');
+        if (buttonEl) buttonEl.textContent = s.expanded ? 'Restore' : 'Expand';
+      },
       'workspace-expand': () => {
         const id = current(app).id;
         return app.change((next) => { next.workspaces.find((item) => item.id === id).mode = 'project'; });
