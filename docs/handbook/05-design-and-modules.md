@@ -74,13 +74,14 @@ The shared syllabus provides:
 
 - Unlimited nesting through Items.
 - **Add** and **Import** at the challenge root and inside every Item.
-- Common Item, Lesson, Note, Quiz, Flashcards, Exercise, and Material content.
+- Common Tools: Item, Note, Lesson, and Reference. Reference is the stored Material type, shown under the new name.
+- Add and Import menus with Common Tools on the left and the current module's Specialised Materials on the right. On smaller screens the groups stack.
 - Excel templates, import previews, sorting, completion controls, attachments, and a default dashboard.
 - Storage scoped to the current challenge.
 
 Add specialised tools as additional content types with `specialised: true`. They then appear in a separate group in the same **Add** and **Import** menus at every level. Optional starter content can help beginners, but the learner decides how to organise the challenge.
 
-Chess is the exception in implementation: it retains its original syllabus because Learnium 2 was built from Chess Notebook. It still follows the same user-facing pattern of nested Items with Add and Import. Use the shared syllabus for new modules.
+Chess uses the shared syllabus for its Common Tools and keeps Puzzles, Lines, Diagrams, and Games as Specialised Materials. Use the shared syllabus for new modules.
 
 ### Extending the shared syllabus
 

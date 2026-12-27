@@ -8,8 +8,8 @@ Create a challenge and select **Web Development**. The challenge opens directly 
 
 Use **Items** to organise topics and subtopics. At every level, **Add** and **Import** provide:
 
-- Common content: Item, Lesson, Note, Quiz, Flashcards, Exercise, and Material.
-- Web Development tools: Coding Workspace, Project, and Developer Utility.
+- Common Tools: Item, Note, Lesson, and Reference.
+- Specialised Materials: Quiz, Flashcards, Exercise, Coding Workspace, Project, Developer Utility, and Code files.
 
 Lessons and notes can contain code examples with **Try this example**, which opens a Coding Workspace in the same Item. Exercises can use code or written answers. Coding Workspaces save automatically, and **Save as note** creates a Note in the same Item.
 

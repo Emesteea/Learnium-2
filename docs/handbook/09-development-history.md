@@ -209,3 +209,10 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** Existing banner announcements remain available. When the frontend reaches an older Worker, the section shows those existing announcements. Media uses the owner's Google Drive when available and offers the publisher's Google Drive otherwise.
 - **Verification:** Automated tests, frontend build, and Worker build passed. Browser tests covered Community tabs and Announcements on desktop and mobile with simulated Google and Cloudflare services.
 - **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Common Tools, Specialised Materials, and challenge discipline order
+
+- **Changes:** Established four Common Tools in every module: Item, Note, Lesson, and Reference. Renamed Material to Reference in the interface while keeping the stored type `material`. Moved Quiz, Flashcards, and Exercise into Specialised Materials for the modules that already offered them. Chess now uses the shared syllabus for Common Tools and keeps Puzzles, Lines, Diagrams, and Games as Specialised Materials. Add and Import menus show Common Tools on the left and Specialised Materials on the right, stacking on smaller screens. The create-challenge discipline list now selects General by default, places General first, and sorts every other discipline alphabetically.
+- **Decisions and reasons:** The project owner restarted the improvement stages and limited this step to classifying existing tools. General Learning remains the reference implementation for the four Common Tools. Existing entries, including older Material records, stay readable without a migration. Challenges saved without a module identifier still open as Chess.
+- **Techniques:** The shared syllabus supplies the Common Tools. Modules register their remaining tools with `specialised: true`. Chess board training continues through the existing trainer.
+- **References:** Branch `cursor/step1-common-tools-e681`.

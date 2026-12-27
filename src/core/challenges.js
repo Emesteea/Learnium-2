@@ -5,7 +5,7 @@ import { listDisciplines, listModules, getModule, unavailableDisciplineMessage }
 
 export function showCreateChallengeForm(onSave) {
   const disciplines = listDisciplines();
-  const defaultId = getModule("chess") ? "chess" : listModules()[0]?.id || disciplines[0].id;
+  const defaultId = getModule("general-learning") ? "general-learning" : listModules()[0]?.id || disciplines[0].id;
   const body = openDialog({
     title: "Create a challenge",
     body: `<form class="challenge-form">

@@ -1,6 +1,6 @@
 # Rubik's Cube
 
-The Rubik's Cube module uses Learnium's shared interactive syllabus. The challenge root and every nested Item have **Add** and **Import** buttons for Items, Lessons, Notes, Quizzes, Flashcards, Exercises, Materials, and the cube tools below.
+The Rubik's Cube module uses Learnium's shared interactive syllabus. The challenge root and every nested Item have **Add** and **Import** buttons. Common Tools are Item, Note, Lesson, and Reference. Specialised Materials are Quiz, Flashcards, Exercise, and the cube tools below.
 
 This version implements the 3×3 cube. Saved cube content and practice records include a puzzle identifier, and puzzle-specific moves, scrambles, and rendering are kept in `puzzles/`.
 

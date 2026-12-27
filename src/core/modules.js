@@ -1,4 +1,5 @@
 import { STORE_NAMES } from './db.js';
+import { orderDisciplines } from './discipline-order.js';
 
 const modules = new Map();
 
@@ -39,7 +40,7 @@ export function listDisciplines() {
       disciplines.push({ id: module.id, name: module.name, available: true });
     }
   }
-  return disciplines;
+  return orderDisciplines(disciplines);
 }
 
 export function unavailableDisciplineMessage(id) {

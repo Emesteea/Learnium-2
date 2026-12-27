@@ -1,4 +1,4 @@
-import { open, renderCurrent } from './syllabus.js';
+import { close, flush, open, renderCurrent } from './syllabus.js';
 import { chessData } from './data.js';
 import { chessCommunity } from './community.js';
 import { countDirect, formatDate } from '../../core/utils.js';
@@ -25,4 +25,6 @@ export default {
   community: chessCommunity,
   open,
   render: renderCurrent,
+  close,
+  flush,
 };

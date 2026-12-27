@@ -48,7 +48,7 @@ Modules use two main storage patterns:
 1. **Individual records.** The shared syllabus stores entries, practice sessions, and import records in the corresponding stores. `createStorage()` in `src/core/syllabus/data/storage.js` scopes these operations to one challenge and rejects records belonging to another challenge. Web Development stores specialised fields in `entry.web`; Rubik's Cube uses `entry.cube`.
 2. **Per-challenge documents.** `context.storage.load()` and `context.storage.save(value)` store a JSON value in `settings` under `module:<moduleId>:<challengeId>`. The shared syllabus keeps sorting preferences there.
 
-Shared syllabus attachments are stored as base64 data in `settings` under `<moduleId>-asset:<challengeId>:<assetId>`. Chess also stores sorting preferences under `sort:<challengeId>:...`.
+Shared syllabus attachments are stored as base64 data in `settings` under `<moduleId>-asset:<challengeId>:<assetId>`. The stored content type for a Reference remains `material`, so existing Material entries, imports, and backups stay readable.
 
 Store persistent data as JSON-compatible values so that it can be exported. Use Core storage and call `scheduleAutomaticBackup()` after direct writes; the shared syllabus and `context.storage` already do this.
 

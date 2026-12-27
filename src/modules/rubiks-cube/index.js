@@ -2,6 +2,7 @@ import { cubeCommunity } from "./data/community.js";
 import "../../core/syllabus/styles.css";
 import "./styles.css";
 import { createSyllabus } from "../../core/syllabus/features/workspace.js";
+import { PRACTICE_TYPES } from "../../core/syllabus/utils/index.js";
 import { createSyllabusData } from "../../core/syllabus/data/storage.js";
 import { dateNow, escapeHtml as esc, uid } from "../../core/utils.js";
 import { getPuzzle, puzzleId, DEFAULT_PUZZLE } from "./puzzles/index.js";
@@ -870,11 +871,11 @@ const syllabus = createSyllabus({
   systemId: MODULE_ID,
   name: "Rubik's Cube",
   challengeLabel: "Rubik's Cube Challenge",
-  specialisedLabel: "Rubik's Cube tools",
-  types: CUBE_TYPES,
+  specialisedLabel: "Specialised Materials",
+  types: [...PRACTICE_TYPES, ...CUBE_TYPES],
   dashboard: dashboardPanel,
   emptyText:
-    "Use Add to create Items for your topics, then add lessons, algorithms, exercises, and timers inside them.",
+    "Use Add to create Items for your topics, then add notes, lessons, references, algorithms, exercises, and timers inside them.",
   initialize(api) {
     activeTimerContext = api.context;
   },

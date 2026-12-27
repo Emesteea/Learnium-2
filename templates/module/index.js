@@ -14,7 +14,7 @@ const syllabus = createSyllabus({
   systemId: MODULE_ID,
   name: 'Example Discipline',
   challengeLabel: 'Example Discipline Challenge',
-  specialisedLabel: 'Example Discipline tools',
+  specialisedLabel: 'Specialised Materials',
   types: [
     {
       id: 'interactive-practice',
