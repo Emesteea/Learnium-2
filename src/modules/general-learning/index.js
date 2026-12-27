@@ -1,6 +1,7 @@
 import '../../core/syllabus/styles.css';
 import { formatDate } from '../../core/utils.js';
 import { generalData } from './data/storage.js';
+import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
 import { getLearningProgress } from './dashboard.js';
 import { open, renderCurrent, close, flush } from './features/workspace.js';
 import { duration } from './utils/index.js';
@@ -11,6 +12,7 @@ export default {
   cardLabel: 'General challenge',
   cardDescription: 'A personal learning programme.',
   data: generalData,
+  community: createSyllabusCommunity('general-learning', { systemId: 'general' }),
 
   getProgress(challenge, data) {
     return getLearningProgress((data.entries || []).filter((entry) => entry.challengeId === challenge.id));

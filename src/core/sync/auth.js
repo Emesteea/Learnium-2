@@ -5,6 +5,7 @@ import {
   selectWorkspace, setWorkspaceOwner, workspaceKey,
 } from '../profiles.js';
 
+export const PUBLISH_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const PENDING_KEY = 'learnium-2-drive-auth-pending';
 const RETURN_PARAM = 'learnium_drive_auth';
 const TOKEN_KEY = 'accessToken';
@@ -213,7 +214,7 @@ export async function isReconnectRequired() {
   return Boolean(state.connection && state.reconnect && state.reconnect.revision === state.revision);
 }
 
-export async function beginConnection() {
+export async function beginConnection({ publishing = false } = {}) {
   const serviceUrl = await getAuthServiceUrl();
   if (!serviceUrl) {
     throw authError('not_configured', 'Configure the Google Drive authentication service URL before connecting.');
@@ -226,6 +227,7 @@ export async function beginConnection() {
   const verifier = randomToken();
   const challenge = encode64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const snapshot = await readState();
+  if (publishing && !snapshot.connection) throw disconnectedError();
 
   let originalHash = current.hash;
   if (new URLSearchParams(originalHash.slice(1)).has(RETURN_PARAM)) originalHash = '';
@@ -237,6 +239,7 @@ export async function beginConnection() {
       serviceUrl,
       revision: snapshot.revision,
       originalHash,
+      ...(publishing ? { publishing: true, accountId: snapshot.connection.account.id } : {}),
       createdAt: Date.now(),
     }));
   } catch {
@@ -249,6 +252,7 @@ export async function beginConnection() {
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
+    ...(publishing ? { publishing: '1' } : {}),
   }).toString();
   window.location.assign(start.href);
 }
@@ -294,6 +298,15 @@ export async function completeConnection() {
       throw authError('service_error', 'The Google Drive authentication service returned an invalid connection. Please connect again.');
     }
 
+    if (pending.publishing) {
+      if (data.account.id !== pending.accountId) {
+        throw authError('connection_changed', 'Choose the same Google account that you use for Learnium to enable publishing. Your existing connection is unchanged.');
+      }
+      if (typeof data.scope !== 'string' || !data.scope.split(/\s+/).includes(PUBLISH_SCOPE)) {
+        throw authError('insufficient_scope', 'Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.');
+      }
+    }
+
     const revision = randomToken();
     const cache = tokenCache(data, revision);
     const connection = {
@@ -305,6 +318,7 @@ export async function completeConnection() {
         name: typeof data.account.name === 'string' ? data.account.name : '',
       },
       connectedAt: new Date().toISOString(),
+      ...(pending.publishing ? { scope: data.scope } : {}),
     };
     const owner = await resolveWorkspaceOwner();
     const existingWorkspace = listWorkspaces().find((ws) => ws.owner?.id === connection.account.id);

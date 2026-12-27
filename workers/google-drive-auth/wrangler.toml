@@ -1,5 +1,5 @@
 name = "learnium-2-auth"
-main = "worker.js"
+main = "../community/combined.js"
 compatibility_date = "2025-09-01"
 
 [vars]
@@ -9,3 +9,10 @@ ALLOWED_ORIGINS = ""
 # Set the required secret with:
 # wrangler secret put GOOGLE_CLIENT_SECRET
 # Optional secret: ENCRYPTION_KEY
+
+# Community: enable this binding after creating the D1 database.
+# [[d1_databases]]
+# binding = "COMMUNITY_DB"
+# database_name = "learnium-2-community"
+# database_id = "<your database id>"
+# migrations_dir = "../community"

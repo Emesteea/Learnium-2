@@ -2,6 +2,7 @@ import '../../core/syllabus/styles.css';
 import './styles.css';
 import { createSyllabus } from '../../core/syllabus/features/workspace.js';
 import { createSyllabusData } from '../../core/syllabus/data/storage.js';
+import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
 import { escapeHtml } from '../../core/utils.js';
 import { getLearningProgress } from './dashboard.js';
 
@@ -92,6 +93,10 @@ export default {
   name: 'Example Discipline',
   cardLabel: 'Example Discipline challenge',
   data: createSyllabusData(MODULE_ID),
+  // Only these fields are published to Community. Add specialised content fields here.
+  community: createSyllabusCommunity(MODULE_ID, {
+    types: [{ id: 'interactive-practice', label: 'Interactive Practice' }],
+  }),
 
   getProgress(challenge, data) {
     return getLearningProgress((data.entries || []).filter((entry) => entry.challengeId === challenge.id));
