@@ -236,7 +236,17 @@ function addFile(metadata, content) {
     await storage.commit(writes, deletes);
   }, { writes, deletes });
   const sync = async (d) => {
-    const result = await d.page.evaluate(async () => {
+    try {
+      return await syncOnce(d);
+    } catch (error) {
+      // Receiving deletion of the active profile reloads that device into another profile.
+      if (!/Execution context was destroyed|navigation/i.test(error.message)) throw error;
+      await d.page.waitForTimeout(1000);
+      await d.page.waitForSelector('#profile-button');
+      return syncOnce(d);
+    }
+  };
+  const syncOnce = async (d) => {
       const ui = await window.loadTestModule('/Learnium-2/src/core/sync/ui.js');
       const engine = await window.loadTestModule('/Learnium-2/src/core/sync/engine.js');
       // Wait for any automatic synchronisation to finish.

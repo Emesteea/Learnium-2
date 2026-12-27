@@ -80,8 +80,13 @@
 @media (max-width: 420px) {
   .topbar { padding: 0 10px; gap: 6px; }
   .topbar .brand { gap: 6px; min-width: 0; }
-  .topbar .brand > span:last-child { display: none; }
+  .topbar .brand small { display: none; }
+  .topbar .brand strong { white-space: nowrap; }
   .topbar-actions { gap: 3px; }
   .topbar .button { padding-left: 6px; padding-right: 6px; }
   .topbar .profile-button { padding: 3px; }
+}
+
+@media (max-width: 360px) {
+  .topbar .brand > span:last-child { display: none; }
 }
