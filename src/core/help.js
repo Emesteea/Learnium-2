@@ -55,6 +55,18 @@ export const HELP_TOPICS = [
     keywords: 'theme dark light statistics privacy',
     body: 'Choose Light, Dark, or the device setting in Settings → Appearance. Turn usage statistics off in Settings → Privacy preferences.',
   },
+  {
+    id: 'chess',
+    title: 'Chess practice and analysis',
+    keywords: 'chess puzzle line diagram game analyse analysis sound resume fen pgn marks',
+    body: 'Chess challenges include Puzzles, Lines, Diagrams, and Games. Analyse mode supports typed comments, board marks, and validated FEN or PGN export. Quiet move sounds can be turned off or adjusted. A Chess challenge can resume the last opened activity and list puzzles that previously had mistakes.',
+  },
+  {
+    id: 'web',
+    title: 'Web Development snippets and editors',
+    keywords: 'snippet workspace expand restore preview html css javascript console',
+    body: 'Coding Workspaces and Code Snippets run in a sandboxed preview. A Code Snippet keeps HTML, CSS, and JavaScript beside the live output. Expand opens the editor full window, and Restore returns to the challenge layout without replacing the current editor.',
+  },
 ];
 
 export function filterHelpTopics(query = '') {

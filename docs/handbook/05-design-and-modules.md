@@ -86,6 +86,8 @@ Every registered module must export `commonTools` listing the required Common To
 
 Chess uses the shared syllabus for Common Tools and keeps Puzzles, Lines, Diagrams, and Games as specialised Materials. Chess training history is retained when an entry is deleted. Analysis comments keep their existing records and may add a type and order. Saved analysis lines may include a starting FEN when the line does not begin from the standard position.
 
+Web Development keeps Coding Workspaces, Code Snippets, Projects, and Developer Utilities as specialised tools. A Code Snippet shows a sandboxed preview beside the editor. Coding Workspaces and Code Snippets can expand to the full window and restore the previous layout.
+
 ### Extending the shared syllabus
 
 Configure additional content types, forms, activities, imports, and dashboards as described in [Module development](11-module-development.md#shared-interactive-syllabus). See [Shared utilities and components](10-shared-utilities.md) for usage examples.
