@@ -82,8 +82,8 @@ async function createApi() {
       const state = await syncStorage.getMeta('engine');
       return state?.accountId || null;
     },
-    async automaticBackup() {
-      return backup.writeAutomaticBackup();
+    async automaticBackup(payload) {
+      return backup.writeAutomaticBackup(payload);
     },
     async hasAutomaticBackup() {
       const { getSetting } = await import('./db.js');

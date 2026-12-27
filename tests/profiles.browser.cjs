@@ -247,6 +247,7 @@ function addFile(metadata, content) {
     }
   };
   const syncOnce = async (d) => {
+    const result = await d.page.evaluate(async () => {
       const ui = await window.loadTestModule('/Learnium-2/src/core/sync/ui.js');
       const engine = await window.loadTestModule('/Learnium-2/src/core/sync/engine.js');
       // Wait for any automatic synchronisation to finish.
