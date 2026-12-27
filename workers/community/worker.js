@@ -1,6 +1,10 @@
 // Learnium 2 Community service. Requires a Cloudflare D1 binding named COMMUNITY_DB.
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
+import {
+  AccountError, isAccountSession, communityIdentity, communityDriveToken,
+  recordPublicationDrive, rememberLegacyIdentity, initializeAccounts,
+} from './accounts.js';
 
 const DEFAULT_CLIENT_ID = '376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com';
 const DEFAULT_ORIGINS = ['https://emesteea.github.io', 'http://localhost:5174', 'http://127.0.0.1:5174'];
@@ -322,6 +326,20 @@ async function authenticate(request, env, db, required = true) {
   const match = /^Bearer ([A-Za-z0-9._~+\/-]{1,4096}=*)$/.exec(header);
   if (!match) fail(401, 'unauthorized', 'Your sign-in has expired. Please try again.');
   const token = match[1];
+  if (isAccountSession(request)) {
+    let result;
+    try {
+      result = await communityIdentity(request, env);
+    } catch (error) {
+      if (error instanceof AccountError) fail(error.status, error.code, error.message);
+      throw error;
+    }
+    const user = result.user;
+    user.email = result.account.email;
+    user.learniumAccount = result.account.id;
+    user.token = null;
+    return applyOwner(user, env, db);
+  }
   const client = env.GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
   const key = `${client}:${await hash(token)}`;
   let identity = tokenCache.get(key);
@@ -359,7 +377,13 @@ async function authenticate(request, env, db, required = true) {
     tokenCache.set(key, identity);
   }
 
-  let user = await db.first('SELECT * FROM community_users WHERE google_id = ?', identity.googleId);
+  const accounts = await initializeAccounts(env);
+  await rememberLegacyIdentity(env, identity);
+  const migrated = await accounts.first('SELECT * FROM learnium_accounts WHERE legacy_drive_id = ?', identity.googleId);
+  let user = migrated?.community_user_id
+    ? await db.first('SELECT * FROM community_users WHERE id = ?', migrated.community_user_id)
+    : null;
+  if (!user) user = await db.first('SELECT * FROM community_users WHERE google_id = ?', identity.googleId);
   if (!user) {
     const userId = id();
     await db.run(
@@ -370,6 +394,10 @@ async function authenticate(request, env, db, required = true) {
   }
   user.email = identity.email;
   user.token = token;
+  return applyOwner(user, env, db);
+}
+
+async function applyOwner(user, env, db) {
   if (isConfiguredOwner(user, env)) {
     // Record configured ownership so other administrators cannot suspend this account.
     if (user.role !== 'owner' || user.suspended) {
@@ -696,6 +724,16 @@ async function verifyFile(fileId, user, env, db) {
   if (typeof fileId !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) bad('The Google Drive file is invalid.');
   const existing = await db.first('SELECT listing_id FROM community_files WHERE file_id = ?', fileId);
   if (existing) fail(409, 'file_in_use', 'This Google Drive file has already been published. Upload a new copy.');
+  if (user.learniumAccount && !user.token) {
+    try {
+      user.token = await communityDriveToken(env, user.learniumAccount);
+    } catch (error) {
+      if (error instanceof AccountError || error.code === 'reconnect_required') {
+        fail(409, 'drive_required', 'Connect your Google Drive before publishing to Community.');
+      }
+      throw error;
+    }
+  }
   const fields = 'id,mimeType,trashed,size,ownedByMe,appProperties,permissions(type,role)';
   const response = await googleFetch(`${DRIVE}/files/${encodeURIComponent(fileId)}?fields=${encodeURIComponent(fields)}`, {
     headers: { Authorization: `Bearer ${user.token}` },
@@ -757,6 +795,7 @@ async function verifyFile(fileId, user, env, db) {
     }
   }
   await verifiedPublicContent(fileId, checksum, env, null, 2);
+  if (user.learniumAccount) await recordPublicationDrive(env, user.learniumAccount, fileId);
   return { fileId, checksum, size: bytes.byteLength, entryCount: pack.entries.length, moduleId: pack.moduleId, attribution };
 }
 
@@ -1918,7 +1957,7 @@ async function route(request, env, execution) {
   const parts = url.pathname.replace(/^\/community\/?/, '').split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch { return bad('Invalid address.'); }
   });
-  if (method === 'GET' && parts[0] === 'health') return json({ ok: true, configured: Boolean(env.COMMUNITY_DB), version: 2 });
+  if (method === 'GET' && parts[0] === 'health') return json({ ok: true, configured: Boolean(env.COMMUNITY_DB), version: 3 });
   if (!env.COMMUNITY_DB) fail(503, 'not_configured', 'Community is not available yet. Your personal challenges still work.');
   await initialize(env.COMMUNITY_DB);
   const db = database(env.COMMUNITY_DB);
@@ -2036,6 +2075,7 @@ async function route(request, env, execution) {
         ['DELETE FROM community_activity WHERE user_id=?', user.id],
         ['DELETE FROM app_daily_users WHERE user_id=?', user.id],
         ['DELETE FROM community_limits WHERE substr(key, 1, ?) = ?', user.id.length + 1, `${user.id}:`],
+        ['UPDATE learnium_accounts SET community_user_id=NULL WHERE community_user_id=?', user.id],
         ['DELETE FROM community_users WHERE id=?', user.id],
       ]);
       return json({ ok: true, driveFileIds: files });
@@ -2124,6 +2164,11 @@ function allowedOrigins(env) {
     } catch { /* Ignore invalid configuration entries. */ }
   }
   return origins;
+}
+
+export async function initializeCommunityDatabase(db) {
+  if (!db) fail(503, 'not_configured', 'Learnium accounts are not available yet.');
+  await initialize(db);
 }
 
 export default {
