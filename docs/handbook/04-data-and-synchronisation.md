@@ -66,7 +66,7 @@ To access another profile without switching, `src/core/profile-bridge.js` loads 
 
 `DEFAULT_PROFILE_LIMIT` in `src/core/profiles.js` is **3**. Additional profiles are created only when the user requests them. Set the constant to a larger number, or to `null`, to change the default capacity.
 
-`setProfileLimit(limit)` sets a limit for the current workspace on the current device. A future paid plan could call it after checking the user's entitlement. Lowering a limit keeps existing profiles. If offline devices create profiles at the same time, synchronisation preserves all of them, even when the total exceeds the limit.
+`setProfileLimit(limit)` sets a limit for the current workspace on the current device. A future paid plan could call it after checking the user's entitlement. Lowering a limit keeps existing profiles and prevents creating additional ones until the account is below the limit. If offline devices create profiles at the same time, synchronisation preserves all of them, even when the total exceeds the limit.
 
 ### Profile deletion
 
@@ -109,7 +109,7 @@ Drive files carry a `learniumApp` property:
 | `learnium-2-profile-<id>` | An additional profile |
 | `learnium-2-profiles` | Profile names, colours, and deletion information |
 
-These identifiers also keep Learnium 2 data separate from the earlier Learnium application. A synchronisation run updates the profile list first, then the current profile, then the other profiles through the profile bridge.
+These identifiers also keep Learnium 2 data separate from the earlier Learnium application. The separate identifiers for additional profiles prevent older versions of Learnium from mixing their data into the default profile. A synchronisation run updates the profile list first, then the current profile, then the other profiles through the profile bridge.
 
 For profile metadata, the most recent update wins, and deletion of a profile is permanent. Duplicate profile names created on different devices receive numeric suffixes.
 
@@ -123,7 +123,7 @@ Deletions are synchronised as deletion records, called tombstones. After merging
 
 ### Scheduling and recovery
 
-Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. Startup waits up to five seconds for synchronisation before continuing with local data. Failed attempts are retried.
+Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. Startup waits up to five seconds for synchronisation before continuing with local data. The user can also choose to continue with local data immediately. Failed attempts are retried.
 
 Each profile keeps the latest three regular recovery snapshots in Google Drive. Snapshots are created initially, after 25 change packs, when there are changes and a day has passed, or when requested manually. A user downloads a snapshot and restores it through **Backup & data**.
 
@@ -168,7 +168,13 @@ Publishing creates a versioned package containing only the selected learning con
 
 Imported copies receive new identifiers and are written to the existing IndexedDB stores in one transaction. The copied challenge stores `community` information identifying the source, creator, version, and republishing permission. A creator's local challenge may store `communityPublication`, which links it to a publication; the server always determines who can edit that publication. These optional fields are preserved by synchronisation and backups and grant no server permissions.
 
-The Community database also stores feedback and replies, announcements, and usage statistics. Only the names of profiles used for Community content or feedback are sent to this database. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups.
+The Community database also stores feedback and replies, announcements, and usage statistics. Only the names of profiles used for Community content or feedback are sent to this database. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
+
+## Setup and testing
+
+- [Google Drive synchronisation](13-google-drive-sync.md) explains how to set up the authentication service and Google OAuth.
+- [Community](14-community.md) explains how to enable Community and administer it.
+- Run the profile browser tests with `node tests/profiles.browser.cjs` and the synchronisation tests with `node tests/google-drive-sync.browser.cjs`. See [Testing](06-development-and-deployment.md#testing) for the required setup.
 
 ## Compatibility rules
 

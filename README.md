@@ -25,7 +25,7 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - Where the browser supports folder access, connect a folder for automatic backups. The app keeps the five newest verified automatic copies there.
 - Challenges, entries, analysis comments and board marks, practice sessions, module data, and portable display preferences are included in backups. The folder permission itself stays with the current browser/device.
 - Data stays on this device unless you connect Google Drive, export a backup, or move a backup.
-- Optional Google Drive synchronisation keeps learning data up to date across devices. See [Google Drive synchronisation](docs/google-drive-sync.md).
+- Optional Google Drive synchronisation keeps learning data up to date across devices. See [Google Drive synchronisation](docs/handbook/13-google-drive-sync.md).
 - Learnium 2 opens existing Chess Notebook data and restores Chess Notebook backups. When both applications run in the same browser at the same address, they share this database. Download a full backup before switching between them.
 
 ## Project layout
@@ -49,7 +49,7 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - `src/modules/web-development/` — Web Development syllabus, code editor, projects, and utilities.
 - `src/modules/rubiks-cube/` — Rubik's Cube syllabus with an interactive 3×3 cube, algorithms, exercises, and solve timers.
 - `src/styles.css` — shared visual styling and responsive layout.
-- `templates/module/` — starting point and design guide for new discipline modules.
+- `templates/module/` — starting point for new discipline modules; see the [module development guide](docs/handbook/11-module-development.md).
 
 Run `npm run build` to create a production build in `dist/`.
 
