@@ -8,24 +8,38 @@
     <style>#app-shell[hidden] { display: none !important; }</style>
   </head>
   <body>
-    <div id="app-shell" hidden>
-
+    <div id="app-shell" class="app-shell" hidden>
       <header class="topbar">
+        <button class="icon-button nav-toggle" id="nav-toggle" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Open navigation">☰</button>
         <button class="brand" id="home-button" type="button" aria-label="Go to challenges">
           <span class="brand-mark" aria-hidden="true">L</span>
           <span><strong>Learnium 2</strong><small>Multi-Learning Platform</small></span>
         </button>
-        <nav class="main-navigation" aria-label="Main navigation">
-          <a href="./" id="nav-my-challenges" class="is-active" aria-current="page">My challenges</a>
-          <a href="#/community" id="nav-community">Community</a>
-          <a href="#/announcements" id="nav-announcements">Announcements</a>
-        </nav>
         <div class="topbar-actions">
-          <a class="button button-quiet help-link" id="help-button" href="/Learnium-2/about.html" target="_blank" rel="noopener" aria-label="Help &amp; About (opens in a new tab)" title="Help &amp; About"><span class="help-label-full">Help &amp; About</span><span class="help-label-short" aria-hidden="true">Help</span></a>
           <button class="button button-quiet" id="settings-button" type="button">Settings</button>
         </div>
       </header>
-      <main id="app" tabindex="-1"></main>
+      <div class="app-frame">
+        <aside class="app-sidebar" id="app-sidebar" aria-label="Main navigation">
+          <nav class="sidebar-nav">
+            <a href="#/dashboard" id="nav-dashboard">Dashboard</a>
+            <a href="./" id="nav-my-challenges" class="is-active" aria-current="page">My challenges</a>
+            <a href="#/community" id="nav-community">Community</a>
+            <a href="#/announcements" id="nav-announcements">Announcements</a>
+            <button type="button" id="nav-settings">Settings</button>
+            <a href="#/help" id="nav-help">Help and Feedback</a>
+            <a href="#/about" id="nav-about">About</a>
+          </nav>
+        </aside>
+        <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+        <main id="app" tabindex="-1"></main>
+      </div>
+      <nav class="mobile-bottom-nav" aria-label="Main sections">
+        <a href="#/dashboard" data-mobile-nav="dashboard">Dashboard</a>
+        <a href="./" data-mobile-nav="home">Challenges</a>
+        <a href="#/community" data-mobile-nav="community">Community</a>
+        <a href="#/help" data-mobile-nav="help">Help</a>
+      </nav>
       <div id="modal-root"></div>
       <div id="toast-region" class="toast-region" aria-live="polite"></div>
     </div>

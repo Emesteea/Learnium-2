@@ -170,6 +170,10 @@ const fields = `
 
 Use fixed, trusted field names and input types, because these helpers insert those attributes directly. They escape labels, values, hints, and placeholders. Select option values are also inserted directly; use trusted option values.
 
+## Application navigation and help
+
+Import `startShellNav()` and `setNavSelection()` from [`src/core/shell-nav.js`](../../src/core/shell-nav.js). Import `filterHelpTopics()`, `helpPageMarkup()`, and `aboutPageMarkup()` from [`src/core/help.js`](../../src/core/help.js).
+
 ## Challenge packages
 
 Import `buildChallengePackage()`, `readChallengePackage()`, and `importChallengePackage()` from [`src/core/challenge-package.js`](../../src/core/challenge-package.js). A package uses `learnium-challenge-package` and always imports as a new copy. Keep this separate from backup restore in `challenge-restore.js`.

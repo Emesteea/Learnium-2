@@ -1,7 +1,7 @@
 import './challenge-filters.css';
 import { deleteRecord, getAll, getSetting, put, putMany } from './db.js';
 import { scheduleAutomaticBackup, setBackupStatusListener, connectBackupFolder, getBackupSummary } from './backup.js';
-import { startProfileUI, showManageProfiles } from './profile-ui.js';
+import { startProfileUI } from './profile-ui.js';
 import { setProfileBackupHooks, startProfileExport, startProfileRestore } from './profile-backup-ui.js';
 import { startAccountStatus } from './account-status.js';
 import { getSignedInUser, setAccountLeaveHandler, showAccountDialog, showFeedbackDialog } from './account-ui.js';
@@ -22,6 +22,8 @@ import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
 import { finishProfileSwitch } from './profile-transition.js';
 import { buildChallengePackage, downloadChallengePackage, importChallengePackage, readChallengePackage } from './challenge-package.js';
+import { startShellNav, setNavSelection } from './shell-nav.js';
+import { aboutPageMarkup, helpPageMarkup } from './help.js';
 
 const state = {
   view: 'home',
@@ -88,23 +90,25 @@ function communityHash(hash = location.hash) {
   return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash);
 }
 
+function appSectionHash(hash = location.hash) {
+  if (hash === '#/dashboard') return 'dashboard';
+  if (hash === '#/help' || hash.startsWith('#/help')) return 'help';
+  if (hash === '#/about') return 'about';
+  return '';
+}
+
 function updateMainNavigation() {
   const announcements = state.view === 'community' && announcementHash();
   const community = state.view === 'community' && !announcements;
-  for (const [id, selected] of [['nav-my-challenges', !community && !announcements], ['nav-community', community], ['nav-announcements', announcements]]) {
-    const link = document.getElementById(id);
-    if (!link) continue;
-    link.classList.toggle('is-active', selected);
-    if (selected) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  const section = announcements ? 'announcements' : community ? 'community' : ['dashboard', 'help', 'about'].includes(state.view) ? state.view : 'home';
+  setNavSelection(section);
 }
 
 function clearCommunityHash() {
   communityNavigation += 1;
   communityModule?.closeCommunity();
   announcementsModule?.closeAnnouncements();
-  if (communityHash()) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+  if (communityHash() || appSectionHash()) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
 }
 
 async function enterCommunity() {
@@ -172,18 +176,14 @@ function renderHome() {
     return createdDiff || (a.originalOrder ?? a.sortOrder ?? 0) - (b.originalOrder ?? b.sortOrder ?? 0) || naturalCompare(a.title, b.title);
   });
   else ordered.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-  const modules = listModules();
-  const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
   const completedChallenges = challenges.filter((item) => item.completed).length;
   setAppContent(`<section class="home-page">
     <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="heading-actions"><label class="button button-secondary file-button">Import Challenge<input type="file" accept="application/json,.json" data-import-challenge hidden></label><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
-    <div class="overview-strip"><div title="Discipline modules available to use"><span class="overview-number">${modules.length}</span><span>Available modules</span></div><div title="Modules with active challenges"><span class="overview-number">${activeModules}</span><span>Active modules</span></div><div><span class="overview-number">${challenges.length}</span><span>Total challenges</span></div><div><span class="overview-number">${challenges.length - completedChallenges}</span><span>Active challenges</span></div><div><span class="overview-number">${completedChallenges}</span><span>Completed challenges</span></div></div>
-    ${globalDashboard(challenges, state.appData)}
     <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
     ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
     <div class="list-toolbar"><div class="section-title"><h2>${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite">${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span>Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
     ${ordered.length ? groupedChallengesMarkup(ordered, state.challengeGroup, challengeCard) : filtering && visibleChallenges.length ? `<div class="empty-state compact-empty"><h3>No matching challenges</h3><p>Try another search or clear the filters.</p><button type="button" class="button button-secondary" data-clear-challenge-filters>Clear filters</button></div>` : state.challengeTab === 'completed' ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>No completed challenges yet</h2><p>When you mark a challenge complete, it will be kept here with its completion date.</p></div>` : challenges.length ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>All challenges are completed</h2><p>Your completed challenges are in the Completed tab.</p><button type="button" class="button button-secondary" data-challenge-tab="completed">View completed challenges</button></div>` : `<div class="empty-state"><div class="empty-icon">＋</div><h2>Start with a challenge</h2><p>Create a learning challenge and add content to organise your studies and track your progress.</p><button type="button" class="button button-primary" id="empty-new-challenge">Create your first challenge</button></div>`}
-    <footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>
+    <footer class="site-footer"><nav aria-label="About and policies"><a href="#/about">About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>
   </section>`);
   const sort = appRoot.querySelector('#challenge-sort');
   sort.value = challengeSort;
@@ -239,7 +239,6 @@ function renderHome() {
   appRoot.querySelectorAll('[data-open-challenge]').forEach((button) => button.addEventListener('click', () => openChallenge(button.dataset.openChallenge)));
   appRoot.querySelectorAll('[data-challenge-menu]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showChallengeMenu(button.dataset.challengeMenu, button); }));
   if (challengeSort === 'manual' && !state.challengeGroup) bindChallengeOrdering(ordered);
-  if (!challenges.length) appRoot.querySelector('.overview-strip').classList.add('is-empty-overview');
 }
 
 function bindChallengeOrdering(challenges) {
@@ -273,6 +272,76 @@ function bindChallengeOrdering(challenges) {
       renderHome();
     });
   });
+}
+
+async function leaveForSection() {
+  if (state.view !== 'community' && state.view !== 'home') {
+    if (activeModule?.flush && await activeModule.flush() === false) {
+      throw new Error('Save your current changes before continuing.');
+    }
+    await waitForLocalWrites();
+  }
+  leaveModule();
+  communityModule?.closeCommunity();
+  announcementsModule?.closeAnnouncements();
+}
+
+function renderDashboard() {
+  updateMainNavigation();
+  const challenges = active(state.appData.challenges);
+  const modules = listModules();
+  const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
+  const completedChallenges = challenges.filter((item) => item.completed).length;
+  setAppContent(`<section class="home-page dashboard-page">
+    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Dashboard</h1><p class="page-lede">Review overall progress for the current profile.</p></div><div class="heading-actions"><button type="button" class="button button-secondary" data-go-challenges>My challenges</button></div></div>
+    <div class="overview-strip"><div title="Discipline modules available to use"><span class="overview-number">${modules.length}</span><span>Available modules</span></div><div title="Modules with active challenges"><span class="overview-number">${activeModules}</span><span>Active modules</span></div><div><span class="overview-number">${challenges.length}</span><span>Total challenges</span></div><div><span class="overview-number">${challenges.length - completedChallenges}</span><span>Active challenges</span></div><div><span class="overview-number">${completedChallenges}</span><span>Completed challenges</span></div></div>
+    ${globalDashboard(challenges, state.appData)}
+    <footer class="site-footer"><nav aria-label="About and policies"><a href="#/about">About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>
+  </section>`);
+  if (!challenges.length) appRoot.querySelector('.overview-strip')?.classList.add('is-empty-overview');
+  appRoot.querySelector('[data-go-challenges]')?.addEventListener('click', () => goHome());
+}
+
+async function renderHelp() {
+  updateMainNavigation();
+  const user = await getSignedInUser().catch(() => null);
+  const query = state.helpQuery || '';
+  setAppContent(helpPageMarkup({ query, signedIn: Boolean(user), baseUrl: import.meta.env.BASE_URL }));
+  const search = appRoot.querySelector('[data-help-search]');
+  search?.addEventListener('input', () => {
+    state.helpQuery = search.value;
+    const start = search.selectionStart;
+    renderHelp().then(() => {
+      const next = appRoot.querySelector('[data-help-search]');
+      next?.focus({ preventScroll: true });
+      if (start != null) next.setSelectionRange(start, start);
+    });
+  });
+  appRoot.querySelector('[data-help-feedback]')?.addEventListener('click', () => {
+    showFeedbackDialog().catch((error) => showToast(error.message, 'error'));
+  });
+}
+
+function renderAbout() {
+  updateMainNavigation();
+  setAppContent(aboutPageMarkup(import.meta.env.BASE_URL));
+}
+
+async function enterAppSection(section) {
+  try {
+    await leaveForSection();
+    state.view = section;
+    state.challengeId = null;
+    state.parentId = null;
+    hideUpdateBanner();
+    track('page', section);
+    if (section === 'dashboard') renderDashboard();
+    else if (section === 'help') await renderHelp();
+    else renderAbout();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    showToast(error.message || 'Could not open this section.', 'error');
+  }
 }
 
 async function challengePackageData() {
@@ -562,15 +631,11 @@ async function prepareToLeave({ keepOpen = false } = {}) {
 async function showSettingsDialog() {
   const theme = await getSetting('appearance-theme') || 'light';
   const user = await getSignedInUser().catch(() => null);
-  const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Google account</h3><p>${user ? `Signed in as ${escapeHtml(user.name || user.email || 'Google user')}${user.name && user.email ? ` (${escapeHtml(user.email)})` : ''}.` : 'Sign in or create an account with Google. Learnium also works without an account.'}</p></div><button type="button" class="button button-secondary" data-account-settings>${user ? 'Manage account' : 'Sign in with Google'}</button></section>
-    <section class="settings-section"><div><h3>Profiles</h3><p>Current profile: ${escapeHtml(getCurrentProfile().name)}. Create, rename, or delete profiles.</p></div><button type="button" class="button button-secondary" data-profile-settings>Manage profiles</button></section>
-    <section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
-    <section class="settings-section"><div><h3>Google Drive</h3><p>Synchronise your learning data across your devices.</p></div><button type="button" class="button button-secondary" data-sync-settings>Open Google Drive</button></section>
-    <section class="settings-section"><div><h3>Backup & data</h3><p>Download, restore, or connect an automatic backup folder.</p></div><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button></section>
-    <section class="settings-section"><div><h3>Usage statistics</h3><p>Share general usage statistics to help improve Learnium 2. Your challenges, notes, and personal learning content are not included. This setting applies to this browser.</p></div><label class="settings-toggle"><input type="checkbox" data-statistics-settings ${statisticsEnabled() ? 'checked' : ''}> Share usage statistics</label></section>
-    <section class="settings-section"><div><h3>Help &amp; About</h3><p>Get help and read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</p></div><a class="button button-secondary help-link" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Open Help &amp; About</a></section>
-    <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question, and read replies from the Learnium team.' : 'Sign in with Google to send feedback.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
-    <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>` });
+  const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
+    <section class="settings-section"><div><h3>Account</h3><p>${user ? `Signed in as ${escapeHtml(user.name || user.email || 'Google user')}${user.name && user.email ? ` (${escapeHtml(user.email)})` : ''}.` : 'Sign in or create an account with Google. Learnium also works without an account.'} Profile creation, editing, and switching stay in the profile menu.</p></div><button type="button" class="button button-secondary" data-account-settings>${user ? 'Manage account' : 'Sign in with Google'}</button></section>
+    <section class="settings-section"><div><h3>Google Drive and synchronisation</h3><p>Synchronise your learning data across your devices.</p></div><button type="button" class="button button-secondary" data-sync-settings>Open Google Drive</button></section>
+    <section class="settings-section"><div><h3>Storage and backup</h3><p>Download, restore, or connect an automatic backup folder. Progress records can be reset here without deleting study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>
+    <section class="settings-section"><div><h3>Privacy preferences</h3><p>Share general usage statistics to help improve Learnium 2. Your challenges, notes, and personal learning content are not included. This setting applies to this browser.</p></div><label class="settings-toggle"><input type="checkbox" data-statistics-settings ${statisticsEnabled() ? 'checked' : ''}> Share usage statistics</label></section>` });
   const themeSelect = body.querySelector('[data-theme]');
   themeSelect.value = theme;
   themeSelect.addEventListener('change', async () => {
@@ -583,8 +648,6 @@ async function showSettingsDialog() {
     showToast(event.target.checked ? 'Usage statistics are turned on.' : 'Usage statistics are turned off.');
   });
   body.querySelector('[data-account-settings]').addEventListener('click', () => showAccountDialog().catch((error) => showToast(error.message, 'error')));
-  body.querySelector('[data-profile-settings]').addEventListener('click', showManageProfiles);
-  body.querySelector('[data-feedback-settings]').addEventListener('click', () => showFeedbackDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-backup-settings]').addEventListener('click', () => showBackupDialog());
   body.querySelector('[data-sync-settings]').addEventListener('click', () => showSyncDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-reset-all-completion]').addEventListener('click', resetAllCompletionMarks);
@@ -706,6 +769,9 @@ function goHome() {
 function render() {
   if (state.view === 'community') return;
   if (state.view === 'home') renderHome();
+  else if (state.view === 'dashboard') renderDashboard();
+  else if (state.view === 'help') renderHelp();
+  else if (state.view === 'about') renderAbout();
   else if (activeModule) {
     const challenge = getChallengeFrom(state.challengeId);
     if (activeModule.render) activeModule.render();
@@ -805,8 +871,10 @@ export async function startApp(modules = []) {
     setBackupStatusListener(({ status, message }) => {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
+    startShellNav();
     document.querySelector('#home-button').addEventListener('click', goHome);
     document.querySelector('#settings-button').addEventListener('click', showSettingsDialog);
+    document.querySelector('#nav-settings')?.addEventListener('click', showSettingsDialog);
     setAccountLeaveHandler(async () => {
       await prepareToLeave({ keepOpen: true });
     });
@@ -829,19 +897,23 @@ export async function startApp(modules = []) {
       },
     });
     await startProfileUI({ prepareToLeave });
-    document.querySelector('#nav-my-challenges')?.addEventListener('click', async (event) => {
+    const goChallenges = async (event) => {
       event.preventDefault();
       if (state.view === 'home') return;
       try {
         if (activeModule?.flush && await activeModule.flush() === false) throw new Error('Save your current changes before continuing.');
         goHome();
       } catch (error) { showToast(error.message, 'error'); }
-    });
+    };
+    document.querySelector('#nav-my-challenges')?.addEventListener('click', goChallenges);
+    document.querySelector('[data-mobile-nav="home"]')?.addEventListener('click', goChallenges);
     window.addEventListener('hashchange', () => {
       if (communityHash()) {
         enterCommunity();
         window.scrollTo(0, 0);
-      } else if (state.view === 'community') {
+      } else if (appSectionHash()) {
+        enterAppSection(appSectionHash());
+      } else if (state.view === 'community' || ['dashboard', 'help', 'about'].includes(state.view)) {
         goHome();
       }
     });
@@ -849,8 +921,9 @@ export async function startApp(modules = []) {
       communityModule?.communityAccountChanged().catch((error) => showToast(error.message, 'error'));
       announcementsModule?.announcementsAccountChanged().catch((error) => showToast(error.message, 'error'));
     });
-    if (!communityHash()) track('page', 'home');
+    if (!communityHash() && !appSectionHash()) track('page', 'home');
     if (communityHash()) enterCommunity();
+    else if (appSectionHash()) enterAppSection(appSectionHash());
     else render();
     appStarted = true;
     const switchedTo = finishProfileSwitch();
@@ -870,7 +943,7 @@ export async function startApp(modules = []) {
             state.parentId = null;
           }
         }
-        if (state.view === 'home') render();
+        if (['home', 'dashboard', 'help', 'about'].includes(state.view)) render();
         else if (activeModule?.render) await activeModule.render();
       })().catch((error) => showToast(error.message, 'error'));
     });

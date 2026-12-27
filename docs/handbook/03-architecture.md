@@ -51,7 +51,7 @@ A few existing details reflect this history:
 
 ## Startup and navigation
 
-1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
+1. `index.html` defines the application shell: the top bar, left navigation, main `#app` element, mobile bottom bar, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
 4. `src/start.js` loads global styles and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
@@ -59,7 +59,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `dashboard`, `help`, `about`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. Dashboard, Help, and About use `#/dashboard`, `#/help`, and `#/about`. Reloading other views returns to the homepage. Each module manages navigation within its own challenge. Challenge roots remember the last selected Syllabus, Practice, or Progress tab.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
