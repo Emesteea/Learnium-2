@@ -109,7 +109,7 @@ Learnium-2/
 | `profile-cleanup.js` | Removes local databases of deleted profiles |
 | `backup.js` | Creates and validates backup files, restores data, and writes automatic folder backups |
 | `profile-backup-ui.js` | Dialogs for selecting profiles to export and choosing restore destinations |
-| `account-ui.js` | Google account dialog, and sign-in and sign-out interface |
+| `account-ui.js` | Google account dialog, sign-in and sign-out interface, and access to feedback |
 | `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
 | `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |

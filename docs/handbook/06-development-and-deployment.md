@@ -67,6 +67,7 @@ Browser tests use Playwright and simulated Google services. With the development
 node tests/google-drive-sync.browser.cjs
 node tests/profiles.browser.cjs
 node tests/community.browser.cjs
+node tests/administration.browser.cjs
 ```
 
 Set `PLAYWRIGHT_MODULE` to the Playwright module location, `CHROMIUM_PATH` to a browser executable, and `LEARNIUM_TEST_URL` to another app address if needed. If the development server uses a custom authentication service, set `LEARNIUM_TEST_AUTH_URL` for the synchronisation test.
