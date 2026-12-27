@@ -178,11 +178,30 @@
 .web-development .wd-instructions { padding: 12px 18px; margin-bottom: 14px; }
 .web-development .wd-instructions-body { max-height: 280px; overflow: auto; margin-top: 12px; }
 .web-development .wd-studio { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.web-development .wd-editor-shell.wd-studio-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  background: var(--panel);
+}
+.web-development .wd-studio-expanded .wd-studio { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; }
+.web-development .wd-studio-expanded .wd-split { flex: 1; height: auto; min-height: 0; }
+body.wd-studio-expanded-open { overflow: hidden; }
+.web-development .wd-snippet-meta,
+.web-development .wd-snippet-notes { display: grid; gap: 10px; padding: 12px 0; }
+.web-development .wd-snippet-notes pre { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .web-development .wd-studio-toolbar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .web-development .wd-check,
 .web-development .wd-inline-select { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .web-development .wd-inline-select select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); }
 .web-development .wd-split { display: grid; grid-template-columns: minmax(0, var(--wd-split)) 8px minmax(0, 1fr); height: clamp(480px, 68vh, 850px); }
+.wd-snippet .wd-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 480px;
+}
 .web-development .wd-split.wd-resizing iframe { pointer-events: none; }
 .web-development .wd-split.wd-resizing { cursor: col-resize; user-select: none; }
 .web-development .wd-divider { background: var(--line); cursor: col-resize; touch-action: none; }
@@ -242,6 +261,7 @@
   .web-development .wd-learning-layout { grid-template-columns: minmax(0, 1fr); }
   .web-development .wd-topics { max-height: 240px; }
   .web-development .wd-split { display: flex; height: 65vh; min-height: 420px; }
+  .wd-snippet .wd-split { flex-direction: column; }
   .web-development .wd-divider { display: none; }
   .web-development .wd-editor-side,
   .web-development .wd-output-side { flex: 1; }

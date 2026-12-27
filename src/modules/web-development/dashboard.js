@@ -16,6 +16,7 @@ export function dashboardPanel(entries, title, sessions = []) {
     metric('lesson', 'Lessons', '▤'),
     metric('exercise', 'Exercises', '✍'),
     metric('coding-workspace', 'Coding Workspaces', '⌨'),
+    metric('code-snippet', 'Code Snippets', '</>'),
     metric('project', 'Projects', '◆'),
     metric('note', 'Notes', '✎'),
   ];

@@ -9,9 +9,9 @@ Create a challenge and select **Web Development**. The challenge opens directly 
 Use **Items** to organise topics and subtopics. At every level, **Add** and **Import** provide:
 
 - Common content: Item, Lesson, Note, Quiz, Flashcards, Exercise, and Material.
-- Web Development tools: Coding Workspace, Project, and Developer Utility.
+- Web Development tools: Coding Workspace, Code Snippet, Project, and Developer Utility.
 
-Lessons and notes can contain code examples with **Try this example**, which opens a Coding Workspace in the same Item. Exercises can use code or written answers. Coding Workspaces save automatically, and **Save as note** creates a Note in the same Item.
+Lessons and notes can contain code examples with **Try this example**, which opens a Coding Workspace in the same Item. Exercises can use code or written answers. Coding Workspaces save automatically, and **Save as note** creates a Note in the same Item. A Code Snippet keeps HTML, CSS, and JavaScript next to a live preview. **Expand** and **Restore** change the editor layout without replacing the current editor.
 
 **Import** supports Excel templates for each content type. **Import → Code files** creates a Coding Workspace from selected files.
 

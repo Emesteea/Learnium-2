@@ -8,6 +8,7 @@ const TYPES = [
   { id: 'coding-workspace', label: 'Coding Workspace' },
   { id: 'project', label: 'Project' },
   { id: 'developer-utility', label: 'Developer Utility' },
+  { id: 'code-snippet', label: 'Code Snippet' },
 ];
 
 function codeFiles(value, allowEmpty = false) {
@@ -78,6 +79,19 @@ export const webCommunity = createSyllabusCommunity('web-development', {
     }
     if (source.related != null) {
       web.related = list(source.related, 'related content').map((id) => context.entries.get(id)).filter(Boolean);
+    }
+    if (source.snippet != null) {
+      if (!isObject(source.snippet)) invalid();
+      web.snippet = {
+        ...pick(source.snippet, {
+          html: 'string', css: 'string', javascript: 'string', mode: 'string',
+          expectedOutput: 'string', explanation: 'string', theme: 'string',
+        }),
+        tags: source.snippet.tags == null ? [] : list(source.snippet.tags, 'snippet tags').map((tag) => {
+          if (typeof tag !== 'string') invalid();
+          return tag;
+        }),
+      };
     }
     if (source.code != null) {
       if (!isObject(source.code)) invalid();

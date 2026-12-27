@@ -66,7 +66,7 @@ The interface is designed for beginners, with familiar controls, clear feedback,
 | --- | --- | --- |
 | Chess | `chess` | Puzzles, opening lines, diagrams, games, and notes, with an interactive chessboard for training and analysis |
 | General | `general-learning` | A general syllabus for any subject, with lessons, notes, quizzes, flashcards, exercises, and files |
-| Web Development | `web-development` | The general syllabus plus a code editor and preview, coding exercises, projects, and developer utilities |
+| Web Development | `web-development` | The general syllabus plus a code editor and preview, Code Snippets, coding exercises, projects, and developer utilities |
 | Rubik's Cube | `rubiks-cube` | The general syllabus plus an interactive 3×3 cube, algorithms, exercises, and solve timers |
 
 Mathematics and Music appear in the discipline list as under development and cannot currently be selected for a new challenge.

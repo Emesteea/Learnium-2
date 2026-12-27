@@ -246,4 +246,13 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** Existing annotation records are read as notes when they have no type. Analysis export is checked with chess.js before it is copied or downloaded. Lines saved from a custom position keep that starting FEN.
 - **Techniques:** Sounds use the Web Audio API. Analysis comments are loaded only for the current challenge. PNG export draws the current board, pieces, and marks onto a canvas.
 - **Limitations:** Chess still has no evaluation engine. The Web Development workstream remains unfinished.
-- **Verification:** Unit tests for sounds, comments, and export, plus `npm test` and `npm run build`.
+- **Verification:** Unit tests for sounds, comments, and export, `npm test`, `npm run build`, and browser checks of analysis, export, resume, and mobile analysis controls.
+
+## 2026-12-27 — Web Development snippets and full-window editor
+
+- **Changes:** Added Code Snippets as a Web Development tool with HTML, CSS, and JavaScript editors, a sandboxed live preview, copy, theme and preview-mode controls, expected output, explanation, and tags. Coding Workspaces and Code Snippets can expand to the full window and restore the previous layout.
+- **Decisions and reasons:** Snippets reuse the existing sandboxed runner. Expanding changes the layout of the current editor so code, cursor position, and undo history stay in place. On a wide screen the snippet editor and live output sit side by side; on a narrow screen they stack.
+- **Techniques:** Snippet previews build a temporary workspace for the existing runner. Expand uses a fixed full-window layout on the current studio or snippet editor.
+- **Limitations:** Code Snippets are created from the Add menu and are not yet part of the Excel import templates.
+- **Verification:** Unit tests for snippet preview workspaces, `npm test`, `npm run build`, and browser checks of side-by-side preview, console output, copy, autosave, expand, restore, and the stacked mobile layout.
+- **References:** Branch `cursor/web-snippets-e681`.

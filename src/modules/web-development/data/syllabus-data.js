@@ -372,7 +372,7 @@ function fail() {
 
 export function validateWebEntry(entry) {
   const web = entry.web;
-  if (['coding-workspace', 'project', 'developer-utility'].includes(entry.type) && !web) fail();
+  if (['coding-workspace', 'project', 'developer-utility', 'code-snippet'].includes(entry.type) && !web) fail();
   if (web == null) return;
   if (typeof web !== 'object' || Array.isArray(web)) fail();
   for (const name of [
@@ -396,6 +396,13 @@ export function validateWebEntry(entry) {
     validateFiles(web.code.checkpoint);
   }
   if (entry.type === 'coding-workspace' && !web.code) fail();
+  if (entry.type === 'code-snippet') {
+    if (!web.snippet || typeof web.snippet !== 'object' || Array.isArray(web.snippet)) fail();
+    for (const name of ['html', 'css', 'javascript', 'mode', 'expectedOutput', 'explanation', 'theme']) {
+      if (web.snippet[name] != null && typeof web.snippet[name] !== 'string') fail();
+    }
+    if (web.snippet.tags != null && (!Array.isArray(web.snippet.tags) || web.snippet.tags.some((tag) => typeof tag !== 'string'))) fail();
+  }
   if (web.blocks != null) {
     if (!Array.isArray(web.blocks)) fail();
     for (const block of web.blocks) {

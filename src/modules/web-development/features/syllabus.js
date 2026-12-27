@@ -30,6 +30,7 @@ import {
   LIMITS,
 } from '../utils/index.js';
 import { resultsHtml, studio } from './studio.js';
+import { defaultSnippet, mountSnippet, snippetMarkup } from './snippet.js';
 import { mountUtilities, UTILITY_OPTIONS, utilityHtml } from './utilities.js';
 import { dashboardPanel } from '../dashboard.js';
 
@@ -48,6 +49,14 @@ export const SPECIAL_TYPES = [
     label: 'Developer Utility',
     plural: 'Developer Utilities',
     icon: '⚙',
+    category: 'activity',
+    specialised: true,
+  },
+  {
+    id: 'code-snippet',
+    label: 'Code Snippet',
+    plural: 'Code Snippets',
+    icon: '</>',
     category: 'activity',
     specialised: true,
   },
@@ -654,6 +663,16 @@ function activity(e, api) {
     };
   }
 
+  if (e.type === 'code-snippet') {
+    return {
+      wide: true,
+      content: snippetMarkup(e),
+      mount(root) {
+        return mountSnippet(root, api.entry(e.id) || e, api);
+      },
+    };
+  }
+
   const coding = e.type === 'coding-workspace' || isCoding(e);
   if (coding || e.type === 'project') {
     const project = e.type === 'project';
@@ -867,6 +886,7 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
     'coding-workspace': 'Coding Workspace',
     project: 'Project',
     'developer-utility': 'Developer Utility',
+    'code-snippet': 'Code Snippet',
   }[type];
   if (!label) return false;
   if (type === 'exercise' && old && !isCoding(old)) return false;
@@ -908,6 +928,61 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
                 web: { code: newCode(starterFor(values.start)) },
               },
         ),
+    });
+    form.querySelector('.form-grid').prepend(form.querySelector('.dialog-copy'));
+    return true;
+  }
+
+  if (type === 'code-snippet') {
+    const snippet = old?.web?.snippet || defaultSnippet();
+    const form = openForm(ui, {
+      title,
+      wide: true,
+      values: {
+        title: old?.title || '',
+        description: old?.description || '',
+        mode: snippet.mode || 'combined',
+        expectedOutput: snippet.expectedOutput || '',
+        explanation: snippet.explanation || '',
+        tags: (snippet.tags || []).join(', '),
+      },
+      fields: [
+        { name: 'title', label: 'Title', required: true, full: true },
+        { name: 'description', label: 'Description', type: 'textarea', rows: 3, full: true },
+        {
+          name: 'mode',
+          label: 'Preview',
+          type: 'select',
+          full: true,
+          options: [
+            ['combined', 'HTML, CSS, and JavaScript'],
+            ['html', 'HTML'],
+            ['css', 'CSS'],
+            ['javascript', 'JavaScript'],
+          ],
+        },
+        { name: 'expectedOutput', label: 'Expected output', type: 'textarea', rows: 3, full: true },
+        { name: 'explanation', label: 'Explanation', type: 'textarea', rows: 4, full: true },
+        { name: 'tags', label: 'Tags', full: true, placeholder: 'Comma-separated' },
+      ],
+      extra: intro,
+      submit: old ? 'Save changes' : 'Create',
+      onSubmit: (values) =>
+        save({
+          title: values.title,
+          description: values.description,
+          completed: old?.completed || false,
+          web: {
+            ...(old?.web || {}),
+            snippet: {
+              ...snippet,
+              mode: values.mode,
+              expectedOutput: values.expectedOutput,
+              explanation: values.explanation,
+              tags: String(values.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean),
+            },
+          },
+        }),
     });
     form.querySelector('.form-grid').prepend(form.querySelector('.dialog-copy'));
     return true;
@@ -1332,11 +1407,12 @@ const syllabus = createSyllabus({
   initialize,
   formExtension,
   openForm: openSpecialForm,
-  openAfterCreate: ['coding-workspace', 'project', 'developer-utility'],
+  openAfterCreate: ['coding-workspace', 'project', 'developer-utility', 'code-snippet'],
   returnToEditedEntry: true,
   activity,
-  isWide: (e) => ['coding-workspace', 'project', 'developer-utility'].includes(e.type) || isCoding(e),
+  isWide: (e) => ['coding-workspace', 'project', 'developer-utility', 'code-snippet'].includes(e.type) || isCoding(e),
   preview(e) {
+    if (e.type === 'code-snippet') return e.description || e.web?.snippet?.explanation || 'Live HTML, CSS, and JavaScript';
     if (e.type === 'coding-workspace') return (e.web?.code?.files || []).map((file) => file.path).join(' · ');
     if (e.type === 'project') return e.description || `${e.web?.tasks?.length || 0} tasks`;
     if (e.type === 'developer-utility')

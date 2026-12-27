@@ -100,7 +100,8 @@ General is suitable for any subject and uses the common content types. To transf
 
 Web Development adds:
 
-- **Coding Workspace:** edit HTML, CSS, and JavaScript files, preview the result, view console output, and save checkpoints. Workspaces save automatically.
+- **Coding Workspace:** edit HTML, CSS, and JavaScript files, preview the result, view console output, and save checkpoints. Workspaces save automatically. **Expand** opens the editor full window, and **Restore** returns to the challenge layout without losing the current code, cursor, or undo history.
+- **Code Snippet:** keep HTML, CSS, and JavaScript beside a live sandboxed preview. You can copy the active editor, change the preview mode and code theme, and expand the editor.
 - **Project:** track tasks, milestones, links, and documentation for work in Learnium or on your own computer.
 - **Developer Utility:** work with JSON, URL encoding, Base64, and timestamps.
 
