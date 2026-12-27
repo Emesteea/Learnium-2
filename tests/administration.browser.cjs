@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { pathToFileURL } = require('url');
+const accountTest = require('./helpers/browser-account.cjs');
 
 const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/';
 const AUTH = process.env.LEARNIUM_TEST_AUTH_URL || 'https://learnium-2-auth.emesteea29nov.workers.dev';
@@ -120,7 +121,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     page.setDefaultTimeout(15000);
     page.on('pageerror', (error) => { errors.push(`${name}: ${error.message}`); console.error('PAGEERROR', name, error); });
     await page.goto(BASE);
-    await page.waitForSelector('#new-challenge');
+    await accountTest.enterGuest(page);
     return { name, context, page, state };
   }
 
@@ -144,6 +145,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await d.page.waitForSelector('.community-search');
     await d.page.click('[data-signin]');
     await d.page.click('#modal-root [data-signin]');
+    await accountTest.finishSignIn(d.page);
+    await d.page.evaluate(() => { location.hash = '#/community'; });
     await d.page.waitForSelector('[data-profile]');
   }
   async function publishThroughUI(d, { title, official = false, grant = false } = {}) {
@@ -167,7 +170,17 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
   async function service(user, route, body) {
     const headers = { Origin: new URL(BASE).origin };
-    if (user) headers.Authorization = `Bearer token-${user}`;
+    if (user) {
+      let token = `token-${user}`;
+      for (const context of browser.contexts()) {
+        for (const page of context.pages()) {
+          const session = await page.evaluate(() => JSON.parse(localStorage.getItem('learnium2-session') || 'null')).catch(() => null);
+          const expected = user === 'owner' ? 'emesteea29nov@gmail.com' : `${user}@example.com`;
+          if (session?.mode === 'account' && session.user?.email === expected) token = session.token;
+        }
+      }
+      headers.Authorization = `Bearer ${token}`;
+    }
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await worker.fetch(new Request(`${AUTH}/community${route}`, {
       method: body === undefined ? 'GET' : 'POST', headers,
