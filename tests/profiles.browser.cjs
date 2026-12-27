@@ -1,10 +1,11 @@
-// Run with a local Vite server: node tests/google-drive-sync.browser.cjs
+// Run with a local Vite server: node tests/profiles.browser.cjs
 // Requires Playwright. Set PLAYWRIGHT_MODULE, CHROMIUM_PATH, and LEARNIUM_TEST_URL as needed.
 // Set LEARNIUM_TEST_AUTH_URL if the server uses a custom VITE_GOOGLE_AUTH_URL.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('assert');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
+const accountTest = require('./helpers/browser-account.cjs');
 
 const accounts = {
   'account-1': { permissionId: 'account-1', emailAddress: 'learner@example.com', displayName: 'Learner', photoLink: 'https://example.com/photo.png' },
@@ -38,8 +39,9 @@ function addFile(metadata, content) {
 }
 
 (async () => {
-  const worker = (await import(pathToFileURL(require('path').resolve(__dirname, '../workers/google-drive-auth/worker.js')))).default;
-  const env = { GOOGLE_CLIENT_SECRET: 'test-secret', ALLOWED_ORIGINS: new URL(BASE).origin };
+  const worker = (await import(pathToFileURL(require('path').resolve(__dirname, '../workers/community/combined.js')))).default;
+  const { createDatabase } = await import(pathToFileURL(require('path').resolve(__dirname, 'helpers/community-service.mjs')));
+  const env = { GOOGLE_CLIENT_SECRET: 'test-secret', ALLOWED_ORIGINS: new URL(BASE).origin, COMMUNITY_DB: createDatabase() };
   const realFetch = global.fetch;
   global.fetch = async (input, options = {}) => {
     const url = String(input);
@@ -53,7 +55,16 @@ function addFile(metadata, content) {
       const code = codes.get(p.get('code'));
       if (!code) return Response.json({ error: 'invalid_grant' }, { status: 400 });
       codes.delete(p.get('code'));
+      if (code.startsWith('identity:')) {
+        return Response.json({ access_token: 'access-' + code.slice(9), expires_in: 3600, token_type: 'Bearer', scope: 'openid email profile' });
+      }
       return Response.json({ access_token: 'access-' + code, refresh_token: 'refresh-' + code, expires_in: 3600, token_type: 'Bearer', scope: 'https://www.googleapis.com/auth/drive.appdata' });
+    }
+    if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      const headers = new Headers(options.headers);
+      const id = (headers.get('authorization') || '').replace('Bearer access-', '');
+      const account = accounts[id];
+      return Response.json({ sub: `sub-${id}`, email: account.emailAddress, email_verified: true, name: account.displayName, picture: account.photoLink || '' });
     }
     if (url.startsWith('https://www.googleapis.com/drive/v3/about')) {
       const headers = new Headers(options.headers);
@@ -97,7 +108,7 @@ function addFile(metadata, content) {
         }
         if (url.hostname === 'accounts.google.com') {
           const code = crypto.randomUUID();
-          codes.set(code, selectedAccount);
+          codes.set(code, url.searchParams.get('scope').includes('openid') ? `identity:${selectedAccount}` : selectedAccount);
           const callback = new URL(url.searchParams.get('redirect_uri'));
           callback.searchParams.set('code', code);
           callback.searchParams.set('state', url.searchParams.get('state'));
@@ -214,7 +225,7 @@ function addFile(metadata, content) {
       if (m.type() === 'warning' || m.type() === 'error') console.log('CONSOLE', name, m.type(), m.text());
     });
     await page.goto(BASE);
-    await page.waitForSelector('#new-challenge');
+    await accountTest.enterGuest(page);
     return {
       name, context, page,
       async setOffline(value) {
@@ -373,6 +384,7 @@ function addFile(metadata, content) {
     await d.page.click('#profile-button');
     await d.page.click('[data-profile-account]');
     await d.page.click('[data-account-signin]');
+    await accountTest.finishSignIn(d.page);
     await d.page.waitForFunction(async (expected) => {
       try {
         const a = await window.loadTestModule('/Learnium-2/src/core/sync/auth.js');
@@ -387,8 +399,8 @@ function addFile(metadata, content) {
     await d.page.click('#profile-button');
     await d.page.click('[data-profile-account]');
     await d.page.click('[data-account-signout]');
-    await d.page.click('[data-confirm-signout]');
-    await d.page.waitForSelector('#modal-root .dialog', { state: 'detached' });
+    await accountTest.signOut(d.page);
+    await accountTest.enterGuest(d.page);
   }
   async function removeProfile(d, name) {
     const p = (await profiles(d)).profiles.find(p => p.name === name);

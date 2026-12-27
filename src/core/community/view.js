@@ -1,6 +1,6 @@
 import { getAll } from '../db.js';
 import { getModule, listModules } from '../modules.js';
-import { getConnection } from '../sync/auth.js';
+import { getCommunityConnection as getConnection } from '../session.js';
 import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
 import { identityFields, bindIdentity, readIdentity, applyIdentity, defaultProfileName } from './identity.js';
 import { track, deleteVisitorStatistics } from '../analytics.js';

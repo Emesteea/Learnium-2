@@ -75,6 +75,10 @@ export function createGoogle() {
     const token = (headers.get('authorization') || '').replace(/^Bearer /, '');
     const user = users.get(token);
 
+    if (url.href === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      if (!user) return json({}, 401);
+      return json({ sub: `sub-${user.id}`, email: user.email, email_verified: true, name: user.name });
+    }
     if (url.href === 'https://oauth2.googleapis.com/tokeninfo') {
       const access = new URLSearchParams(String(body || '')).get('access_token');
       if (!users.has(access)) return json({ error: 'invalid_token' }, 400);

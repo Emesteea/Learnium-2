@@ -225,7 +225,7 @@ async function googleJson(url, options = {}) {
   }
 }
 
-async function requestGoogleToken(params, env, refreshing = false) {
+async function requestGoogleToken(params, env, refreshing = false, identity = false) {
   const result = await googleJson(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -255,6 +255,13 @@ async function requestGoogleToken(params, env, refreshing = false) {
     throw new AuthError('upstream_unavailable', MESSAGES.upstream_unavailable, 502);
   }
   // RFC 6749 allows omitting scope when it is identical to the requested scope.
+  if (identity) {
+    if (data.scope !== undefined && (typeof data.scope !== 'string' ||
+        !data.scope.split(/\s+/).some((s) => s === 'openid' || s === 'email' || s === 'https://www.googleapis.com/auth/userinfo.email'))) {
+      throw new AuthError('insufficient_scope', 'Google sign-in permission was not granted. Please try again.', 403);
+    }
+    return data;
+  }
   if (data.scope !== undefined &&
       (typeof data.scope !== 'string' || !data.scope.split(/\s+/).includes(SCOPE))) {
     if (refreshing) throw new AuthError('reconnect_required', MESSAGES.insufficient_scope, 401);
@@ -363,6 +370,10 @@ async function start(request, url, env) {
   const state = singleParam(url, 'state');
   const challenge = singleParam(url, 'code_challenge');
   const publishing = singleParam(url, 'publishing') === '1';
+  const mode = singleParam(url, 'mode');
+  if (mode && mode !== 'identity' && mode !== 'drive') throw new AuthError('invalid_flow');
+  const loginHint = singleParam(url, 'login_hint');
+  if (loginHint.length > 320 || /[\u0000-\u001f]/.test(loginHint)) throw new AuthError('invalid_flow');
   if (!isToken(state) || !/^[A-Za-z0-9_-]{43}$/.test(challenge) ||
       singleParam(url, 'code_challenge_method') !== 'S256') {
     throw new AuthError('invalid_flow');
@@ -382,6 +393,7 @@ async function start(request, url, env) {
     browserHash: await challengeFor(browserSecret),
     callback,
     ...(publishing ? { publishing: true } : {}),
+    ...(mode ? { mode } : {}),
     expiresAt: Date.now() + FLOW_TTL,
   }, env);
 
@@ -390,9 +402,10 @@ async function start(request, url, env) {
     client_id: clientId(env),
     redirect_uri: callback,
     response_type: 'code',
-    scope: publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
-    access_type: 'offline',
-    prompt: 'consent',
+    scope: mode === 'identity' ? 'openid email profile' : publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
+    access_type: mode === 'identity' ? 'online' : 'offline',
+    prompt: mode === 'identity' ? 'select_account' : mode === 'drive' && !loginHint ? 'select_account consent' : 'consent',
+    ...(loginHint ? { login_hint: loginHint } : {}),
     include_granted_scopes: 'false',
     state: googleState,
     code_challenge: challenge,
@@ -432,6 +445,7 @@ async function callback(request, url, env) {
       origin: new URL(flow.returnTo).origin,
       callback: flow.callback,
       ...(flow.publishing ? { publishing: true } : {}),
+      ...(flow.mode ? { mode: flow.mode } : {}),
       expiresAt: Math.min(flow.expiresAt, Date.now() + 5 * 60 * 1000),
     }, env);
     response = appRedirect(flow.returnTo, flow.state, { package: packageValue }, env);
@@ -456,7 +470,28 @@ async function complete(request, env) {
     code: pack.code,
     redirect_uri: pack.callback,
     code_verifier: body.verifier,
-  }, env);
+  }, env, false, pack.mode === 'identity');
+
+  if (pack.mode === 'identity') {
+    const response = await googleJson('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    const user = response.data;
+    if (!response.ok || typeof user.sub !== 'string' || !user.sub ||
+        typeof user.email !== 'string' || !user.email ||
+        !(user.email_verified === true || user.email_verified === 'true')) {
+      throw new AuthError('upstream_unavailable', 'Google could not verify your account. Please sign in again.', 502);
+    }
+    const identity = await seal('identity', {
+      sub: user.sub,
+      email: user.email,
+      name: typeof user.name === 'string' ? user.name : '',
+      picture: typeof user.picture === 'string' ? user.picture : '',
+      origin,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    }, env);
+    return json({ identity });
+  }
 
   if (pack.publishing && (typeof tokens.scope !== 'string' || !tokens.scope.split(/\s+/).includes(PUBLISH_SCOPE))) {
     throw new AuthError('insufficient_scope', 'Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.', 403);
@@ -504,6 +539,9 @@ async function loadConnection(request, body, env) {
 async function refresh(request, env) {
   const body = await readJson(request);
   const connection = await loadConnection(request, body, env);
+  if (connection.managedAccount) {
+    throw new AuthError('reconnect_required', 'Sign in to Learnium to use this Google Drive connection.', 401);
+  }
   const tokens = await requestGoogleToken({
     grant_type: 'refresh_token',
     refresh_token: connection.refreshToken,
@@ -583,6 +621,12 @@ async function route(request, env) {
   }
   return handler();
 }
+
+// Used only by the combined Worker. The standalone authentication Worker remains self-contained.
+export const authInternals = {
+  seal, unseal, loadConnection, requestGoogleToken, googleJson, randomToken,
+  allowedOrigins, AuthError, ABOUT_URL,
+};
 
 export default {
   async fetch(request, env = {}) {

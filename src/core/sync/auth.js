@@ -1,5 +1,6 @@
 import { getAuthServiceUrl, normalizeAuthServiceUrl } from './config.js';
 import { accountTransaction as syncTransaction, getAccountMeta as getMeta, idbRequest } from './storage.js';
+import { accountRequest, cacheAccountState, currentAccountSession, getSession } from '../session.js';
 import {
   createWorkspace, getWorkspaceId, getWorkspaceOwner, listWorkspaces,
   selectWorkspace, setWorkspaceOwner, workspaceKey,
@@ -23,6 +24,11 @@ const RETURN_ERRORS = {
 
 let activeTokenRequest = null;
 let activeCompletion = null;
+let identityHandler = null;
+
+export function setIdentityHandler(handler) {
+  identityHandler = handler;
+}
 
 function authError(code, message) {
   const error = new Error(message);
@@ -189,7 +195,64 @@ function put(store, key, value) {
 }
 
 export async function getConnection() {
+  const session = getSession();
+  if (session) {
+    const account = currentAccountSession();
+    if (!account) return null;
+    const connection = (await getMeta('connection')) || null;
+    return connection?.managed ? connection : null;
+  }
   return (await getMeta('connection')) || null;
+}
+
+export async function getStoredConnection(workspace = getWorkspaceId()) {
+  return (await getMeta('connection', workspace)) || null;
+}
+
+export async function clearLocalDriveConnection(workspace = getWorkspaceId()) {
+  await syncTransaction('meta', 'readwrite', (tx) => {
+    const store = tx.objectStore('meta');
+    store.delete('connection');
+    store.delete(TOKEN_KEY);
+    store.delete(RECONNECT_KEY);
+    put(store, REVISION_KEY, randomToken());
+  }, workspace);
+  activeTokenRequest = null;
+}
+
+// Mirror the account's Drive connection into the workspace used by the synchronisation engine.
+export async function applyDriveState(state, workspace = getWorkspaceId()) {
+  const session = getSession();
+  const drive = state?.drive;
+  const existing = await getMeta('connection', workspace);
+  if (!drive?.connected) {
+    if (existing) await clearLocalDriveConnection(workspace);
+    return null;
+  }
+  if (existing?.managed && existing.account.id === drive.id &&
+      existing.driveRevision === drive.revision && existing.scope === drive.scope) {
+    return existing;
+  }
+  const connection = {
+    managed: true,
+    serviceUrl: session?.serviceUrl || await getAuthServiceUrl(),
+    account: { id: drive.id, email: drive.email || '', name: drive.name || '' },
+    connectedAt: drive.connectedAt || new Date().toISOString(),
+    driveRevision: drive.revision,
+    scope: drive.scope || '',
+  };
+  await syncTransaction('meta', 'readwrite', (tx) => {
+    const store = tx.objectStore('meta');
+    put(store, 'connection', connection);
+    store.delete(TOKEN_KEY);
+    store.delete(RECONNECT_KEY);
+    put(store, REVISION_KEY, randomToken());
+  }, workspace);
+  return connection;
+}
+
+export async function beginIdentitySignIn() {
+  return startAuthorization({ identity: true });
 }
 
 export async function resolveWorkspaceOwner() {
@@ -214,7 +277,16 @@ export async function isReconnectRequired() {
   return Boolean(state.connection && state.reconnect && state.reconnect.revision === state.revision);
 }
 
-export async function beginConnection({ publishing = false } = {}) {
+export async function beginConnection(options = {}) {
+  const session = getSession();
+  if (session && !currentAccountSession()) {
+    return beginIdentitySignIn();
+  }
+  if (currentAccountSession()) return startAuthorization({ ...options, drive: true });
+  return startAuthorization(options);
+}
+
+async function startAuthorization({ publishing = false, identity = false, drive = false, different = false } = {}) {
   const serviceUrl = await getAuthServiceUrl();
   if (!serviceUrl) {
     throw authError('not_configured', 'Configure the Google Drive authentication service URL before connecting.');
@@ -226,8 +298,11 @@ export async function beginConnection({ publishing = false } = {}) {
   const state = randomToken();
   const verifier = randomToken();
   const challenge = encode64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  const snapshot = await readState();
+  const snapshot = identity ? { connection: null, revision: null } : await readState();
   if (publishing && !snapshot.connection) throw disconnectedError();
+  const account = currentAccountSession();
+  const linked = account?.state?.drive;
+  const loginHint = drive && !different ? (linked?.email || account?.user?.email || '') : '';
 
   let originalHash = current.hash;
   if (new URLSearchParams(originalHash.slice(1)).has(RETURN_PARAM)) originalHash = '';
@@ -240,6 +315,8 @@ export async function beginConnection({ publishing = false } = {}) {
       revision: snapshot.revision,
       originalHash,
       ...(publishing ? { publishing: true, accountId: snapshot.connection.account.id } : {}),
+      ...(identity ? { identity: true, sourceWorkspace: getWorkspaceId(), sourceSession: getSession()?.id || null } : {}),
+      ...(drive ? { drive: true, sourceSession: account.id, learniumAccount: account.user.id } : {}),
       createdAt: Date.now(),
     }));
   } catch {
@@ -252,7 +329,9 @@ export async function beginConnection({ publishing = false } = {}) {
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    ...(publishing ? { publishing: '1' } : {}),
+    ...(publishing || (drive && linked?.scope?.split(/\s+/).includes(PUBLISH_SCOPE)) ? { publishing: '1' } : {}),
+    ...(identity ? { mode: 'identity' } : drive ? { mode: 'drive' } : {}),
+    ...(loginHint ? { login_hint: loginHint } : {}),
   }).toString();
   window.location.assign(start.href);
 }
@@ -281,29 +360,55 @@ export async function completeConnection() {
 
   const completion = (async () => {
     if (!matches) {
-      throw authError('invalid_flow', 'This Google Drive sign-in does not match a request started in this tab. Please connect again.');
+      throw authError('invalid_flow', 'This Google request does not match a request started in this tab. Please try again.');
     }
     clearPending();
+    const identityError = 'Google sign-in could not be completed or has expired. Please try again.';
     if (!Number.isFinite(pending.createdAt) || Date.now() - pending.createdAt > FLOW_TTL ||
         pending.createdAt > Date.now() + 60000) {
-      throw authError('invalid_flow', RETURN_ERRORS.invalid_flow);
+      throw authError('invalid_flow', pending.identity ? identityError : RETURN_ERRORS.invalid_flow);
     }
     if (params.has('error')) {
       const code = params.get('error');
       const known = Object.hasOwn(RETURN_ERRORS, code);
+      if (pending.identity && code === 'access_denied') throw authError(code, 'Google sign-in was cancelled. You can try again or continue as a guest.');
+      if (pending.identity && code !== 'not_configured') throw authError(known ? code : 'invalid_flow', identityError);
       throw authError(known ? code : 'invalid_flow', known ? RETURN_ERRORS[code] : RETURN_ERRORS.invalid_flow);
     }
     const packageValue = params.get('package');
-    if (!packageValue) throw authError('invalid_flow', RETURN_ERRORS.invalid_flow);
+    if (!packageValue) throw authError('invalid_flow', pending.identity ? identityError : RETURN_ERRORS.invalid_flow);
 
     const data = await post(pending.serviceUrl, '/auth/complete', {
       package: packageValue,
       state: pending.state,
       verifier: pending.verifier,
     });
+    if (pending.identity) {
+      if (typeof data.session !== 'string' || !data.user?.id) {
+        throw authError('service_error', 'The Learnium service needs an update before you can sign in.');
+      }
+      if (!identityHandler) throw authError('invalid_flow', RETURN_ERRORS.invalid_flow);
+      rememberAuthEvent('sign_in');
+      return identityHandler(data, pending);
+    }
     if (typeof data.credential !== 'string' || !data.credential ||
         !data.account || typeof data.account.id !== 'string' || !data.account.id) {
       throw authError('service_error', 'The Google Drive authentication service returned an invalid connection. Please connect again.');
+    }
+
+    if (pending.drive) {
+      const account = currentAccountSession();
+      if (!account || account.id !== pending.sourceSession || account.user.id !== pending.learniumAccount) {
+        throw authError('connection_changed', 'Your Learnium account changed. Sign in and connect Google Drive again.');
+      }
+      const state = await accountRequest('/drive/link', {
+        method: 'POST',
+        body: { credential: data.credential, scope: data.scope || '' },
+        session: account,
+      });
+      cacheAccountState(state, account.id);
+      await applyDriveState(state, account.workspace);
+      return true;
     }
 
     if (pending.publishing) {
@@ -395,6 +500,7 @@ async function throwChanged() {
 async function obtainToken(entry) {
   const initial = await readState();
   if (!initial.connection) throw disconnectedError();
+  if (getSession() && (!currentAccountSession() || !initial.connection.managed)) throw disconnectedError();
 
   const check = (state) => {
     if (!state.connection) throw disconnectedError();
@@ -426,9 +532,16 @@ async function obtainToken(entry) {
     entry.phase = 'refreshing';
     let data;
     try {
-      data = await post(state.connection.serviceUrl, '/auth/refresh', {
-        credential: state.connection.credential,
-      });
+      if (state.connection.managed) {
+        const account = currentAccountSession();
+        if (!account) throw disconnectedError();
+        data = await accountRequest('/drive/token', { method: 'POST', body: { force: Boolean(entry.force) }, session: account });
+        if (currentAccountSession()?.id !== account.id) throw disconnectedError();
+      } else {
+        data = await post(state.connection.serviceUrl, '/auth/refresh', {
+          credential: state.connection.credential,
+        });
+      }
     } catch (error) {
       if (error.code === 'reconnect_required') {
         let newerToken;
@@ -450,7 +563,7 @@ async function obtainToken(entry) {
 
     const cache = tokenCache(data, state.revision);
     const credential = data.credential === undefined ? state.connection.credential : data.credential;
-    if (typeof credential !== 'string' || !credential) {
+    if (!state.connection.managed && (typeof credential !== 'string' || !credential)) {
       throw authError('service_error', 'The Google Drive authentication service returned an invalid connection. Please try again.');
     }
 
@@ -513,6 +626,16 @@ export async function getAccessToken({ force = false } = {}) {
 }
 
 export async function disconnectConnection() {
+  const account = currentAccountSession();
+  const existing = await getMeta('connection');
+  if (account && existing?.managed) {
+    // Disconnecting Drive applies to the account because its authorisation is stored in Cloudflare.
+    const state = await accountRequest('/drive/disconnect', { method: 'POST', session: account });
+    cacheAccountState(state, account.id);
+    clearPending();
+    await clearLocalDriveConnection();
+    return { disconnected: true, notified: true };
+  }
   clearPending();
   activeTokenRequest = null;
   const revision = randomToken();

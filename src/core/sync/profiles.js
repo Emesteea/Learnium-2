@@ -1,4 +1,6 @@
 import { createDriveClient, PROFILE_REGISTRY_APP } from './drive.js';
+import { currentAccountSession } from '../session.js';
+import { syncCloudAccount } from '../cloud-account.js';
 import { getConnection } from './auth.js';
 import {
   DEFAULT_PROFILE_ID, listProfiles, mergeRemoteProfiles, markProfileSynced,
@@ -32,6 +34,11 @@ function newer(a, b) {
 async function synchronize() {
   const connection = await getConnection();
   if (!connection) return;
+  const account = currentAccountSession();
+  if (account?.state?.legacyProfilesImported) {
+    await syncCloudAccount();
+    return;
+  }
   const files = await drive.list();
   const latest = new Map();
   const grouped = new Map();
@@ -59,6 +66,12 @@ async function synchronize() {
   }
 
   await mergeRemoteProfiles([...latest.values()].map((entry) => entry.profile));
+
+  if (account) {
+    // Import profile information from earlier versions once. Cloudflare stores it afterwards.
+    await syncCloudAccount({ legacyProfilesImported: true });
+    return;
+  }
 
   for (const profile of listProfiles({ includeDeleted: true })) {
     const remote = latest.get(profile.id);

@@ -1,6 +1,6 @@
 # Learnium 2 handbook
 
-Learnium 2 is a free, local-first learning platform. Learners create challenges, build their own nested syllabi, study and practise with tools suited to each discipline, and track their progress. Their data is saved in the browser, with optional Google Drive synchronisation and downloadable backups.
+Learnium 2 is a free, local-first learning platform. Learners create challenges, build their own nested syllabi, study and practise with tools suited to each discipline, and track their progress. Their learning data is saved in the browser, with optional Google Drive synchronisation and downloadable backups. Users can continue as guests or sign in with Google to a Learnium account, whose account and profile information is stored in Cloudflare D1.
 
 This handbook explains the purpose, design, rules, and architecture of the application for users, developers, and AI coding assistants.
 
@@ -11,17 +11,23 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 | [1. Product overview](01-product-overview.md) | Purpose, main concepts, product principles, available disciplines, and current scope |
 | [2. User guide](02-user-guide.md) | How to create challenges, study, use each discipline, manage profiles, synchronise, and back up data |
 | [3. Architecture](03-architecture.md) | Technical structure, startup and navigation, and the responsibility of each main folder and file |
-| [4. Data and synchronisation](04-data-and-synchronisation.md) | Data model, local storage, profiles, Google sign-in, synchronisation, backups, and restore |
+| [4. Data and synchronisation](04-data-and-synchronisation.md) | Data model, local storage, Learnium accounts, profiles, guest data, Google sign-in, synchronisation, storage cleanup, backups, and restore |
 | [5. Design and modules](05-design-and-modules.md) | Interface design rules, the shared interactive syllabus, dashboards, and how to build a new module |
 | [6. Development and deployment](06-development-and-deployment.md) | Development rules, local setup, testing, configuration, and publishing |
 | [7. History and future](07-history-and-future.md) | How the project evolved, which earlier ideas no longer apply, and possible future work |
 | [8. Glossary](08-glossary.md) | Definitions of the terms used in the application and source code |
+| [9. Development history](09-development-history.md) | Chronological record of changes, decisions, reasons, alternatives, techniques, and related pull requests |
+| [10. Shared utilities and components](10-shared-utilities.md) | Reusable Core functions and components, import paths, and usage examples |
+| [11. Module development](11-module-development.md) | Creating a module from the template, syllabus configuration, module contract, and dashboard fields |
+| [12. Dashboard design](12-module-dashboard-design.md) | Reasons behind the shared dashboard design |
+| [13. Google Drive synchronisation](13-google-drive-sync.md) | Setup and updating of the combined Cloudflare Worker, Google OAuth, and synchronisation |
+| [14. Community](14-community.md) | Sharing challenges, Community architecture, enabling the service, and administration |
 
 ## Where to start
 
 - **Users:** read the [product overview](01-product-overview.md) and the [user guide](02-user-guide.md).
 - **Developers:** read the product overview, [architecture](03-architecture.md), [data and synchronisation](04-data-and-synchronisation.md), and [development and deployment](06-development-and-deployment.md).
-- **Module developers:** read the product overview and architecture, then [design and modules](05-design-and-modules.md) and the [module template guide](../../templates/module/README.md).
+- **Module developers:** read the product overview and architecture, then [design and modules](05-design-and-modules.md) and the [module template guide](11-module-development.md).
 - **AI coding assistants:** start with [AGENTS.md](../../AGENTS.md), then read this handbook before making changes.
 
 ## Which information takes priority
@@ -33,15 +39,16 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 
 Future ideas are labelled as such throughout this handbook. A future idea becomes a development task only when the project owner decides to pursue it.
 
-## Detailed reference documents
+## Module documentation
 
-- [Module template guide](../../templates/module/README.md): full module contract, syllabus configuration, dashboard fields, and visual components.
-- [Dashboard design](../module-dashboard-design.md): reasons behind the shared dashboard design.
-- [Google Drive synchronisation](../google-drive-sync.md): setup and operation of the authentication service and synchronisation.
-- [Community](../community.md): sharing challenges, Community architecture, and enabling the service.
-- [Profiles and Google accounts](../profiles.md): profile capacity and storage settings.
-- [General](../../src/modules/general-learning/README.md), [Web Development](../../src/modules/web-development/README.md), and [Rubik's Cube](../../src/modules/rubiks-cube/README.md): details of individual modules.
+The starting files for a new module are in [`templates/module/`](../../templates/module/). Individual modules describe their specific tools and data:
+
+- [General](../../src/modules/general-learning/README.md)
+- [Web Development](../../src/modules/web-development/README.md)
+- [Rubik's Cube](../../src/modules/rubiks-cube/README.md)
 
 ## Keeping the handbook current
 
-When a change affects the product's behaviour, architecture, data formats, module contract, design rules, or deployment, update the relevant handbook pages in the same change. Keep the handbook focused on how the application works and why it works that way. Git history and pull requests record individual tasks.
+When a change affects the product's behaviour, architecture, data formats, module contract, design rules, or deployment, update the relevant handbook pages in the same change. Keep each rule in one canonical place and link to it from other pages.
+
+**Every update must append a dated entry to [Development history](09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes. Record what changed and, where known, the decisions, reasons, alternatives considered, techniques used, and related pull requests. If an earlier entry needs correction, append a new entry explaining the correction.

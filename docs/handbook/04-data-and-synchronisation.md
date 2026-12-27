@@ -16,6 +16,14 @@ Core database for the current profile ──► IndexedDB
 
 Local saving does not depend on Google Drive being available. Core manages backups and synchronisation for every module.
 
+| Location | Information stored |
+| --- | --- |
+| Browser | Working learning data, a local copy of the profile list, the current session, and short-lived Google Drive access tokens |
+| Cloudflare D1 | Learnium accounts, profile names, colours and deletion records, the last active profile, sign-in sessions, the Google Drive link and its encrypted authorisation, and Community data |
+| Google Drive | Synchronised learning data and its recovery snapshots in the hidden application folder; published Community challenges in the separate published-files folder |
+
+Guests save their learning data and profiles only in the browser.
+
 ## Learning database
 
 `src/core/db.js` opens the current profile's database at version 1. Every profile uses the same six object stores:
@@ -46,9 +54,11 @@ Store persistent data as JSON-compatible values so that it can be exported. Use 
 
 ## Accounts and profiles
 
-The profile registry is stored in localStorage under `learnium2-profiles`. It contains one or more **workspaces**, each representing an account. The initial workspace is `main`, with one profile whose ID is `default`.
+The profile registry is stored in localStorage under `learnium2-profiles`. It contains one or more **workspaces**, each representing a Learnium account or a guest. The initial workspace is `main`, with one profile whose ID is `default`.
 
-The first Google sign-in assigns that Google account as the owner of an unowned workspace. Signing in with a different Google account opens that account's existing workspace or creates a new one. All profiles in a workspace share one Google connection.
+A Learnium account is identified by the Google account used to sign in. Signing in opens that account's existing local workspace or creates one. Different Learnium accounts have separate workspaces. For signed-in users, Cloudflare D1 is the authoritative store for profile information, including when Google Drive is disconnected.
+
+`src/core/cloud-account.js` synchronises profiles with D1 at startup, after profile changes, when the browser comes back online, and every minute while the app is visible. The most recent profile update wins, and profile deletion is permanent. Cloudflare also saves the last active profile. When the user signs in or opens Learnium, it opens the profile most recently selected for that account. Profile changes made offline are sent when the service is reachable again.
 
 | Profile location | Learning database | Synchronisation database |
 | --- | --- | --- |
@@ -64,30 +74,74 @@ To access another profile without switching, `src/core/profile-bridge.js` loads 
 
 ### Profile capacity
 
-`DEFAULT_PROFILE_LIMIT` in `src/core/profiles.js` is **3**. Additional profiles are created only when the user requests them. Set the constant to a larger number, or to `null`, to change the default capacity.
+`DEFAULT_PROFILE_LIMIT` in `src/core/profiles.js` is **3**. Additional profiles are created when the user requests them or when transferring several guest profiles into an existing account. Set the constant to a larger number, or to `null`, to change the default capacity.
 
-`setProfileLimit(limit)` sets a limit for the current workspace on the current device. A future paid plan could call it after checking the user's entitlement. Lowering a limit keeps existing profiles. If offline devices create profiles at the same time, synchronisation preserves all of them, even when the total exceeds the limit.
+`setProfileLimit(limit)` sets a limit for the current workspace on the current device. A future paid plan could call it after checking the user's entitlement. Lowering a limit keeps existing profiles and prevents creating additional ones until the account is below the limit. If offline devices create profiles at the same time, synchronisation preserves all of them, even when the total exceeds the limit.
 
 ### Profile deletion
 
-Deleting a profile records a permanent deletion marker for that profile ID and removes its local databases. The marker synchronises so that other devices also remove the profile. Downloaded backups remain available. At least one profile must remain in a workspace.
+Deleting a profile records a permanent deletion marker for that profile ID and removes its local databases. For signed-in users, the marker synchronises through Cloudflare D1 so that other devices also remove the profile. Downloaded backups remain available. At least one profile must remain in a workspace. If deleted profiles still have files in Google Drive, **Manage storage** offers to remove those files.
 
 Profiles and workspaces separate data within the application. They do not provide password protection or encrypt learning data.
 
+### Transferring guest data
+
+When a guest signs up or signs in, Learnium automatically transfers the current guest workspace into that Learnium account:
+
+- If the user creates a new account and that account has no existing workspace in this browser, the account takes over the guest workspace and keeps its profiles.
+- Otherwise, a single guest profile's data is added to the account's active profile. If the guest has several profiles with data or custom names, Learnium creates separate account profiles for them while the profile limit allows it, and adds any remaining guest data to the active profile.
+
+The transfer adds records and keeps existing account preferences when the same preference exists in both places. Device-specific backup folder settings are not transferred. Learnium records a pending transfer and a marker in each destination database, so an interrupted transfer can resume without duplicating data. It removes the guest workspace only after saving the data in the account. If a transfer fails, the original guest data remains available and the user can retry. When the original `main` workspace is transferred, Learnium hides that workspace but keeps its default database, `chess-notebook-local`, because the earlier Chess Notebook app shares it.
+
 ## Google sign-in
 
-Google sign-in and Google Drive connection are the same operation. Normal sign-in requests only the `https://www.googleapis.com/auth/drive.appdata` scope, which gives access to the application's hidden Drive folder. When a user first publishes to Community, Learnium also requests `https://www.googleapis.com/auth/drive.file` to create and manage published files. It reads the user's identity from Google Drive's account information.
+Google sign-in and Google Drive connection are separate operations. Sign-in requests only `openid`, `email`, and `profile`, which provide the user's Google identifier, verified email address, name, and profile picture.
+
+The welcome page offers **Continue with Google** and **Continue as guest**. A new account goes through three setup steps: Google account, profile name, and Google Drive connection. The user can choose **Finish later** and resume from the account dialog with **Complete account setup**.
 
 The authorisation flow is:
 
-1. The browser starts an OAuth 2.0 flow with state and PKCE checks through the Cloudflare Worker.
+1. The browser starts an OAuth 2.0 flow with state and PKCE checks through the combined Cloudflare Worker.
 2. The Worker redirects the user to Google and receives the authorisation callback.
 3. The browser completes the flow with the Worker. The Worker uses the Google client secret to exchange the authorisation code.
-4. The browser receives an access token and an encrypted refresh credential. The Worker renews access when needed.
+4. For sign-in, the Worker reads the verified identity from Google and creates or opens the Learnium account. The browser receives a Learnium session token.
+5. For a separate Drive connection, the Worker verifies the selected Drive account and stores its refresh credential, encrypted, in Cloudflare D1.
 
-The Worker is stateless and stores no learning data or user credentials. The client secret is stored only in Cloudflare. The browser keeps connection information in its synchronisation database, separately from learning data, so credentials are excluded from backups.
+The browser stores the current session in localStorage under `learnium2-session`. D1 stores only a SHA-256 hash of each session token. A session lasts 90 days and is extended when it is used with less than half of that time remaining. Each session is bound to the website origin where it was created. Existing signed-in users can continue working with local data while offline.
 
-Signing out removes the connection from the current device and keeps local and Drive data. Other devices remain connected. Users can revoke the Google permission entirely from their Google Account settings.
+The account tables are defined in [`workers/community/accounts.js`](../../workers/community/accounts.js) and are created automatically in the existing D1 database bound as `COMMUNITY_DB`:
+
+| Table | Contents |
+| --- | --- |
+| `learnium_accounts` | Account identity, last active profile, setup state, Community identity, and Google Drive link |
+| `learnium_profiles` | Profile names, colours, timestamps, and deletion markers for each account |
+| `learnium_sessions` | Hashed session tokens, their website origins, and expiry times |
+| `learnium_legacy_identities` | Email addresses and Drive identifiers recorded for migrating earlier Community users |
+| `learnium_publication_drives` | The Drive account that stores each published file |
+
+Cloudflare D1 stores account and Community information. Personal learning content is stored in the browser and, when connected, in Google Drive.
+
+### Connecting and disconnecting Google Drive
+
+Connecting Drive requests `https://www.googleapis.com/auth/drive.appdata`, which gives access to the application's hidden Drive folder. The user can choose the Google account used for sign-in or a different Google account. Each Learnium account has one Drive connection, shared by all of its profiles, and a Drive account can be linked to only one Learnium account.
+
+The Worker encrypts the Drive refresh credential with AES-256-GCM. The encryption key is derived from `ENCRYPTION_KEY` when that secret is set, or otherwise from `GOOGLE_CLIENT_SECRET`. The Worker issues short-lived access tokens to signed-in devices, so other devices connect automatically. The browser keeps connection information and access tokens in its synchronisation database, separately from learning data. Sessions and credentials are excluded from backups.
+
+**Disconnect** removes the stored Drive authorisation from Cloudflare and pauses synchronisation on every device for that account. The user remains signed in, and local and Drive data are kept. The account remembers which Drive it used, and reconnecting requires that same Drive. If Google expires or revokes the authorisation, the user must also reconnect. Users can revoke the Google permission entirely from their Google Account settings.
+
+### Signing out
+
+Signing out ends the current browser's session and returns to the welcome page. Other open tabs in the same browser also hide the account. Learnium first attempts to synchronise and warns about unsynchronised changes, offering a backup download. The account's local data remains in the browser, hidden from the interface, until the same account signs in again. Signing out also hides the account when the browser is offline. Other devices remain signed in, and the account's Drive connection remains saved.
+
+Continuing as a guest after signing out starts a separate guest workspace.
+
+### Migrating existing users
+
+When a browser from an earlier version still has a saved Google Drive connection, Learnium automatically migrates it to a Learnium account and keeps the existing workspace, profiles, learning data, and Drive connection. Users without a saved connection can sign in with Google; Learnium reopens their existing local workspace when it recognises the previous identity.
+
+The first time a migrated account synchronises with Drive, Learnium imports any profile information previously stored in Drive into Cloudflare D1. Later profile changes are saved only to D1. Earlier profile files already in Drive may remain there. Existing Community publications, comments, feedback, and roles are linked to the migrated Learnium account. Migration does not reconnect a Drive that the account has already disconnected.
+
+The combined Worker retains the earlier authentication routes for browsers that still run the previous version of the website.
 
 ## Google Drive synchronisation
 
@@ -107,11 +161,11 @@ Drive files carry a `learniumApp` property:
 | --- | --- |
 | `learnium-2` | Default profile |
 | `learnium-2-profile-<id>` | An additional profile |
-| `learnium-2-profiles` | Profile names, colours, and deletion information |
+| `learnium-2-profiles` | Profile names, colours, and deletion information saved by earlier versions; imported once into Cloudflare D1 |
 
-These identifiers also keep Learnium 2 data separate from the earlier Learnium application. A synchronisation run updates the profile list first, then the current profile, then the other profiles through the profile bridge.
+These identifiers also keep Learnium 2 data separate from the earlier Learnium application. The separate identifiers for additional profiles prevent older versions of Learnium from mixing their data into the default profile. A synchronisation run updates the profile list first, then the current profile, then the other profiles through the profile bridge.
 
-For profile metadata, the most recent update wins, and deletion of a profile is permanent. Duplicate profile names created on different devices receive numeric suffixes.
+Duplicate profile names created on different devices receive numeric suffixes.
 
 ### Conflicts and deletions
 
@@ -123,15 +177,30 @@ Deletions are synchronised as deletion records, called tombstones. After merging
 
 ### Scheduling and recovery
 
-Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. Startup waits up to five seconds for synchronisation before continuing with local data. Failed attempts are retried.
+Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. Startup waits up to five seconds for synchronisation before continuing with local data. The user can also choose to continue with local data immediately. Failed attempts are retried.
 
 Each profile keeps the latest three regular recovery snapshots in Google Drive. Snapshots are created initially, after 25 change packs, when there are changes and a day has passed, or when requested manually. A user downloads a snapshot and restores it through **Backup & data**.
+
+### Storage warnings and cleanup
+
+When Google Drive is not connected, a full-width warning banner appears below the navigation bar. A signed-in user who has not connected Drive sees **Connect now**. Users whose Drive was disconnected see **Reconnect**, and guests see **Sign in to connect**. Each button opens the Google Drive dialog.
+
+Learnium reads the storage quota of the connected Google account, which includes space used by Gmail and Google Photos. A second banner warns when at least 85% of the storage is used. If Drive is full, new changes remain saved in the browser.
+
+**Manage storage**, available from the Google Drive dialog, and **Settings → Backup & data → Export, delete, or restore selected challenges** open the same storage manager. It lists challenges across the current workspace's profiles, largest first.
+
+- **Export selected** downloads the selected challenges and their related content, attachments, and practice history in the existing backup formats.
+- **Delete selected permanently** removes the selected challenges, their content, attachments, and practice history from this device and other synchronised devices. Deletion records prevent other devices from restoring the deleted content.
+- **Clean synchronisation history** replaces older change packs and recovery snapshots with one current recovery snapshot per profile. Permanent deletion performs this cleanup for the affected profiles when Drive is connected.
+- **Restore exported challenges** adds challenges from a backup to the existing data. Each challenge returns to its original profile if that profile still exists, or to the current profile otherwise. Identical challenges are skipped, and a different existing version is kept alongside the imported copy.
+
+Cleanup saves a local journal containing the replacement snapshot, uploads and verifies that snapshot, and removes superseded files. If Drive is full, Learnium removes superseded files in stages while keeping the replacement in the local journal. An interrupted cleanup resumes on the next synchronisation. Other devices read the compacted snapshot to receive the deletions. Cleanup stops if it detects changes from another device that have not yet been applied locally.
 
 ## Backups and restore
 
 A backup is a portable JSON copy controlled by the user. Synchronisation keeps devices up to date, including propagating deletions and restored data. Keeping separate downloaded backups protects against accidental changes that synchronisation would spread.
 
-Backups include all learning stores, including data belonging to modules that are not currently registered. They exclude the device-specific backup folder handle, internal synchronisation records, and Google credentials. Backup files are not encrypted.
+Full backups include all learning stores, including data belonging to modules that are not currently registered. Exports of selected challenges include only those challenges and their related records. Backups exclude the device-specific backup folder handle, internal synchronisation records, Learnium sessions, and Google credentials. Backup files are not encrypted.
 
 | Backup | Format identifier | Structure |
 | --- | --- | --- |
@@ -144,6 +213,7 @@ Both formats currently use `formatVersion: 1`. The single-profile identifier rem
 - `learnium-2-before-restore-YYYY-MM-DD.json` for the copy downloaded before replacing data.
 - `learnium-2-auto-<timestamp>.json` for automatic folder backups.
 - `learnium-2-recovery-YYYY-MM-DD.json` for downloaded Drive recovery snapshots.
+- `learnium-2-<challenge-or-exported-challenges>-YYYYMMDD.json` for challenges exported from the storage manager.
 
 ### Restore process
 
@@ -154,7 +224,9 @@ Both formats currently use `formatVersion: 1`. The single-profile identifier rem
 5. Download a recovery copy of any existing destination profiles.
 6. Replace each destination's data in a single database transaction, preserving its local backup folder and internal synchronisation settings.
 
-Restoring copies data into the chosen destination; the source profile ID does not determine the storage location. A new destination receives a new profile ID, and an existing destination keeps its name. Each destination in one restore operation must be different.
+The restore process in **Backup & data** copies data into the chosen destination; the source profile ID does not determine the storage location. A new destination receives a new profile ID, and an existing destination keeps its name. Each destination in one restore operation must be different.
+
+To add selected challenges to existing data, use **Restore exported challenges** in the storage manager.
 
 Each profile is restored atomically. A restore involving several profiles processes them one after another, so an error can leave some profiles already restored; the application reports this to the user. When Google Drive is connected, Core also saves a pre-restore recovery copy, and the restored data synchronises to other devices.
 
@@ -168,7 +240,15 @@ Publishing creates a versioned package containing only the selected learning con
 
 Imported copies receive new identifiers and are written to the existing IndexedDB stores in one transaction. The copied challenge stores `community` information identifying the source, creator, version, and republishing permission. A creator's local challenge may store `communityPublication`, which links it to a publication; the server always determines who can edit that publication. These optional fields are preserved by synchronisation and backups and grant no server permissions.
 
-The Community database also stores feedback and replies, announcements, and usage statistics. Only the names of profiles used for Community content or feedback are sent to this database. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups.
+Community publications, comments, reactions, feedback, and administrative permissions belong to the Learnium account. Signed-in users can comment, react, and send feedback without connecting Google Drive. Publishing or updating a challenge requires a connected Drive, and the published file is stored in that Drive.
+
+The same Cloudflare D1 database also stores feedback and replies, announcements, and usage statistics. It stores all profile names and colours for signed-in accounts as private account information. Only profiles used for Community content or feedback have their names shared through Community. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
+
+## Setup and testing
+
+- [Google Drive synchronisation](13-google-drive-sync.md) explains how to set up the authentication service and Google OAuth.
+- [Community](14-community.md) explains how to enable Community and administer it.
+- Run the account browser tests with `node tests/accounts.browser.cjs`, the profile browser tests with `node tests/profiles.browser.cjs`, and the synchronisation tests with `node tests/google-drive-sync.browser.cjs`. See [Testing](06-development-and-deployment.md#testing) for the required setup.
 
 ## Compatibility rules
 

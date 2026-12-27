@@ -1,6 +1,6 @@
 import { openDialog, closeDialog, showToast } from '../dom.js';
 import { escapeHtml } from '../utils.js';
-import { getConnection } from '../sync/auth.js';
+import { getCommunityConnection as getConnection } from '../session.js';
 import { api, post, assertAccount } from './api.js';
 import { identityFields, bindIdentity, readIdentity, applyIdentity } from './identity.js';
 

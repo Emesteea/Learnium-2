@@ -1,8 +1,9 @@
 import { escapeHtml, sanitizeRichText, sortEntries } from '../utils.js';
 import { getModule, listDisciplines } from '../modules.js';
-import { getConnection } from '../sync/auth.js';
+import { getCommunityConnection as getConnection } from '../session.js';
 import { openDialog, closeDialog, showToast } from '../dom.js';
 import { signInWithGoogle } from '../account-ui.js';
+import { GOOGLE_ICON } from '../google-icon.js';
 import { CATEGORIES, DIFFICULTIES } from './api.js';
 
 const esc = (value = '') => escapeHtml(value ?? '');
@@ -51,9 +52,9 @@ export async function signedIn() {
 export function askSignIn(message = 'Sign in with Google to publish challenges, save favourites, like challenges, and leave comments.') {
   const body = openDialog({
     title: 'Sign in to Community',
-    body: `<p class="dialog-copy">${esc(message)}</p><p class="small-muted">You will return to this page after signing in. Signing in also connects Google Drive to synchronise your profiles.</p>
+    body: `<p class="dialog-copy">${esc(message)}</p><p class="small-muted">You will return to this page after signing in. Any data you created as a guest will be added to your account.</p>
       <div class="form-error" data-error role="alert"></div>
-      <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-primary" data-signin>Sign in with Google</button></div>`,
+      <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="google-signin-button" style="width:auto" data-signin>${GOOGLE_ICON}<span>Continue with Google</span></button></div>`,
   });
   body.querySelector('[data-cancel]').onclick = closeDialog;
   body.querySelector('[data-signin]').onclick = async (event) => {

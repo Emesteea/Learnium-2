@@ -1,14 +1,15 @@
 import { getCurrentProfileId, getProfile, profileKey } from '../profiles.js';
 import { openDatabase } from '../db.js';
 import { listModules } from '../modules.js';
-import { getMeta, setMeta, syncTransaction } from './storage.js';
+import { deleteMeta, getMeta, setMeta, syncTransaction } from './storage.js';
+import { challengeRecordKeys } from '../challenge-data.js';
 import { getConnection } from './auth.js';
 import { createDriveClient, profileDriveApp, SyncError } from './drive.js';
 import {
   FORMAT, VERSION, canonical, sha256, encodeRecord, decodeRecord, blobReferences,
   mergeHeads, winner, versionContent, makeVersion, verifyVersion, isObject,
 } from './codec.js';
-import { DATA_STORES, recordKey, setTrackingEnabled, isPortable } from './tracking.js';
+import { DATA_STORES, recordKey, setTrackingEnabled, isPortable, primaryKey, notifyChange } from './tracking.js';
 import { readLocal, applyLocal, portableEntries } from './local.js';
 import { repairData, toData, validateBasicData } from './integrity.js';
 
@@ -241,6 +242,17 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     const missing = state.seen.filter((id) => !state.files[id]);
     const changeFiles = Object.values(state.files).filter((file) => fileKind(file) === 'changes');
 
+    // Compacted snapshots replace synchronisation history after the user frees space.
+    const compacted = snapshots(state).filter((file) => file.appProperties.compacted === '1');
+    for (const file of [...compacted].reverse()) {
+      if ((state.compactedSnapshots || []).includes(file.id)) continue;
+      const snapshot = await readSnapshot(file);
+      await importSnapshotState(state, records, snapshot, touched);
+      state.compactedSnapshots = [...(state.compactedSnapshots || []), file.id].slice(-20);
+      state.compacted = true;
+      state.recoveredFiles = [...new Set([...(state.recoveredFiles || []), ...(snapshot.includedFiles || [])])];
+    }
+
     for (const file of Object.values(state.files)) {
       if (!['changes', 'blob', 'snapshot'].includes(fileKind(file))) {
         throw new SyncError('Google Drive contains data from a newer version of Learnium 2. Update the app to continue syncing.', { code: 'version' });
@@ -375,11 +387,12 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
 
     const prepared = await drive.prepare('snapshot', JSON.stringify(snapshot), {
       name: createdAt.replace(/[:.]/g, '-'),
-      properties: { createdAt },
+      properties: { createdAt, ...(state.compacted ? { compacted: '1' } : {}) },
     });
     const saved = await drive.upload(prepared);
     await drive.download(saved);
     state.files[saved.id] = saved;
+    if (state.compacted) state.compactedSnapshots = [...(state.compactedSnapshots || []), saved.id].slice(-20);
     state.lastSnapshotAt = createdAt;
     state.changesSinceSnapshot = 0;
     await setMeta('engine', state);
@@ -441,11 +454,14 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     }
   }
 
-  async function run({ full = false } = {}) {
+  async function run({ full = false, pullOnly = false } = {}) {
     if (getProfile(getCurrentProfileId())?.deleted) return { connected: false };
     const connected = await connection();
     if (!connected) return { connected: false };
     setTrackingEnabled(true);
+
+    const cleanup = await getMeta('pendingCleanup');
+    if (cleanup) await finishCleanup(cleanup);
 
     let loaded = await loadState();
     if (loaded.state && loaded.state.accountId !== connected.account.id) {
@@ -454,6 +470,12 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
 
     let changed = false;
     let concurrent = false;
+    if (loaded.pending && pullOnly) {
+      // Recalculate an upload that could not finish because Google Drive was full.
+      // Files already uploaded are read again as remote changes.
+      await deleteMeta('pendingSync');
+      loaded = await loadState();
+    }
     if (loaded.pending) {
       const recovered = await finishPending(loaded.pending, true);
       changed ||= recovered.changed;
@@ -623,7 +645,9 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
 
     const uploads = [];
     const resolutions = [...(state.pendingResolved || [])];
-    if (outgoing.size || resolutions.length) {
+    if (pullOnly) {
+      state.needsCompaction = true;
+    } else if (outgoing.size || resolutions.length) {
       const changes = [...outgoing].map(([key, version]) => {
         const [store, id] = JSON.parse(key);
         return { store, id, version };
@@ -653,7 +677,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       uploads.push(await drive.prepare('changes', JSON.stringify(pack), { properties: { createdAt } }));
       state.changesSinceSnapshot++;
     }
-    state.pendingResolved = [];
+    if (!pullOnly) state.pendingResolved = [];
     state.initialized = true;
     state.lastSyncAt = new Date().toISOString();
 
@@ -681,6 +705,11 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       concurrent ||= applied.concurrent;
     }
     fullScanNeeded = false;
+    if (pullOnly) return { connected: true, changed, concurrent, uploaded: 0, downloaded: writes.length, conflicts: Object.keys(state.conflicts).length, snapshotError: null };
+
+    if (state.needsCompaction) {
+      await compactDrive();
+    }
 
     let snapshotError = null;
     try {
@@ -701,6 +730,308 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       conflicts: Object.keys(state.conflicts).length,
       snapshotError: snapshotError?.message || null,
     };
+  }
+
+  async function finishCleanup(journal) {
+    const connected = await connection();
+    if (!connected || connected.account.id !== journal.accountId) {
+      throw new SyncError('Reconnect the same Google Drive to finish freeing space.', { code: 'not_connected' });
+    }
+    const removed = new Set(journal.removed || []);
+    const remove = async (file) => {
+      if (removed.has(file.id)) return;
+      await drive.removeCompacted(file);
+      removed.add(file.id);
+      journal.removed = [...removed];
+      await setMeta('pendingCleanup', journal);
+    };
+    const uploadAll = async () => {
+      for (const blob of journal.blobs) {
+        const saved = await drive.upload(blob, { checkExisting: true });
+        journal.savedBlobs = { ...(journal.savedBlobs || {}), [saved.id]: saved };
+      }
+      journal.saved = await drive.upload(journal.snapshot, { checkExisting: true });
+      await drive.download(journal.saved);
+    };
+
+    if (!journal.saved) {
+      try {
+        await uploadAll();
+      } catch (error) {
+        if (error.code !== 'quota') throw error;
+        // Free redundant copies first. The local journal preserves the complete replacement.
+        const oldSnapshots = journal.remove.filter((file) => fileKind(file) === 'snapshot')
+          .sort((a, b) => String(b.appProperties.createdAt || b.createdTime || '')
+            .localeCompare(String(a.appProperties.createdAt || a.createdTime || '')));
+        for (const file of oldSnapshots.slice(1)) await remove(file);
+        for (const file of journal.unusedBlobs) await remove(file);
+        try {
+          await uploadAll();
+        } catch (retryError) {
+          if (retryError.code !== 'quota') throw retryError;
+          const oldChanges = journal.remove.filter((file) => fileKind(file) === 'changes');
+          const keeper = oldSnapshots[0];
+          if (keeper && oldChanges.every((file) => (journal.keeperCoverage?.[keeper.id] || []).includes(file.id))) {
+            for (const file of oldChanges) await remove(file);
+          }
+          try {
+            await uploadAll();
+          } catch (lastError) {
+            if (lastError.code !== 'quota') throw lastError;
+            // Google Drive is completely full. Keep the replacement locally and remove
+            // the remaining superseded files so the replacement can be uploaded.
+            for (const file of journal.remove) {
+              if (fileKind(file) !== 'blob' || journal.unusedBlobs.some((blob) => blob.id === file.id)) await remove(file);
+            }
+            await uploadAll();
+          }
+        }
+      }
+      await setMeta('pendingCleanup', journal);
+    }
+
+    for (const file of journal.remove) {
+      if (file.id !== journal.saved.id) await remove(file);
+    }
+
+    const loaded = await loadState();
+    const state = loaded.state;
+    for (const id of removed) delete state.files[id];
+    for (const blob of Object.values(journal.savedBlobs || {})) state.files[blob.id] = blob;
+    state.files[journal.saved.id] = journal.saved;
+    state.recoveredFiles = [...new Set([...(state.recoveredFiles || []), ...journal.includedFiles])];
+    state.seen = state.seen.filter((id) => state.files[id]);
+    state.compacted = true;
+    state.compactedSnapshots = [journal.saved.id];
+    state.needsCompaction = false;
+    state.lastSnapshotAt = journal.createdAt;
+    state.changesSinceSnapshot = 0;
+    state.pendingResolved = [];
+    await syncTransaction(['meta', 'records'], 'readwrite', (tx) => {
+      const meta = tx.objectStore('meta');
+      meta.put({ key: 'engine', value: state });
+      meta.delete('pendingCleanup');
+    });
+    return { removedBytes: journal.remove.reduce((sum, file) => sum + Number(file.size || 0), 0) };
+  }
+
+  async function compactDrive() {
+    const existing = await getMeta('pendingCleanup');
+    if (existing) return finishCleanup(existing);
+    const { state, records, pending } = await loadState();
+    if (!state) throw new Error('Synchronise with Google Drive before freeing space.');
+    if (pending) throw new Error('Finish the pending synchronisation before freeing space.');
+
+    const local = portableEntries((await readLocal()).data);
+    const localBlobs = new Map();
+    for (const item of local.values()) await encodeRecord(item.value, localBlobs);
+
+    const required = new Set();
+    for (const row of records.values()) {
+      for (const head of row.heads) {
+        blobReferences(head.data, required);
+        blobReferences(head.previous, required);
+      }
+    }
+    for (const conflict of Object.values(state.conflicts || {})) {
+      blobReferences(conflict.version.data, required);
+      blobReferences(conflict.version.previous, required);
+    }
+
+    const files = await drive.list();
+    state.files = Object.fromEntries(files.map((file) => [file.id, file]));
+    // A different device may have uploaded changes since this device last synchronised.
+    const unknown = files.filter((file) => fileKind(file) === 'changes' && !state.seen.includes(file.id));
+    if (unknown.length) {
+      const touched = new Set();
+      for (const file of unknown) {
+        const pack = parseFile(await drive.download(file));
+        if (pack.format !== FORMAT || pack.version !== VERSION || !Array.isArray(pack.changes)) {
+          throw new SyncError('Google Drive contains an unsupported synchronisation format.', { code: 'version' });
+        }
+        for (const change of pack.changes) {
+          await verifyVersion(change.store, change.id, change.version);
+          touched.add(putRemote(records, change.store, change.id, change.version));
+        }
+        for (const conflict of pack.conflicts || []) {
+          await verifyVersion(conflict.store, conflict.recordId, conflict.version);
+          mergeConflict(state, conflict);
+        }
+        for (const id of pack.resolved || []) mergeResolution(state, id);
+        state.seen.push(file.id);
+      }
+      // Preserve concurrent remote changes by stopping before replacing Drive history.
+      // The next synchronisation applies these changes locally.
+      for (const file of unknown) state.seen = state.seen.filter((id) => id !== file.id);
+      throw new SyncError('Another device uploaded changes. Synchronise and try freeing space again.', { code: 'concurrent_changes' });
+    }
+
+    const blobs = await prepareBlobUploads(state, localBlobs, required);
+    const includedFiles = [...new Set([
+      ...(state.recoveredFiles || []),
+      ...files.filter((file) => fileKind(file) === 'changes').map((file) => file.id),
+    ])];
+    const createdAt = new Date().toISOString();
+    const snapshot = {
+      format: SNAPSHOT_FORMAT,
+      version: VERSION,
+      createdAt,
+      reason: 'Storage cleanup',
+      records: [...records.values()].map(({ key, store, id, heads }) => ({ key, store, id, heads })),
+      conflicts: Object.values(state.conflicts || {}),
+      resolved: state.resolved || [],
+      includedFiles,
+    };
+    const prepared = await drive.prepare('snapshot', JSON.stringify(snapshot), {
+      name: createdAt.replace(/[:.]/g, '-'),
+      properties: { createdAt, compacted: '1' },
+    });
+    const unusedBlobs = files.filter((file) => fileKind(file) === 'blob' && !required.has(file.appProperties.sha256));
+    const remove = [
+      ...files.filter((file) => ['changes', 'snapshot'].includes(fileKind(file))),
+      ...unusedBlobs,
+    ];
+    const keeperCoverage = {};
+    const latest = snapshots(state)[0];
+    if (latest) {
+      try {
+        const previous = await readSnapshot(latest);
+        keeperCoverage[latest.id] = previous.includedFiles || [];
+      } catch (error) {
+        if (error.code === 'network' || error.code === 'reconnect_required') throw error;
+      }
+    }
+    const journal = {
+      id: crypto.randomUUID(),
+      accountId: state.accountId,
+      createdAt,
+      snapshot: prepared,
+      blobs,
+      remove,
+      unusedBlobs,
+      includedFiles,
+      keeperCoverage,
+      removed: [],
+    };
+    await setMeta('engine', state);
+    await setMeta('pendingCleanup', journal);
+    return finishCleanup(journal);
+  }
+
+  async function purgeChallenges(challengeIds = []) {
+    const connected = await connection();
+    let quota = false;
+    if (connected) {
+      try {
+        await sync({ full: true });
+      } catch (error) {
+        if (error.code !== 'quota') throw error;
+        quota = true;
+      }
+    }
+    return withSyncLock(async () => {
+      const ids = [...new Set(challengeIds)];
+      if (connected && quota) {
+        const cleanup = await getMeta('pendingCleanup');
+        if (cleanup) await finishCleanup(cleanup);
+        await run({ full: true, pullOnly: true });
+      }
+      const loaded = await loadState();
+      const local = await readLocal();
+      const historical = [];
+      for (const row of loaded.records.values()) {
+        for (const head of row.heads || []) {
+          if (head.data) historical.push({ store: row.store, id: row.id, value: head.data });
+          if (head.previous) historical.push({ store: row.store, id: row.id, value: head.previous });
+        }
+      }
+      const keys = challengeRecordKeys(local.data, ids, historical);
+
+      // Do not remove records that now belong to a different, retained challenge.
+      for (const store of DATA_STORES) {
+        for (const value of local.data[store] || []) {
+          const key = recordKey(store, primaryKey(store, value));
+          if (!keys.has(key)) continue;
+          if (store === 'challenges' && !ids.includes(value.id)) keys.delete(key);
+          if (['entries', 'sessions', 'imports'].includes(store) && value.challengeId && !ids.includes(value.challengeId)) keys.delete(key);
+        }
+      }
+
+      if (keys.size) {
+        const db = await openDatabase();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DATA_STORES, 'readwrite');
+          tx.oncomplete = resolve;
+          tx.onabort = tx.onerror = () => reject(tx.error || new Error('Could not delete the selected challenges.'));
+          for (const key of keys) {
+            const [store, id] = JSON.parse(key);
+            tx.objectStore(store).delete(id);
+          }
+        });
+      }
+
+      if (loaded.state) {
+        const state = loaded.state;
+        const changedRecords = [];
+        for (const key of keys) {
+          const row = loaded.records.get(key);
+          if (!row) continue;
+          const [store, id] = JSON.parse(key);
+          const alreadyDeleted = row.heads.length && row.heads.every((head) => head.deleted && !head.previous);
+          const heads = alreadyDeleted ? row.heads : [
+            makeVersion({ heads: row.heads, data: null, hash: null, device: state.deviceId }),
+          ];
+          changedRecords.push({ key, store, id, heads, localHash: null });
+        }
+        for (const [id, conflict] of Object.entries(state.conflicts || {})) {
+          if (keys.has(recordKey(conflict.store, conflict.recordId))) mergeResolution(state, id);
+        }
+        // Remove historical content retained only for recovering deleted records.
+        for (const row of loaded.records.values()) {
+          if (keys.has(row.key)) continue;
+          if (row.heads.some((head) => head.deleted && head.previous)) {
+            const heads = row.heads.map((head) => {
+              if (!head.deleted || !head.previous) return head;
+              const { previous, ...rest } = head;
+              return rest;
+            });
+            changedRecords.push({ ...row, heads });
+          }
+        }
+        state.needsCompaction = true;
+        await syncTransaction(['meta', 'records'], 'readwrite', (tx) => {
+          for (const row of changedRecords) tx.objectStore('records').put(row);
+          tx.objectStore('meta').put({ key: 'engine', value: state });
+        });
+
+        const backups = await getMeta('localRecovery') || [];
+        if (backups.length) {
+          for (const backup of backups) {
+            const backupKeys = challengeRecordKeys(backup.data, ids);
+            for (const store of DATA_STORES) {
+              backup.data[store] = (backup.data[store] || []).filter((value) =>
+                !backupKeys.has(recordKey(store, primaryKey(store, value))) &&
+                !keys.has(recordKey(store, primaryKey(store, value))));
+            }
+            // The compacted snapshot replaces these recovery copies.
+            if (connected) backup.uploadedTo = [...new Set([...(backup.uploadedTo || []), connected.account.id])];
+          }
+          await setMeta('localRecovery', backups);
+        }
+      }
+
+      if (connected) {
+        try {
+          await compactDrive();
+        } catch (error) {
+          fullScanNeeded = true;
+          throw new Error(`The selected challenges were deleted from this device, but Google Drive cleanup is unfinished. ${error.message}`, { cause: error });
+        }
+      }
+      fullScanNeeded = true;
+      notifyChange({ type: 'local' });
+      return { deleted: ids.length };
+    });
   }
 
   async function sync(options = {}) {
@@ -848,7 +1179,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
     return result;
   }
 
-  return { sync, listRecoverySnapshots, readRecoverySnapshot, createSnapshot, resolveConflict, describeConflicts };
+  return { sync, purgeChallenges, listRecoverySnapshots, readRecoverySnapshot, createSnapshot, resolveConflict, describeConflicts };
 }
 
 function canonicalSafe(value) {

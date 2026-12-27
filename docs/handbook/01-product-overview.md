@@ -11,7 +11,7 @@ Learnium 2 is free to use and is designed to operate without paid services. It i
 ## Main concepts
 
 ```text
-Account (optional Google account, or local use without signing in)
+Account (optional Learnium account through Google sign-in, or local guest use)
 └── Profile
     └── Challenge  ── uses one ──>  Discipline module
         └── Syllabus entries
@@ -26,7 +26,7 @@ Account (optional Google account, or local use without signing in)
 | --- | --- |
 | **Platform / Core** | The shared application. It provides the homepage, challenge management, profiles, navigation, storage, backups, synchronisation, and common interface elements. |
 | **Discipline module** | A reusable learning environment for one discipline. It defines that discipline's content and specialised tools. |
-| **Account / workspace** | The group of profiles belonging to one Google account, or to a user who has not signed in. The code calls this group a workspace. |
+| **Account / workspace** | The group of profiles belonging to one Learnium account, or to a guest. The code calls this group a workspace. |
 | **Profile** | A separate learning space within an account. Each profile has its own challenges, content, practice history, and preferences. |
 | **Challenge** | An individual learning programme, such as learning chess endgames or building a first website. Each challenge uses exactly one discipline module. |
 | **Entry** | A piece of content inside a challenge's syllabus. |
@@ -52,7 +52,7 @@ Completion records whether the learner has finished studying an entry. The learn
 
 ### Local-first data ownership
 
-Changes are saved in the browser first. Users can learn and save their work without creating an account. Google sign-in is optional and connects the user's own Google Drive so that all of their profiles can synchronise across devices.
+Changes are saved in the browser first. Users can continue as guests to learn and save their work without creating an account. Optional Google sign-in creates or opens a Learnium account and transfers the guest's data into it. Users can separately connect one Google Drive to synchronise the learning data of all their profiles across devices. Cloudflare stores account and profile information.
 
 Users can download their data at any time. Data integrity and recovery are central requirements: backups are validated before restoration, and existing data is preserved when the application changes.
 
@@ -78,7 +78,8 @@ The current application includes:
 - A homepage with platform-wide progress and challenge management.
 - The four discipline modules listed above.
 - One default profile, with the option to create two more.
-- Optional Google sign-in and synchronisation of all profiles through one Google Drive.
+- Optional Learnium accounts through Google sign-in, guest use with automatic transfer of guest data on sign-in, and synchronisation of all profiles through one separately connected Google Drive.
+- Storage management for exporting, permanently deleting, and restoring selected challenges.
 - A free Community section for discovering, copying, and publishing official and community challenges, with favourites, likes, comments, and moderation.
 - Manual and automatic backups, with selective export and restore across profiles.
 - Light, dark, and device-based themes.

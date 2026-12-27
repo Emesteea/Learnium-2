@@ -9,11 +9,11 @@ var DEFAULT_ORIGINS$1 = [
 	"http://127.0.0.1:5174"
 ];
 var TOKEN_URL = "https://oauth2.googleapis.com/token";
-var ABOUT_URL = "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,displayName)";
+var ABOUT_URL$1 = "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,displayName)";
 var FLOW_TTL = 6e5;
 var FETCH_TIMEOUT = 15e3;
 var MAX_BODY = 32768;
-var encoder$1 = new TextEncoder();
+var encoder$2 = new TextEncoder();
 var decoder = new TextDecoder();
 var MESSAGES = {
 	access_denied: "Google Drive permission was denied. Allow access to Learnium app data to connect Google Drive.",
@@ -45,11 +45,11 @@ function decode64(value) {
 	if (encode64(bytes) !== value) throw new Error("Invalid encoding.");
 	return bytes;
 }
-function randomToken() {
+function randomToken$1() {
 	return encode64(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32)));
 }
 async function challengeFor(verifier) {
-	return encode64(await crypto.subtle.digest("SHA-256", encoder$1.encode(verifier)));
+	return encode64(await crypto.subtle.digest("SHA-256", encoder$2.encode(verifier)));
 }
 function equal(a, b) {
 	if (typeof a !== "string" || typeof b !== "string") return false;
@@ -63,7 +63,7 @@ function isToken(value) {
 function clientId(env) {
 	return env.GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID$1;
 }
-function allowedOrigins$1(env) {
+function allowedOrigins$2(env) {
 	const origins = new Set(DEFAULT_ORIGINS$1);
 	for (const entry of String(env.ALLOWED_ORIGINS || "").split(",")) {
 		const value = entry.trim();
@@ -84,7 +84,7 @@ function validateReturnUrl(value, env) {
 	} catch {
 		throw invalid();
 	}
-	if (url.username || url.password || !allowedOrigins$1(env).has(url.origin)) throw invalid();
+	if (url.username || url.password || !allowedOrigins$2(env).has(url.origin)) throw invalid();
 	const rawPath = value.match(/^https?:\/\/[^/?#]*([^?#]*)/i)?.[1] || "";
 	let path = rawPath;
 	try {
@@ -105,36 +105,36 @@ async function encryptionKey(env) {
 	if (!env.GOOGLE_CLIENT_SECRET) throw new AuthError("not_configured", MESSAGES.not_configured, 503);
 	const separate = Boolean(env.ENCRYPTION_KEY);
 	const secret = separate ? env.ENCRYPTION_KEY : env.GOOGLE_CLIENT_SECRET;
-	const material = await crypto.subtle.importKey("raw", encoder$1.encode(secret), "HKDF", false, ["deriveKey"]);
+	const material = await crypto.subtle.importKey("raw", encoder$2.encode(secret), "HKDF", false, ["deriveKey"]);
 	return crypto.subtle.deriveKey({
 		name: "HKDF",
 		hash: "SHA-256",
-		salt: encoder$1.encode("learnium-2-google-drive-auth-v1"),
-		info: encoder$1.encode(separate ? "learnium-2-google-drive-auth:encryption-key:aes-256-gcm:v1" : "learnium-2-google-drive-auth:client-secret:aes-256-gcm:v1")
+		salt: encoder$2.encode("learnium-2-google-drive-auth-v1"),
+		info: encoder$2.encode(separate ? "learnium-2-google-drive-auth:encryption-key:aes-256-gcm:v1" : "learnium-2-google-drive-auth:client-secret:aes-256-gcm:v1")
 	}, material, {
 		name: "AES-GCM",
 		length: 256
 	}, false, ["encrypt", "decrypt"]);
 }
 function additionalData(type, env) {
-	return encoder$1.encode(JSON.stringify([
+	return encoder$2.encode(JSON.stringify([
 		"learnium-2-google-drive-auth",
 		1,
 		type,
 		clientId(env)
 	]));
 }
-async function seal(type, payload, env) {
+async function seal$1(type, payload, env) {
 	const key = await encryptionKey(env);
 	const iv = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
 	const ciphertext = await crypto.subtle.encrypt({
 		name: "AES-GCM",
 		iv,
 		additionalData: additionalData(type, env)
-	}, key, encoder$1.encode(JSON.stringify(payload)));
+	}, key, encoder$2.encode(JSON.stringify(payload)));
 	return `v1.${encode64(iv)}.${encode64(ciphertext)}`;
 }
-async function unseal(type, value, env) {
+async function unseal$1(type, value, env) {
 	const key = await encryptionKey(env);
 	try {
 		if (typeof value !== "string" || value.length > 16384) throw new Error("Invalid package.");
@@ -156,7 +156,7 @@ async function unseal(type, value, env) {
 		throw new AuthError("invalid_flow");
 	}
 }
-async function googleJson(url, options = {}) {
+async function googleJson$1(url, options = {}) {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
 	try {
@@ -185,8 +185,8 @@ async function googleJson(url, options = {}) {
 		clearTimeout(timer);
 	}
 }
-async function requestGoogleToken(params, env, refreshing = false) {
-	const result = await googleJson(TOKEN_URL, {
+async function requestGoogleToken$1(params, env, refreshing = false, identity = false) {
+	const result = await googleJson$1(TOKEN_URL, {
 		method: "POST",
 		headers: { "Content-Type": "application/x-www-form-urlencoded" },
 		body: new URLSearchParams({
@@ -206,6 +206,10 @@ async function requestGoogleToken(params, env, refreshing = false) {
 	}
 	const data = result.data;
 	if (typeof data.access_token !== "string" || !data.access_token || !Number.isFinite(Number(data.expires_in)) || Number(data.expires_in) <= 0 || data.token_type && String(data.token_type).toLowerCase() !== "bearer") throw new AuthError("upstream_unavailable", MESSAGES.upstream_unavailable, 502);
+	if (identity) {
+		if (data.scope !== void 0 && (typeof data.scope !== "string" || !data.scope.split(/\s+/).some((s) => s === "openid" || s === "email" || s === "https://www.googleapis.com/auth/userinfo.email"))) throw new AuthError("insufficient_scope", "Google sign-in permission was not granted. Please try again.", 403);
+		return data;
+	}
 	if (data.scope !== void 0 && (typeof data.scope !== "string" || !data.scope.split(/\s+/).includes(SCOPE))) {
 		if (refreshing) throw new AuthError("reconnect_required", MESSAGES.insufficient_scope, 401);
 		throw new AuthError("insufficient_scope", MESSAGES.insufficient_scope, 403);
@@ -254,7 +258,7 @@ async function readJson(request) {
 		throw new AuthError("invalid_request", "The request body is not valid JSON.");
 	}
 }
-function json$1(data, status = 200) {
+function json$2(data, status = 200) {
 	return new Response(JSON.stringify(data), {
 		status,
 		headers: { "Content-Type": "application/json; charset=utf-8" }
@@ -303,12 +307,16 @@ async function start(request, url, env) {
 	const state = singleParam(url, "state");
 	const challenge = singleParam(url, "code_challenge");
 	const publishing = singleParam(url, "publishing") === "1";
+	const mode = singleParam(url, "mode");
+	if (mode && mode !== "identity" && mode !== "drive") throw new AuthError("invalid_flow");
+	const loginHint = singleParam(url, "login_hint");
+	if (loginHint.length > 320 || /[\u0000-\u001f]/.test(loginHint)) throw new AuthError("invalid_flow");
 	if (!isToken(state) || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || singleParam(url, "code_challenge_method") !== "S256") throw new AuthError("invalid_flow");
 	if (!env.GOOGLE_CLIENT_SECRET) return appRedirect(returnTo, state, { error: "not_configured" }, env);
-	const flowId = randomToken();
-	const browserSecret = randomToken();
+	const flowId = randomToken$1();
+	const browserSecret = randomToken$1();
 	const callback = `${url.origin}/auth/callback`;
-	const googleState = await seal("state", {
+	const googleState = await seal$1("state", {
 		returnTo,
 		state,
 		challenge,
@@ -316,6 +324,7 @@ async function start(request, url, env) {
 		browserHash: await challengeFor(browserSecret),
 		callback,
 		...publishing ? { publishing: true } : {},
+		...mode ? { mode } : {},
 		expiresAt: Date.now() + FLOW_TTL
 	}, env);
 	const google = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -323,9 +332,10 @@ async function start(request, url, env) {
 		client_id: clientId(env),
 		redirect_uri: callback,
 		response_type: "code",
-		scope: publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
-		access_type: "offline",
-		prompt: "consent",
+		scope: mode === "identity" ? "openid email profile" : publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
+		access_type: mode === "identity" ? "online" : "offline",
+		prompt: mode === "identity" ? "select_account" : mode === "drive" && !loginHint ? "select_account consent" : "consent",
+		...loginHint ? { login_hint: loginHint } : {},
 		include_granted_scopes: "false",
 		state: googleState,
 		code_challenge: challenge,
@@ -334,7 +344,7 @@ async function start(request, url, env) {
 	return withCookie(redirect(google.href), cookie(cookieName(flowId), browserSecret, url, FLOW_TTL / 1e3));
 }
 async function callback(request, url, env) {
-	const flow = await unseal("state", singleParam(url, "state"), env);
+	const flow = await unseal$1("state", singleParam(url, "state"), env);
 	validateReturnUrl(flow.returnTo, env);
 	const browserSecret = readCookie(request, cookieName(flow.flowId));
 	if (!browserSecret || !equal(await challengeFor(browserSecret), flow.browserHash) || flow.callback !== `${url.origin}/auth/callback`) throw new AuthError("invalid_flow", "This sign-in was not started in this browser or has expired. Please connect Google Drive again.");
@@ -344,13 +354,14 @@ async function callback(request, url, env) {
 		if (error) throw new AuthError(error === "access_denied" ? "access_denied" : "invalid_flow");
 		const code = singleParam(url, "code");
 		if (!code || code.length > 4096) throw new AuthError("invalid_flow");
-		const packageValue = await seal("package", {
+		const packageValue = await seal$1("package", {
 			code,
 			state: flow.state,
 			challenge: flow.challenge,
 			origin: new URL(flow.returnTo).origin,
 			callback: flow.callback,
 			...flow.publishing ? { publishing: true } : {},
+			...flow.mode ? { mode: flow.mode } : {},
 			expiresAt: Math.min(flow.expiresAt, Date.now() + 3e5)
 		}, env);
 		response = appRedirect(flow.returnTo, flow.state, { package: packageValue }, env);
@@ -362,18 +373,31 @@ async function callback(request, url, env) {
 }
 async function complete(request, env) {
 	const body = await readJson(request);
-	const pack = await unseal("package", body.package, env);
+	const pack = await unseal$1("package", body.package, env);
 	const origin = request.headers.get("Origin");
 	if (!isToken(body.verifier) || !equal(body.state, pack.state) || origin !== pack.origin || !equal(await challengeFor(body.verifier), pack.challenge)) throw new AuthError("invalid_flow", "This Google Drive sign-in does not belong to this browser session. Please connect again.", 403);
-	const tokens = await requestGoogleToken({
+	const tokens = await requestGoogleToken$1({
 		grant_type: "authorization_code",
 		code: pack.code,
 		redirect_uri: pack.callback,
 		code_verifier: body.verifier
-	}, env);
+	}, env, false, pack.mode === "identity");
+	if (pack.mode === "identity") {
+		const response = await googleJson$1("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+		const user = response.data;
+		if (!response.ok || typeof user.sub !== "string" || !user.sub || typeof user.email !== "string" || !user.email || !(user.email_verified === true || user.email_verified === "true")) throw new AuthError("upstream_unavailable", "Google could not verify your account. Please sign in again.", 502);
+		return json$2({ identity: await seal$1("identity", {
+			sub: user.sub,
+			email: user.email,
+			name: typeof user.name === "string" ? user.name : "",
+			picture: typeof user.picture === "string" ? user.picture : "",
+			origin,
+			expiresAt: Date.now() + 3e5
+		}, env) });
+	}
 	if (pack.publishing && (typeof tokens.scope !== "string" || !tokens.scope.split(/\s+/).includes(PUBLISH_SCOPE))) throw new AuthError("insufficient_scope", "Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.", 403);
 	if (typeof tokens.refresh_token !== "string" || !tokens.refresh_token) throw new AuthError("offline_access_missing", MESSAGES.offline_access_missing, 502);
-	const about = await googleJson(ABOUT_URL, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+	const about = await googleJson$1(ABOUT_URL$1, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
 	if (!about.ok) {
 		if (about.status === 403) throw new AuthError("drive_unavailable", "Google Drive could not identify your account. Check that the Google Drive API is enabled and that you granted Drive permission.", 502);
 		throw new AuthError("upstream_unavailable", MESSAGES.upstream_unavailable, 502);
@@ -385,47 +409,48 @@ async function complete(request, env) {
 		email: typeof user.emailAddress === "string" ? user.emailAddress : "",
 		name: typeof user.displayName === "string" ? user.displayName : ""
 	};
-	return json$1({
-		credential: await seal("connection", {
+	return json$2({
+		credential: await seal$1("connection", {
 			refreshToken: tokens.refresh_token,
 			account,
 			origin,
-			id: randomToken()
+			id: randomToken$1()
 		}, env),
 		account,
 		...accessTokenResponse(tokens)
 	});
 }
-async function loadConnection(request, body, env) {
-	const connection = await unseal("connection", body.credential, env);
+async function loadConnection$1(request, body, env) {
+	const connection = await unseal$1("connection", body.credential, env);
 	if (connection.origin !== request.headers.get("Origin")) throw new AuthError("invalid_origin", "This Google Drive connection belongs to a different website.", 403);
 	return connection;
 }
 async function refresh(request, env) {
 	const body = await readJson(request);
-	const connection = await loadConnection(request, body, env);
-	const tokens = await requestGoogleToken({
+	const connection = await loadConnection$1(request, body, env);
+	if (connection.managedAccount) throw new AuthError("reconnect_required", "Sign in to Learnium to use this Google Drive connection.", 401);
+	const tokens = await requestGoogleToken$1({
 		grant_type: "refresh_token",
 		refresh_token: connection.refreshToken
 	}, env, true);
 	let credential = body.credential;
-	if (typeof tokens.refresh_token === "string" && tokens.refresh_token && tokens.refresh_token !== connection.refreshToken) credential = await seal("connection", {
+	if (typeof tokens.refresh_token === "string" && tokens.refresh_token && tokens.refresh_token !== connection.refreshToken) credential = await seal$1("connection", {
 		...connection,
 		refreshToken: tokens.refresh_token
 	}, env);
-	return json$1({
+	return json$2({
 		credential,
 		...accessTokenResponse(tokens)
 	});
 }
 async function disconnect(request, env) {
-	await loadConnection(request, await readJson(request), env);
-	return json$1({ ok: true });
+	await loadConnection$1(request, await readJson(request), env);
+	return json$2({ ok: true });
 }
 async function route$1(request, env) {
 	const url = new URL(request.url);
 	const origin = request.headers.get("Origin");
-	const originAllowed = origin !== null && allowedOrigins$1(env).has(origin);
+	const originAllowed = origin !== null && allowedOrigins$2(env).has(origin);
 	if (request.method === "OPTIONS") {
 		if (!originAllowed) throw new AuthError("invalid_origin", "This website is not allowed to use the authentication service.", 403);
 		const method = request.headers.get("Access-Control-Request-Method");
@@ -449,7 +474,7 @@ async function route$1(request, env) {
 			} catch {
 				configured = false;
 			}
-			return json$1({
+			return json$2({
 				ok: true,
 				configured
 			});
@@ -463,7 +488,7 @@ async function route$1(request, env) {
 	if (!Object.hasOwn(routes, url.pathname)) throw new AuthError("not_found", "Not found.", 404);
 	const [method, handler] = routes[url.pathname];
 	if (request.method !== method) {
-		const response = json$1({
+		const response = json$2({
 			error: "method_not_allowed",
 			message: "Method not allowed."
 		}, 405);
@@ -473,16 +498,27 @@ async function route$1(request, env) {
 	if (origin !== null && !originAllowed || method === "POST" && !originAllowed) throw new AuthError("invalid_origin", "This website is not allowed to use the authentication service.", 403);
 	return handler();
 }
+var authInternals = {
+	seal: seal$1,
+	unseal: unseal$1,
+	loadConnection: loadConnection$1,
+	requestGoogleToken: requestGoogleToken$1,
+	googleJson: googleJson$1,
+	randomToken: randomToken$1,
+	allowedOrigins: allowedOrigins$2,
+	AuthError,
+	ABOUT_URL: ABOUT_URL$1
+};
 var worker_default$1 = { async fetch(request, env = {}) {
 	let response;
 	try {
 		response = await route$1(request, env || {});
 	} catch (error) {
-		if (error instanceof AuthError) response = json$1({
+		if (error instanceof AuthError) response = json$2({
 			error: error.code,
 			message: error.message
 		}, error.status);
-		else response = json$1({
+		else response = json$2({
 			error: "service_error",
 			message: MESSAGES.service_error
 		}, 500);
@@ -493,7 +529,7 @@ var worker_default$1 = { async fetch(request, env = {}) {
 	response.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
 	response.headers.set("Vary", "Origin");
 	const origin = request.headers.get("Origin");
-	if (origin && allowedOrigins$1(env || {}).has(origin)) response.headers.set("Access-Control-Allow-Origin", origin);
+	if (origin && allowedOrigins$2(env || {}).has(origin)) response.headers.set("Access-Control-Allow-Origin", origin);
 	return response;
 } };
 // workers/community/admins.js
@@ -501,6 +537,641 @@ var ADMINS = [{
 	email: "emesteea29nov@gmail.com",
 	role: "owner"
 }];
+// workers/community/accounts.js
+var { seal, unseal, loadConnection, requestGoogleToken, googleJson, randomToken, allowedOrigins: allowedOrigins$1, ABOUT_URL } = authInternals;
+var encoder$1 = new TextEncoder();
+var SESSION_TTL = 7776e6;
+var initialized$1 = /* @__PURE__ */ new WeakMap();
+var driveTokens = /* @__PURE__ */ new Map();
+var ACCOUNT_SCHEMA = `
+CREATE TABLE IF NOT EXISTS learnium_accounts (
+  id TEXT PRIMARY KEY,
+  google_sub TEXT UNIQUE,
+  legacy_drive_id TEXT UNIQUE,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  picture TEXT NOT NULL DEFAULT '',
+  community_user_id TEXT,
+  active_profile TEXT NOT NULL DEFAULT 'default',
+  active_profile_updated_at TEXT NOT NULL DEFAULT '',
+  profile_confirmed INTEGER NOT NULL DEFAULT 0,
+  legacy_profiles_imported INTEGER NOT NULL DEFAULT 0,
+  drive_id TEXT UNIQUE,
+  drive_email TEXT NOT NULL DEFAULT '',
+  drive_name TEXT NOT NULL DEFAULT '',
+  drive_credential TEXT,
+  drive_scope TEXT NOT NULL DEFAULT '',
+  drive_connected_at TEXT,
+  drive_revision INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS learnium_accounts_email ON learnium_accounts(email);
+CREATE TABLE IF NOT EXISTS learnium_profiles (
+  account_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, id)
+);
+CREATE TABLE IF NOT EXISTS learnium_sessions (
+  token_hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS learnium_sessions_account ON learnium_sessions(account_id);
+CREATE TABLE IF NOT EXISTS learnium_legacy_identities (
+  email TEXT PRIMARY KEY,
+  drive_id TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS learnium_publication_drives (
+  file_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  drive_id TEXT NOT NULL
+);
+`;
+var AccountError = class extends Error {
+	constructor(status, code, message) {
+		super(message);
+		this.status = status;
+		this.code = code;
+	}
+};
+var fail$1 = (status, code, message) => {
+	throw new AccountError(status, code, message);
+};
+var now$1 = () => (/* @__PURE__ */ new Date()).toISOString();
+var normalizeEmail = (email) => String(email || "").trim().toLowerCase();
+var validId = (value) => typeof value === "string" && /^[a-zA-Z0-9-]{1,80}$/.test(value);
+var time = (value) => Date.parse(value || "") || 0;
+function accountDb(db) {
+	const stmt = (sql, args = []) => db.prepare(sql).bind(...args);
+	return {
+		async first(sql, ...args) {
+			return await stmt(sql, args).first() || null;
+		},
+		async all(sql, ...args) {
+			return (await stmt(sql, args).all()).results || [];
+		},
+		async run(sql, ...args) {
+			return stmt(sql, args).run();
+		},
+		async batch(items) {
+			return items.length ? db.batch(items.map(([sql, ...args]) => stmt(sql, args))) : [];
+		}
+	};
+}
+async function initializeAccounts(env) {
+	if (!env.COMMUNITY_DB) fail$1(503, "not_configured", "Learnium accounts are not available yet. The Learnium service needs an update.");
+	const db = env.COMMUNITY_DB;
+	if (!initialized$1.has(db)) {
+		const statements = ACCOUNT_SCHEMA.split(";").map((s) => s.trim()).filter(Boolean);
+		const promise = db.batch(statements.map((s) => db.prepare(s))).catch((error) => {
+			initialized$1.delete(db);
+			throw error;
+		});
+		initialized$1.set(db, promise);
+	}
+	await initialized$1.get(db);
+	return accountDb(db);
+}
+async function hash$1(value) {
+	const digest = await crypto.subtle.digest("SHA-256", encoder$1.encode(value));
+	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function bearer(request) {
+	const match = /^Bearer (ls_[A-Za-z0-9_-]{43,128})$/.exec(request.headers.get("Authorization") || "");
+	return match ? match[1] : null;
+}
+function isAccountSession(request) {
+	return /^Bearer ls_/.test(request.headers.get("Authorization") || "");
+}
+async function readSession(request, env) {
+	const token = bearer(request);
+	if (!token) fail$1(401, "session_expired", "Please sign in to Learnium again.");
+	const db = await initializeAccounts(env);
+	const tokenHash = await hash$1(token);
+	const session = await db.first("SELECT * FROM learnium_sessions WHERE token_hash = ?", tokenHash);
+	if (!session || session.expires_at <= Date.now()) fail$1(401, "session_expired", "Your Learnium session has expired. Please sign in again.");
+	const origin = request.headers.get("Origin");
+	if (origin && origin !== session.origin) fail$1(403, "invalid_origin", "This session belongs to a different website.");
+	const account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", session.account_id);
+	if (!account) fail$1(401, "session_expired", "Please sign in to Learnium again.");
+	if (session.expires_at - Date.now() < SESSION_TTL / 2) await db.run("UPDATE learnium_sessions SET expires_at = ? WHERE token_hash = ?", Date.now() + SESSION_TTL, tokenHash);
+	return {
+		account,
+		db,
+		tokenHash,
+		session
+	};
+}
+async function createSession(db, accountId, origin) {
+	const token = `ls_${randomToken()}`;
+	await db.batch([[
+		"DELETE FROM learnium_sessions WHERE account_id = ? AND expires_at <= ?",
+		accountId,
+		Date.now()
+	], [
+		"INSERT INTO learnium_sessions (token_hash, account_id, origin, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+		await hash$1(token),
+		accountId,
+		origin,
+		Date.now(),
+		Date.now() + SESSION_TTL
+	]]);
+	return token;
+}
+function profileValue(row) {
+	return {
+		id: row.id,
+		name: row.name,
+		color: row.color,
+		createdAt: row.created_at || "",
+		updatedAt: row.updated_at || "",
+		deleted: Boolean(row.deleted)
+	};
+}
+async function stateOf(db, accountId) {
+	const account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", accountId);
+	const profiles = (await db.all("SELECT * FROM learnium_profiles WHERE account_id = ? ORDER BY created_at, id", accountId)).map(profileValue);
+	const active = profiles.filter((p) => !p.deleted);
+	const activeProfile = active.some((p) => p.id === account.active_profile) ? account.active_profile : active[0]?.id || "default";
+	return {
+		user: {
+			id: account.id,
+			email: account.email,
+			name: account.name,
+			picture: account.picture,
+			legacyId: account.legacy_drive_id || null,
+			createdAt: account.created_at
+		},
+		profiles,
+		activeProfile,
+		activeProfileUpdatedAt: account.active_profile_updated_at,
+		profileConfirmed: Boolean(account.profile_confirmed),
+		legacyProfilesImported: Boolean(account.legacy_profiles_imported),
+		drive: account.drive_id ? {
+			id: account.drive_id,
+			email: account.drive_email,
+			name: account.drive_name,
+			connected: Boolean(account.drive_credential),
+			scope: account.drive_scope,
+			connectedAt: account.drive_connected_at,
+			revision: account.drive_revision
+		} : null
+	};
+}
+async function insertAccount(db, values) {
+	const timestamp = now$1();
+	const id = values.id || crypto.randomUUID();
+	const profileName = values.profileName || "My profile";
+	await db.batch([[
+		`INSERT INTO learnium_accounts
+      (id, google_sub, legacy_drive_id, email, name, picture, active_profile, profile_confirmed, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'default', ?, ?, ?)`,
+		id,
+		values.sub || null,
+		values.legacyId || null,
+		normalizeEmail(values.email),
+		values.name || "",
+		values.picture || "",
+		values.legacy ? 1 : 0,
+		timestamp,
+		timestamp
+	], [
+		`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
+      VALUES (?, 'default', ?, '#1d3558', '', '', 0)`,
+		id,
+		profileName
+	]]);
+	return db.first("SELECT * FROM learnium_accounts WHERE id = ?", id);
+}
+async function attachLegacyIdentity(db, account, driveId) {
+	if (!driveId) return account;
+	const other = await db.first("SELECT id FROM learnium_accounts WHERE legacy_drive_id = ?", driveId);
+	if (other && other.id !== account.id) return account;
+	if (!account.legacy_drive_id) await db.run("UPDATE learnium_accounts SET legacy_drive_id = ? WHERE id = ? AND legacy_drive_id IS NULL", driveId, account.id);
+	const legacy = await db.first("SELECT * FROM community_users WHERE google_id = ?", driveId);
+	const current = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", account.id);
+	if (!legacy) return current;
+	if (!current.community_user_id || current.community_user_id === legacy.id) await db.run("UPDATE learnium_accounts SET community_user_id = ? WHERE id = ?", legacy.id, account.id);
+	else {
+		const temporary = await db.first("SELECT * FROM community_users WHERE id = ?", current.community_user_id);
+		if (temporary) {
+			const from = temporary.id;
+			const to = legacy.id;
+			const columns = [
+				["community_listings", "owner_id"],
+				["community_files", "owner_id"],
+				["community_reactions", "user_id"],
+				["community_comments", "user_id"],
+				["community_reports", "reporter_id"],
+				["community_audit", "actor_id"],
+				["community_profiles", "user_id"],
+				["community_authors", "user_id"],
+				["community_feedback", "user_id"],
+				["community_feedback_replies", "user_id"],
+				["community_activity", "user_id"],
+				["app_daily_users", "user_id"]
+			];
+			const statements = [];
+			for (const [table, column] of columns) {
+				statements.push([
+					`UPDATE OR IGNORE ${table} SET ${column} = ? WHERE ${column} = ?`,
+					to,
+					from
+				]);
+				statements.push([`DELETE FROM ${table} WHERE ${column} = ?`, from]);
+			}
+			statements.push([
+				`UPDATE community_users SET suspended = CASE WHEN suspended = 1 OR ? = 1 THEN 1 ELSE 0 END,
+         role = CASE WHEN role = 'user' THEN ? ELSE role END WHERE id = ?`,
+				temporary.suspended,
+				temporary.role,
+				to
+			]);
+			statements.push([
+				"UPDATE learnium_accounts SET community_user_id = ? WHERE id = ?",
+				to,
+				account.id
+			]);
+			statements.push(["DELETE FROM community_users WHERE id = ?", from]);
+			await db.batch(statements);
+		} else await db.run("UPDATE learnium_accounts SET community_user_id = ? WHERE id = ?", legacy.id, account.id);
+	}
+	return db.first("SELECT * FROM learnium_accounts WHERE id = ?", account.id);
+}
+async function signInIdentity(db, identity) {
+	const email = normalizeEmail(identity.email);
+	let account = await db.first("SELECT * FROM learnium_accounts WHERE google_sub = ?", identity.sub);
+	let created = false;
+	if (!account) {
+		account = await db.first("SELECT * FROM learnium_accounts WHERE email = ? AND google_sub IS NULL", email);
+		if (account) {
+			await db.run("UPDATE learnium_accounts SET google_sub = ? WHERE id = ? AND google_sub IS NULL", identity.sub, account.id);
+			account = await db.first("SELECT * FROM learnium_accounts WHERE google_sub = ?", identity.sub);
+		}
+	}
+	if (!account) {
+		let legacyId = (await db.first("SELECT * FROM learnium_legacy_identities WHERE email = ?", email))?.drive_id || null;
+		if (legacyId && await db.first("SELECT id FROM learnium_accounts WHERE legacy_drive_id = ?", legacyId)) legacyId = null;
+		let id = crypto.randomUUID();
+		if (legacyId && !await db.first("SELECT id FROM learnium_accounts WHERE id = ?", legacyId)) id = legacyId;
+		try {
+			account = await insertAccount(db, {
+				id,
+				sub: identity.sub,
+				legacyId,
+				email,
+				name: identity.name,
+				picture: identity.picture
+			});
+			created = true;
+		} catch (error) {
+			account = await db.first("SELECT * FROM learnium_accounts WHERE google_sub = ?", identity.sub);
+			if (!account) throw error;
+		}
+	}
+	if (account.email !== email || account.name !== (identity.name || "") || account.picture !== (identity.picture || "")) await db.run("UPDATE learnium_accounts SET email = ?, name = ?, picture = ?, updated_at = ? WHERE id = ?", email, identity.name || "", identity.picture || "", now$1(), account.id);
+	if (!account.legacy_drive_id) {
+		const legacy = await db.first("SELECT drive_id FROM learnium_legacy_identities WHERE email = ?", email);
+		if (legacy) account = await attachLegacyIdentity(db, account, legacy.drive_id);
+	} else account = await attachLegacyIdentity(db, account, account.legacy_drive_id);
+	return {
+		account,
+		created
+	};
+}
+async function refreshDrive(account, env, force = false) {
+	if (!account.drive_id || !account.drive_credential) fail$1(401, "reconnect_required", "Google Drive is not connected. Connect Google Drive to synchronise your learning data.");
+	const key = `${account.id}:${account.drive_revision}`;
+	const cached = driveTokens.get(key);
+	if (!force && cached && cached.expiresAt > Date.now() + 6e4) return cached;
+	const connection = await unseal("connection", account.drive_credential, env);
+	let tokens;
+	try {
+		tokens = await requestGoogleToken({
+			grant_type: "refresh_token",
+			refresh_token: connection.refreshToken
+		}, env, true);
+	} catch (error) {
+		if (error.code === "reconnect_required") await accountDb(env.COMMUNITY_DB).run(`UPDATE learnium_accounts SET drive_credential = NULL, drive_revision = drive_revision + 1, updated_at = ?
+        WHERE id = ? AND drive_revision = ?`, now$1(), account.id, account.drive_revision);
+		throw error;
+	}
+	if (tokens.refresh_token && tokens.refresh_token !== connection.refreshToken) {
+		const credential = await seal("connection", {
+			...connection,
+			refreshToken: tokens.refresh_token
+		}, env);
+		await accountDb(env.COMMUNITY_DB).run("UPDATE learnium_accounts SET drive_credential = ? WHERE id = ? AND drive_revision = ?", credential, account.id, account.drive_revision);
+	}
+	const result = {
+		accessToken: tokens.access_token,
+		expiresIn: Number(tokens.expires_in),
+		expiresAt: Date.now() + Number(tokens.expires_in) * 1e3,
+		scope: typeof tokens.scope === "string" ? tokens.scope : account.drive_scope
+	};
+	if (driveTokens.size > 1e3) driveTokens.clear();
+	driveTokens.set(key, result);
+	return result;
+}
+async function linkDrive(db, account, request, env, credential, scope = "", legacy = false) {
+	const connection = await loadConnection(request, { credential }, env);
+	if (connection.managedAccount && connection.managedAccount !== account.id) fail$1(403, "drive_in_use", "This Google Drive connection belongs to another Learnium account.");
+	const tokens = await requestGoogleToken({
+		grant_type: "refresh_token",
+		refresh_token: connection.refreshToken
+	}, env, true);
+	const about = await googleJson(ABOUT_URL, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+	if (!about.ok || !about.data.user?.permissionId) fail$1(502, "upstream_unavailable", "Could not verify the Google Drive account. Please try again.");
+	const drive = about.data.user;
+	if (drive.permissionId !== connection.account?.id) fail$1(403, "drive_mismatch", "The Google Drive account could not be verified.");
+	account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", account.id);
+	if (account.drive_id && account.drive_id !== drive.permissionId) fail$1(409, "drive_mismatch", `This Learnium account is linked to ${account.drive_email || "another Google Drive"}. Reconnect that same Google Drive.`);
+	if (await db.first("SELECT id FROM learnium_accounts WHERE drive_id = ? AND id != ?", drive.permissionId, account.id)) fail$1(409, "drive_in_use", "This Google Drive is already linked to another Learnium account. Choose a different Google Drive.");
+	const sameIdentity = normalizeEmail(drive.emailAddress) && normalizeEmail(drive.emailAddress) === normalizeEmail(account.email);
+	const granted = typeof tokens.scope === "string" ? tokens.scope : typeof scope === "string" ? scope : "";
+	const stored = await seal("connection", {
+		...connection,
+		refreshToken: tokens.refresh_token || connection.refreshToken,
+		managedAccount: account.id
+	}, env);
+	try {
+		const result = await db.run(`UPDATE learnium_accounts SET drive_id = ?, drive_email = ?, drive_name = ?, drive_credential = ?,
+       drive_scope = ?, drive_connected_at = ?, drive_revision = drive_revision + 1, updated_at = ?
+       WHERE id = ? AND (drive_id IS NULL OR drive_id = ?)`, drive.permissionId, drive.emailAddress || "", drive.displayName || "", stored, granted, now$1(), now$1(), account.id, drive.permissionId);
+		if (result?.meta && result.meta.changes === 0) fail$1(409, "drive_mismatch", "This Learnium account is already linked to another Google Drive.");
+	} catch (error) {
+		if (error instanceof AccountError) throw error;
+		if (await db.first("SELECT id FROM learnium_accounts WHERE drive_id = ? AND id != ?", drive.permissionId, account.id)) fail$1(409, "drive_in_use", "This Google Drive is already linked to another Learnium account. Choose a different Google Drive.");
+		throw error;
+	}
+	account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", account.id);
+	if (sameIdentity || legacy) account = await attachLegacyIdentity(db, account, drive.permissionId);
+	return account;
+}
+async function migrateLegacy(db, request, env, body) {
+	const connection = await loadConnection(request, body, env);
+	if (connection.managedAccount) fail$1(400, "invalid_request", "This connection has already been migrated.");
+	const about = await googleJson(ABOUT_URL, { headers: { Authorization: `Bearer ${(await requestGoogleToken({
+		grant_type: "refresh_token",
+		refresh_token: connection.refreshToken
+	}, env, true)).access_token}` } });
+	if (!about.ok || !about.data.user?.permissionId) fail$1(502, "upstream_unavailable", "Could not verify your previous Google connection.");
+	const drive = about.data.user;
+	if (drive.permissionId !== connection.account?.id) fail$1(403, "drive_mismatch", "Could not verify your previous Google connection.");
+	const email = normalizeEmail(drive.emailAddress);
+	let account = await db.first("SELECT * FROM learnium_accounts WHERE legacy_drive_id = ?", drive.permissionId);
+	if (!account && email) {
+		const matches = await db.all("SELECT * FROM learnium_accounts WHERE email = ?", email);
+		if (matches.length === 1 && !matches[0].legacy_drive_id) account = matches[0];
+	}
+	if (!account) try {
+		account = await insertAccount(db, {
+			id: drive.permissionId,
+			legacyId: drive.permissionId,
+			email,
+			name: drive.displayName || "",
+			legacy: true
+		});
+	} catch (error) {
+		account = await db.first("SELECT * FROM learnium_accounts WHERE legacy_drive_id = ?", drive.permissionId);
+		if (!account) throw error;
+	}
+	account = await attachLegacyIdentity(db, account, drive.permissionId);
+	if (!account.drive_id) account = await linkDrive(db, account, request, env, body.credential, typeof body.scope === "string" ? body.scope : "", true);
+	else if (account.drive_id === drive.permissionId && account.drive_credential && typeof body.scope === "string" && body.scope.includes("https://www.googleapis.com/auth/drive.file") && !account.drive_scope.includes("https://www.googleapis.com/auth/drive.file")) account = await linkDrive(db, account, request, env, body.credential, body.scope, true);
+	return account;
+}
+function cleanProfiles(input) {
+	if (!Array.isArray(input) || input.length > 100) fail$1(400, "invalid_request", "Send up to 100 profiles.");
+	return input.map((p) => {
+		if (!p || typeof p !== "object" || !validId(p.id) || typeof p.name !== "string") fail$1(400, "invalid_request", "A profile is invalid.");
+		const name = p.name.trim().replace(/\s+/g, " ");
+		if (!name || name.length > 40) fail$1(400, "invalid_request", "Profile names must contain between 1 and 40 characters.");
+		return {
+			id: p.id,
+			name,
+			color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#1d3558",
+			createdAt: typeof p.createdAt === "string" ? p.createdAt.slice(0, 40) : "",
+			updatedAt: typeof p.updatedAt === "string" && Number.isFinite(Date.parse(p.updatedAt)) ? p.updatedAt : "",
+			deleted: Boolean(p.deleted)
+		};
+	});
+}
+async function syncProfiles(db, account, body) {
+	const incoming = body.profiles === void 0 ? [] : cleanProfiles(body.profiles);
+	const existing = new Map((await db.all("SELECT * FROM learnium_profiles WHERE account_id = ?", account.id)).map((p) => [p.id, p]));
+	const statements = [];
+	for (const p of incoming) {
+		const old = existing.get(p.id);
+		if (old) {
+			if (old.deleted) continue;
+			if (!p.deleted && time(p.updatedAt) <= time(old.updated_at)) continue;
+		}
+		statements.push([
+			`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(account_id, id) DO UPDATE SET
+         name = excluded.name, color = excluded.color, updated_at = excluded.updated_at, deleted = excluded.deleted
+       WHERE learnium_profiles.deleted = 0 AND
+         (excluded.deleted = 1 OR excluded.updated_at > learnium_profiles.updated_at)`,
+			account.id,
+			p.id,
+			p.name,
+			p.color,
+			p.createdAt,
+			p.updatedAt,
+			p.deleted ? 1 : 0
+		]);
+	}
+	if (body.activeProfile !== void 0) {
+		const active = body.activeProfile;
+		if (!active || !validId(active.id) || typeof active.updatedAt !== "string" || !Number.isFinite(Date.parse(active.updatedAt))) fail$1(400, "invalid_request", "The active profile is invalid.");
+		const updatedAt = new Date(Math.min(Date.parse(active.updatedAt), Date.now() + 6e4)).toISOString();
+		if (time(updatedAt) > time(account.active_profile_updated_at)) statements.push([
+			`UPDATE learnium_accounts SET active_profile = ?, active_profile_updated_at = ?
+         WHERE id = ? AND active_profile_updated_at < ?`,
+			active.id,
+			updatedAt,
+			account.id,
+			updatedAt
+		]);
+	}
+	if (body.profileConfirmed === true && !account.profile_confirmed) statements.push(["UPDATE learnium_accounts SET profile_confirmed = 1 WHERE id = ?", account.id]);
+	if (body.legacyProfilesImported === true && !account.legacy_profiles_imported) statements.push(["UPDATE learnium_accounts SET legacy_profiles_imported = 1 WHERE id = ?", account.id]);
+	await db.batch(statements);
+	if (!(await db.first("SELECT COUNT(*) AS n FROM learnium_profiles WHERE account_id = ? AND deleted = 0", account.id)).n) {
+		const timestamp = now$1();
+		await db.run(`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
+      VALUES (?, ?, 'My profile', '#1d3558', ?, ?, 0)`, account.id, crypto.randomUUID(), timestamp, timestamp);
+	}
+	return stateOf(db, account.id);
+}
+async function rememberLegacyIdentity(env, identity) {
+	if (!identity.email) return;
+	const db = await initializeAccounts(env);
+	const email = normalizeEmail(identity.email);
+	if ((await db.first("SELECT drive_id FROM learnium_legacy_identities WHERE email = ?", email))?.drive_id === identity.googleId) return;
+	await db.run(`INSERT INTO learnium_legacy_identities (email, drive_id) VALUES (?, ?)
+    ON CONFLICT(email) DO UPDATE SET drive_id = excluded.drive_id`, email, identity.googleId);
+}
+async function communityIdentity(request, env) {
+	const { account, db } = await readSession(request, env);
+	let user = account.community_user_id ? await db.first("SELECT * FROM community_users WHERE id = ?", account.community_user_id) : null;
+	if (!user) {
+		const googleId = account.legacy_drive_id || `learnium:${account.id}`;
+		user = await db.first("SELECT * FROM community_users WHERE google_id = ?", googleId);
+		if (!user) {
+			const userId = crypto.randomUUID();
+			await db.run("INSERT OR IGNORE INTO community_users (id, google_id, display_name, created_at) VALUES (?, ?, ?, ?)", userId, googleId, `Learner ${userId.slice(0, 6)}`, now$1());
+			user = await db.first("SELECT * FROM community_users WHERE google_id = ?", googleId);
+		}
+		await db.run("UPDATE learnium_accounts SET community_user_id = ? WHERE id = ?", user.id, account.id);
+	}
+	return {
+		account,
+		user
+	};
+}
+async function communityDriveToken(env, accountId) {
+	const account = await (await initializeAccounts(env)).first("SELECT * FROM learnium_accounts WHERE id = ?", accountId);
+	if (!account) fail$1(401, "session_expired", "Please sign in to Learnium again.");
+	return (await refreshDrive(account, env)).accessToken;
+}
+async function recordPublicationDrive(env, accountId, fileId) {
+	await (await initializeAccounts(env)).run(`INSERT OR IGNORE INTO learnium_publication_drives (file_id, account_id, drive_id)
+    SELECT ?, id, drive_id FROM learnium_accounts WHERE id = ? AND drive_id IS NOT NULL`, fileId, accountId);
+}
+function json$1(data, status = 200) {
+	return new Response(JSON.stringify(data), {
+		status,
+		headers: { "Content-Type": "application/json; charset=utf-8" }
+	});
+}
+async function bodyOf$1(request) {
+	if ((request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json") fail$1(415, "invalid_request", "Expected a JSON request.");
+	const text = await request.text();
+	if (text.length > 65536) fail$1(413, "too_large", "The request is too large.");
+	try {
+		const data = JSON.parse(text || "{}");
+		if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
+		return data;
+	} catch {
+		fail$1(400, "invalid_request", "The request body is not valid JSON.");
+	}
+}
+function finish(response, request, env) {
+	response.headers.set("Cache-Control", "no-store");
+	response.headers.set("Referrer-Policy", "no-referrer");
+	response.headers.set("X-Content-Type-Options", "nosniff");
+	response.headers.set("Vary", "Origin");
+	const origin = request.headers.get("Origin");
+	if (origin && allowedOrigins$1(env).has(origin)) response.headers.set("Access-Control-Allow-Origin", origin);
+	return response;
+}
+function errorResponse(error) {
+	if (error instanceof AccountError) return json$1({
+		error: error.code,
+		message: error.message
+	}, error.status);
+	if (error instanceof authInternals.AuthError) return json$1({
+		error: error.code,
+		message: error.message
+	}, error.status);
+	console.error("Learnium account service error:", error?.message || error);
+	return json$1({
+		error: "service_error",
+		message: "The Learnium account service encountered an error. Please try again."
+	}, 500);
+}
+async function completeIdentity(request, env, identityValue, initializeCommunity) {
+	try {
+		const identity = await unseal("identity", identityValue, env);
+		const origin = request.headers.get("Origin");
+		if (!origin || origin !== identity.origin) fail$1(403, "invalid_origin", "This sign-in belongs to a different website.");
+		await initializeCommunity(env.COMMUNITY_DB);
+		const db = await initializeAccounts(env);
+		const { account, created } = await signInIdentity(db, identity);
+		return finish(json$1({
+			session: await createSession(db, account.id, origin),
+			created,
+			...await stateOf(db, account.id)
+		}), request, env);
+	} catch (error) {
+		return finish(errorResponse(error), request, env);
+	}
+}
+async function accountFetch(request, env, initializeCommunity) {
+	let response;
+	try {
+		const origin = request.headers.get("Origin");
+		const allowed = origin !== null && allowedOrigins$1(env).has(origin);
+		if (origin !== null && !allowed || request.method === "POST" && !allowed) fail$1(403, "invalid_origin", "This website is not allowed to use Learnium accounts.");
+		const path = new URL(request.url).pathname;
+		if (request.method === "OPTIONS") {
+			if ((request.headers.get("Access-Control-Request-Headers") || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean).some((v) => !["authorization", "content-type"].includes(v))) fail$1(403, "invalid_request", "Request headers are not allowed.");
+			response = new Response(null, {
+				status: 204,
+				headers: {
+					"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+					"Access-Control-Allow-Headers": "Authorization, Content-Type",
+					"Access-Control-Max-Age": "600"
+				}
+			});
+			return finish(response, request, env);
+		}
+		if (path === "/account/health" && request.method === "GET") return finish(json$1({
+			ok: true,
+			configured: Boolean(env.COMMUNITY_DB && env.GOOGLE_CLIENT_SECRET),
+			version: 3
+		}), request, env);
+		if (!env.COMMUNITY_DB) fail$1(503, "not_configured", "Learnium accounts are not available yet. The Learnium service needs an update.");
+		await initializeCommunity(env.COMMUNITY_DB);
+		const db = await initializeAccounts(env);
+		if (path === "/account/migrate" && request.method === "POST") {
+			const account = await migrateLegacy(db, request, env, await bodyOf$1(request));
+			response = json$1({
+				session: await createSession(db, account.id, origin),
+				created: false,
+				...await stateOf(db, account.id)
+			});
+		} else {
+			const { account, tokenHash } = await readSession(request, env);
+			if (path === "/account" && request.method === "GET") response = json$1(await stateOf(db, account.id));
+			else if (path === "/account/sync" && request.method === "POST") response = json$1(await syncProfiles(db, account, await bodyOf$1(request)));
+			else if (path === "/account/signout" && request.method === "POST") {
+				await db.run("DELETE FROM learnium_sessions WHERE token_hash = ?", tokenHash);
+				response = json$1({ ok: true });
+			} else if (path === "/account/drive/link" && request.method === "POST") {
+				const body = await bodyOf$1(request);
+				await linkDrive(db, account, request, env, body.credential, body.scope);
+				response = json$1(await stateOf(db, account.id));
+			} else if (path === "/account/drive/disconnect" && request.method === "POST") {
+				await db.run(`UPDATE learnium_accounts SET drive_credential = NULL, drive_revision = drive_revision + 1,
+          updated_at = ? WHERE id = ?`, now$1(), account.id);
+				response = json$1(await stateOf(db, account.id));
+			} else if (path === "/account/drive/token" && request.method === "POST") {
+				const token = await refreshDrive(account, env, (await bodyOf$1(request)).force === true);
+				response = json$1({
+					accessToken: token.accessToken,
+					expiresIn: Math.max(1, Math.floor((token.expiresAt - Date.now()) / 1e3)),
+					scope: token.scope
+				});
+			} else fail$1(404, "not_found", "Unknown account address.");
+		}
+	} catch (error) {
+		response = errorResponse(error);
+	}
+	return finish(response, request, env);
+}
 // workers/community/worker.js
 var DEFAULT_CLIENT_ID = "376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com";
 var DEFAULT_ORIGINS = [
@@ -838,6 +1509,20 @@ async function authenticate(request, env, db, required = true) {
 	const match = /^Bearer ([A-Za-z0-9._~+\/-]{1,4096}=*)$/.exec(header);
 	if (!match) fail(401, "unauthorized", "Your sign-in has expired. Please try again.");
 	const token = match[1];
+	if (isAccountSession(request)) {
+		let result;
+		try {
+			result = await communityIdentity(request, env);
+		} catch (error) {
+			if (error instanceof AccountError) fail(error.status, error.code, error.message);
+			throw error;
+		}
+		const user = result.user;
+		user.email = result.account.email;
+		user.learniumAccount = result.account.id;
+		user.token = null;
+		return applyOwner(user, env, db);
+	}
 	const client = env.GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
 	const key = `${client}:${await hash(token)}`;
 	let identity = tokenCache.get(key);
@@ -869,7 +1554,11 @@ async function authenticate(request, env, db, required = true) {
 		if (tokenCache.size > 1e3) tokenCache.clear();
 		tokenCache.set(key, identity);
 	}
-	let user = await db.first("SELECT * FROM community_users WHERE google_id = ?", identity.googleId);
+	const accounts = await initializeAccounts(env);
+	await rememberLegacyIdentity(env, identity);
+	const migrated = await accounts.first("SELECT * FROM learnium_accounts WHERE legacy_drive_id = ?", identity.googleId);
+	let user = migrated?.community_user_id ? await db.first("SELECT * FROM community_users WHERE id = ?", migrated.community_user_id) : null;
+	if (!user) user = await db.first("SELECT * FROM community_users WHERE google_id = ?", identity.googleId);
 	if (!user) {
 		const userId = id();
 		await db.run("INSERT OR IGNORE INTO community_users (id, google_id, display_name, created_at) VALUES (?, ?, ?, ?)", userId, identity.googleId, `Learner ${userId.slice(0, 6)}`, now());
@@ -877,6 +1566,9 @@ async function authenticate(request, env, db, required = true) {
 	}
 	user.email = identity.email;
 	user.token = token;
+	return applyOwner(user, env, db);
+}
+async function applyOwner(user, env, db) {
 	if (isConfiguredOwner(user, env)) {
 		if (user.role !== "owner" || user.suspended) await db.run("UPDATE community_users SET role='owner', suspended=0 WHERE id=?", user.id);
 		user.role = "owner";
@@ -1213,6 +1905,12 @@ async function verifiedPublicContent(fileId, checksum, env, ctx, attempts = 1) {
 async function verifyFile(fileId, user, env, db) {
 	if (typeof fileId !== "string" || !/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) bad("The Google Drive file is invalid.");
 	if (await db.first("SELECT listing_id FROM community_files WHERE file_id = ?", fileId)) fail(409, "file_in_use", "This Google Drive file has already been published. Upload a new copy.");
+	if (user.learniumAccount && !user.token) try {
+		user.token = await communityDriveToken(env, user.learniumAccount);
+	} catch (error) {
+		if (error instanceof AccountError || error.code === "reconnect_required") fail(409, "drive_required", "Connect your Google Drive before publishing to Community.");
+		throw error;
+	}
 	const response = await googleFetch(`${DRIVE}/files/${encodeURIComponent(fileId)}?fields=${encodeURIComponent("id,mimeType,trashed,size,ownedByMe,appProperties,permissions(type,role)")}`, { headers: { Authorization: `Bearer ${user.token}` } });
 	if (!response.ok) fail(400, "file_unavailable", "Learnium could not read the published file in your Google Drive.");
 	const file = await response.json();
@@ -1260,6 +1958,7 @@ async function verifyFile(fileId, user, env, db) {
 		}
 	}
 	await verifiedPublicContent(fileId, checksum, env, null, 2);
+	if (user.learniumAccount) await recordPublicationDrive(env, user.learniumAccount, fileId);
 	return {
 		fileId,
 		checksum,
@@ -2807,7 +3506,7 @@ async function route(request, env, execution) {
 	if (method === "GET" && parts[0] === "health") return json({
 		ok: true,
 		configured: Boolean(env.COMMUNITY_DB),
-		version: 2
+		version: 3
 	});
 	if (!env.COMMUNITY_DB) fail(503, "not_configured", "Community is not available yet. Your personal challenges still work.");
 	await initialize(env.COMMUNITY_DB);
@@ -2938,6 +3637,7 @@ async function route(request, env, execution) {
 					user.id.length + 1,
 					`${user.id}:`
 				],
+				["UPDATE learnium_accounts SET community_user_id=NULL WHERE community_user_id=?", user.id],
 				["DELETE FROM community_users WHERE id=?", user.id]
 			]);
 			return json({
@@ -3025,6 +3725,10 @@ function allowedOrigins(env) {
 	} catch {}
 	return origins;
 }
+async function initializeCommunityDatabase(db) {
+	if (!db) fail(503, "not_configured", "Learnium accounts are not available yet.");
+	await initialize(db);
+}
 var worker_default = { async fetch(request, env = {}, execution) {
 	env = env || {};
 	const origin = request.headers.get("Origin");
@@ -3070,9 +3774,16 @@ var worker_default = { async fetch(request, env = {}, execution) {
 	return response;
 } };
 // workers/community/combined.js
-var combined_default = { fetch(request, env, ctx) {
+var combined_default = { async fetch(request, env = {}, ctx) {
+	env = env || {};
 	const path = new URL(request.url).pathname;
 	if (path === "/community" || path.startsWith("/community/")) return worker_default.fetch(request, env, ctx);
-	return worker_default$1.fetch(request, env, ctx);
+	if (path === "/account" || path.startsWith("/account/")) return accountFetch(request, env, initializeCommunityDatabase);
+	const response = await worker_default$1.fetch(request, env, ctx);
+	if (path === "/auth/complete" && request.method === "POST" && response.ok) {
+		const data = await response.clone().json();
+		if (data.identity) return completeIdentity(request, env, data.identity, initializeCommunityDatabase);
+	}
+	return response;
 } };
 export { combined_default as default };

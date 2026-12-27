@@ -8,11 +8,12 @@ Before changing the project, read the [Learnium 2 handbook](docs/handbook/README
 
 - The current Learnium 2 codebase and handbook define the project. `Chess_Training_App_Blueprint_v1_1.md` and other earlier blueprints are historical references only.
 - Follow the project owner's current instructions. Treat future ideas in the documentation as proposals.
-- Build new discipline modules from [`templates/module/`](templates/module/README.md) using the shared interactive syllabus. Provide **Add** and **Import** at every syllabus level, with common content and specialised tools in the same menus.
+- Build new discipline modules from [`templates/module/`](templates/module/) using the shared interactive syllabus, as described in the [module development guide](docs/handbook/11-module-development.md). Provide **Add** and **Import** at every syllabus level, with common content and specialised tools in the same menus.
 - Keep modules independent of one another, and keep discipline-specific logic out of Core unless it is shared.
 - Store persistent data through Core. Preserve existing user data, profile isolation, and compatibility with existing databases and backups.
 - Keep the application operable without paid services. Never commit secrets.
 - Verify changes with `npm test` and `npm run build`. For interface changes, also test the affected flows in a browser, including relevant related pages and desktop and mobile layouts.
-- Update the handbook and affected detailed documentation when behaviour, architecture, or development rules change.
+- Update the handbook when behaviour, architecture, or development rules change. Keep each rule in one canonical place.
+- **Every update must append a dated entry to [Development history](docs/handbook/09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes.
 
 Deployment to GitHub Pages is manual through the **Deploy Learnium 2 to GitHub Pages** workflow.

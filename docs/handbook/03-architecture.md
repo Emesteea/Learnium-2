@@ -4,13 +4,15 @@
 
 Learnium 2 is a **modular monolith**: one browser application, built and deployed together, containing a shared Core and separate discipline modules. It uses Vite, vanilla JavaScript ES modules, and CSS. There is no frontend framework.
 
-The application is a static website hosted on GitHub Pages. Learning data lives in the browser's IndexedDB. An optional Cloudflare Worker handles Google authorisation, and the browser exchanges synchronisation data directly with the user's Google Drive.
+The application is a static website hosted on GitHub Pages. Learning data lives in the browser's IndexedDB. An optional Cloudflare Worker handles Google sign-in, Learnium accounts, Google Drive authorisation, and Community. Its Cloudflare D1 database stores accounts, profiles, the last active profile, and encrypted Drive connections. The browser exchanges synchronised learning data directly with the user's Google Drive.
 
 ```mermaid
 flowchart TD
     Entry[index.html and src/main.js] --> Start[src/start.js]
-    Registry[src/modules/registry.js] --> Start
-    Start --> Controller[Core controller]
+    Start --> Gate[Welcome page and session check]
+    Gate --> Registry[src/modules/registry.js]
+    Gate --> Controller[Core controller]
+    Registry --> Controller
     Controller --> Chess[Chess module]
     Controller --> Shared[Shared syllabus in Core]
     Shared --> General[General]
@@ -21,7 +23,8 @@ flowchart TD
     Shared --> Services
     Services --> DB[(Browser IndexedDB)]
     Services --> Drive[User's Google Drive app data]
-    Services --> Worker[Cloudflare authentication Worker]
+    Services --> Worker[Combined Cloudflare Worker]
+    Worker --> D1[("Cloudflare D1: accounts, profiles, Drive links, Community")]
     Worker --> Google[Google OAuth]
 ```
 
@@ -33,6 +36,7 @@ flowchart TD
 | **Discipline modules** (`src/modules/<id>/`) | Discipline-specific content, tools, validation, and progress calculations |
 | **Module registry** (`src/modules/registry.js`) | The explicit list of completed modules included in the application |
 | **Authentication Worker** (`workers/google-drive-auth/`) | Exchanging and renewing Google authorisation while keeping the OAuth client secret on the server |
+| **Combined Worker** (`workers/community/`) | Managing Learnium accounts, profiles, stored Drive connections, and Community in Cloudflare D1 |
 
 Modules depend on Core and must not import other modules. Core receives modules through the registry, so most Core code works with any registered module through the common module contract.
 
@@ -50,8 +54,10 @@ A few existing details reflect this history:
 1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
-4. `src/start.js` loads global styles and calls `startApp(modules)` in `src/core/controller.js`.
-5. The controller registers and validates the modules, prepares optional synchronisation, loads the profile's data, applies the theme, connects global controls, renders the homepage, and starts synchronisation.
+4. `src/start.js` loads global styles and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
+5. The controller registers and validates the modules, prepares optional synchronisation, loads the profile's data, applies the theme, connects global controls, renders the homepage, and starts synchronisation and Drive status warnings.
+
+The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
 Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
 
@@ -81,11 +87,12 @@ Learnium-2/
 │   ├── modules/               Discipline modules and their registry
 │   ├── styles.css             Shared styles, themes, and responsive layout
 │   └── profile.css            Profile interface styles
-├── templates/module/          Starting point and guide for new modules
+├── templates/module/          Starting files for new modules
 ├── public/                    Public help, privacy, terms, and verification files
 ├── workers/google-drive-auth/ Cloudflare authentication Worker
+├── workers/community/         Combined Worker, Learnium accounts, and Community
 ├── tests/                     Unit and browser tests
-├── docs/                      Handbook and detailed technical guides
+├── docs/                      Handbook and links from previous documentation locations
 ├── .github/workflows/         GitHub Pages deployment
 ├── START_LEARNIUM_2.bat       Local launcher for Windows
 ├── vite.config.js             Vite configuration; base path /Learnium-2/
@@ -109,7 +116,16 @@ Learnium-2/
 | `profile-cleanup.js` | Removes local databases of deleted profiles |
 | `backup.js` | Creates and validates backup files, restores data, and writes automatic folder backups |
 | `profile-backup-ui.js` | Dialogs for selecting profiles to export and choosing restore destinations |
-| `account-ui.js` | Google account dialog, sign-in and sign-out interface, and access to feedback |
+| `welcome.js` | Welcome page, session check at startup, and migration of earlier Drive connections |
+| `session.js` | Current account or guest session and authenticated requests to the account service |
+| `cloud-account.js` | Opening an account, transferring guest data, and synchronising profiles with Cloudflare D1 |
+| `workspace-data.js` | Reading, appending, and deleting data across workspace profiles |
+| `account-ui.js` | Learnium account dialog, sign-in and sign-out interface, and access to feedback |
+| `account-status.js` | New-account setup, Drive connection warnings, and Drive storage warnings |
+| `storage-manager.js` | Exporting, permanently deleting, and restoring selected challenges, and cleaning synchronisation history |
+| `challenge-data.js` | Selecting, measuring, and copying the records belonging to challenges |
+| `challenge-restore.js` | Restoring exported challenges alongside existing data |
+| `google-icon.js` | Google logo used by sign-in buttons |
 | `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
 | `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |
@@ -144,12 +160,12 @@ Learnium-2/
 | `local.js` | Reads local data and applies synchronised changes |
 | `storage.js` | Separate IndexedDB databases for synchronisation state and account connection |
 | `integrity.js` | Validates synchronised data and repairs relationships between records |
-| `profiles.js` | Synchronises profile names, creation, and deletion |
+| `profiles.js` | Imports profile information from earlier Drive versions and synchronises profiles through Cloudflare |
 | `ui.js`, `sync.css` | Synchronisation schedule, status dialog, update banner, and conflict resolution |
 
 ### Community
 
-`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. Owners are listed in `workers/community/admins.js`. See [Community](../community.md).
+`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. `workers/community/combined.js` routes `/community/` requests to Community, `/account` and `/account/` requests to the Learnium account service, and other requests to the existing authentication service. When Google sign-in completes, it creates a Learnium session. `workers/community/accounts.js` contains the account service. Owners are listed in `workers/community/admins.js`. See [Community](14-community.md).
 
 ## Module files
 

@@ -2,6 +2,7 @@ import { deleteRecord, getAll, getSetting, put, putMany } from './db.js';
 import { scheduleAutomaticBackup, setBackupStatusListener, connectBackupFolder, getBackupSummary } from './backup.js';
 import { startProfileUI, showManageProfiles } from './profile-ui.js';
 import { setProfileBackupHooks, startProfileExport, startProfileRestore } from './profile-backup-ui.js';
+import { startAccountStatus } from './account-status.js';
 import { getSignedInUser, setAccountLeaveHandler, showAccountDialog, showFeedbackDialog } from './account-ui.js';
 import { getCurrentProfile, getCurrentProfileId, listProfiles } from './profiles.js';
 import { waitForLocalWrites } from './sync/tracking.js';
@@ -389,6 +390,7 @@ let systemThemeQuery;
 function applyTheme(theme) {
   if (systemThemeQuery) systemThemeQuery.removeEventListener?.('change', systemThemeQuery.listener);
   const selected = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
+  try { localStorage.setItem('learnium2-device-theme', selected); } catch { /* Optional appearance preference. */ }
   const update = () => { document.documentElement.dataset.theme = selected === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : selected === 'dark' ? 'dark' : 'light'; };
   update();
   if (selected === 'system') {
@@ -514,8 +516,12 @@ async function showBackupDialog() {
   const body = openDialog({ title: 'Backup & data', body: `<p class="dialog-copy">Your challenges, content, comments, and practice history are stored on this device.${listProfiles().length > 1 ? ` Current profile: <strong>${escapeHtml(getCurrentProfile().name)}</strong>.` : ''}</p>
     <div class="backup-status-card"><strong>${summary.connected ? 'Automatic backups connected' : summary.name ? 'Backup folder needs permission' : 'No backup folder connected'}</strong><span>${summary.name ? escapeHtml(summary.name) : 'Automatic folder backups are optional; downloadable backups always work.'}</span><small>${summary.lastAutomaticBackupAt ? `Last automatic backup: ${new Date(summary.lastAutomaticBackupAt).toLocaleString()}` : 'No automatic backup has completed yet.'}</small></div>
     <div class="backup-actions"><button type="button" class="button button-primary" data-download-backup>Download full backup</button><button type="button" class="button button-secondary" data-connect-folder>${summary.name ? 'Connect / reconnect folder' : 'Choose backup folder'}</button><label class="button button-quiet file-button">Restore from backup<input type="file" accept="application/json,.json" data-restore></label></div>
+    <div class="backup-actions"><button type="button" class="button button-secondary" data-manage-storage>Export, delete, or restore selected challenges</button></div>
     <p class="small-muted">${listProfiles().length > 1 ? 'Automatic folder backups include all profiles in this account. ' : ''}Automatic folder backups keep the latest five verified versions when supported by your browser. Manual downloads are never rotated.</p>` });
   body.querySelector('[data-download-backup]').addEventListener('click', () => startProfileExport().catch((error) => showToast(error.message, 'error')));
+  body.querySelector('[data-manage-storage]').addEventListener('click', () => {
+    import('./storage-manager.js').then(({ showStorageManager }) => showStorageManager()).catch((error) => showToast(error.message, 'error'));
+  });
   body.querySelector('[data-connect-folder]').addEventListener('click', async () => {
     try { const name = await connectBackupFolder(); showToast(`Backups will be saved to ${name}.`); closeDialog(); showBackupDialog(); }
     catch (error) { showToast(error.message || 'Could not connect the folder.', 'error'); }
@@ -690,6 +696,23 @@ export async function startApp(modules = []) {
     appStarted = true;
     startSync();
     startAppServices();
+    startAccountStatus();
+    window.addEventListener('learnium-storage-data-changed', () => {
+      (async () => {
+        state.appData = await loadData();
+        if (state.view !== 'home' && state.view !== 'community') {
+          const challenge = getChallengeFrom(state.challengeId);
+          if (!challenge || challenge.deletedAt) {
+            leaveModule();
+            state.view = 'home';
+            state.challengeId = null;
+            state.parentId = null;
+          }
+        }
+        if (state.view === 'home') render();
+        else if (activeModule?.render) await activeModule.render();
+      })().catch((error) => showToast(error.message, 'error'));
+    });
     if (changedDuringStartup) await receiveSyncedData();
     new MutationObserver(() => {
       if (pendingViewRefresh && state.view === 'home' && !document.querySelector('#modal-root .dialog')) {

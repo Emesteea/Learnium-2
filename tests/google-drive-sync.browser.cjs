@@ -5,6 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('assert');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
+const accountTest = require('./helpers/browser-account.cjs');
 
 const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/';
 const AUTH = process.env.LEARNIUM_TEST_AUTH_URL || 'https://learnium-2-auth.emesteea29nov.workers.dev';
@@ -32,8 +33,9 @@ function addFile(metadata, content) {
 }
 
 (async () => {
-  const worker = (await import(pathToFileURL(require('path').resolve(__dirname, '../workers/google-drive-auth/worker.js')))).default;
-  const env = { GOOGLE_CLIENT_SECRET: 'test-secret', ALLOWED_ORIGINS: new URL(BASE).origin };
+  const worker = (await import(pathToFileURL(require('path').resolve(__dirname, '../workers/community/combined.js')))).default;
+  const { createDatabase } = await import(pathToFileURL(require('path').resolve(__dirname, 'helpers/community-service.mjs')));
+  const env = { GOOGLE_CLIENT_SECRET: 'test-secret', ALLOWED_ORIGINS: new URL(BASE).origin, COMMUNITY_DB: createDatabase() };
   const realFetch = global.fetch;
   global.fetch = async (input, options = {}) => {
     const url = String(input);
@@ -46,7 +48,11 @@ function addFile(metadata, content) {
       const code = codes.get(p.get('code'));
       if (!code) return Response.json({ error: 'invalid_grant' }, { status: 400 });
       codes.delete(p.get('code'));
+      if (code.identity) return Response.json({ access_token: 'initial-access', expires_in: 3600, token_type: 'Bearer', scope: 'openid email profile' });
       return Response.json({ access_token: 'initial-access', refresh_token: 'refresh-secret', expires_in: 3600, token_type: 'Bearer', scope: 'https://www.googleapis.com/auth/drive.appdata' });
+    }
+    if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
+      return Response.json({ sub: 'sub-learner', email: 'learner@example.com', email_verified: true, name: 'Learner' });
     }
     if (url.startsWith('https://www.googleapis.com/drive/v3/about')) {
       return Response.json({ user: { permissionId: 'account-1', emailAddress: 'learner@example.com', displayName: 'Learner' } });
@@ -88,7 +94,7 @@ function addFile(metadata, content) {
         }
         if (url.hostname === 'accounts.google.com') {
           const code = crypto.randomUUID();
-          codes.set(code, true);
+          codes.set(code, { identity: url.searchParams.get('scope').includes('openid') });
           const callback = new URL(url.searchParams.get('redirect_uri'));
           callback.searchParams.set('code', code);
           callback.searchParams.set('state', url.searchParams.get('state'));
@@ -202,7 +208,7 @@ function addFile(metadata, content) {
       if (m.type() === 'warning' || m.type() === 'error') console.log('CONSOLE', name, m.type(), m.text());
     });
     await page.goto(BASE);
-    await page.waitForSelector('#new-challenge');
+    await accountTest.enterGuest(page);
     return {
       name, context, page,
       async setOffline(value) {
@@ -240,12 +246,13 @@ function addFile(metadata, content) {
   async function connect(d) {
     await d.page.click('#settings-button');
     await d.page.click('[data-sync-settings]');
-    await d.page.waitForSelector('[data-sync-connect-form]');
+    await d.page.waitForSelector('[data-sync-signin]');
     assert.equal(await d.page.locator('[data-sync-connect-form] input, [data-sync-connect-form] details').count(), 0);
     const dialogText = await d.page.locator('#modal-root').innerText();
     assert(!dialogText.includes('Connection service'));
     assert(!dialogText.includes('Authentication service address'));
-    await d.page.click('[data-sync-connect-form] button[type=submit]');
+    await d.page.click('[data-sync-signin]');
+    await accountTest.finishSignIn(d.page);
     await d.page.waitForURL(BASE);
     await d.page.waitForSelector('#sync-button:not([hidden])');
     await d.page.waitForFunction(() => document.querySelector('#sync-button')?.dataset.status === 'synced');
@@ -470,7 +477,8 @@ function addFile(metadata, content) {
     const overflow = await b.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     assert.equal(overflow, false);
     await b.page.click('[data-sync-disconnect]');
-    await b.page.waitForSelector('[data-sync-connect-form]');
+    await b.page.click('[data-confirm-disconnect]');
+    await b.page.waitForSelector('[data-sync-connect]');
     assert.equal((await db(b)).challenges.length, 1);
     await b.page.reload();
     await b.page.waitForSelector('#new-challenge');
