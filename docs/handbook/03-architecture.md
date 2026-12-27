@@ -1,0 +1,168 @@
+# Architecture
+
+## Overview
+
+Learnium 2 is a **modular monolith**: one browser application, built and deployed together, containing a shared Core and separate discipline modules. It uses Vite, vanilla JavaScript ES modules, and CSS. There is no frontend framework.
+
+The application is a static website hosted on GitHub Pages. Learning data lives in the browser's IndexedDB. An optional Cloudflare Worker handles Google authorisation, and the browser exchanges synchronisation data directly with the user's Google Drive.
+
+```mermaid
+flowchart TD
+    Entry[index.html and src/main.js] --> Start[src/start.js]
+    Registry[src/modules/registry.js] --> Start
+    Start --> Controller[Core controller]
+    Controller --> Chess[Chess module]
+    Controller --> Shared[Shared syllabus in Core]
+    Shared --> General[General]
+    Shared --> Web[Web Development]
+    Shared --> Cube[Rubik's Cube]
+    Controller --> Services[Core services: profiles, storage, backup, sync]
+    Chess --> Services
+    Shared --> Services
+    Services --> DB[(Browser IndexedDB)]
+    Services --> Drive[User's Google Drive app data]
+    Services --> Worker[Cloudflare authentication Worker]
+    Worker --> Google[Google OAuth]
+```
+
+## Responsibilities and dependencies
+
+| Layer | Responsible for |
+| --- | --- |
+| **Core** (`src/core/`) | Startup, homepage, challenges, module registration and lifecycle, profiles, accounts, storage, backups, synchronisation, shared syllabus, and shared interface components |
+| **Discipline modules** (`src/modules/<id>/`) | Discipline-specific content, tools, validation, and progress calculations |
+| **Module registry** (`src/modules/registry.js`) | The explicit list of completed modules included in the application |
+| **Authentication Worker** (`workers/google-drive-auth/`) | Exchanging and renewing Google authorisation while keeping the OAuth client secret on the server |
+
+Modules depend on Core and must not import other modules. Core receives modules through the registry, so most Core code works with any registered module through the common module contract.
+
+General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Chess retains the syllabus and workspace inherited from Chess Notebook and connects to Core through the same module contract.
+
+A few existing details reflect this history:
+
+- `src/start.js` passes the registry to Core. `src/core/profile-bridge.js` also loads the registry so that background profile frames can validate and restore module data.
+- Challenges without a `moduleId`, created by Chess Notebook, are treated as Chess challenges.
+- Chess uses `context.shared` to work with Core's in-memory records. New modules should use the shared syllabus or the standard context services.
+- The shared syllabus originally came from General, so some of its CSS classes and default identifiers still use the name `general-learning`.
+
+## Startup and navigation
+
+1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
+2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
+3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
+4. `src/start.js` loads global styles and calls `startApp(modules)` in `src/core/controller.js`.
+5. The controller registers and validates the modules, prepares optional synchronisation, loads the profile's data, applies the theme, connects global controls, renders the homepage, and starts synchronisation.
+
+Navigation is held in memory in the controller. The main views are `home`, `module`, and `unavailable`; reloading the page returns to the homepage. Each module manages navigation within its own challenge.
+
+When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
+
+Before switching profiles, signing in, or performing backups, Core saves pending module changes through the module's `flush()` method where provided and waits for local writes. When the user leaves a module, Core calls `close()` to remove timers and event listeners.
+
+## Rendering and state
+
+Views are generally JavaScript functions that return HTML strings. `setAppContent()` in `src/core/dom.js` places that HTML in `#app`, and the code then attaches event listeners. Specialised tools, such as the chessboard, cube, and code editor, mount interactive elements into the rendered page.
+
+The controller keeps an in-memory copy of the current profile's challenges, entries, sessions, annotations, and module documents. IndexedDB is the persistent source. The shared syllabus updates both when saving.
+
+If synchronisation brings changes while the homepage is open, Core refreshes it. If a challenge is open, Core shows an update banner so the user can choose when to load the changes, reducing interruption during study.
+
+## Repository layout
+
+```text
+Learnium-2/
+├── index.html                 Application HTML shell
+├── src/
+│   ├── main.js                Chooses normal startup or background profile mode
+│   ├── start.js               Loads styles and starts the application
+│   ├── core/                  Shared platform services
+│   │   ├── syllabus/          Shared interactive syllabus
+│   │   └── sync/              Google authorisation and Drive synchronisation
+│   ├── modules/               Discipline modules and their registry
+│   ├── styles.css             Shared styles, themes, and responsive layout
+│   └── profile.css            Profile interface styles
+├── templates/module/          Starting point and guide for new modules
+├── public/                    Public help, privacy, terms, and verification files
+├── workers/google-drive-auth/ Cloudflare authentication Worker
+├── tests/                     Unit and browser tests
+├── docs/                      Handbook and detailed technical guides
+├── .github/workflows/         GitHub Pages deployment
+├── START_LEARNIUM_2.bat       Local launcher for Windows
+├── vite.config.js             Vite configuration; base path /Learnium-2/
+└── package.json               Dependencies and npm scripts
+```
+
+## Core files
+
+| File | Responsibility |
+| --- | --- |
+| `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
+| `challenges.js` | Challenge creation form and discipline selection |
+| `modules.js` | Validates registered modules, lists available and planned disciplines, and looks up a challenge's module |
+| `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
+| `module-data.js` | Saves one JSON document per module and challenge through `context.storage` |
+| `dashboard.js` | Calculates and renders platform-wide progress |
+| `module-dashboard.js` | Renders the common dashboard layout from data supplied by a module |
+| `profiles.js` | Profile and workspace registry, profile limits, database names, and merging of remote profile information |
+| `profile-ui.js` | Profile menu and dialogs for creating, switching, renaming, and deleting profiles |
+| `profile-bridge.js` | Runs export, validation, restore, synchronisation, and backup operations for another profile |
+| `profile-cleanup.js` | Removes local databases of deleted profiles |
+| `backup.js` | Creates and validates backup files, restores data, and writes automatic folder backups |
+| `profile-backup-ui.js` | Dialogs for selecting profiles to export and choosing restore destinations |
+| `account-ui.js` | Google account dialog, sign-in and sign-out interface, and feedback email |
+| `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |
+| `form-fields.js` | Helpers for form inputs, text areas, and select fields |
+| `utils.js` | Identifiers, HTML escaping, rich-text sanitisation, sorting, and formatting |
+| `info-links.js` | Passes the current theme to the public information pages |
+
+### Shared syllabus
+
+| File in `src/core/syllabus/` | Responsibility |
+| --- | --- |
+| `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, and module extension points |
+| `components/forms.js` | Forms for common content types and rich-text editing |
+| `components/ui.js` | Dialog and rendering helpers for the syllabus |
+| `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
+| `features/importer.js` | Excel template generation, workbook reading, and import preview |
+| `features/material-viewer.js` | Preview of uploaded documents |
+| `dashboard.js` | Default progress and dashboard calculations |
+| `utils/index.js` | Common content type definitions and utility re-exports |
+| `styles.css` | Shared syllabus styles |
+
+### Synchronisation
+
+| File in `src/core/sync/` | Responsibility |
+| --- | --- |
+| `config.js` | Google scope and authentication service address |
+| `auth.js` | Starts and completes Google authorisation, renews access, and disconnects |
+| `tracking.js` | Records local changes in the same transaction as the changed data |
+| `drive.js` | Google Drive API requests, retries, and separation of files by profile |
+| `codec.js` | Encodes records, separates large content, and compares record versions |
+| `engine.js` | Coordinates synchronisation, conflicts, and recovery snapshots |
+| `local.js` | Reads local data and applies synchronised changes |
+| `storage.js` | Separate IndexedDB databases for synchronisation state and account connection |
+| `integrity.js` | Validates synchronised data and repairs relationships between records |
+| `profiles.js` | Synchronises profile names, creation, and deletion |
+| `ui.js`, `sync.css` | Synchronisation schedule, status dialog, update banner, and conflict resolution |
+
+## Module files
+
+Each module has an `index.js` with a default export describing the module. Additional files are grouped by role when useful: `components/` for reusable interface elements, `features/` for workflows, `data/` for data structures and validation, and `utils/` for helpers.
+
+| Module | Main files |
+| --- | --- |
+| **Chess** | `syllabus.js` for the syllabus; `forms.js` for editors; `board.js` for the chessboard; `trainer.js` for training and analysis; `pgn.js` for chess notation; `importer.js` for Excel imports; `data.js` for content types and restore handling; `dashboard.js` for progress |
+| **General** | `features/workspace.js` configures the shared syllabus; `data/legacy.js` and `features/legacy-import.js` import General Learning Notebook backups; several small files re-export shared Core functionality |
+| **Web Development** | `features/syllabus.js` connects specialised tools to the shared syllabus; `features/studio.js` and `components/codemirror.js` provide the editor; `features/runner.js` runs code and tests in a sandbox; `features/utilities.js` provides developer utilities; `data/` contains starter content, migration, and validation |
+| **Rubik's Cube** | `index.js` defines the module and its tools; `components/` renders and plays cube moves; `puzzles/` contains puzzle-specific logic; `features/timer.js` handles timing; `features/persistence.js` coordinates saves; `data/` contains the data model, starter content, and statistics |
+
+All registered modules are included through static imports in the registry. Some larger parts, such as the code editor and spreadsheet handling, are loaded dynamically when needed.
+
+## External libraries
+
+- **Vite** runs the development server and builds the static site.
+- **chess.js** implements chess rules and reads chess notation.
+- **xlsx** reads and writes Excel workbooks.
+- **CodeMirror** provides the Web Development code editor.
+
+See [Data and synchronisation](04-data-and-synchronisation.md) for how information is stored and transferred, and [Design and modules](05-design-and-modules.md) for the module contract.

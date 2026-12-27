@@ -2,7 +2,9 @@
 
 **Multi-Learning Platform**
 
-A local-first learning app based on Chess Notebook. Learnium Core manages challenges and shared services, while discipline modules provide their own learning environments. Chess is the first available module.
+A free, local-first learning app based on Chess Notebook. Learnium Core manages challenges and shared services, while discipline modules provide their own learning environments.
+
+For a complete introduction for users and developers, read the [Learnium 2 handbook](docs/handbook/README.md). It covers the product's purpose, user guide, architecture, data, design rules, and development workflow.
 
 ## Open it on Windows
 
@@ -41,6 +43,10 @@ You can also run it manually from this folder with `npm install` once and `npm r
 - `src/core/module-dashboard.js` — shared dashboard components used within discipline modules.
 - `src/modules/registry.js` — approved modules available in the application.
 - `src/modules/chess/` — the original Chess Notebook syllabus, board, training, analysis, notes, and Excel import.
+- `src/core/syllabus/` — shared interactive syllabus used by General, Web Development, and Rubik's Cube.
+- `src/core/profiles.js` — profiles and their separate storage.
+- `src/modules/general-learning/` — General syllabus and import from General Learning Notebook.
+- `src/modules/web-development/` — Web Development syllabus, code editor, projects, and utilities.
 - `src/modules/rubiks-cube/` — Rubik's Cube syllabus with an interactive 3×3 cube, algorithms, exercises, and solve timers.
 - `src/styles.css` — shared visual styling and responsive layout.
 - `templates/module/` — starting point and design guide for new discipline modules.

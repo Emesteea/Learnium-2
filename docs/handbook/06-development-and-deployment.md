@@ -1,0 +1,110 @@
+# Development and deployment
+
+## Local setup
+
+Use Node.js 22, which is the version used by the deployment workflow, and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5174/Learnium-2/`. The development server uses a fixed port because browser data and Google authorisation depend on the website address.
+
+On Windows, double-clicking `START_LEARNIUM_2.bat` installs dependencies if needed, starts the server, and opens the application.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server on `localhost:5174` |
+| `npm run build` | Create the production site in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm test` | Run the Node unit tests in `tests/*.test.js` |
+
+## Development rules
+
+1. **Preserve existing data and behaviour.** Users may already have challenges, backups, and synchronised devices. Read existing records and backups correctly after a change.
+2. **Keep responsibilities separate.** Put shared platform features in Core and discipline-specific features in their module. Follow the [module rules](05-design-and-modules.md#module-rules).
+3. **Follow the shared design.** Build new disciplines as interactive syllabi using the module template, and reuse existing interface components.
+4. **Keep the project free to operate.** The project has a zero-budget constraint. Prefer the existing static hosting, browser storage, and free service tiers, and avoid adding services that require payment.
+5. **Keep the implementation straightforward.** Use vanilla JavaScript and existing dependencies. Add a dependency or abstraction only when there is a clear need.
+6. **Protect user content and credentials.** Escape or sanitise user content, keep secrets out of the repository and browser bundle, and run user-written code in the existing sandbox.
+7. **Verify the actual behaviour.** A successful build alone does not show that saving, restoring, or switching profiles works.
+8. **Update documentation with the change.** Update this handbook and any affected detailed guide, including the public privacy policy if data handling changes.
+
+The project owner decides product direction and major architectural changes. Implement the requested scope, and treat historical documents and future ideas as background.
+
+## Where to make common changes
+
+| Change | Start here |
+| --- | --- |
+| Homepage, challenge management, or settings | `src/core/controller.js`, `src/core/challenges.js` |
+| New discipline | `templates/module/`, then `src/modules/registry.js` |
+| Common syllabus content or behaviour | `src/core/syllabus/` |
+| Discipline-specific tool | The relevant `src/modules/<id>/` folder |
+| Shared appearance | `src/styles.css` |
+| Profiles and profile capacity | `src/core/profiles.js`, `src/core/profile-ui.js` |
+| Backup and restore | `src/core/backup.js`, `src/core/profile-backup-ui.js` |
+| Sign-in and synchronisation | `src/core/account-ui.js`, `src/core/sync/`, `workers/google-drive-auth/` |
+| Help, privacy, or terms | `public/about.html`, `public/privacy.html`, `public/terms.html` |
+
+A change to the shared syllabus affects General, Web Development, and Rubik's Cube. Check all three. Chess has its own syllabus and needs separate changes when the same behaviour should apply there.
+
+## Testing
+
+Run:
+
+```sh
+npm test
+npm run build
+```
+
+The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour.
+
+Browser tests use Playwright and simulated Google services. With the development server running and Playwright installed, run:
+
+```sh
+node tests/google-drive-sync.browser.cjs
+node tests/profiles.browser.cjs
+```
+
+Set `PLAYWRIGHT_MODULE` to the Playwright module location, `CHROMIUM_PATH` to a browser executable, and `LEARNIUM_TEST_URL` to another app address if needed. If the development server uses a custom authentication service, set `LEARNIUM_TEST_AUTH_URL` for the synchronisation test.
+
+For interface changes, use the application in a browser and follow the affected flow from beginning to end. Check related screens that display the same data. Depending on the change, verify:
+
+- Persistence after reloading the page.
+- Separation between challenges and between profiles.
+- Backup and restore, including older data when storage changes.
+- Empty states, invalid input, and failed saves.
+- Desktop and mobile layouts, and light and dark themes.
+
+Use a separate browser profile and test data when testing destructive operations. Avoid testing deletion or restore against a user's real data or Google Drive.
+
+## Configuration
+
+The application includes default public configuration for the existing Google and Cloudflare services, so users can sign in without entering a service address.
+
+| Build variable | Purpose |
+| --- | --- |
+| `VITE_GOOGLE_AUTH_URL` | Overrides the default Cloudflare authentication service address |
+| `VITE_GOOGLE_CLIENT_ID` | Overrides the public client ID exported by `src/core/sync/config.js`; the Worker's `GOOGLE_CLIENT_ID` controls the actual authorisation flow |
+| `VITE_FEEDBACK_EMAIL` | Overrides the address that receives feedback emails |
+
+For local overrides, create `.env.local` and restart the development server. For the deployed site, set repository variables under **Settings → Secrets and variables → Actions → Variables** and run the deployment workflow again.
+
+All `VITE_` variables are included in the public browser bundle. Never put a client secret or other private credential in them. Store `GOOGLE_CLIENT_SECRET` and the optional `ENCRYPTION_KEY` as Cloudflare Worker secrets.
+
+## Deployment
+
+The source repository is [Emesteea/Learnium-2](https://github.com/Emesteea/Learnium-2). The published site is [https://emesteea.github.io/Learnium-2/](https://emesteea.github.io/Learnium-2/).
+
+1. Make changes on a branch, verify them, and open a pull request into `main`.
+2. After the changes are merged, open **Actions → Deploy Learnium 2 to GitHub Pages** and run the workflow manually.
+3. Check the published site.
+
+The workflow in `.github/workflows/deploy.yml` is started manually with `workflow_dispatch`; merging into `main` does not publish the site automatically. It installs dependencies with `npm ci`, builds the app, and publishes `dist/`. The repository's Pages source must be set to **GitHub Actions**.
+
+Vite uses `/Learnium-2/` as the base path. Use `import.meta.env.BASE_URL` when referring to files served from the site root.
+
+Files in `public/` are copied directly to the published site. Keep `public/googlec79db40f6898e937.html`, which verifies ownership of the site for Google.
+
+The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](../google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.
