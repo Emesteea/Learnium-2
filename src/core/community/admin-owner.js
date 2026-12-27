@@ -228,6 +228,7 @@ export function renderAnnouncements(data) {
   return `<div class="admin-stack">
     ${heading('Announcements', 'Schedule information and maintenance messages for learners. All times are in UTC.',
       `<button type="button" class="button button-primary" data-announcement-new ${items.length >= 100 ? 'disabled' : ''}>＋ New announcement</button>`)}
+    <div class="community-notice">Create announcements with images, videos, polls, and other content in the <a href="#/announcements/manage">Announcements section</a>. This panel manages existing and simple banner announcements.</div>
     ${items.length >= 100 ? '<div class="community-notice">You have reached the limit of 100 announcements. Delete an older announcement to add another.</div>' : ''}
     ${items.length ? `<div class="community-admin-list">${items.map((a) => {
       const [status, tone] = announcementStatus(a);

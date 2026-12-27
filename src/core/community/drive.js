@@ -151,3 +151,64 @@ export async function readPublication(fileId, accountId) {
   if (new TextEncoder().encode(content).length > MAX_PACKAGE_BYTES) throw new Error('This challenge is larger than 15 MB.');
   return JSON.parse(content);
 }
+
+// Store announcement media in the publisher's Drive when the owner's Drive is unavailable.
+export async function uploadAnnouncementFile(file, accountId, metadata = {}) {
+  const APP_ANNOUNCEMENTS = 'learnium-2-announcements';
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const checksum = await sha256(bytes);
+  const mimeType = metadata.mimeType || file.type || 'application/octet-stream';
+  const params = new URLSearchParams({
+    spaces: 'drive', pageSize: '10', fields: 'files(id,name)',
+    q: `trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='learniumApp' and value='${APP_ANNOUNCEMENTS}' }`,
+  });
+  const found = await (await request(accountId, `${API}/files?${params}`)).json();
+  let parent = found.files?.[0]?.id;
+  if (!parent) {
+    const created = await request(accountId, `${API}/files?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Learnium Announcements',
+        mimeType: 'application/vnd.google-apps.folder',
+        appProperties: { learniumApp: APP_ANNOUNCEMENTS, kind: 'folder' },
+      }),
+    });
+    parent = (await created.json()).id;
+  }
+  const meta = {
+    name: file.name || 'announcement-file',
+    mimeType,
+    parents: [parent],
+    appProperties: { learniumApp: APP_ANNOUNCEMENTS, kind: 'announcement', sha256: checksum },
+  };
+  const start = await request(accountId, `${UPLOAD}?uploadType=resumable&fields=id`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Upload-Content-Type': mimeType,
+      'X-Upload-Content-Length': String(bytes.length),
+    },
+    body: JSON.stringify(meta),
+  });
+  const location = new URL(start.headers.get('Location') || 'about:blank');
+  if (location.protocol !== 'https:' || location.hostname !== 'www.googleapis.com') {
+    throw new Error('Google Drive returned an unexpected upload address.');
+  }
+  const response = await request(accountId, location.href, {
+    method: 'PUT', headers: { 'Content-Type': mimeType }, body: bytes,
+  });
+  const { id } = await response.json();
+  if (!id) throw new Error('Google Drive did not confirm the uploaded file.');
+  if (metadata.public) {
+    await request(accountId, `${API}/files/${encodeURIComponent(id)}/permissions?fields=id`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'anyone', role: 'reader' }),
+    });
+  }
+  return id;
+}
+
+export async function discardAnnouncementFile(fileId, accountId) {
+  await request(accountId, `${API}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }, [404]);
+}

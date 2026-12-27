@@ -244,7 +244,7 @@ Imported copies receive new identifiers and are written to the existing IndexedD
 
 Community publications, comments, reactions, feedback, and administrative permissions belong to the Learnium account. Signed-in users can comment, react, and send feedback without connecting Google Drive. Publishing or updating a challenge requires a connected Drive, and the published file is stored in that Drive.
 
-The same Cloudflare D1 database also stores feedback and replies, announcements, and usage statistics. It stores all profile names and colours for signed-in accounts as private account information. Only profiles used for Community content or feedback have their names shared through Community. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
+The same Cloudflare D1 database also stores feedback and replies, announcements, and usage statistics. Announcement content, read states, reactions, poll votes, comments, and reports are stored there, while announcement images, videos, and attachments are stored in Google Drive. It stores all profile names and colours for signed-in accounts as private account information. Only profiles used for Community content or feedback have their names shared through Community. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
 
 ## Setup and testing
 

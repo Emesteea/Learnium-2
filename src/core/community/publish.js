@@ -324,7 +324,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     if (state.step === 1) {
       content = `<form class="community-form" data-step>
         <p class="small-muted">Discipline: <strong>${esc(discipline(moduleId))}</strong></p>
-        ${detailFields(state.details, { official: state.official, showOfficial: !listing && ['owner', 'developer'].includes(user.role) })}
+        ${detailFields(state.details, { official: state.official, showOfficial: !listing && ['owner', 'administrator', 'developer'].includes(user.role) })}
         <div class="form-error" data-error role="alert"></div>
         <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Next: choose content</button></div>
       </form>`;
