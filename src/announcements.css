@@ -120,7 +120,10 @@
 :root[data-theme="dark"] .announcement-count { background: #c4b5fd; color: #21183f; }
 
 @media (max-width: 600px) {
-  .main-navigation a { padding-inline: 4px; font-size: 12px; }
+  .topbar .main-navigation { gap: 2px; min-width: 0; }
+  .topbar .main-navigation a { flex: 1 1 auto; min-width: 0; padding-inline: 3px; font-size: 12px; }
+  .topbar #nav-announcements { gap: 3px; }
+  .topbar .announcement-count { min-width: 17px; height: 17px; padding-inline: 4px; font-size: 10px; }
   .announcement-card, .announcement-panel { padding: 16px; border-radius: 12px; }
   .announcement-card h2 { font-size: 20px; }
   .announcement-search select { flex: 1; min-width: 0; }
@@ -128,4 +131,8 @@
   .announcement-poll, .announcement-qa { padding: 12px; }
   .announcement-composer-actions > * { flex: 1 1 auto; }
   .announcement-composer-actions .announcement-spacer { display: none; }
+}
+
+@media (max-width: 360px) {
+  .topbar .main-navigation a { padding-inline: 1px; font-size: 11px; letter-spacing: -0.01em; }
 }

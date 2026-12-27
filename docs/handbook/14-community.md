@@ -47,7 +47,7 @@ No new redirect address is needed.
 
 1. Open the existing `learnium-2-auth` Worker and choose **Edit code**. Save a copy of the current code first if you want an easy way to restore it.
 2. Replace its contents with the complete contents of [`workers/community/deploy.js`](../../workers/community/deploy.js) and deploy.
-3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true,"version":3}`.
+3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true,"version":3,"announcements":1}`.
 4. Open `<worker address>/health` and check that authentication still reports `{"ok":true,"configured":true}`.
 5. Open `<worker address>/account/health` and check that accounts report `{"ok":true,"configured":true,"version":3}`.
 
@@ -76,8 +76,9 @@ If the frontend is deployed before the Worker is configured, Google sign-in and 
 | Role | Permissions |
 | --- | --- |
 | Owner | Manage all challenges, publish official challenges, assign roles, moderate content, view statistics and feedback, publish announcements, check service health, and change review settings |
-| Developer | Publish and manage official challenges |
-| Moderator | Review and hide Community challenges, handle reports, and suspend regular users |
+| Administrator | Publish and approve announcements, manage official challenges, and moderate Community and announcement comments |
+| Developer | Publish and manage official challenges, prepare announcement drafts for approval, and answer questions on announcements |
+| Moderator | Review and hide Community challenges, handle reports, suspend regular users, prepare announcement drafts for approval, and moderate announcement comments |
 | User | Publish and manage their own challenges, and interact with Community |
 
 ## Register administrators
@@ -92,7 +93,7 @@ export const ADMINS = [
 
 Run `npm run build:worker` and deploy `workers/community/deploy.js`. The Worker compares this list with the verified email address of the Google account used to sign in to Learnium. Connecting a different Google account for Drive does not change administrative permissions. The profile menu and Learnium account dialog show **Admin panel**, **Developer panel**, or **Moderation panel** according to the role returned by the server. Every administrative request is checked by the server.
 
-To give someone a developer or moderator role, search for their profile name in **Admin panel → Users and team**, or ask them to send their Community user ID, shown by selecting **Profile** in Community.
+Only the owner can assign roles. To give someone an administrator, developer, or moderator role, search for their profile name in **Admin panel → Users and team**, or ask them to send their Community user ID, shown by selecting **Profile** in Community.
 
 ## Names and anonymous sharing
 
@@ -108,7 +109,7 @@ The owner has these additional sections:
 
 - **Statistics**: visits, visitors, Google users, sign-ins, discipline usage, Community activity, audience details, and errors, with charts and date filters. Dates use UTC.
 - **Feedback**: read, search, filter, reply to, resolve, and delete feedback. Users read replies in **Feedback → My feedback**.
-- **Announcements**: schedule information, warnings, and maintenance messages for everyone, signed-in users, or visitors who are not signed in.
+- **Announcements**: manage existing and simple banner announcements for everyone, signed-in users, or visitors who are not signed in. Administrators can also open this section, which links to the dedicated Announcements section.
 - **Published files**: check whether published Google Drive files are publicly available.
 - **Service health**: check the database, authentication configuration, and stored records.
 
@@ -119,6 +120,24 @@ Usage statistics are collected by `src/core/analytics.js`. The browser sends gen
 By default, challenges appear immediately after publishing. The owner can enable **Admin → Settings → Review Community challenges before publishing**.
 
 Moderators can hide a challenge from Learnium. The underlying file belongs to its creator, so only the creator can remove the file's direct Google Drive sharing.
+
+## Announcements
+
+**Announcements** is immediately beside **Community** in the main navigation. Its badge shows the number of unread announcements. Opening an announcement marks it as read, and **Mark all as read** clears the badge. Signed-in users' read states are stored in Cloudflare D1; guests' read states are stored in their browser. Guests can read public announcements, and a direct link to an announcement opens Learnium as a guest when the visitor has no session. Signed-in users can react, comment, vote in polls, and ask questions.
+
+The owner and administrators publish announcements directly. Developers and moderators save drafts and submit them for approval. The owner or an administrator can approve a draft or return it with feedback. The server checks every permission.
+
+The composer combines a title and message with up to 12 additional elements: text, important notes, images with captions, vertical or landscape videos with captions, polls, questions and answers, downloadable attachments, and external links. Images must be PNG, JPEG, GIF, or WebP and no larger than 5 MB. Videos must be MP4 or WebM, about 60 seconds or shorter (the server allows up to 61 seconds), and no larger than 15 MB. Downloadable attachments can be up to 10 MB and use supported document, data, image, or ZIP formats.
+
+Publishers can publish immediately or schedule a future date and time. An announcement remains available permanently unless an expiration date is set. Publishers can also pin it, choose its audience, turn comments on or off, show it as a banner, edit it, unpublish it, archive it, or delete it. Archived announcements can be restored as drafts.
+
+Moderators, administrators, and the owner can remove comments and questions and review reported messages. The server limits the frequency of publishing, uploads, comments, reactions, votes, and reports.
+
+Cloudflare D1 stores announcement text and metadata. Files are stored in the **Learnium Announcements** folder in the owner's Google Drive when the owner has connected Drive with publishing permission. The owner can turn this off in **Announcements → Manage announcements**. If the owner's Drive is unavailable or disabled, the publisher can choose to store the file in their own Google Drive. Files are normally private until publication and become readable by anyone with the Google Drive link when published. Unpublishing, archiving, or deleting an announcement removes that sharing. Expiration hides the announcement from Learnium immediately; the Drive file itself may retain link sharing until the announcement is unpublished or archived. Deleted announcements leave their files in Google Drive, where the person who owns that Drive can remove them.
+
+Existing banner announcements remain in the original `community_announcements` table and appear in both the banner and the Announcements section. New announcements appear only in the Announcements section unless the publisher enables the banner. If the frontend is deployed before the updated Worker, the Announcements section displays the existing banner announcements and explains that the service needs an update.
+
+The interface is in `src/core/announcements/`, and the service is in `workers/community/announcements.js` and `workers/community/announcement-media.js`. Run `node tests/announcements.browser.cjs` to test these flows in a browser; this test uses FFmpeg to create sample media.
 
 ## Development
 
