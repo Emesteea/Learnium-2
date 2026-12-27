@@ -176,3 +176,84 @@ CREATE TABLE IF NOT EXISTS community_file_checks (
   status TEXT NOT NULL,
   checked_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS announcement_details (
+  announcement_id TEXT PRIMARY KEY,
+  author_id TEXT,
+  state TEXT NOT NULL,
+  blocks TEXT NOT NULL DEFAULT '[]',
+  banner INTEGER NOT NULL DEFAULT 0,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  comments_enabled INTEGER NOT NULL DEFAULT 1,
+  review_note TEXT NOT NULL DEFAULT '',
+  scheduled INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1,
+  write_token TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS announcement_media (
+  id TEXT PRIMARY KEY,
+  drive_file_id TEXT NOT NULL UNIQUE,
+  uploader_id TEXT NOT NULL,
+  storage_account_id TEXT,
+  storage TEXT NOT NULL,
+  announcement_id TEXT,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  duration REAL,
+  orientation TEXT NOT NULL DEFAULT '',
+  shared INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_media_announcement ON announcement_media(announcement_id);
+CREATE TABLE IF NOT EXISTS announcement_reads (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reactions (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  reaction TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reactions_user ON announcement_reactions(user_id);
+CREATE TABLE IF NOT EXISTS announcement_votes (
+  announcement_id TEXT NOT NULL,
+  block_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, block_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_votes_user ON announcement_votes(user_id);
+CREATE TABLE IF NOT EXISTS announcement_comments (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'comment',
+  block_id TEXT,
+  body TEXT NOT NULL,
+  answer TEXT NOT NULL DEFAULT '',
+  answered_at TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_comments_announcement ON announcement_comments(announcement_id, created_at);
+CREATE INDEX IF NOT EXISTS announcement_comments_user ON announcement_comments(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reports (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  comment_id TEXT NOT NULL,
+  reporter_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS announcement_reports_open ON announcement_reports(reporter_id, comment_id) WHERE status='open';

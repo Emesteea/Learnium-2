@@ -90,3 +90,22 @@
 @media (max-width: 360px) {
   .topbar .brand > span:last-child { display: none; }
 }
+
+#profile-switch-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+  background: var(--bg); padding: 20px;
+}
+#profile-switch-overlay .sync-startup-card {
+  width: min(400px, 100%); box-sizing: border-box; text-align: center;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 16px; padding: 32px 24px; overflow-wrap: anywhere;
+}
+#profile-switch-overlay h2 { margin: 16px 0 8px; font-size: 20px; }
+#profile-switch-overlay p { color: var(--muted); margin: 0; }
+#profile-switch-overlay .sync-spinner {
+  width: 32px; height: 32px; margin: auto; border-radius: 50%;
+  border: 3px solid var(--line); border-top-color: var(--blue);
+  animation: profile-switch-spin .8s linear infinite;
+}
+@keyframes profile-switch-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #profile-switch-overlay .sync-spinner { animation: none; } }

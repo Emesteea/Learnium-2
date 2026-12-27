@@ -24,6 +24,8 @@ let localChallenges = [];
 let filtersVisible = false;
 const emptyFilters = () => ({ q: '', module: '', difficulty: '', category: '', language: '', source: '', tag: '', sort: 'newest' });
 let filters = emptyFilters();
+const browsePaths = { discover: '#/community', official: '#/community/official', challenges: '#/community/challenges' };
+let lastBrowse = 'discover';
 
 export function isCommunityHash(hash = location.hash) {
   return hash === '#/community' || hash.startsWith('#/community/');
@@ -35,7 +37,7 @@ function parseRoute() {
   try { id = decodeURIComponent(parts[1] || ''); } catch { /* Invalid route. */ }
   if (parts[0] === 'challenge' && id) return { page: 'detail', id };
   if (parts[0] === 'publish' && id) return { page: 'publish', id };
-  if (['favourites', 'published', 'admin'].includes(parts[0])) return { page: parts[0] };
+  if (['official', 'challenges', 'favourites', 'published', 'admin'].includes(parts[0])) return { page: parts[0] };
   return { page: 'discover' };
 }
 
@@ -58,7 +60,7 @@ async function refreshLocal() {
 }
 
 const copiesOf = (id) => localChallenges.filter((c) => c.community?.listingId === id);
-const staff = () => Boolean(user && !user.suspended && ['owner', 'developer', 'moderator'].includes(user.role));
+const staff = () => Boolean(user && !user.suspended && ['owner', 'administrator', 'developer', 'moderator'].includes(user.role));
 
 function announceUser() {
   window.dispatchEvent(new CustomEvent('learnium-community-user', { detail: { admin: staff(), role: user?.role || '', accountId, user } }));
@@ -83,6 +85,8 @@ function footer() {
 function tabs(active) {
   const items = [
     ['discover', '#/community', 'Discover'],
+    ['official', '#/community/official', 'Official Challenges'],
+    ['challenges', '#/community/challenges', 'Community challenges'],
     ['favourites', '#/community/favourites', 'Favourites'],
     ['published', '#/community/published', 'My published'],
     ...(staff() ? [['admin', '#/community/admin', user.role === 'developer' ? 'Developer panel' : user.role === 'moderator' ? 'Moderation panel' : 'Admin panel']] : []),
@@ -143,7 +147,12 @@ export async function renderCommunity() {
       if (route.page === 'favourites') await renderFavourites(content, alive);
       else if (route.page === 'published' || route.page === 'publish') await renderPublished(content, alive);
       else if (route.page === 'admin') await renderAdmin(ctx, content, alive);
-      else await renderDiscover(content, alive);
+      else {
+        lastBrowse = route.page;
+        const fixed = route.page === 'official' ? 'official' : route.page === 'challenges' ? 'community' : '';
+        if (fixed && filters.source && filters.source !== fixed) filters.source = '';
+        await renderDiscover(content, alive, route.page);
+      }
     }
     if (!alive()) return;
     const draft = user ? takePublishDraft() : null;
@@ -177,8 +186,9 @@ function read(path) {
 
 function card(l) {
   const copied = copiesOf(l.id).length > 0;
-  return `<article class="community-card" data-card="${esc(l.id)}">
-    <div class="community-card-top"><span class="eyebrow">${esc(discipline(l.moduleId))}</span><span class="community-badges">${l.source === 'official' ? '<span class="community-badge official">✓ Official</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
+  const official = l.source === 'official';
+  return `<article class="community-card ${official ? 'community-card-official' : ''}" data-card="${esc(l.id)}">
+    <div class="community-card-top"><span class="eyebrow">${esc(discipline(l.moduleId))}</span><span class="community-badges">${official ? '<span class="community-badge official">✓ Official · Learnium team</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
     <a class="community-card-open" href="${link(l.id)}"><h3>${esc(l.title)}</h3><p>${esc(l.description || 'Open this challenge to preview its content.')}</p></a>
     <p class="community-card-by">By ${esc(l.creator.name)} · ${esc(difficulty(l.difficulty))} · ${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}</p>
     ${l.tags?.length ? `<div class="community-tags">${l.tags.slice(0, 4).map((tag) => `<span>#${esc(tag)}</span>`).join('')}</div>` : ''}
@@ -215,7 +225,8 @@ function hasFilters() {
   return Boolean(filters.q || filters.module || filters.difficulty || filters.category || filters.language || filters.source || filters.tag);
 }
 
-async function renderDiscover(content, alive) {
+async function renderDiscover(content, alive, section = 'discover') {
+  const fixed = section === 'official' ? 'official' : section === 'challenges' ? 'community' : '';
   content.innerHTML = `
     <form class="community-search" role="search">
       <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button></div>
@@ -228,7 +239,7 @@ async function renderDiscover(content, alive) {
       <div class="community-more-filters" id="community-more-filters" ${filtersVisible ? '' : 'hidden'}>
         <label class="field"><span>Category</span><select name="category">${options([['', 'All categories'], ...CATEGORIES], filters.category)}</select></label>
         <label class="field"><span>Language</span><input name="language" list="community-filter-languages" maxlength="40" placeholder="All languages" value="${esc(filters.language)}"><datalist id="community-filter-languages">${LANGUAGES.map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist></label>
-        <label class="field"><span>Source</span><select name="source">${options([['', 'Official and community'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
+        <label class="field" ${fixed ? 'hidden' : ''}><span>Source</span><select name="source">${options([['', 'Official and community'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
         <button type="button" class="button button-quiet" data-clear>Clear filters</button>
       </div>
     </form>
@@ -245,6 +256,8 @@ async function renderDiscover(content, alive) {
     }
   };
 
+  const count = (n) => `${n} ${n === 1 ? 'challenge' : 'challenges'}`;
+
   async function load() {
     clearTimeout(timer);
     const current = ++request;
@@ -253,56 +266,78 @@ async function renderDiscover(content, alive) {
     const tagBox = content.querySelector('[data-active-tag]');
     tagBox.innerHTML = filters.tag ? `<div class="community-actions"><span class="community-badge">#${esc(filters.tag)}</span><button type="button" class="text-button" data-remove-tag>Remove tag</button></div>` : '';
     tagBox.querySelector('[data-remove-tag]')?.addEventListener('click', () => { filters.tag = ''; load(); });
-    const extra = [filters.category, filters.language, filters.source].filter(Boolean).length;
+    const extra = [filters.category, filters.language, fixed ? '' : filters.source].filter(Boolean).length;
     form.querySelector('[data-toggle-filters]').textContent = extra ? `Filters (${extra})` : 'Filters';
     results.innerHTML = '<div class="community-loading" role="status">Loading challenges…</div>';
 
-    const query = (page, source = '') => {
+    const query = (page, source) => {
       const params = new URLSearchParams({ page: String(page), sort: filters.sort });
       for (const [key, value] of Object.entries(filters)) {
         if (key !== 'sort' && value) params.set(key, value);
       }
-      if (source) params.set('source', source);
+      params.set('source', source);
       return `/listings?${params}`;
     };
     try {
-      const [main, official] = await Promise.all([
-        read(query(1, filtered ? '' : 'community')),
-        filtered ? Promise.resolve(null) : read(query(1, 'official')),
+      const selected = fixed || filters.source;
+      const [official, community] = await Promise.all([
+        selected === 'community' ? Promise.resolve(null) : read(query(1, 'official')),
+        selected === 'official' ? Promise.resolve(null) : read(query(1, 'community')),
       ]);
       if (!valid()) return;
+      const total = (official?.items.length || 0) + (community?.items.length || 0);
       if (filters.q) {
         const term = filters.q.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
         // Avoid recording email addresses or phone numbers entered into search.
         const safe = term.includes('@') || /\d[\d\s()+-]{6,}\d/.test(term) ? '' : term;
         track('search', safe);
-        if (!main.items.length) track('search_empty', safe);
+        if (!total) track('search_empty', safe);
       }
-      const items = [...(official?.items || []), ...main.items];
-      results.innerHTML = `
-        ${official?.items.length ? `<section class="community-section"><div class="community-section-heading"><h2>Official challenges</h2><a href="#/community" data-all-official>View all official →</a></div><div class="community-grid">${official.items.slice(0, 3).map(card).join('')}</div></section>` : ''}
-        <section class="community-section"><div class="community-section-heading"><h2>${filtered ? 'Search results' : 'Community challenges'}</h2><span class="small-muted">${main.total} ${main.total === 1 ? 'challenge' : 'challenges'}</span></div>
-        ${main.items.length ? `<div class="community-grid" data-main-grid>${main.items.map(card).join('')}</div>` :
-          `<div class="empty-state compact-empty"><h3>${filtered ? 'No challenges match your search' : 'No Community challenges yet'}</h3><p>${filtered ? 'Try another search or clear some filters.' : 'Be the first to share a learning challenge with others.'}</p>${filtered ? '<button type="button" class="button button-secondary" data-reset>Clear filters</button>' : '<button type="button" class="button button-primary" data-publish>Publish a challenge</button>'}</div>`}
-        ${main.hasMore ? '<div class="community-pagination"><button type="button" class="button button-secondary" data-more>Load more</button></div>' : ''}</section>`;
+
+      let html = '';
+      let items = [];
+      let pagedSource = '';
+      let paged = null;
+      const empty = (source) => {
+        if (filtered) return '<div class="empty-state compact-empty"><h3>No challenges match your search</h3><p>Try another search or clear some filters.</p><button type="button" class="button button-secondary" data-reset>Clear filters</button></div>';
+        if (source === 'official') return '<div class="empty-state compact-empty"><h3>No official challenges yet</h3><p>Challenges published by the Learnium team will appear here.</p></div>';
+        return '<div class="empty-state compact-empty"><h3>No Community challenges yet</h3><p>Be the first to share a learning challenge with others.</p><button type="button" class="button button-primary" data-publish>Publish a challenge</button></div>';
+      };
+      const moreButton = '<div class="community-pagination"><button type="button" class="button button-secondary" data-more>Load more</button></div>';
+      const officialHeading = (more) => `<div class="community-section-heading"><div><div class="eyebrow">From the Learnium team</div><h2>Official challenges</h2><p class="community-official-intro">Learning programmes prepared and published by Learnium.</p></div>${more}</div>`;
+
+      if (fixed) {
+        paged = fixed === 'official' ? official : community;
+        pagedSource = fixed;
+        items = [...paged.items];
+        const body = `${items.length ? `<div class="community-grid" data-main-grid>${items.map(card).join('')}</div>` : empty(fixed)}${paged.hasMore ? moreButton : ''}`;
+        html = fixed === 'official'
+          ? `<section class="community-section community-official-section" data-browse-section="official">${officialHeading(`<span class="small-muted">${count(paged.total)}</span>`)}${body}</section>`
+          : `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><span class="small-muted">${count(paged.total)}</span></div>${body}</section>`;
+      } else if (filtered && !total) {
+        html = `<section class="community-section"><div class="community-section-heading"><h2>Search results</h2></div>${empty('')}</section>`;
+      } else {
+        const officialItems = (official?.items || []).slice(0, 3);
+        const communityItems = (community?.items || []).slice(0, 6);
+        items = [...officialItems, ...communityItems];
+        if (officialItems.length) {
+          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${officialItems.map(card).join('')}</div></section>`;
+        }
+        if (community && (communityItems.length || !filtered)) {
+          html += `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><div class="community-actions"><span class="small-muted">${count(community.total)}</span>${community.total > communityItems.length ? '<a href="#/community/challenges">View all community challenges →</a>' : ''}</div></div>
+            ${communityItems.length ? `<div class="community-grid" data-main-grid>${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
+        }
+      }
+      results.innerHTML = html;
       bindCards(results, items);
       results.querySelector('[data-publish]')?.addEventListener('click', () => ctx.publish());
       results.querySelector('[data-reset]')?.addEventListener('click', reset);
-      results.querySelector('[data-all-official]')?.addEventListener('click', (event) => {
-        event.preventDefault();
-        form.elements.source.value = 'official';
-        filtersVisible = true;
-        form.querySelector('#community-more-filters').hidden = false;
-        form.querySelector('[data-toggle-filters]').setAttribute('aria-expanded', 'true');
-        collect();
-        load();
-      });
       let page = 1;
       const more = results.querySelector('[data-more]');
       if (more) more.onclick = async () => {
         more.disabled = true;
         try {
-          const next = await read(query(page + 1, filtered ? '' : 'community'));
+          const next = await read(query(page + 1, pagedSource));
           if (!valid()) return;
           page += 1;
           const fresh = next.items.filter((item) => !items.some((existing) => existing.id === item.id));
@@ -327,7 +362,9 @@ async function renderDiscover(content, alive) {
   function reset() {
     const sort = filters.sort;
     filters = { ...emptyFilters(), sort };
-    for (const key of ['q', 'module', 'difficulty', 'category', 'language', 'source']) form.elements[key].value = '';
+    for (const key of ['q', 'module', 'difficulty', 'category', 'language', 'source']) {
+      form.elements[key].value = '';
+    }
     load();
   }
 
@@ -676,13 +713,13 @@ async function renderDetail(id, container, alive, authWarning = '') {
   const latest = copies.reduce((best, copy) => !best || (copy.community.version || 0) > (best.community.version || 0) ? copy : best, null);
   const update = Boolean(latest && published && listing.version > (latest.community.version || 0));
   const supported = Boolean(getModule(listing.moduleId)?.community);
-  const canEdit = listing.isMine || user?.role === 'owner' || (listing.source === 'official' && user?.role === 'developer');
+  const canEdit = listing.isMine || ['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer');
 
   container.innerHTML = `
-    <a class="community-back" href="#/community">← Community</a>
+    <a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>
     ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)}</div>` : ''}
-    <article class="community-detail">
-      <div class="community-card-top"><span class="eyebrow">${esc(discipline(listing.moduleId))}</span><span class="community-badges">${listing.source === 'official' ? '<span class="community-badge official">✓ Official</span>' : ''}${listing.featured ? '<span class="community-badge">Featured</span>' : ''}${!published ? `<span class="community-badge status-${esc(listing.status)}">${esc(statusLabel(listing.status))}</span>` : ''}</span></div>
+    <article class="community-detail ${listing.source === 'official' ? 'community-detail-official' : ''}">
+      <div class="community-card-top"><span class="eyebrow">${esc(discipline(listing.moduleId))}</span><span class="community-badges">${listing.source === 'official' ? '<span class="community-badge official">✓ Official · Learnium team</span>' : ''}${listing.featured ? '<span class="community-badge">Featured</span>' : ''}${!published ? `<span class="community-badge status-${esc(listing.status)}">${esc(statusLabel(listing.status))}</span>` : ''}</span></div>
       <h1>${esc(listing.title)}</h1>
       <p class="community-detail-meta">By ${esc(listing.creator.name)}${listing.anonymous ? ' (anonymous)' : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
       ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${esc(listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
@@ -865,7 +902,7 @@ async function renderComments(panel, listing, valid, updateCount) {
   }
   if (!valid()) return;
 
-  const canReply = Boolean(user && (listing.isMine || ['owner', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
+  const canReply = Boolean(user && (listing.isMine || ['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
   const open = listing.commentsEnabled && listing.status === 'published';
 
   async function refresh() {

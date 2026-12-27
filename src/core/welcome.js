@@ -18,12 +18,14 @@ import { getAuthServiceUrl } from './sync/config.js';
 import { escapeHtml as esc } from './utils.js';
 
 import { GOOGLE_ICON } from './google-icon.js';
+import { finishProfileSwitch, profileSwitchTarget, rememberProfileSwitch, showProfileSwitch } from './profile-transition.js';
+import { getProfile } from './profiles.js';
 export { GOOGLE_ICON };
 
 const base = () => import.meta.env.BASE_URL;
 
 function communityLink() {
-  return location.hash === '#/community' || location.hash.startsWith('#/community/');
+  return location.hash === '#/community' || location.hash.startsWith('#/community/') || location.hash === '#/announcements' || location.hash.startsWith('#/announcements/');
 }
 
 function enterGuest() {
@@ -41,6 +43,7 @@ function enterGuest() {
 }
 
 function showWelcome(message = '', retry = null) {
+  finishProfileSwitch();
   hidePrivateShell();
   document.querySelector('#learnium-welcome')?.remove();
   const root = document.createElement('div');
@@ -167,6 +170,8 @@ function watchSession() {
 }
 
 export async function openSessionGate() {
+  const switchingTo = profileSwitchTarget();
+  if (switchingTo) showLoading(`Switching to ${switchingTo.name}…`);
   const savedTheme = localStorage.getItem('learnium2-device-theme');
   if (savedTheme === 'dark' || (savedTheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) {
     document.documentElement.dataset.theme = 'dark';
@@ -261,6 +266,8 @@ export async function openSessionGate() {
     }
     const active = remoteActiveProfileToOpen();
     if (active) {
+      const target = getProfile(active);
+      if (target) rememberProfileSwitch(target);
       selectWorkspaceProfile(session.workspace, active);
       await reloadApp();
       return false;
@@ -271,6 +278,7 @@ export async function openSessionGate() {
     try { sessionStorage.setItem('learnium2-drive-auth-error', authError.message || 'Google Drive connection failed.'); } catch { /* Optional. */ }
   }
   document.querySelector('#learnium-welcome')?.remove();
+  if (profileSwitchTarget()) showProfileSwitch(profileSwitchTarget().name);
   const shell = document.querySelector('#app-shell');
   if (shell) {
     shell.hidden = false;

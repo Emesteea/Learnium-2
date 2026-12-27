@@ -131,6 +131,17 @@ export function createGoogle() {
         const file = create(JSON.parse(body));
         return new Response('', { status: 200, headers: { Location: `https://www.googleapis.com/upload/session/${file.id}` } });
       }
+      if (body instanceof Uint8Array || body instanceof ArrayBuffer) {
+        const buffer = Buffer.from(body instanceof ArrayBuffer ? new Uint8Array(body) : body);
+        const boundary = (headers.get('content-type') || '').split('boundary=')[1];
+        const firstEnd = buffer.indexOf('\r\n\r\n');
+        const separator = Buffer.from(`\r\n--${boundary}`);
+        const firstBoundaryEnd = buffer.indexOf(separator, firstEnd);
+        const meta = JSON.parse(buffer.subarray(firstEnd + 4, firstBoundaryEnd).toString('utf8'));
+        const secondStart = buffer.indexOf('\r\n\r\n', firstBoundaryEnd + 2) + 4;
+        const end = buffer.lastIndexOf(Buffer.from(`\r\n--${boundary}--`));
+        return json(metadata(create(meta, buffer.subarray(secondStart, end))));
+      }
       const text = String(body);
       const boundary = (headers.get('content-type') || '').split('boundary=')[1];
       const parts = text.split(`--${boundary}`);
@@ -147,7 +158,7 @@ export function createGoogle() {
     if (url.pathname.startsWith('/upload/session/')) {
       const file = files.get(url.pathname.split('/').pop());
       if (!file || !user || file.owner !== user.id) return json({}, 404);
-      file.content = String(body);
+      file.content = body instanceof Uint8Array ? Buffer.from(body) : body instanceof ArrayBuffer ? Buffer.from(body) : String(body);
       return json(metadata(file));
     }
     const match = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)(?:\/permissions(?:\/([^/]+))?)?$/);

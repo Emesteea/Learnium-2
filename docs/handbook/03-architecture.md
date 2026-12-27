@@ -127,6 +127,7 @@ Learnium-2/
 | `challenge-restore.js` | Restoring exported challenges alongside existing data |
 | `google-icon.js` | Google logo used by sign-in buttons |
 | `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
+| `announcements/` | Announcement feed, composer, interactions, moderation, and unread counts |
 | `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |
 | `form-fields.js` | Helpers for form inputs, text areas, and select fields |

@@ -1,6 +1,7 @@
 // Learnium 2 Community service. Requires a Cloudflare D1 binding named COMMUNITY_DB.
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
+import { createAnnouncementService, deleteAnnouncementData } from './announcements.js';
 import {
   AccountError, isAccountSession, communityIdentity, communityDriveToken,
   recordPublicationDrive, rememberLegacyIdentity, initializeAccounts,
@@ -193,6 +194,87 @@ CREATE TABLE IF NOT EXISTS community_file_checks (
   checked_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS announcement_details (
+  announcement_id TEXT PRIMARY KEY,
+  author_id TEXT,
+  state TEXT NOT NULL,
+  blocks TEXT NOT NULL DEFAULT '[]',
+  banner INTEGER NOT NULL DEFAULT 0,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  comments_enabled INTEGER NOT NULL DEFAULT 1,
+  review_note TEXT NOT NULL DEFAULT '',
+  scheduled INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1,
+  write_token TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS announcement_media (
+  id TEXT PRIMARY KEY,
+  drive_file_id TEXT NOT NULL UNIQUE,
+  uploader_id TEXT NOT NULL,
+  storage_account_id TEXT,
+  storage TEXT NOT NULL,
+  announcement_id TEXT,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  duration REAL,
+  orientation TEXT NOT NULL DEFAULT '',
+  shared INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_media_announcement ON announcement_media(announcement_id);
+CREATE TABLE IF NOT EXISTS announcement_reads (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reads_user ON announcement_reads(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reactions (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  reaction TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_reactions_user ON announcement_reactions(user_id);
+CREATE TABLE IF NOT EXISTS announcement_votes (
+  announcement_id TEXT NOT NULL,
+  block_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, block_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_votes_user ON announcement_votes(user_id);
+CREATE TABLE IF NOT EXISTS announcement_comments (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'comment',
+  block_id TEXT,
+  body TEXT NOT NULL,
+  answer TEXT NOT NULL DEFAULT '',
+  answered_at TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS announcement_comments_announcement ON announcement_comments(announcement_id, created_at);
+CREATE INDEX IF NOT EXISTS announcement_comments_user ON announcement_comments(user_id);
+CREATE TABLE IF NOT EXISTS announcement_reports (
+  id TEXT PRIMARY KEY,
+  announcement_id TEXT NOT NULL,
+  comment_id TEXT NOT NULL,
+  reporter_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS announcement_reports_open ON announcement_reports(reporter_id, comment_id) WHERE status='open';
 `;
 
 class CommunityError extends Error {
@@ -413,9 +495,10 @@ async function applyOwner(user, env, db) {
 }
 
 const isOwner = (u) => u?.role === 'owner';
-const canOfficial = (u) => ['owner', 'developer'].includes(u?.role);
-const canModerate = (u) => ['owner', 'developer', 'moderator'].includes(u?.role) && u.role !== 'developer';
-const isStaff = (u) => ['owner', 'developer', 'moderator'].includes(u?.role);
+const isAdmin = (u) => ['owner', 'administrator'].includes(u?.role);
+const canOfficial = (u) => ['owner', 'administrator', 'developer'].includes(u?.role);
+const canModerate = (u) => ['owner', 'administrator', 'moderator'].includes(u?.role);
+const isStaff = (u) => ['owner', 'administrator', 'developer', 'moderator'].includes(u?.role);
 
 function requireRole(user, check) {
   if (!user || user.suspended || !check(user)) fail(403, 'forbidden', 'You do not have permission to perform this action.');
@@ -564,7 +647,7 @@ function listingSelect(user) {
 
 function canManage(user, row) {
   if (!user || !row) return false;
-  return row.owner_id === user.id || isOwner(user) ||
+  return row.owner_id === user.id || isAdmin(user) ||
     (row.source === 'official' && user.role === 'developer') ||
     (row.source === 'community' && user.role === 'moderator');
 }
@@ -1165,7 +1248,7 @@ async function adminRoute(ctx, parts) {
   if (method === 'POST' && section === 'listings' && target) {
     const body = await bodyOf(request);
     const row = await getListing(db, target, user);
-    requireRole(user, (u) => isOwner(u) ||
+    requireRole(user, (u) => isAdmin(u) ||
       (row.source === 'official' ? u.role === 'developer' : u.role === 'moderator'));
     const action = body.action;
     const reason = str(body.reason, 'Reason', 1000);
@@ -1237,7 +1320,7 @@ async function adminRoute(ctx, parts) {
     if (body.action === 'remove') {
       const listing = await db.first('SELECT * FROM community_listings WHERE id=?', report.listing_id);
       if (report.target_type === 'listing') {
-        if (listing?.source === 'official' && !isOwner(user)) fail(403, 'forbidden', 'Only the owner can hide an official challenge.');
+        if (listing?.source === 'official' && !isAdmin(user)) fail(403, 'forbidden', 'Only the owner or an administrator can hide an official challenge.');
         statements.push(["UPDATE community_listings SET status='hidden', moderation_reason=?, updated_at=? WHERE id=? AND status != 'deleted'",
           reason || 'Hidden after a community report.', now(), report.target_id]);
       } else {
@@ -1257,7 +1340,7 @@ async function adminRoute(ctx, parts) {
     const conditions = ["(? = '' OR instr(lower(u.display_name), ?) > 0 OR u.id=? OR EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=u.id AND instr(lower(p.name), ?) > 0))"];
     const args = [q, q, q, q];
     if (filter === 'suspended') conditions.push('u.suspended=1');
-    else if (filter === 'team') conditions.push("u.role IN ('owner','developer','moderator')");
+    else if (filter === 'team') conditions.push("u.role IN ('owner','administrator','developer','moderator')");
     else if (filter === 'active') { conditions.push('a.last_seen >= ?'); args.push(`${dayOffset(today(), -29)}T00:00:00.000Z`); }
     const order = url.searchParams.get('sort') === 'active' ? 'a.last_seen DESC, u.created_at DESC' : 'u.created_at DESC';
     const rows = await db.all(
@@ -1287,7 +1370,7 @@ async function adminRoute(ctx, parts) {
     const reason = str(body.reason, 'Reason', 1000);
     if (body.action === 'role') {
       requireRole(user, isOwner);
-      if (!['user', 'developer', 'moderator'].includes(body.role)) bad('Choose a valid role.');
+      if (!['user', 'administrator', 'developer', 'moderator'].includes(body.role)) bad('Choose a valid role.');
       await db.batch([
         ['UPDATE community_users SET role=? WHERE id=?', body.role, target],
         audit(user, `role-${body.role}`, 'user', target, reason),
@@ -1724,7 +1807,7 @@ async function extraAdminRoute(ctx, parts) {
     const rows = [];
     for (const listingId of ids) {
       const row = await getListing(db, listingId, user);
-      requireRole(user, (u) => isOwner(u) || (row.source === 'official' ? u.role === 'developer' : u.role === 'moderator'));
+      requireRole(user, (u) => isAdmin(u) || (row.source === 'official' ? u.role === 'developer' : u.role === 'moderator'));
       const valid = action === 'hide' ? ['published', 'pending'].includes(row.status)
         : action === 'restore' ? ['hidden', 'rejected'].includes(row.status)
         : action === 'approve' ? row.status === 'pending' || (row.status === 'published' && Boolean(row.pending_content))
@@ -1783,7 +1866,7 @@ async function extraAdminRoute(ctx, parts) {
   }
 
   if (!['statistics', 'feedback', 'announcements', 'files', 'health'].includes(section)) return null;
-  requireRole(user, isOwner);
+  requireRole(user, section === 'announcements' ? isAdmin : isOwner);
 
   if (section === 'statistics' && method === 'GET') return statistics(ctx);
 
@@ -1839,13 +1922,18 @@ async function extraAdminRoute(ctx, parts) {
 
   if (section === 'announcements') {
     if (method === 'GET' && !target) {
-      const rows = await db.all('SELECT * FROM community_announcements ORDER BY created_at DESC LIMIT 100');
+      const rows = await db.all(`SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+        LEFT JOIN announcement_details d ON d.announcement_id=a.id
+        WHERE d.announcement_id IS NULL
+        ORDER BY a.created_at DESC LIMIT 100`);
       return json({ items: rows.map(presentAnnouncement) });
     }
     if (method === 'POST') {
       const body = await bodyOf(request);
       if (target && body.action === 'delete') {
+        await announcements.hideMedia(env, db, target);
         await db.batch([
+          ...deleteAnnouncementData(target),
           ['DELETE FROM community_announcements WHERE id=?', target],
           audit(user, 'announcement-delete', 'announcement', target),
         ]);
@@ -1870,6 +1958,8 @@ async function extraAdminRoute(ctx, parts) {
       if (target) {
         const existing = await db.first('SELECT id FROM community_announcements WHERE id=?', target);
         if (!existing) fail(404, 'not_found', 'This announcement no longer exists.');
+        const extended = await db.first('SELECT state FROM announcement_details WHERE announcement_id=?', target);
+        if (extended) fail(409, 'extended_announcement', 'Edit this announcement in the Announcements section.');
         await db.batch([
           ['UPDATE community_announcements SET title=?, body=?, kind=?, audience=?, starts_at=?, ends_at=?, enabled=?, updated_at=? WHERE id=?',
             title, text, kind, audience, startsAt, endsAt, Number(enabled), time, target],
@@ -1877,7 +1967,7 @@ async function extraAdminRoute(ctx, parts) {
         ]);
         return json({ ok: true, id: target });
       }
-      const count = await db.first('SELECT COUNT(*) AS n FROM community_announcements');
+      const count = await db.first('SELECT COUNT(*) AS n FROM community_announcements a WHERE NOT EXISTS (SELECT 1 FROM announcement_details d WHERE d.announcement_id=a.id)');
       if (count.n >= 100) fail(429, 'limit_reached', 'Delete an older announcement before adding another.');
       const announcementId = id();
       await db.batch([
@@ -1951,17 +2041,36 @@ async function extraAdminRoute(ctx, parts) {
   fail(404, 'not_found', 'Unknown administration action.');
 }
 
+
+function announcementDeletionForUser(userId) {
+  const drafts = `SELECT d.announcement_id FROM announcement_details d JOIN community_announcements a ON a.id=d.announcement_id
+    WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
+  return [
+    ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (' + drafts + ')', userId],
+    ...['announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
+      [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
+    [`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
+    ['DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)'],
+    ['UPDATE announcement_details SET author_id=NULL WHERE author_id=?', userId],
+  ];
+}
+
+const announcements = createAnnouncementService({
+  fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch,
+  limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload,
+});
+
 async function route(request, env, execution) {
   const url = new URL(request.url);
   const method = request.method;
   const parts = url.pathname.replace(/^\/community\/?/, '').split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); } catch { return bad('Invalid address.'); }
   });
-  if (method === 'GET' && parts[0] === 'health') return json({ ok: true, configured: Boolean(env.COMMUNITY_DB), version: 3 });
+  if (method === 'GET' && parts[0] === 'health') return json({ ok: true, configured: Boolean(env.COMMUNITY_DB), version: 3, announcements: 1 });
   if (!env.COMMUNITY_DB) fail(503, 'not_configured', 'Community is not available yet. Your personal challenges still work.');
   await initialize(env.COMMUNITY_DB);
   const db = database(env.COMMUNITY_DB);
-  const publicRead = (method === 'GET' && (parts[0] === 'listings' || parts[0] === 'announcements')) ||
+  const publicRead = (method === 'GET' && (parts[0] === 'listings' || parts[0] === 'announcements' || parts[0] === 'announcement-feed')) ||
     (method === 'POST' && parts[0] === 'analytics');
   if (method === 'POST' && parts[0] === 'analytics' && parts[1] === 'delete' && parts.length === 2) {
     const body = await bodyOf(request);
@@ -1976,9 +2085,24 @@ async function route(request, env, execution) {
   if (parts[0] === 'announcements' && parts.length === 1 && method === 'GET') {
     const time = now();
     const rows = await db.all(
-      `SELECT * FROM community_announcements WHERE enabled=1 AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)
-       ORDER BY starts_at DESC LIMIT 100`, time, time);
-    return json({ items: rows.map(presentAnnouncement) });
+      `SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+       LEFT JOIN announcement_details d ON d.announcement_id=a.id
+       WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
+       AND (d.announcement_id IS NULL OR d.banner=1)
+       ORDER BY a.starts_at DESC LIMIT 100`, time, time);
+    return json({ items: rows.map((a) => {
+      const result = presentAnnouncement(a);
+      if (a.extended) {
+        result.extended = true;
+        if (result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+      }
+      return result;
+    }) });
+  }
+  if (parts[0] === 'announcement-feed') {
+    const viewer = user?.suspended && method === 'GET' ? null : user;
+    if (user?.suspended && method !== 'GET') fail(403, 'suspended', 'Your Community account is suspended. Your personal challenges still work.');
+    return announcements.route({ db, user: viewer, method, request, env, url, execution }, parts);
   }
   if (user?.suspended) {
     if (!(method === 'GET' && parts[0] === 'me')) fail(403, 'suspended', 'Your Community account is suspended. Your personal challenges still work.');
@@ -2066,6 +2190,12 @@ async function route(request, env, execution) {
         ["UPDATE community_listings SET status='deleted', title='', description='', tags='[]', attribution=NULL, pending_content=NULL, moderation_reason='' WHERE owner_id=?", user.id],
         ['DELETE FROM community_comments WHERE user_id=?', user.id],
         ['DELETE FROM community_reactions WHERE user_id=?', user.id],
+        ['DELETE FROM announcement_reads WHERE user_id=?', user.id],
+        ['DELETE FROM announcement_reactions WHERE user_id=?', user.id],
+        ['DELETE FROM announcement_votes WHERE user_id=?', user.id],
+        ['DELETE FROM announcement_reports WHERE reporter_id=?', user.id],
+        ['DELETE FROM announcement_comments WHERE user_id=?', user.id],
+        ...announcementDeletionForUser(user.id),
         ['DELETE FROM community_reports WHERE reporter_id=?', user.id],
         ['DELETE FROM community_files WHERE owner_id=?', user.id],
         ['DELETE FROM community_feedback_replies WHERE feedback_id IN (SELECT id FROM community_feedback WHERE user_id=?)', user.id],

@@ -175,3 +175,37 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Transferring guest data from the original `main` workspace into an existing account now keeps the default `chess-notebook-local` database. Learnium still hides the transferred workspace. Google sign-in errors now describe sign-in when the request expires or is invalid.
 - **Decisions and reasons:** The earlier Chess Notebook app shares the original database when both apps run in the same browser on the same website. Deleting that database after copying would also remove the data used by Chess Notebook.
 - **References:** [Pull request #10](https://github.com/Emesteea/Learnium-2/pull/10).
+
+## 2026-12-27 — Background synchronisation, profile switching, and homepage filters
+
+- **Changes:** Profiles with local data now open immediately while Google Drive synchronises in the background. Added a non-blocking notice for synchronisation failures. Profile switching displays the name of the selected profile. Added homepage search, filters, and grouping, with optional category and difficulty fields for challenges.
+- **Decisions and reasons:** The previous startup overlay blocked interaction for up to five seconds on every visit. A loading screen remains for the first download of an empty profile. New challenge fields are optional, so existing challenges need no migration.
+- **Techniques:** Deferred the initial synchronisation until the controller rendered the local data. Saved the selected profile locally before reloading and uploaded that choice from the new page.
+- **References:** Branch `cursor/stage1-usability-1957`.
+
+## 2026-12-27 — Refine filter layout and verify background synchronisation
+
+- **Changes:** Kept the homepage filter controls in place when opening additional filters. Placed the synchronisation failure notice inside the application shell so it is hidden when the user signs out. Added browser checks for background synchronisation, profile-switching messages, and continuing with local data while offline.
+
+## 2026-12-27 — Correct background synchronisation browser test
+
+- **Changes:** Corrected the profile browser test to switch between two different profiles when checking background synchronisation.
+
+## 2026-12-27 — Separate official and community challenges
+
+- **Changes:** Added **Official Challenges** and **Community challenges** tabs to Community. **Discover** remains the default and shows a selection of official challenges first, followed by community challenges. Official challenges use purple cards and a badge identifying the Learnium team.
+- **Decisions and reasons:** Discover introduces learners to both kinds of challenges, while dedicated tabs keep official and learner-created content separate. Existing search, filters, favourites, publishing, and administration remain available. The tabs use the existing Community API, so they work with the previously deployed Worker.
+- **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Announcement service and administrator role
+
+- **Changes:** Added a Worker service for announcement drafts, approval, scheduling, expiration, archiving, media, reactions, comments, polls, questions, and moderation. The owner can assign an administrator role.
+- **Decisions and reasons:** Existing announcements remain in their original D1 table, with additional information in new tables. Media is stored in Google Drive, preferring the owner's connected Drive.
+- **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Dedicated Announcements section
+
+- **Changes:** Added **Announcements** beside **Community** in the main navigation, with unread counts, guest access through direct links, a composer for combined content, approval controls, publishing schedules, and learner interactions. Added administrator role assignment to the administration panel and updated the handbook and privacy policy.
+- **Decisions and reasons:** Existing banner announcements remain available. When the frontend reaches an older Worker, the section shows those existing announcements. Media uses the owner's Google Drive when available and offers the publisher's Google Drive otherwise.
+- **Verification:** Automated tests, frontend build, and Worker build passed. Browser tests covered Community tabs and Announcements on desktop and mobile with simulated Google and Cloudflare services.
+- **References:** Local branch `cursor/stage1-community-1957`.

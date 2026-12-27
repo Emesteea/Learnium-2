@@ -23,9 +23,9 @@ A typical learning flow is:
 
 ## Create and manage challenges
 
-Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. You can also add a main objective, start date, target date, and description. The discipline is fixed when the challenge is created.
+Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
-The homepage separates challenges into **Active** and **Completed** tabs. You can sort challenges by title, modification date, completion date, or creation order. In manual order, drag the handle on a card to rearrange challenges.
+The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
 Use a challenge's actions menu to edit it, open its settings, mark it complete or reopen it, or delete it. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
@@ -119,7 +119,7 @@ Use **Community** in the top bar to browse free official and community challenge
 - **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. Publishing requires a connected Google Drive to store the published challenge.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
-- Owners, developers, and moderators can open their panel from the profile menu, the Learnium account dialog, or Community. See [Community](14-community.md) for setup and roles.
+- Owners, administrators, developers, and moderators can open their panel from the profile menu, the Learnium account dialog, or Community. See [Community](14-community.md) for setup and roles.
 
 ## Track progress
 

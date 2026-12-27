@@ -1,8 +1,10 @@
 import '../app-services.css';
+import '../announcements.css';
 import { getCommunityConnection as getConnection } from './session.js';
 import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from './profiles.js';
 import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';
+import { startAnnouncementNotifications, refreshAnnouncementNotifications } from './announcements/notifications.js';
 
 let started = false;
 let state = { accountId: null, user: null };
@@ -20,7 +22,7 @@ const legacyKey = (accountId) => `learnium2-community-admin:${accountId}`;
 export function panelLabel(role) {
   if (role === 'developer') return 'Developer panel';
   if (role === 'moderator') return 'Moderation panel';
-  if (role === 'owner') return 'Admin panel';
+  if (role === 'owner' || role === 'administrator') return 'Admin panel';
   return '';
 }
 
@@ -124,7 +126,7 @@ function syncProfiles() {
       const local = getProfile(registered.id);
       if (!local || local.deleted || local.name === registered.name) continue;
       if (local.name.includes('@')) continue;
-      if (!['owner', 'developer', 'moderator'].includes(user.role) &&
+      if (!['owner', 'administrator', 'developer', 'moderator'].includes(user.role) &&
           /^(learnium|official|admin|administrator|moderator)$/i.test(local.name)) continue;
       registered.name = local.name;
     }
@@ -159,7 +161,7 @@ function renderAnnouncements() {
     document.querySelector('#app-shell > header')?.after(box);
   }
   const html = visible.map((a) => `<div class="app-announcement is-${esc(a.kind)}" role="status">
-    <div><strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong><p>${esc(a.body)}</p></div>
+    <div><strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong><p>${esc(a.body)}</p>${a.extended ? `<a href="#/announcements/view/${esc(encodeURIComponent(a.id))}">Read announcement</a>` : ''}</div>
     <button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(a.title)}">×</button>
   </div>`).join('');
   if (box.innerHTML !== html) box.innerHTML = html;
@@ -177,6 +179,7 @@ function renderAnnouncements() {
 
 export async function refreshAnnouncements() {
   if (navigator.onLine === false) return;
+  if (started) void refreshAnnouncementNotifications();
   try {
     const { api } = await import('./community/api.js');
     const data = await api('/announcements', { anonymous: true });
@@ -239,5 +242,6 @@ export function startAppServices() {
   }, 10 * 60 * 1000);
 
   void refreshAccountServices();
+  startAnnouncementNotifications();
   void refreshAnnouncements();
 }

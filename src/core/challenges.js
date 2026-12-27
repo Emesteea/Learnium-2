@@ -1,5 +1,6 @@
 import { closeDialog, openDialog, showToast } from "./dom.js";
 import { inputField, textArea, selectField } from "./form-fields.js";
+import { challengeClassificationFields } from "./challenge-filters.js";
 import { listDisciplines, listModules, getModule, unavailableDisciplineMessage } from "./modules.js";
 
 export function showCreateChallengeForm(onSave) {
@@ -14,6 +15,7 @@ export function showCreateChallengeForm(onSave) {
       ${inputField("Main objective", "objective", "", { placeholder: "Optional" })}
       ${inputField("Start date", "startDate", "", { type: "date" })}
       ${inputField("Target date", "targetDate", "", { type: "date" })}
+      ${challengeClassificationFields()}
       <div class="full-width">${textArea("Description", "description", "", { rows: 3 })}</div>
     </div><div class="form-error" data-form-error role="alert"></div>
     <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Create challenge</button></div>

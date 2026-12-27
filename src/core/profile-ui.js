@@ -10,6 +10,7 @@ import { callProfile } from './profile-bridge.js';
 import { downloadBackupPayload, scheduleAutomaticBackup, flushPendingAutomaticBackup } from './backup.js';
 import { cleanupDeletedProfiles } from './profile-cleanup.js';
 import { accountServices, panelLabel } from './app-services.js';
+import { finishProfileSwitch, rememberProfileSwitch, showProfileSwitch } from './profile-transition.js';
 
 let prepareToLeave = async () => {};
 let switching = false;
@@ -47,16 +48,23 @@ export async function switchProfile(id) {
   switching = true;
   closeMenu();
   const shell = document.querySelector('#app-shell');
+  const target = getProfile(id);
+  const name = target?.name || 'profile';
   try {
+    showProfileSwitch(name, 'Saving your current changes…');
     await prepareToLeave();
     if (shell) shell.inert = true;
     await flushPendingAutomaticBackup().catch((error) => console.warn(error));
     const { rememberActiveProfile } = await import('./cloud-account.js');
     selectProfile(id);
-    await rememberActiveProfile(id);
+    rememberProfileSwitch({ id, name });
+    showProfileSwitch(name);
+    // The selected profile is saved locally; the next page uploads this choice.
+    await rememberActiveProfile(id, { wait: false });
     reloadIntoProfile(id);
   } catch (error) {
     switching = false;
+    finishProfileSwitch();
     if (shell) shell.inert = false;
     showToast(error.message || 'Could not switch profiles.', 'error');
   }
