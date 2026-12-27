@@ -81,11 +81,11 @@ Learnium-2/
 │   ├── modules/               Discipline modules and their registry
 │   ├── styles.css             Shared styles, themes, and responsive layout
 │   └── profile.css            Profile interface styles
-├── templates/module/          Starting point and guide for new modules
+├── templates/module/          Starting files for new modules
 ├── public/                    Public help, privacy, terms, and verification files
 ├── workers/google-drive-auth/ Cloudflare authentication Worker
 ├── tests/                     Unit and browser tests
-├── docs/                      Handbook and detailed technical guides
+├── docs/                      Handbook and links from previous documentation locations
 ├── .github/workflows/         GitHub Pages deployment
 ├── START_LEARNIUM_2.bat       Local launcher for Windows
 ├── vite.config.js             Vite configuration; base path /Learnium-2/
@@ -149,7 +149,7 @@ Learnium-2/
 
 ### Community
 
-`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. Owners are listed in `workers/community/admins.js`. See [Community](../community.md).
+`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. Owners are listed in `workers/community/admins.js`. See [Community](14-community.md).
 
 ## Module files
 

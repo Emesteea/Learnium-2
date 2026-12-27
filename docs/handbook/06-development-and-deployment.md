@@ -24,12 +24,12 @@ On Windows, double-clicking `START_LEARNIUM_2.bat` installs dependencies if need
 
 1. **Preserve existing data and behaviour.** Users may already have challenges, backups, and synchronised devices. Read existing records and backups correctly after a change.
 2. **Keep responsibilities separate.** Put shared platform features in Core and discipline-specific features in their module. Follow the [module rules](05-design-and-modules.md#module-rules).
-3. **Follow the shared design.** Build new disciplines as interactive syllabi using the module template, and reuse existing interface components.
+3. **Follow the shared design.** Build new disciplines as interactive syllabi using the module template, and reuse existing [shared utilities and components](10-shared-utilities.md).
 4. **Keep the project free to operate.** The project has a zero-budget constraint. Prefer the existing static hosting, browser storage, and free service tiers, and avoid adding services that require payment.
 5. **Keep the implementation straightforward.** Use vanilla JavaScript and existing dependencies. Add a dependency or abstraction only when there is a clear need.
 6. **Protect user content and credentials.** Escape or sanitise user content, keep secrets out of the repository and browser bundle, and run user-written code in the existing sandbox.
 7. **Verify the actual behaviour.** A successful build alone does not show that saving, restoring, or switching profiles works.
-8. **Update documentation with the change.** Update this handbook and any affected detailed guide, including the public privacy policy if data handling changes.
+8. **Update documentation with the change.** Follow the [handbook maintenance rules](README.md#keeping-the-handbook-current), and update the public privacy policy if data handling changes.
 
 The project owner decides product direction and major architectural changes. Implement the requested scope, and treat historical documents and future ideas as background.
 
@@ -110,4 +110,4 @@ Vite uses `/Learnium-2/` as the base path. Use `import.meta.env.BASE_URL` when r
 
 Files in `public/` are copied directly to the published site. Keep `public/googlec79db40f6898e937.html`, which verifies ownership of the site for Google.
 
-The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](../google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Once Community is enabled, deploy the generated `workers/community/deploy.js`, which includes both authentication and Community. Run `npm run build:worker` after changing either service. See [Community](../community.md). Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.
+The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](13-google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Once Community is enabled, deploy the generated `workers/community/deploy.js`, which includes both authentication and Community. Run `npm run build:worker` after changing either service. See [Community](14-community.md). Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.

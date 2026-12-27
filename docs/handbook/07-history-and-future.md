@@ -2,7 +2,7 @@
 
 ## Evolution of the project
 
-Learnium's design changed considerably as the project developed. This page summarises that evolution to explain why the current application is structured as it is. Earlier plans are historical references; the current Learnium 2 application is the basis for further development.
+Learnium's design changed considerably as the project developed. This page summarises that evolution to explain why the current application is structured as it is. Earlier plans are historical references; the current Learnium 2 application is the basis for further development. See [Development history](09-development-history.md) for dated entries and links to pull requests.
 
 ### 1. A structured chess challenge
 

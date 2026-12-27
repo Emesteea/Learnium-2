@@ -112,7 +112,7 @@ Use **Community** in the top bar to browse free official and community challenge
 - **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
-- Owners, developers, and moderators can open their panel from the profile menu, the Google account dialog, or Community. See [Community](../community.md) for setup and roles.
+- Owners, developers, and moderators can open their panel from the profile menu, the Google account dialog, or Community. See [Community](14-community.md) for setup and roles.
 
 ## Track progress
 
