@@ -9,6 +9,7 @@ import { getSignedInUser, showAccountDialog, showFeedbackDialog, rememberSignedI
 import { callProfile } from './profile-bridge.js';
 import { downloadBackupPayload, scheduleAutomaticBackup, flushPendingAutomaticBackup } from './backup.js';
 import { cleanupDeletedProfiles } from './profile-cleanup.js';
+import { accountServices, panelLabel } from './app-services.js';
 
 let prepareToLeave = async () => {};
 let switching = false;
@@ -63,8 +64,10 @@ function renderMenu() {
   const current = getCurrentProfile();
   const profiles = listProfiles();
   const limit = getProfileLimit();
-  button.innerHTML = `${avatar(current)}<span class="profile-button-name">${esc(current.name)}</span><span class="profile-chevron" aria-hidden="true">⌄</span>`;
-  button.setAttribute('aria-label', `Profile: ${current.name}. Switch profile`);
+  const services = accountServices(user?.id);
+  const notifications = services.unreadFeedback + services.newFeedback;
+  button.innerHTML = `${avatar(current)}<span class="profile-button-name">${esc(current.name)}</span>${notifications ? '<span class="profile-notification" aria-hidden="true"></span>' : ''}<span class="profile-chevron" aria-hidden="true">⌄</span>`;
+  button.setAttribute('aria-label', `Profile: ${current.name}. Switch profile${notifications ? `. ${notifications} new feedback ${notifications === 1 ? 'message' : 'messages'}` : ''}`);
   button.title = `Current profile: ${current.name}`;
   menu.innerHTML = `
     <div class="profile-menu-heading"><strong>Profiles</strong><span>${limit === null ? profiles.length : `${profiles.length} of ${limit}`}</span></div>
@@ -81,8 +84,8 @@ function renderMenu() {
     <div class="profile-menu-section">
       ${user
         ? `<button type="button" class="profile-menu-item profile-account-item" data-profile-account><span><strong>${esc(user.name || 'Google account')}</strong><small>${esc(user.email || '')}</small></span></button>
-           ${communityAdminFor(user) ? '<button type="button" class="profile-menu-item" data-profile-community-admin>Community administration</button>' : ''}
-           <button type="button" class="profile-menu-item" data-profile-feedback>Send feedback</button>`
+           ${services.role ? `<button type="button" class="profile-menu-item" data-profile-community-admin>${panelLabel(services.role)}${services.newFeedback ? ` <span class="profile-menu-count">${services.newFeedback}</span>` : ''}</button>` : ''}
+           <button type="button" class="profile-menu-item" data-profile-feedback>Feedback${services.unreadFeedback ? ` <span class="profile-menu-count">${services.unreadFeedback} new ${services.unreadFeedback === 1 ? 'reply' : 'replies'}</span>` : ''}</button>`
         : '<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>'}
     </div>`;
   menu.querySelectorAll('[data-switch-profile]').forEach((item) => {
@@ -217,18 +220,8 @@ function showDeleteProfile(id) {
   });
 }
 
-function communityAdminFor(account) {
-  if (!account?.id) return false;
-  try { return localStorage.getItem(`learnium2-community-admin:${account.id}`) === '1'; }
-  catch { return false; }
-}
-
-window.addEventListener('learnium-community-user', async (event) => {
-  try {
-    const account = await getSignedInUser();
-    if (account?.id) localStorage.setItem(`learnium2-community-admin:${account.id}`, event.detail?.admin ? '1' : '0');
-    renderMenu();
-  } catch { /* The Community page still shows administration to authorised users. */ }
+window.addEventListener('learnium-services-changed', () => {
+  void refreshUser();
 });
 
 async function refreshUser() {

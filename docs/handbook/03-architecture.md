@@ -109,7 +109,9 @@ Learnium-2/
 | `profile-cleanup.js` | Removes local databases of deleted profiles |
 | `backup.js` | Creates and validates backup files, restores data, and writes automatic folder backups |
 | `profile-backup-ui.js` | Dialogs for selecting profiles to export and choosing restore destinations |
-| `account-ui.js` | Google account dialog, sign-in and sign-out interface, and feedback email |
+| `account-ui.js` | Google account dialog, and sign-in and sign-out interface |
+| `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
+| `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |
 | `form-fields.js` | Helpers for form inputs, text areas, and select fields |
 | `utils.js` | Identifiers, HTML escaping, rich-text sanitisation, sorting, and formatting |
@@ -147,7 +149,7 @@ Learnium-2/
 
 ### Community
 
-`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. See [Community](../community.md).
+`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. Owners are listed in `workers/community/admins.js`. See [Community](../community.md).
 
 ## Module files
 

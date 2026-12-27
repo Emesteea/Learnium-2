@@ -1,5 +1,6 @@
 import './sync.css';
 import { openDialog, closeDialog, showToast } from '../dom.js';
+import { track, flushStatistics } from '../analytics.js';
 import { escapeHtml as esc } from '../utils.js';
 import { beginConnection, completeConnection, disconnectConnection, getConnection } from './auth.js';
 import { getMeta } from './storage.js';
@@ -182,6 +183,7 @@ export async function runSync(options = {}) {
       return result;
     } catch (error) {
       console.warn('Learnium synchronisation:', error);
+      if (status.kind !== 'error' && status.kind !== 'reconnect') track('sync_failed', error?.code || 'unknown');
       connection = await getConnection().catch(() => connection);
       if (error.code === 'reconnect_required') {
         setStatus('reconnect', 'Google Drive authorisation has expired or was removed. Reconnect to continue syncing. Your changes remain on this device.');
@@ -226,6 +228,7 @@ export async function prepareSync(options = {}) {
     await completeConnection();
   } catch (error) {
     authError = error;
+    track('sign_in_failed', error?.code || 'unknown');
   }
   try {
     connection = await getConnection();
@@ -349,6 +352,8 @@ export function hideUpdateBanner() {
 }
 
 export async function disconnectAccount() {
+  // Send pending events while the account is still connected.
+  await Promise.race([flushStatistics(), new Promise((resolve) => setTimeout(resolve, 1500))]);
   clearTimeout(debounceTimer);
   clearTimeout(retryTimer);
   rerun = false;
@@ -361,6 +366,7 @@ export async function disconnectAccount() {
   connection = null;
   conflictCount = 0;
   setStatus('disconnected', 'Google Drive is not connected.');
+  track('sign_out');
   window.dispatchEvent(new Event('learnium-account-changed'));
 }
 

@@ -5,7 +5,7 @@ Community is a free section of Learnium 2 where learners discover, copy, and pub
 ## How it works
 
 - The creator's Google Drive stores each published challenge in the visible **Learnium Published Challenges** folder. Each publication or update creates a separate JSON file, shared with anyone who has its link.
-- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, public profiles, likes, favourites, comments, reports, and moderation records.
+- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, shared profile names, likes, favourites, comments, feedback, announcements, usage statistics, reports, and moderation records.
 - The Worker delivers published files to learners because Google Drive's public download addresses do not allow browsers on other websites to read them directly. The browser checks the file's checksum before saving a copy.
 - Adding a challenge creates an independent copy in the selected profile. The copy is stored in the existing IndexedDB database and is included in synchronisation and backups.
 - Normal Google sign-in requests only `drive.appdata`. The first publication requests the additional `drive.file` permission.
@@ -26,7 +26,7 @@ Do these steps before deploying the frontend. Existing users keep their current 
 2. Open **Settings → Bindings** and add a **D1 database** binding.
 3. Set the variable name to `COMMUNITY_DB` and select `learnium-2-community`.
 4. Open **Settings → Variables and Secrets**. Keep the existing `GOOGLE_CLIENT_SECRET` and any other existing secrets.
-5. Add a secret named `COMMUNITY_OWNER_EMAIL` containing the email address of the Google account that should own Community. This account will see **Admin** in Community.
+5. Owners are registered in [`workers/community/admins.js`](../workers/community/admins.js). Existing `COMMUNITY_OWNER_EMAIL` and `COMMUNITY_OWNER_IDS` settings continue to grant owner access and can be kept.
 
 ### 3. Allow publishing in Google
 
@@ -41,14 +41,13 @@ No new redirect address is needed.
 
 1. Open the existing `learnium-2-auth` Worker and choose **Edit code**. Save a copy of the current code first if you want an easy way to restore it.
 2. Replace its contents with the complete contents of [`workers/community/deploy.js`](../workers/community/deploy.js) and deploy.
-3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true}`.
+3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true,"version":2}`.
 4. Open `<worker address>/health` and check that authentication still reports `{"ok":true,"configured":true}`.
 
 If you use Wrangler, enable the D1 binding in [`workers/google-drive-auth/wrangler.toml`](../workers/google-drive-auth/wrangler.toml), enter the database ID, and run:
 
 ```sh
 npx wrangler deploy --config workers/google-drive-auth/wrangler.toml
-npx wrangler secret put COMMUNITY_OWNER_EMAIL --config workers/google-drive-auth/wrangler.toml
 ```
 
 ### 5. Deploy and check the website
@@ -69,12 +68,44 @@ If the frontend is deployed before the Worker is configured, Community shows tha
 
 | Role | Permissions |
 | --- | --- |
-| Owner | Manage all challenges, publish official challenges, assign roles, moderate content, and change review settings |
+| Owner | Manage all challenges, publish official challenges, assign roles, moderate content, view statistics and feedback, publish announcements, check service health, and change review settings |
 | Developer | Publish and manage official challenges |
 | Moderator | Review and hide Community challenges, handle reports, and suspend regular users |
 | User | Publish and manage their own challenges, and interact with Community |
 
-To give someone a role, ask them to open Community while signed in and send you their Community user ID, shown by selecting **Public name**. Find that ID under **Admin → Users and team**.
+## Register administrators
+
+Add an owner to the `ADMINS` list in [`workers/community/admins.js`](../workers/community/admins.js):
+
+```js
+export const ADMINS = [
+  { email: 'owner@example.com', role: 'owner' },
+];
+```
+
+Run `npm run build:worker` and deploy `workers/community/deploy.js`. The Worker compares this list with the email address of the verified Google account. The profile menu and Google account dialog show **Admin panel**, **Developer panel**, or **Moderation panel** according to the role returned by the server. Every administrative request is checked by the server.
+
+To give someone a developer or moderator role, search for their profile name in **Admin panel → Users and team**, or ask them to send their Community user ID, shown by selecting **Profile** in Community.
+
+## Names and anonymous sharing
+
+Publications, comments, and feedback use the active profile's name by default. If the profile is still named **My profile**, Learnium asks the user to choose a name. Renaming a profile updates its previous content. Deleted profiles keep their last name on existing content. Earlier content that uses a custom Community name keeps that name until the user updates it from **Community → Profile**.
+
+Users can select **Use an anonymous name** separately for each publication, comment, and feedback message. Others then see a generated learner name. The owner can identify the account for moderation.
+
+## Administration tools
+
+The owner has these additional sections:
+
+- **Statistics**: visits, visitors, Google users, sign-ins, discipline usage, Community activity, audience details, and errors, with charts and date filters. Dates use UTC.
+- **Feedback**: read, search, filter, reply to, resolve, and delete feedback. Users read replies in **Feedback → My feedback**.
+- **Announcements**: schedule information, warnings, and maintenance messages for everyone, signed-in users, or visitors who are not signed in.
+- **Published files**: check whether published Google Drive files are publicly available.
+- **Service health**: check the database, authentication configuration, and stored records.
+
+The panel also supports bulk moderation, CSV exports, and filtering the activity log.
+
+Usage statistics are collected by `src/core/analytics.js`. The browser sends general events and does not send learning content. Users can turn collection off in **Settings → Usage statistics**. Visitor and daily activity records expire after 90 days; aggregated daily counts expire after two years.
 
 By default, challenges appear immediately after publishing. The owner can enable **Admin → Settings → Review Community challenges before publishing**.
 

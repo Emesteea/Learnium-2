@@ -562,25 +562,44 @@ function addFile(metadata, content) {
     await phone.page.setViewportSize({ width: 390, height: 844 });
 
     step('feedback');
-    await a.page.evaluate(() => {
-      window.capturedMail = [];
-      const original = HTMLAnchorElement.prototype.click;
-      HTMLAnchorElement.prototype.click = function () {
-        if (this.href.startsWith('mailto:')) { window.capturedMail.push(this.href); return; }
-        return original.call(this);
+    const feedback = [];
+    const feedbackRoute = async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const headers = {
+        'access-control-allow-origin': new URL(BASE).origin,
+        'access-control-allow-headers': 'Authorization, Content-Type',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'content-type': 'application/json',
       };
-    });
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      let data;
+      if (url.pathname === '/community/me') data = { user: { id: 'learner', role: 'user', profiles: [] } };
+      else if (url.pathname === '/community/feedback' && req.method() === 'POST') {
+        const body = req.postDataJSON();
+        feedback.push(body);
+        data = { ok: true, id: 'feedback-1' };
+      } else if (url.pathname === '/community/feedback') {
+        data = { items: feedback.map((f, i) => ({
+          id: `feedback-${i + 1}`, topic: f.topic, body: f.body, status: 'new',
+          createdAt: new Date().toISOString(), author: { name: f.identity.name, anonymous: false }, replies: [],
+        })), hasMore: false };
+      } else return route.fallback();
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(data) });
+    };
+    await a.page.route(`${AUTH}/community/**`, feedbackRoute);
     await a.page.click('#profile-button');
     await a.page.click('[data-profile-feedback]');
-    assert.equal(await a.page.inputValue('[name=email]'), 'learner@example.com');
+    await a.page.waitForSelector('[data-feedback-form]');
+    assert.equal(await a.page.locator('[data-feedback-form] [name=email]').count(), 0);
+    assert.equal(await a.page.inputValue('[data-feedback-form] [name=identityName]'), 'Home');
     await a.page.fill('[name=message]', 'Please add more lessons.');
-    await a.page.locator('[data-feedback-form]').evaluate(f => f.requestSubmit());
-    await a.page.waitForFunction(() => window.capturedMail.length === 1);
-    const mail = decodeURIComponent(await a.page.evaluate(() => window.capturedMail[0]));
-    assert(mail.startsWith('mailto:'));
-    assert(mail.includes('Please add more lessons.'));
-    assert(mail.includes('learner@example.com'));
+    await a.page.click('[data-feedback-form] button[type=submit]');
+    await a.page.locator('.feedback-item').getByText('Please add more lessons.').waitFor();
+    assert.equal(feedback.length, 1);
+    assert.equal(feedback[0].identity.name, 'Home');
     await a.page.click('#modal-root [data-close]');
+    await a.page.unroute(`${AUTH}/community/**`, feedbackRoute);
 
     step('delete profile across devices');
     await removeProfile(a, 'Home');

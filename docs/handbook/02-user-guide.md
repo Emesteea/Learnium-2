@@ -111,7 +111,8 @@ Use **Community** in the top bar to browse free official and community challenge
 - Sign in with Google to favourite, like, comment, or report. Favourites are private to the Google account.
 - **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
-- Administrators see an additional administration tab. See [Community](../community.md) for setup and roles.
+- Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
+- Owners, developers, and moderators can open their panel from the profile menu, the Google account dialog, or Community. See [Community](../community.md) for setup and roles.
 
 ## Track progress
 
@@ -174,4 +175,6 @@ Google Drive also keeps recent recovery snapshots. Download one from **Settings 
 
 **Help & About** opens the public help page. The homepage footer also links to the **Privacy Policy** and **Terms of Service**.
 
-Signed-in users can choose **Send feedback** from the profile menu or Settings. Write a suggestion, problem, or question, then open the prepared message in your email application and send it. The message includes your feedback and account contact details, and excludes your learning data.
+Signed-in users can choose **Feedback** from the profile menu or **Send feedback** in Settings. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
+
+Learnium collects general usage statistics. Turn off **Settings → Usage statistics → Share usage statistics** to stop sending them from this browser.

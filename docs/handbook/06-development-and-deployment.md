@@ -59,7 +59,7 @@ npm test
 npm run build
 ```
 
-The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour. `tests/community.test.js` covers the Community service using an in-memory SQLite database.
+The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour. `tests/community.test.js` and `tests/administration.test.js` cover the Community and administration services using an in-memory SQLite database.
 
 Browser tests use Playwright and simulated Google services. With the development server running and Playwright installed, run:
 
@@ -90,7 +90,6 @@ The application includes default public configuration for the existing Google an
 | `VITE_GOOGLE_AUTH_URL` | Overrides the default Cloudflare authentication service address |
 | `VITE_GOOGLE_CLIENT_ID` | Overrides the public client ID exported by `src/core/sync/config.js`; the Worker's `GOOGLE_CLIENT_ID` controls the actual authorisation flow |
 | `VITE_COMMUNITY_URL` | Optional separate Community service address; defaults to the authentication service |
-| `VITE_FEEDBACK_EMAIL` | Overrides the address that receives feedback emails |
 
 For local overrides, create `.env.local` and restart the development server. For the deployed site, set repository variables under **Settings → Secrets and variables → Actions → Variables** and run the deployment workflow again.
 

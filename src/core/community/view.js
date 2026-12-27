@@ -1,7 +1,9 @@
 import { getAll } from '../db.js';
 import { getModule, listModules } from '../modules.js';
 import { getConnection } from '../sync/auth.js';
-import { getCurrentProfileId, getProfile, listProfiles } from '../profiles.js';
+import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
+import { identityFields, bindIdentity, readIdentity, applyIdentity, defaultProfileName } from './identity.js';
+import { track, deleteVisitorStatistics } from '../analytics.js';
 import { callProfile } from '../profile-bridge.js';
 import { confirmAction, openDialog, closeDialog, showToast } from '../dom.js';
 import { api, post, downloadPackage, assertAccount, CATEGORIES, DIFFICULTIES } from './api.js';
@@ -59,7 +61,7 @@ const copiesOf = (id) => localChallenges.filter((c) => c.community?.listingId ==
 const staff = () => Boolean(user && !user.suspended && ['owner', 'developer', 'moderator'].includes(user.role));
 
 function announceUser() {
-  window.dispatchEvent(new CustomEvent('learnium-community-user', { detail: { admin: staff(), role: user?.role || '' } }));
+  window.dispatchEvent(new CustomEvent('learnium-community-user', { detail: { admin: staff(), role: user?.role || '', accountId, user } }));
 }
 
 const ctx = {
@@ -83,11 +85,11 @@ function tabs(active) {
     ['discover', '#/community', 'Discover'],
     ['favourites', '#/community/favourites', 'Favourites'],
     ['published', '#/community/published', 'My published'],
-    ...(staff() ? [['admin', '#/community/admin', user.role === 'developer' ? 'Official content' : 'Admin']] : []),
+    ...(staff() ? [['admin', '#/community/admin', user.role === 'developer' ? 'Developer panel' : user.role === 'moderator' ? 'Moderation panel' : 'Admin panel']] : []),
   ];
   return `<nav class="community-tabs" aria-label="Community sections">${items.map(([id, href, label]) =>
     `<a href="${href}" class="challenge-tab ${active === id ? 'is-active' : ''}" ${active === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
-    ${user ? `<button type="button" class="text-button community-name" data-profile>Public name: ${esc(user.displayName)}</button>` : '<button type="button" class="text-button community-name" data-signin>Sign in</button>'}
+    ${user ? `<button type="button" class="text-button community-name" data-profile>Profile: ${esc(getCurrentProfile().name)}</button>` : '<button type="button" class="text-button community-name" data-signin>Sign in</button>'}
   </nav>`;
 }
 
@@ -154,7 +156,7 @@ export async function renderCommunity() {
   } catch (error) {
     if (!alive()) return;
     container.innerHTML = `<div class="empty-state"><h1>${error.code === 'not_configured' ? 'Community is not available yet' : 'Could not open Community'}</h1>
-      <p>${esc(error.code === 'not_configured' ? 'Community will be available here when it is enabled. Your personal challenges still work.' : error.message)}</p>
+      <p>${esc(error.code === 'not_configured' ? 'Community hasn’t been enabled yet. Your personal challenges still work.' : error.message)}</p>
       <div class="community-actions community-center"><button type="button" class="button button-primary" data-retry>Try again</button>${route.page === 'detail' ? '<a class="button button-secondary" href="#/community">Back to Community</a>' : ''}<button type="button" class="button button-quiet" data-home>Go to My challenges</button></div></div>`;
     container.querySelector('[data-retry]').onclick = () => renderCommunity();
     container.querySelector('[data-home]').onclick = () => host.goHome();
@@ -269,6 +271,13 @@ async function renderDiscover(content, alive) {
         filtered ? Promise.resolve(null) : read(query(1, 'official')),
       ]);
       if (!valid()) return;
+      if (filters.q) {
+        const term = filters.q.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
+        // Avoid recording email addresses or phone numbers entered into search.
+        const safe = term.includes('@') || /\d[\d\s()+-]{6,}\d/.test(term) ? '' : term;
+        track('search', safe);
+        if (!main.items.length) track('search_empty', safe);
+      }
       const items = [...(official?.items || []), ...main.items];
       results.innerHTML = `
         ${official?.items.length ? `<section class="community-section"><div class="community-section-heading"><h2>Official challenges</h2><a href="#/community" data-all-official>View all official →</a></div><div class="community-grid">${official.items.slice(0, 3).map(card).join('')}</div></section>` : ''}
@@ -429,17 +438,24 @@ function bindManage(container, listing, done) {
 }
 
 function editDetails(listing, done) {
-  formDialog({
+  const owner = accountId;
+  const canChangeName = Boolean(listing.isMine && listing.source !== 'official');
+  const body = formDialog({
     title: 'Edit published details',
     wide: true,
-    content: `<p class="dialog-copy">These details describe your publication. Existing copies in learners’ profiles will not change.</p>${detailFields(listing)}`,
+    content: `<p class="dialog-copy">These details describe your publication. Existing copies in learners’ profiles will not change.</p>${detailFields(listing)}
+      ${canChangeName ? identityFields(user, { anonymous: Boolean(listing.anonymous), profileId: listing.authorProfileId || '' }) : ''}`,
     submit: 'Save details',
     onSubmit: async (_, form) => {
-      await post(`${listingPath(listing.id)}/details`, readDetails(form));
+      const identity = readIdentity(form);
+      await assertAccount(owner);
+      await post(`${listingPath(listing.id)}/details`, { ...readDetails(form), ...(identity ? { identity } : {}) });
+      await applyIdentity(identity);
       showToast('Details saved.');
       await done();
     },
   });
+  bindIdentity(body);
 }
 
 async function deleteListing(listing, done) {
@@ -461,28 +477,52 @@ async function deleteListing(listing, done) {
 
 function showCommunityProfile() {
   if (!user) return;
+  const owner = accountId;
+  const profile = getCurrentProfile();
   const body = formDialog({
     title: 'Community profile',
-    content: `<label class="field"><span>Public display name</span><input name="displayName" required maxlength="40" value="${esc(user.displayName)}"><small>Shown on your Community challenges and comments. Your email address is never shown.</small></label>
+    content: `<p class="dialog-copy">Your profile name is used for challenges, comments, and feedback unless you choose an anonymous name.</p>
+      <label class="field"><span>Profile name</span><input name="displayName" required maxlength="40" value="${esc(defaultProfileName(user))}" placeholder="Enter your name"><small>Changing this name updates content previously shared with this profile. Your email address is never shown.</small></label>
+      ${user.legacyName ? `<label class="community-check"><input type="checkbox" name="migrateLegacy"><span><strong>Update earlier content</strong><small>Some of your earlier challenges or comments use the previous Community name “${esc(user.legacyName)}”. Select this to use your profile name for them.</small></span></label>` : ''}
+      <div class="community-actions"><button type="button" class="button button-secondary button-small" data-community-feedback>My feedback${user.unreadFeedback ? ` (${user.unreadFeedback} new)` : ''}</button></div>
       <p class="small-muted community-id">Community user ID: ${esc(user.id)}</p>
       ${user.role !== 'owner' ? '<div class="community-profile-delete"><button type="button" class="button button-quiet community-danger" data-delete-community>Delete my Community data</button></div>' : ''}`,
     submit: 'Save name',
     onSubmit: async (data) => {
-      user = (await post('/me', { displayName: String(data.get('displayName') || '').trim() })).user;
-      showToast('Public display name saved.');
+      const name = validateProfileName(String(data.get('displayName') || ''), profile.id, listProfiles());
+      if (name.toLowerCase() === 'my profile') throw new Error('Choose a name for your profile.');
+      if (name.includes('@')) throw new Error('Choose a profile name without an email address.');
+      await assertAccount(owner);
+      if (data.get('migrateLegacy')) {
+        await post('/me/legacy-content', { profileId: profile.id, name });
+      }
+      await applyIdentity({ anonymous: false, profileId: profile.id, name });
+      if ((user.profiles || []).some((p) => p.id === profile.id)) {
+        await post('/me/profiles', { profiles: [{ id: profile.id, name }] });
+      }
+      showToast('Profile saved.');
+      window.dispatchEvent(new Event('learnium:account-state'));
       setTimeout(() => { if (root?.isConnected) renderCommunity(); }, 0);
     },
+  });
+  body.querySelector('[data-community-feedback]')?.addEventListener('click', async () => {
+    try {
+      const { showFeedbackDialog } = await import('../account-ui.js');
+      await showFeedbackDialog();
+    } catch (error) { toastError(error); }
   });
   body.querySelector('[data-delete-community]')?.addEventListener('click', () => {
     formDialog({
       title: 'Delete my Community data',
-      content: '<p class="dialog-copy">This removes all your publications, comments, likes, and favourites from Community and makes your published Google Drive files private. Your personal challenges remain. Other learners keep copies they already added.</p><label class="field"><span>Type DELETE to confirm</span><input name="confirm" required pattern="DELETE" autocomplete="off"></label>',
+      content: '<p class="dialog-copy">This removes all your publications, comments, likes, favourites, and feedback from Community, along with the usage statistics identifier in this browser, and makes your published Google Drive files private. Your personal challenges remain. Other learners keep copies they already added.</p><label class="field"><span>Type DELETE to confirm</span><input name="confirm" required pattern="DELETE" autocomplete="off"></label>',
       submit: 'Delete Community data',
       danger: true,
       onSubmit: async () => {
         const owner = accountId;
         await assertAccount(owner);
         const result = await post('/me/delete');
+        await deleteVisitorStatistics();
+        window.dispatchEvent(new Event('learnium:account-state'));
         const ok = await revokeFiles(result.driveFileIds, owner);
         if (ok) showToast('Your Community data was deleted.');
         setTimeout(() => navigate('#/community'), 0);
@@ -644,7 +684,8 @@ async function renderDetail(id, container, alive, authWarning = '') {
     <article class="community-detail">
       <div class="community-card-top"><span class="eyebrow">${esc(discipline(listing.moduleId))}</span><span class="community-badges">${listing.source === 'official' ? '<span class="community-badge official">✓ Official</span>' : ''}${listing.featured ? '<span class="community-badge">Featured</span>' : ''}${!published ? `<span class="community-badge status-${esc(listing.status)}">${esc(statusLabel(listing.status))}</span>` : ''}</span></div>
       <h1>${esc(listing.title)}</h1>
-      <p class="community-detail-meta">By ${esc(listing.creator.name)} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
+      <p class="community-detail-meta">By ${esc(listing.creator.name)}${listing.anonymous ? ' (anonymous)' : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
+      ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${esc(listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
       ${listing.moderationReason ? `<div class="community-notice">Moderator: ${esc(listing.moderationReason)}</div>` : ''}
       ${listing.pendingUpdate ? '<div class="community-notice">An update is awaiting review. The current published version remains available.</div>' : ''}
       ${update ? `<div class="community-notice">A newer version is available. You can add it as a separate copy and keep your existing progress. <button type="button" class="text-button" data-another>Add new version</button></div>` : ''}
@@ -782,7 +823,10 @@ async function renderDetail(id, container, alive, authWarning = '') {
     } else if (tab === 'syllabus') {
       panel.innerHTML = '<div class="community-loading" role="status">Loading syllabus…</div>';
       try {
-        downloaded ||= await downloadPackage(listing.id);
+        if (!downloaded) {
+          downloaded = await downloadPackage(listing.id);
+          track('community_preview', listing.moduleId);
+        }
         if (!valid()) return;
         panel.innerHTML = '<div data-preview-root></div>';
         mountPreview(panel.querySelector('[data-preview-root]'), downloaded.pack);
@@ -839,7 +883,7 @@ async function renderComments(panel, listing, valid, updateCount) {
 
   function commentHtml(c) {
     return `<article class="community-comment ${c.parentId ? 'is-reply' : ''}" data-comment="${esc(c.id)}">
-      <header><strong>${esc(c.author.name)}</strong>${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
+      <header><strong>${esc(c.author.name)}</strong>${c.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}${c.actualAuthor ? `<span class="small-muted" title="User ID: ${esc(c.actualAuthor.id)}">Account: ${esc(c.actualAuthor.name)} (${esc(c.actualAuthor.id)})</span>` : ''}${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
       <p class="community-text">${esc(c.body)}</p>
       <div class="community-comment-actions">
         ${canReply && open && !c.parentId ? '<button type="button" class="text-button" data-comment-action="reply">Reply</button>' : ''}
@@ -851,7 +895,7 @@ async function renderComments(panel, listing, valid, updateCount) {
 
   function draw() {
     panel.innerHTML = `<section class="community-comments">
-      ${open ? (user ? `<form class="community-form" data-comment-form><label class="field"><span>Add a comment</span><textarea name="body" rows="3" maxlength="2000" required placeholder="Ask a question or share your experience"></textarea></label><div class="community-comment-submit"><span class="small-muted">Posting as ${esc(user.displayName)}</span><button class="button button-primary" type="submit">Post comment</button></div></form>`
+      ${open ? (user ? `<form class="community-form" data-comment-form><label class="field"><span>Add a comment</span><textarea name="body" rows="3" maxlength="2000" required placeholder="Ask a question or share your experience"></textarea></label>${identityFields(user)}<div class="form-error" data-comment-error role="alert"></div><div class="community-comment-submit"><span></span><button class="button button-primary" type="submit">Post comment</button></div></form>`
         : '<div class="community-notice">Sign in with Google to join the discussion. <button type="button" class="text-button" data-comment-signin>Sign in</button></div>')
         : '<p class="small-muted">Comments are turned off for this challenge.</p>'}
       <div class="community-comment-list">${comments.length ? comments.map(commentHtml).join('') : '<p class="small-muted">No comments yet.</p>'}</div>
@@ -859,20 +903,32 @@ async function renderComments(panel, listing, valid, updateCount) {
     </section>`;
     panel.querySelector('[data-comment-signin]')?.addEventListener('click', () => requireSignIn());
     const form = panel.querySelector('[data-comment-form]');
-    if (form) form.onsubmit = async (event) => {
-      event.preventDefault();
-      const button = form.querySelector('[type=submit]');
-      const text = form.elements.body.value.trim();
-      if (!text) return;
-      button.disabled = true;
-      try {
-        await post(`${listingPath(listing.id)}/comments`, { body: text });
-        await refresh();
-      } catch (error) {
-        toastError(error);
-        button.disabled = false;
-      }
-    };
+    if (form) {
+      bindIdentity(form);
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('[type=submit]');
+        const text = form.elements.body.value.trim();
+        if (!text || button.disabled) return;
+        button.disabled = true;
+        form.querySelector('[data-comment-error]').textContent = '';
+        try {
+          const identity = readIdentity(form);
+          await assertAccount(accountId);
+          await post(`${listingPath(listing.id)}/comments`, { body: text, identity });
+          await applyIdentity(identity);
+          if (identity && !identity.anonymous) {
+            const label = root?.querySelector('[data-profile]');
+            if (label) label.textContent = `Profile: ${getCurrentProfile().name}`;
+          }
+          await refresh();
+        } catch (error) {
+          if (form.isConnected) form.querySelector('[data-comment-error]').textContent = error.message;
+          else toastError(error);
+          button.disabled = false;
+        }
+      };
+    }
     panel.querySelectorAll('[data-comment-action]').forEach((button) => {
       button.onclick = async () => {
         const id = button.closest('[data-comment]').dataset.comment;
@@ -888,18 +944,25 @@ async function renderComments(panel, listing, valid, updateCount) {
           } catch (error) { toastError(error); }
           return;
         }
-        formDialog({
+        const owner = accountId;
+        const dialog = formDialog({
           title: action === 'edit' ? 'Edit comment' : 'Reply to comment',
-          content: `${action === 'reply' ? `<blockquote class="community-text">${esc(comment.body)}</blockquote>` : ''}<label class="field"><span>${action === 'edit' ? 'Comment' : 'Reply'}</span><textarea name="body" rows="4" maxlength="2000" required>${action === 'edit' ? esc(comment.body) : ''}</textarea></label>`,
+          content: `${action === 'reply' ? `<blockquote class="community-text">${esc(comment.body)}</blockquote>` : ''}<label class="field"><span>${action === 'edit' ? 'Comment' : 'Reply'}</span><textarea name="body" rows="4" maxlength="2000" required>${action === 'edit' ? esc(comment.body) : ''}</textarea></label>${action === 'reply' ? identityFields(user) : ''}`,
           submit: action === 'edit' ? 'Save comment' : 'Post reply',
-          onSubmit: async (data) => {
+          onSubmit: async (data, dialogForm) => {
             const body = String(data.get('body') || '').trim();
             if (!body) throw new Error('Write a comment first.');
+            await assertAccount(owner);
             if (action === 'edit') await post(`/comments/${enc(id)}/edit`, { body });
-            else await post(`${listingPath(listing.id)}/comments`, { body, parentId: id });
+            else {
+              const identity = readIdentity(dialogForm);
+              await post(`${listingPath(listing.id)}/comments`, { body, parentId: id, identity });
+              await applyIdentity(identity);
+            }
             await refresh();
           },
         });
+        bindIdentity(dialog);
       };
     });
     panel.querySelector('[data-more-comments]')?.addEventListener('click', async (event) => {
@@ -909,12 +972,22 @@ async function renderComments(panel, listing, valid, updateCount) {
         const data = await read(`${listingPath(listing.id)}/comments?page=${page + 1}`);
         if (!valid()) return;
         const draft = panel.querySelector('[data-comment-form] textarea')?.value || '';
+        const draftIdentity = panel.querySelector('[data-comment-form] [data-identity]');
+        const savedAnonymous = draftIdentity?.querySelector('[name=anonymous]').checked || false;
+        const savedName = draftIdentity?.querySelector('[name=identityName]').value;
         page += 1;
         comments.push(...data.items.filter((c) => !comments.some((existing) => existing.id === c.id)));
         hasMore = data.hasMore;
         draw();
         const textarea = panel.querySelector('[data-comment-form] textarea');
         if (textarea) textarea.value = draft;
+        const restored = panel.querySelector('[data-comment-form] [data-identity]');
+        if (restored) {
+          const toggle = restored.querySelector('[name=anonymous]');
+          toggle.checked = savedAnonymous;
+          toggle.dispatchEvent(new Event('change'));
+          if (savedName !== undefined) restored.querySelector('[name=identityName]').value = savedName;
+        }
       } catch (error) { toastError(error); button.disabled = false; }
     });
   }

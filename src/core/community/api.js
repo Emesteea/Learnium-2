@@ -23,6 +23,24 @@ export async function assertAccount(accountId) {
   }
 }
 
+const NOT_ENABLED = 'Community hasn’t been enabled yet. Your personal challenges still work.';
+
+// An older authentication-only service rejects signed-in requests before the browser
+// can read the response. Check its public response to distinguish this from being offline.
+async function diagnoseUnavailable(base) {
+  try {
+    const response = await fetch(`${base}/community/health`, {
+      method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
+      referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000),
+    });
+    const data = await response.json().catch(() => null);
+    if (response.status === 404 || (data?.ok && data.configured === false)) {
+      return error(NOT_ENABLED, 'not_configured', 503);
+    }
+  } catch { /* The service itself could not be reached. */ }
+  return error('Could not reach Community. Check your internet connection and try again.', 'network_error');
+}
+
 export async function api(path, { method = 'GET', body, raw = false, anonymous = false } = {}) {
   const base = await communityUrl();
   const connection = anonymous ? null : await getConnection();
@@ -45,6 +63,7 @@ export async function api(path, { method = 'GET', body, raw = false, anonymous =
         signal: AbortSignal.timeout(raw || method === 'POST' ? 120000 : 30000),
       });
     } catch {
+      if (navigator.onLine !== false) throw await diagnoseUnavailable(base);
       throw error('Could not reach Community. Check your internet connection and try again.', 'network_error');
     }
   };
@@ -57,14 +76,21 @@ export async function api(path, { method = 'GET', body, raw = false, anonymous =
   if (connection) await assertAccount(accountId);
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    if (!data && response.status === 404) {
-      throw error('Community is not available yet. Your personal challenges still work.', 'not_configured', 503);
+    if (response.status === 404 && (!data || (data.error === 'not_found' && data.message === 'Not found.'))) {
+      throw error(NOT_ENABLED, 'not_configured', 503);
     }
+    if (response.status === 404 && ['Unknown Community address.', 'Unknown administration action.'].includes(data?.message)) {
+      throw error('This feature hasn’t been enabled yet. The Learnium service needs an update. Your personal challenges still work.', 'service_outdated', 503);
+    }
+    if (data?.error === 'not_configured') throw error(NOT_ENABLED, 'not_configured', 503);
     throw error(data?.message || 'Community could not complete this request. Please try again.', data?.error || 'service_error', response.status);
   }
   if (raw) return response;
   const data = await response.json();
   if (connection) await assertAccount(accountId);
+  if (method === 'POST' && (path === '/admin/announcements' || path.startsWith('/admin/announcements/'))) {
+    window.dispatchEvent(new Event('learnium-announcements-changed'));
+  }
   return data;
 }
 
