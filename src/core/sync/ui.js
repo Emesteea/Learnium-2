@@ -45,7 +45,7 @@ function showFailureNotice() {
     failureNotice.setAttribute('role', 'status');
     failureNotice.setAttribute('aria-label', 'Synchronisation problem');
     failureNotice.innerHTML = `<p></p><div class="sync-actions"><button type="button" class="button button-secondary button-small" data-retry>Retry</button><button type="button" class="button button-quiet button-small" data-local>Continue with local data</button></div>`;
-    document.body.append(failureNotice);
+    (document.querySelector('#app-shell') || document.body).append(failureNotice);
     failureNotice.querySelector('[data-retry]').addEventListener('click', async () => {
       if (['reconnect'].includes(status.kind) || status.code === 'account_mismatch') {
         await showSyncDialog();

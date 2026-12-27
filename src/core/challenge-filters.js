@@ -75,13 +75,12 @@ export function challengeFilterMarkup(challenges, filters, group) {
       <label class="challenge-search"><span class="visually-hidden">Search challenges</span><input type="search" id="challenge-filter-search" data-challenge-filter="search" placeholder="Search challenges…" value="${esc(filters.search)}"></label>
       <label><span class="visually-hidden">Discipline</span><select id="challenge-filter-module" data-challenge-filter="module">${options([['', 'All disciplines'], ...modules.map((id) => [id, disciplineName(id)])], filters.module)}</select></label>
       <label><span class="visually-hidden">Group challenges</span><select id="challenge-group" data-challenge-group>${options([['', 'No grouping'], ['module', 'Group by discipline'], ['category', 'Group by category'], ['difficulty', 'Group by difficulty']], group)}</select></label>
-      <details class="challenge-more-filters" ${filtersOpen ? 'open' : ''}><summary>More filters${advanced ? ` (${advanced})` : ''}</summary>
-        <div class="challenge-advanced-filters">
+      <button type="button" class="button button-secondary challenge-more-filters" id="challenge-more-filters" data-more-challenge-filters aria-expanded="${filtersOpen}" aria-controls="challenge-advanced-filters">More filters${advanced ? ` (${advanced})` : ''}</button>
+        <div class="challenge-advanced-filters" id="challenge-advanced-filters" ${filtersOpen ? '' : 'hidden'}>
           <label class="field"><span>Category</span><select id="challenge-filter-category" data-challenge-filter="category">${options([['', 'All categories'], ...categoryOptions, ['none', 'Uncategorised']], filters.category)}</select></label>
           <label class="field"><span>Difficulty</span><select id="challenge-filter-difficulty" data-challenge-filter="difficulty">${options([['', 'All levels'], ...DIFFICULTIES, ['none', 'Not specified']], filters.difficulty)}</select></label>
           <label class="field"><span>Other</span><select id="challenge-filter-dates" data-challenge-filter="dates">${options([['', 'All challenges'], ['overdue', 'Past target date'], ['scheduled', 'Has a target date'], ['unscheduled', 'No target date'], ['community', 'From Community']], filters.dates)}</select></label>
         </div>
-      </details>
       ${hasChallengeFilters(filters) ? '<button type="button" class="text-button" data-clear-challenge-filters>Clear filters</button>' : ''}
     </div>
   </div>`;

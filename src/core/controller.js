@@ -201,9 +201,12 @@ function renderHome() {
     state.challengeGroup = event.target.value;
     refreshFilters('challenge-group');
   });
-  const more = appRoot.querySelector('.challenge-more-filters');
-  more?.addEventListener('toggle', () => {
-    if (more.isConnected) setChallengeFiltersOpen(more.open);
+  const more = appRoot.querySelector('[data-more-challenge-filters]');
+  more?.addEventListener('click', () => {
+    const panel = appRoot.querySelector('#challenge-advanced-filters');
+    panel.hidden = !panel.hidden;
+    more.setAttribute('aria-expanded', String(!panel.hidden));
+    setChallengeFiltersOpen(!panel.hidden);
   });
   appRoot.querySelectorAll('[data-clear-challenge-filters]').forEach((button) => button.addEventListener('click', () => {
     state.challengeFilters = emptyChallengeFilters();

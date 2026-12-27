@@ -670,6 +670,56 @@ function addFile(metadata, content) {
     });
     assert.deepEqual(capacity, { count: 4, canCreate: false });
 
+    step('background synchronisation and profile switching feedback');
+    let releaseDrive;
+    const driveGate = new Promise(resolve => { releaseDrive = resolve; });
+    const holdDrive = async route => {
+      await driveGate;
+      await route.fallback().catch(() => {});
+    };
+    await a.context.route('https://www.googleapis.com/drive/**', holdDrive);
+    try {
+      await a.page.reload();
+      await ready(a.page);
+      assert.equal(await a.page.locator('.sync-startup').count(), 0);
+      assert.equal(await a.page.locator('#app-shell').evaluate(node => node.inert), false);
+      await a.page.waitForFunction(() => document.querySelector('#sync-button')?.dataset.status === 'syncing');
+      await a.page.click('#new-challenge');
+      await a.page.waitForSelector('#modal-root form');
+      await a.page.click('#modal-root [data-cancel]');
+
+      await a.context.addInitScript(() => {
+        window.observedSwitchMessages = [];
+        new MutationObserver(() => {
+          for (const node of document.querySelectorAll('#profile-switch-overlay h2, .welcome-loading p')) {
+            window.observedSwitchMessages.push(node.textContent);
+          }
+        }).observe(document, { childList: true, subtree: true });
+      });
+      await switchTo(a, 'Study');
+      assert.equal(await a.page.locator('.sync-startup').count(), 0);
+      const messages = await a.page.evaluate(() => window.observedSwitchMessages);
+      assert(messages.some(message => message.includes('Switching to Study')), JSON.stringify(messages));
+    } finally {
+      releaseDrive();
+      await a.context.unroute('https://www.googleapis.com/drive/**', holdDrive);
+    }
+    await sync(a);
+    await a.page.waitForFunction(() => document.querySelector('#sync-button')?.dataset.status === 'synced');
+
+    step('synchronisation failure allows continuing with local data');
+    await a.setOffline(true);
+    await a.page.evaluate(async () => {
+      const ui = await window.loadTestModule('/Learnium-2/src/core/sync/ui.js');
+      await ui.runSync({ queue: false });
+    });
+    await a.page.waitForSelector('.sync-failure-notice');
+    await a.page.click('.sync-failure-notice [data-local]');
+    assert.equal(await a.page.locator('.sync-failure-notice').count(), 0);
+    assert.deepEqual(await titles(a), ['Study challenge']);
+    await a.setOffline(false);
+    await sync(a);
+
     assert.deepEqual(errors, []);
     console.log('ALL PROFILE TESTS PASSED');
   } catch (error) {

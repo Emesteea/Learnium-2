@@ -182,3 +182,7 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** The previous startup overlay blocked interaction for up to five seconds on every visit. A loading screen remains for the first download of an empty profile. New challenge fields are optional, so existing challenges need no migration.
 - **Techniques:** Deferred the initial synchronisation until the controller rendered the local data. Saved the selected profile locally before reloading and uploaded that choice from the new page.
 - **References:** Branch `cursor/stage1-usability-1957`.
+
+## 2026-12-27 — Refine filter layout and verify background synchronisation
+
+- **Changes:** Kept the homepage filter controls in place when opening additional filters. Placed the synchronisation failure notice inside the application shell so it is hidden when the user signs out. Added browser checks for background synchronisation, profile-switching messages, and continuing with local data while offline.

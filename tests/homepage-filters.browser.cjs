@@ -39,7 +39,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     assert.equal((await titles()).length, 4);
     await page.selectOption('#challenge-filter-module', 'chess');
     assert.deepEqual(await titles(), ['Chess endgames', 'Chess openings']);
-    await page.locator('.challenge-more-filters summary').click();
+    await page.locator('[data-more-challenge-filters]').click();
     await page.selectOption('#challenge-filter-difficulty', 'beginner');
     assert.deepEqual(await titles(), ['Chess openings']);
     await page.locator('.challenge-filters [data-clear-challenge-filters]').click();
@@ -82,7 +82,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.click('[data-challenge-tab=active]');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.challenge-more-filters summary').click();
+    await page.locator('[data-more-challenge-filters]').click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.selectOption('#challenge-filter-module', 'chess');
     assert.equal((await titles()).length, 2);
