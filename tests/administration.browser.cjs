@@ -307,7 +307,18 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     step('rename profile updates previous content');
     await moduleCall(alice, 'core/profiles.js', 'renameProfile', 'default', 'Alice Renamed');
-    await until(() => sql("SELECT name FROM community_profiles WHERE name='Alice Renamed'").length === 1, 'profile rename synchronised');
+    await until(() => sql("SELECT name FROM community_profiles WHERE name='Alice Renamed'").length === 1, 'profile rename synchronised').catch(async (error) => {
+      console.error('RENAME DIAGNOSTICS', JSON.stringify({
+        community: sql('SELECT * FROM community_profiles'),
+        cloud: sql('SELECT * FROM learnium_profiles'),
+        accounts: sql('SELECT id, email, community_user_id FROM learnium_accounts'),
+        local: await alice.page.evaluate(() => ({
+          profiles: localStorage.getItem('learnium2-profiles'),
+          modules: performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.includes('/src/core/profiles.js')),
+        })),
+      }));
+      throw error;
+    });
     await bob.page.reload();
     await bob.page.waitForSelector('.community-detail-meta');
     assert((await bob.page.locator('.community-detail-meta').innerText()).includes('Alice Renamed'));

@@ -1,5 +1,14 @@
 // Shared steps for browser tests that use the welcome page and separate Google flows.
+const setupHandlers = new WeakSet();
+
 async function enterGuest(page) {
+  if (!setupHandlers.has(page)) {
+    setupHandlers.add(page);
+    // Regression tests for other features postpone the optional account setup.
+    await page.addLocatorHandler(page.locator('#modal-root .account-setup'), async () => {
+      await page.locator('#modal-root .account-setup [data-later]').click({ timeout: 5000 }).catch(() => {});
+    });
+  }
   await page.waitForSelector('#learnium-welcome [data-welcome-guest], #app-shell:not([hidden]) #new-challenge');
   if (await page.locator('#learnium-welcome [data-welcome-guest]').count()) {
     await page.click('#learnium-welcome [data-welcome-guest]');

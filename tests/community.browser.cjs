@@ -303,6 +303,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await bob.page.waitForSelector('.community-search');
     await bob.page.click('[data-signin]');
     await bob.page.click('#modal-root [data-signin]');
+    await accountTest.finishSignIn(bob.page);
+    await go(bob, '#/community');
     await bob.page.waitForSelector('[data-profile]');
     await go(bob, `#/community/challenge/${chess.id}`);
     await bob.page.waitForSelector('[data-reaction=like]');
