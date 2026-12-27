@@ -23,7 +23,7 @@ Create the optional folders only when needed. Chess keeps its original files tog
 4. Import the module in `src/modules/registry.js` and add it to the exported list. Registering a module makes it available in the Discipline dropdown. For a planned discipline, use its existing ID from `src/core/modules.js`: `general-learning`, `chess`, `web-development`, `mathematics`, `rubiks-cube`, or `music`. Other registered modules are added after these disciplines.
 5. Run `npm run build` and test creating, opening, saving, backing up, and restoring a challenge.
 
-Modules must not import other modules. Core discovers modules through the registry supplied by `src/main.js`.
+Modules must not import other modules. Core discovers modules through the registry supplied by `src/start.js`.
 
 ## Shared interactive syllabus
 
@@ -51,6 +51,7 @@ The default export contains:
 | `id`, `name` | Required stable identifier and display name. |
 | `open(context)` | Required. Renders the workspace for a challenge. May be asynchronous. |
 | `render()` | Optional. Re-renders the current view after Core changes challenge data. If omitted, Core calls `open(context)` again. |
+| `flush()` | Optional. Saves pending changes before switching profiles, signing in, or backing up. Return `false` if saving fails. Export the shared syllabus's `flush` method when the module has delayed saves. |
 | `close()` | Optional. Removes timers and global event listeners when the user leaves the module. |
 | `data` | Declares the Core data stores used by the module and optional restore validation. |
 | `cardLabel`, `cardDescription` | Optional text for the homepage challenge card. |

@@ -4,32 +4,11 @@ This module brings General Learning Notebook into Learnium 2. It includes nested
 
 The module uses Learnium 2 Core for challenges, navigation, storage, and backups. Its dashboard uses the shared Learnium dashboard renderer.
 
-## Preview before installing
+## Installation
 
-From your Learnium 2 folder, run the Module Previewer and select this `general-learning` folder:
+General is included in Learnium 2 and registered in `src/modules/registry.js`. Create a challenge and select **General** to use it.
 
-```sh
-npm run preview:module -- "/full/path/to/general-learning"
-```
-
-On Windows, you can also double-click `START_MODULE_PREVIEWER.bat` and choose this folder.
-
-## Install manually
-
-1. Copy this entire folder to `Learnium-2/src/modules/general-learning/`.
-2. Edit `Learnium-2/src/modules/registry.js`:
-
-   ```js
-   import chess from './chess/index.js';
-   import general from './general-learning/index.js';
-
-   export default [chess, general];
-   ```
-
-3. Run `npm run build`, or start Learnium 2 with `npm run dev`.
-4. Create a challenge and select **General**.
-
-No changes to Learnium Core and no additional dependencies are required. The module uses `xlsx`, which Learnium 2 already includes.
+The shared syllabus, forms, Excel imports, and material viewer are in `src/core/syllabus/`. To develop changes, run `npm run dev` from the Learnium 2 folder and open a General challenge.
 
 ## Transfer existing General Learning Notebook data
 
@@ -49,19 +28,15 @@ Entries, practice sessions, and import records are stored in Learnium Core's exi
 ```text
 general-learning/
 ├── index.js                    Module registration and homepage progress
-├── dashboard.js                Shared dashboard data and progress
-├── styles.css                  Styles scoped to General learning
+├── dashboard.js                Re-export of the shared dashboard
 ├── components/
-│   ├── forms.js                Content editors
-│   └── ui.js                   Shared dialogs and notifications
+│   └── ui.js                   Re-export of shared interface helpers
 ├── data/
-│   ├── storage.js              Learnium Core storage and restore validation
+│   ├── storage.js              Re-export of shared syllabus storage
 │   └── legacy.js               General Learning Notebook backup conversion
 ├── features/
-│   ├── workspace.js            Syllabus, reading, and practice
-│   ├── importer.js             Excel templates and workbook reading
-│   ├── material-viewer.js      Word document preview
+│   ├── workspace.js            Configuration of the shared syllabus
 │   └── legacy-import.js        Import of previous backups
 └── utils/
-    └── index.js                Content types and shared utilities
+    └── index.js                Re-export of shared syllabus utilities
 ```

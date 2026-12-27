@@ -1,3 +1,5 @@
+> **Historical document.** This blueprint describes the earlier Chess Notebook application. For the current Learnium 2 project, see the [Learnium 2 handbook](docs/handbook/README.md).
+
 # Personal Chess Training App
 ## Product and Engineering Blueprint v1.1
 
