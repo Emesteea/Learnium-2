@@ -51,7 +51,14 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const cookies = new Map();
     const state = { denyPublishing: false };
     await context.addInitScript(() => {
-      window.loadTestModule = (p) => import(p);
+      // Use the same module instances as the app when Vite has refreshed modules.
+      window.loadTestModule = (path) => {
+        const matches = performance.getEntriesByType('resource')
+          .map(entry => entry.name)
+          .filter(name => new URL(name).pathname === path);
+        const timestamped = matches.filter(name => new URL(name).searchParams.has('t'));
+        return import(timestamped.at(-1) || matches[0] || path);
+      };
     });
     await context.route('**/*', async (route) => {
       const req = route.request();
