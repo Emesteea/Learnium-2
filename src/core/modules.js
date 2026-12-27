@@ -1,4 +1,5 @@
 import { STORE_NAMES } from './db.js';
+import { assertModuleCommonTools } from './syllabus/common-tools.js';
 
 const modules = new Map();
 
@@ -9,6 +10,7 @@ export function registerModules(definitions) {
       throw new Error('A discipline module is missing a valid id, name, or open function.');
     }
     if (next.has(module.id)) throw new Error(`Duplicate discipline module: ${module.id}.`);
+    assertModuleCommonTools(module);
     for (const store of module.data?.stores || []) {
       if (!STORE_NAMES.includes(store)) throw new Error(`Module ${module.id} declares an unknown data store: ${store}.`);
     }

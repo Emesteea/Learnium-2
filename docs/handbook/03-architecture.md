@@ -40,13 +40,13 @@ flowchart TD
 
 Modules depend on Core and must not import other modules. Core receives modules through the registry, so most Core code works with any registered module through the common module contract.
 
-General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Chess retains the syllabus and workspace inherited from Chess Notebook and connects to Core through the same module contract.
+Chess, General, Web Development, and Rubik's Cube all use the shared syllabus in `src/core/syllabus/` for Common Tools. Each module adds its specialised Materials through the same syllabus configuration.
 
 A few existing details reflect this history:
 
 - `src/start.js` passes the registry to Core. `src/core/profile-bridge.js` also loads the registry so that background profile frames can validate and restore module data.
 - Challenges without a `moduleId`, created by Chess Notebook, are treated as Chess challenges.
-- Chess uses `context.shared` to work with Core's in-memory records. New modules should use the shared syllabus or the standard context services.
+- Chess keeps its trainer, board, and PGN tools, and now opens challenges through the shared syllabus.
 - The shared syllabus originally came from General, so some of its CSS classes and default identifiers still use the name `general-learning`.
 
 ## Startup and navigation

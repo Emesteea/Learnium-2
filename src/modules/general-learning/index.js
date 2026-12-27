@@ -5,10 +5,12 @@ import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
 import { getLearningProgress } from './dashboard.js';
 import { open, renderCurrent, close, flush } from './features/workspace.js';
 import { duration } from './utils/index.js';
+import { REQUIRED_COMMON_TOOL_IDS } from '../../core/syllabus/common-tools.js';
 
 export default {
   id: 'general-learning',
   name: 'General',
+  commonTools: REQUIRED_COMMON_TOOL_IDS,
   cardLabel: 'General challenge',
   cardDescription: 'A personal learning programme.',
   data: generalData,

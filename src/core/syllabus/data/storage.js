@@ -94,7 +94,7 @@ export function createSyllabusData(moduleId = MODULE_ID) {
   prepareRestore(data) {
     const generalChallenges = new Set(
       data.challenges
-        .filter((challenge) => challenge.moduleId === moduleId)
+        .filter((challenge) => (challenge.moduleId || (moduleId === 'chess' ? 'chess' : '')) === moduleId)
         .map((challenge) => challenge.id),
     );
     data.entries = data.entries.map((entry) =>

@@ -4,7 +4,7 @@ import { getProfile } from '../profiles.js';
 import { scheduleAutomaticBackup } from '../backup.js';
 import { dateNow, nextOrder, sortEntries, uid } from '../utils.js';
 import { serializeAsset } from '../syllabus/data/storage.js';
-import { checkJson, invalid, isObject, list, materialType, text } from './content.js';
+import { checkJson, invalid, isImageAttachment, isObject, list, materialType, text } from './content.js';
 
 export const PACKAGE_FORMAT = 'learnium-community-challenge';
 export const MAX_PACKAGE_BYTES = 15 * 1024 * 1024;
@@ -130,10 +130,15 @@ async function normalize(input, { exporting = false, options = {} } = {}) {
   for (const original of assets) {
     const asset = await serializeAsset(original);
     const owner = entryById.get(asset.entryId);
-    if (!owner || owner.assetId !== asset.id) invalid('This challenge contains an attachment without linked content.');
     const fileName = text(asset.fileName, 'file name');
+    const imageLinked = owner && ['note', 'lesson'].includes(owner.type) && isImageAttachment(fileName)
+      && String(owner.content || '').includes(`data-learnium-asset="${asset.id}"`);
+    if (!owner || (owner.assetId !== asset.id && !imageLinked)) invalid('This challenge contains an attachment without linked content.');
     const mimeType = materialType(fileName);
     if (!mimeType) invalid(`The attachment “${fileName}” is not a supported file type.`);
+    if (isImageAttachment(fileName) && owner.assetId === asset.id && owner.type === 'material') {
+      invalid(`The attachment “${fileName}” is not a supported Reference file.`);
+    }
     const base64 = text(asset.base64, 'attachment');
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 !== 0) invalid(`The attachment “${fileName}” contains invalid file data.`);
     const size = (base64.length / 4) * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
@@ -159,6 +164,12 @@ async function normalize(input, { exporting = false, options = {} } = {}) {
       const asset = assetById.get(entry.assetId);
       if (!asset || asset.entryId !== result.id) invalid(`The file for “${title}” is missing.`);
       Object.assign(result, { fileName: asset.fileName, mimeType: asset.mimeType, fileSize: asset.size });
+    }
+    if (result.content) {
+      result.content = String(result.content).replace(/data-learnium-asset="([^"]+)"/g, (full, id) => {
+        const next = assetIds.get(id);
+        return next ? `data-learnium-asset="${next}"` : full;
+      });
     }
     return result;
   });
@@ -219,6 +230,11 @@ export async function exportChallenge(loaded, { selected, options = {}, details 
   visit('');
 
   const wantedAssets = new Set(included.map((entry) => entry.assetId).filter(Boolean));
+  for (const entry of included) {
+    for (const match of String(entry.content || '').matchAll(/data-learnium-asset="([^"]+)"/g)) {
+      wantedAssets.add(match[1]);
+    }
+  }
   const prefix = `${module.id}-asset:`;
   const assets = module.community.attachments
     ? data.settings.filter((row) => row.key.startsWith(prefix) && row.value?.challengeId === challenge.id && wantedAssets.has(row.value.id)).map((row) => row.value)

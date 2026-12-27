@@ -209,3 +209,25 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** Existing banner announcements remain available. When the frontend reaches an older Worker, the section shows those existing announcements. Media uses the owner's Google Drive when available and offers the publisher's Google Drive otherwise.
 - **Verification:** Automated tests, frontend build, and Worker build passed. Browser tests covered Community tabs and Announcements on desktop and mobile with simulated Google and Cloudflare services.
 - **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Shared Common Tools for every module
+
+- **Changes:** Added a platform-wide Common Tools collection: Items, Notes, Lessons, References, Links, Tasks, Milestones, Timetable, and Drawing. Renamed the displayed Material label to Reference while keeping the internal `material` identifier. Split Add and Import menus into Tools and Materials columns. Chess, General, Web Development, Rubik's Cube, and the module template now use the same shared implementation. Registered modules must declare the required Common Tools, and an automated check fails if any are missing.
+- **Decisions and reasons:** Common Tools are compulsory for every existing and future module, including Rubik's Cube. Specialised Materials remain module-owned. Existing Material, note, lesson, quiz, flashcard, and exercise records stay readable. Chess keeps its trainer for Puzzles, Lines, Diagrams, and Games, and retains training history when entries are deleted.
+- **Techniques:** Shared type registry, forms, viewers, import headers, and Community field handling in Core. Chess now opens challenges through `createSyllabus()` and keeps chess-specific forms, import, and training as specialised extensions.
+- **Limitations:** Link previews are plain links. Drawing currently stores vector marks in the entry. Notes and Lessons still share the existing rich-text editor. Challenge package import and export, navigation redesign, and the later Chess and Web Development workstreams remain unfinished.
+- **Verification:** `npm test` and `npm run build` after the Common Tools change. Browser checks of Add menus and new tools in each module are recorded with this update.
+
+## 2026-12-27 — Notes, images, compact syllabus, and challenge packages
+
+- **Changes:** Distinguished Notes and Lessons, added Note autosave and conversion to Lessons, stored new Note and Lesson images as compressed attachments, and added a shared image viewer. Simplified quiz and flashcard editors, compacted the nested syllabus, completed timetable overlap checks and drawing tools, and added challenge package export and import. Add and Import menus now stay inside the viewport on desktop and mobile.
+- **Decisions and reasons:** Existing embedded images remain readable. Challenge packages create a new copy and stay separate from backups. Link previews remain plain links so the application does not need a new paid or always-on preview service.
+- **Techniques:** Image attachments reuse the existing `<moduleId>-asset:` settings records. Community publishing remaps image identifiers in formatted content. Challenge import validates the whole file before writing remapped records.
+- **Limitations:** Navigation redesign, settings regrouping, Help separation, and the Chess and Web Development workstreams remain unfinished.
+- **Verification:** Unit tests, production build, and browser checks of menus, Notes, Lessons, images, and challenge import/export.
+
+## 2026-12-27 — Fix Note and Lesson image insertion
+
+- **Changes:** Corrected the Note and Lesson editor so images can be chosen, pasted, or dropped again. Nested Size and Align labels had closed the surrounding form field, which moved the file control and blocked insertion. Quiz and flashcard editors now keep one question or card open when adding or duplicating an entry.
+- **Decisions and reasons:** The content editor uses a field group instead of a single wrapping label, so toolbar controls stay inside the editor.
+- **Verification:** `npm test`, `npm run build`, and browser checks of image insertion and viewing, the quiz editor, drawing, compact Items, challenge packages, and Add menus in General, Chess, Rubik's Cube, and Web Development.

@@ -1,6 +1,6 @@
 # Module development
 
-Use the [module template](../../templates/module/) to develop a discipline module as an interactive syllabus. The template uses Learnium Core's shared syllabus, also used by General, Web Development, and Rubik's Cube. Read [Design and modules](05-design-and-modules.md) for the design rules and [Shared utilities and components](10-shared-utilities.md) for reusable code.
+Use the [module template](../../templates/module/) to develop a discipline module as an interactive syllabus. The template uses Learnium Core's shared syllabus, also used by Chess, General, Web Development, and Rubik's Cube. Every module must provide the Common Tools collection. Read [Design and modules](05-design-and-modules.md) for the design rules and [Shared utilities and components](10-shared-utilities.md) for reusable code.
 
 ## Files and integration
 
@@ -19,13 +19,13 @@ Create optional folders only when they help organise the module. Chess keeps its
 
 1. Copy `templates/module/` to `src/modules/<module-id>/`.
 2. Replace `example-discipline` and `Example Discipline` with the discipline's ID and name. Use a stable lowercase ID containing letters, numbers, and hyphens, starting with a letter. Do not change the ID after users have created challenges.
-3. Replace the example specialised tool in `index.js` with the discipline's own tools. Keep the shared syllabus, its common content types, and the Add and Import menus at every level.
+3. Replace the example specialised tool in `index.js` with the discipline's own Materials. Keep the shared syllabus, the required Common Tools, `commonTools: REQUIRED_COMMON_TOOL_IDS`, and the Add and Import menus at every level.
 4. Add Excel import support for specialised content.
 5. Use `createSyllabusData(moduleId)` for `data`, and add validation for specialised fields.
 6. Define progress and dashboard data. Export `flush` if the module saves asynchronously or after a delay.
 7. Import the module in `src/modules/registry.js` and add it to the exported list. Registering a module makes it available in the Discipline dropdown. For a planned discipline, use its existing ID from `src/core/modules.js`: `general-learning`, `chess`, `web-development`, `mathematics`, `rubiks-cube`, or `music`. Other registered modules are added after these disciplines.
 8. Replace the copied template README with a short `README.md` describing the module's tools and any specific data or import behaviour.
-9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes.
+9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Confirm the module declares every Common Tool, that Add and Import show Tools and Materials, and that a challenge package can be exported and imported. Check desktop and mobile layouts in both themes.
 10. Run `npm test` and `npm run build`.
 
 Follow the [module rules](05-design-and-modules.md#module-rules). Core discovers modules through the registry supplied by `src/start.js`. General is the simplest reference for using the shared syllabus. Web Development and Rubik's Cube show more extensive specialised tools.

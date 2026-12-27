@@ -6,6 +6,7 @@ import { convertLegacy, validateSyllabusDocument, validateWebEntry } from './dat
 import { validateFiles } from './utils/index.js';
 import { webCommunity } from './data/community.js';
 import { close, flush, open, renderCurrent } from './features/syllabus.js';
+import { REQUIRED_COMMON_TOOL_IDS } from '../../core/syllabus/common-tools.js';
 
 const shared = createSyllabusData('web-development');
 
@@ -24,6 +25,7 @@ function challengeEntries(challenge, data) {
 export default {
   id: 'web-development',
   name: 'Web Development',
+  commonTools: REQUIRED_COMMON_TOOL_IDS,
   cardLabel: 'Web Development challenge',
   cardDescription: 'Learn, practise, and build web applications.',
   community: webCommunity,

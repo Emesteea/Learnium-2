@@ -75,7 +75,7 @@ const time = formatDuration(125); // "2m 5s"
 
 The same file exports:
 
-- `TYPES`: the common content type definitions for `item`, `lesson`, `note`, `quiz`, `flashcards`, `exercise`, and `material`. Each has `id`, `label`, `plural`, `icon`, and `category`.
+- `TYPES`: the common content type definitions for `item`, `lesson`, `note`, `quiz`, `flashcards`, `exercise`, `link`, `task`, `milestone`, `timetable`, `drawing`, and `material`. Each has `id`, `label`, `plural`, `icon`, `category`, and `menu`. The displayed label for `material` is **Reference**.
 - `duration(seconds = 0)`: formats durations, including hours, for example `1h 5m`, `5m 3s`, or `3s`.
 
 ```js
@@ -169,6 +169,10 @@ const fields = `
 ```
 
 Use fixed, trusted field names and input types, because these helpers insert those attributes directly. They escape labels, values, hints, and placeholders. Select option values are also inserted directly; use trusted option values.
+
+## Challenge packages
+
+Import `buildChallengePackage()`, `readChallengePackage()`, and `importChallengePackage()` from [`src/core/challenge-package.js`](../../src/core/challenge-package.js). A package uses `learnium-challenge-package` and always imports as a new copy. Keep this separate from backup restore in `challenge-restore.js`.
 
 ## Shared syllabus
 

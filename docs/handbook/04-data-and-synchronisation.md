@@ -39,7 +39,7 @@ Guests save their learning data and profiles only in the browser.
 
 An entry with no `parentId` is at the root of its challenge. Otherwise, its parent must be an Item in the same challenge. The hierarchy cannot contain cycles.
 
-Challenges and entries normally carry `createdAt`, `updatedAt`, ordering fields, and a completion state. Deleting a challenge sets `deletedAt` on the challenge and its entries, hiding them while retaining training history. Deleting an individual entry in the shared syllabus also marks that entry and its descendants as deleted and removes their attachments and practice sessions.
+Challenges and entries normally carry `createdAt`, `updatedAt`, ordering fields, and a completion state. Deleting a challenge sets `deletedAt` on the challenge and its entries, hiding them while retaining training history. Deleting an individual entry in the shared syllabus also marks that entry and its descendants as deleted and removes their attachments. Practice sessions are removed except in Chess, which retains training history. Common Tool records such as Links, Tasks, Milestones, Timetables, and Drawings are stored as ordinary entries with additive fields.
 
 ### Module data
 
@@ -203,6 +203,8 @@ Cleanup saves a local journal containing the replacement snapshot, uploads and v
 A backup is a portable JSON copy controlled by the user. Synchronisation keeps devices up to date, including propagating deletions and restored data. Keeping separate downloaded backups protects against accidental changes that synchronisation would spread.
 
 Full backups include all learning stores, including data belonging to modules that are not currently registered. Exports of selected challenges include only those challenges and their related records. Backups exclude the device-specific backup folder handle, internal synchronisation records, Learnium sessions, and Google credentials. Backup files are not encrypted.
+
+A challenge package uses the format identifier `learnium-challenge-package` and `formatVersion: 1`. It contains one challenge, its nested content, specialised materials, annotations, practice history, and attachments. Import validates the file, remaps identifiers, and writes a new copy. Challenge packages are separate from backups and Community publications.
 
 | Backup | Format identifier | Structure |
 | --- | --- | --- |

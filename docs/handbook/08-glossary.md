@@ -10,6 +10,7 @@
 | **Chess Notebook** | The standalone chess application on which Learnium 2 was built. Some internal database and backup identifiers retain its name for compatibility. |
 | **Cloudflare D1** | The Cloudflare database that stores Learnium accounts, profiles, the last active profile, encrypted Google Drive authorisations, and Community data. |
 | **Community** | The free section where learners discover, copy, and publish official and community challenges. |
+| **Common Tools** | The shared syllabus tools required in every module: Items, Notes, Lessons, References, Links, Tasks, Milestones, Timetable, and Drawing. |
 | **Completion** | A mark indicating that a challenge or entry is finished. Practice results are stored separately. |
 | **Conflict** | A situation in which two devices change the same record before receiving each other's changes. Learnium preserves both versions for review. |
 | **Core / Platform / Container** | The shared part of Learnium that manages challenges, navigation, profiles, storage, backups, and synchronisation. |
@@ -31,7 +32,7 @@
 | **Registry** | `src/modules/registry.js`, the list of discipline modules included in the application. |
 | **Restore** | Copying data from a backup into an existing profile, replacing its data, or into a new profile. The storage manager can also add exported challenges to existing data. |
 | **Session** | A saved record of practice or training. In account management, a **sign-in session** is the record that keeps a browser signed in to a Learnium account. |
-| **Shared syllabus** | The reusable syllabus implementation in `src/core/syllabus/`, used by General, Web Development, Rubik's Cube, and the module template. |
+| **Shared syllabus** | The reusable syllabus implementation in `src/core/syllabus/`, used by Chess, General, Web Development, Rubik's Cube, and the module template. |
 | **Soft deletion** | Marking a record with `deletedAt` so that it no longer appears in active lists. |
 | **Specialised tool** | A content type added by a discipline, such as a Coding Workspace or an Interactive Cube. |
 | **Syllabus** | The organised hierarchy of learning content within a challenge. |

@@ -71,9 +71,18 @@ export const MATERIAL_TYPES = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   xls: 'application/vnd.ms-excel',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
 };
 
 export function materialType(fileName) {
   const extension = String(fileName || '').split('.').pop().toLowerCase();
   return Object.hasOwn(MATERIAL_TYPES, extension) ? MATERIAL_TYPES[extension] : null;
+}
+
+export function isImageAttachment(fileName) {
+  return /^(png|jpe?g|gif|webp)$/i.test(String(fileName || '').split('.').pop() || '');
 }
