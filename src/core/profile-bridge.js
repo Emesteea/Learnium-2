@@ -63,6 +63,21 @@ async function createApi() {
     profile: getCurrentProfileId(),
     workspace: getWorkspaceId(),
     exportData: () => backup.createBackupPayload(),
+    async communityPublications() {
+      const { getAll } = await import('./db.js');
+      return (await getAll('challenges')).filter((row) => !row.deletedAt && row.communityPublication?.listingId).length;
+    },
+    async communityCopies(listingId) {
+      const { getAll } = await import('./db.js');
+      return (await getAll('challenges'))
+        .filter((row) => !row.deletedAt && row.community?.listingId === listingId)
+        .map((row) => ({ id: row.id, title: row.title, version: row.community.version }));
+    },
+    async addCommunityChallenge(pack, listing, allowDuplicate = false) {
+      const { savePackage } = await import('./community/package.js');
+      const challenge = await savePackage(pack, listing, { allowDuplicate: Boolean(allowDuplicate) });
+      return { id: challenge.id, title: challenge.title };
+    },
     validate: (data) => backup.validateProfileData(data),
     restore: (data, options) => backup.restoreProfileData(data, options),
     async sync(options = {}) {

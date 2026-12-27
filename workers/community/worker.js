@@ -1099,6 +1099,11 @@ async function route(request, env, execution) {
     }
   }
 
+  if (parts[0] === 'me' && parts[1] === 'files' && parts.length === 3 && method === 'GET') {
+    const file = await db.first('SELECT listing_id FROM community_files WHERE file_id=? AND owner_id=?', parts[2], user.id);
+    return json({ registered: Boolean(file) });
+  }
+
   if (parts[0] === 'listings') {
     if (parts.length === 1 && method === 'GET') return browse(db, url, user);
     if (parts.length === 1 && method === 'POST') return createListing(ctx);
