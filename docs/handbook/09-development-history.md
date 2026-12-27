@@ -187,3 +187,10 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Added a Worker service for announcement drafts, approval, scheduling, expiration, archiving, media, reactions, comments, polls, questions, and moderation. The owner can assign an administrator role.
 - **Decisions and reasons:** Existing announcements remain in their original D1 table, with additional information in new tables. Media is stored in Google Drive, preferring the owner's connected Drive.
 - **References:** Local branch `cursor/stage1-community-1957`.
+
+## 2026-12-27 — Dedicated Announcements section
+
+- **Changes:** Added **Announcements** beside **Community** in the main navigation, with unread counts, guest access through direct links, a composer for combined content, approval controls, publishing schedules, and learner interactions. Added administrator role assignment to the administration panel and updated the handbook and privacy policy.
+- **Decisions and reasons:** Existing banner announcements remain available. When the frontend reaches an older Worker, the section shows those existing announcements. Media uses the owner's Google Drive when available and offers the publisher's Google Drive otherwise.
+- **Verification:** Automated tests, frontend build, and Worker build passed. Browser tests covered Community tabs and Announcements on desktop and mobile with simulated Google and Cloudflare services.
+- **References:** Local branch `cursor/stage1-community-1957`.

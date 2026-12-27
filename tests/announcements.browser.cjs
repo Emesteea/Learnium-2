@@ -1,4 +1,4 @@
-// Run with a local Vite server: node tests/community.browser.cjs
+// Run with a local Vite server: node tests/announcements.browser.cjs
 // Requires Playwright. Set PLAYWRIGHT_MODULE, CHROMIUM_PATH, and LEARNIUM_TEST_URL as needed.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('assert');
@@ -180,7 +180,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const landscape = path.join(fixtures, 'landscape.mp4');
     const attachment = path.join(fixtures, 'notes.txt');
     fs.writeFileSync(attachment, 'Announcement attachment');
-    const ff = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
+    const ff = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
     ff(['-f', 'lavfi', '-i', 'color=c=purple:s=320x180', '-frames:v', '1', image]);
     ff(['-f', 'lavfi', '-i', 'color=c=blue:s=90x160:d=1', '-c:v', 'libvpx', vertical]);
     ff(['-f', 'lavfi', '-i', 'color=c=green:s=160x90:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', landscape]);
@@ -222,6 +222,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     }
     for (const d of [owner, alice]) {
       await go(d, '#/community');
+      await d.page.reload();
       await d.page.waitForSelector('[data-browse-section="official"] [data-card]');
       assert.equal(await d.page.locator('[data-browse-section="official"] [data-card]').count(), 3);
       assert.equal(await d.page.locator('[data-browse-section="community"] [data-card]').count(), 6);
@@ -267,6 +268,13 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       await p.click(`[data-add="${type}"]`);
       return p.locator('[data-editor-block]').last();
     };
+    p.on('dialog', (dialog) => dialog.accept());
+    if (await p.locator('[data-connect-owner]').count()) {
+      await p.click('[data-connect-owner]');
+      await p.getByText('Your unsaved announcement was restored.', { exact: false }).waitFor({ timeout: 30000 });
+      assert.equal(await p.inputValue('[data-composer] [name=title]'), 'Welcome to the new Learnium');
+      assert.equal((await call(owner, '/announcement-feed/manage')).storage.ownerDrive, true);
+    }
     let block = await add('image');
     await block.locator('[data-upload]').setInputFiles(image);
     await p.waitForFunction(() => document.querySelector('[data-editor-block] [data-upload-status]')?.textContent.includes('image.png'));
@@ -459,6 +467,13 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await admin.page.click('[data-add=image]');
     await admin.page.locator('[data-upload]').setInputFiles(image);
     await admin.page.click('#modal-root [data-use]');
+    await admin.page.waitForSelector('[data-connect]');
+    admin.page.on('dialog', (dialog) => dialog.accept());
+    await admin.page.click('[data-connect]');
+    await admin.page.getByText('Your unsaved announcement was restored.', { exact: false }).waitFor({ timeout: 30000 });
+    assert.equal(await admin.page.inputValue('[data-composer] [name=title]'), 'Fallback media');
+    await admin.page.locator('[data-upload]').setInputFiles(image);
+    await admin.page.click('#modal-root [data-use]');
     await admin.page.waitForFunction(() => document.querySelector('[data-upload-status]')?.textContent.includes('image.png'));
     await admin.page.click('[data-save=release]');
     await admin.page.waitForSelector('.announcement-article');
@@ -496,7 +511,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     process.exitCode = 1;
     for (const context of browser.contexts()) {
       for (const page of context.pages()) {
-        console.error('PAGE', page.url(), (await page.locator('body').innerText().catch(() => '')).slice(0, 2500));
+        console.error('PAGE', page.url(), (await page.locator('body').innerText().catch(() => '')).slice(0, 8000));
       }
     }
   } finally {

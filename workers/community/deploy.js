@@ -5092,7 +5092,8 @@ async function route(request, env, execution) {
 	if (method === "GET" && parts[0] === "health") return json({
 		ok: true,
 		configured: Boolean(env.COMMUNITY_DB),
-		version: 3
+		version: 3,
+		announcements: 1
 	});
 	if (!env.COMMUNITY_DB) fail(503, "not_configured", "Community is not available yet. Your personal challenges still work.");
 	await initialize(env.COMMUNITY_DB);
