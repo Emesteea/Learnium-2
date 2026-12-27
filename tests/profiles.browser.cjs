@@ -671,6 +671,10 @@ function addFile(metadata, content) {
     assert.deepEqual(capacity, { count: 4, canCreate: false });
 
     step('background synchronisation and profile switching feedback');
+    await switchTo(a, 'Four');
+    await sync(a);
+    await switchTo(a, 'Study');
+    await sync(a);
     let releaseDrive;
     const driveGate = new Promise(resolve => { releaseDrive = resolve; });
     const holdDrive = async route => {
@@ -696,14 +700,15 @@ function addFile(metadata, content) {
           }
         }).observe(document, { childList: true, subtree: true });
       });
-      await switchTo(a, 'Study');
+      await switchTo(a, 'Four');
       assert.equal(await a.page.locator('.sync-startup').count(), 0);
       const messages = await a.page.evaluate(() => window.observedSwitchMessages);
-      assert(messages.some(message => message.includes('Switching to Study')), JSON.stringify(messages));
+      assert(messages.some(message => message.includes('Switching to Four')), JSON.stringify(messages));
     } finally {
       releaseDrive();
       await a.context.unroute('https://www.googleapis.com/drive/**', holdDrive);
     }
+    await switchTo(a, 'Study');
     await sync(a);
     await a.page.waitForFunction(() => document.querySelector('#sync-button')?.dataset.status === 'synced');
 

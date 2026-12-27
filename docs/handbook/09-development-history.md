@@ -186,3 +186,7 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 ## 2026-12-27 — Refine filter layout and verify background synchronisation
 
 - **Changes:** Kept the homepage filter controls in place when opening additional filters. Placed the synchronisation failure notice inside the application shell so it is hidden when the user signs out. Added browser checks for background synchronisation, profile-switching messages, and continuing with local data while offline.
+
+## 2026-12-27 — Correct background synchronisation browser test
+
+- **Changes:** Corrected the profile browser test to switch between two different profiles when checking background synchronisation.
