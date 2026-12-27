@@ -23,12 +23,12 @@ let stateOwner = null;
 let renderSequence = 0;
 
 const OWNER_TABS = ['statistics', 'feedback', 'announcements', 'files', 'health'];
-const ROLES = [['owner', 'Owner'], ['developer', 'Developer'], ['moderator', 'Moderator'], ['user', 'User']];
+const ROLES = [['owner', 'Owner'], ['administrator', 'Administrator'], ['developer', 'Developer'], ['moderator', 'Moderator'], ['user', 'User']];
 const roleLabel = (role) => ROLES.find(([id]) => id === role)?.[1] || String(role || 'Unknown');
 
 export function canModerateListing(user, listing) {
   if (!user || user.suspended) return false;
-  return user.role === 'owner' ||
+  return ['owner', 'administrator'].includes(user.role) ||
     (listing.source === 'official' ? user.role === 'developer' : user.role === 'moderator');
 }
 
@@ -97,7 +97,7 @@ function userPermissions(user, target) {
   const protectedUser = target.role === 'owner' || target.id === user.id;
   return {
     role: user.role === 'owner' && !protectedUser,
-    suspend: !protectedUser && (user.role === 'owner' || (user.role === 'moderator' && target.role === 'user')),
+    suspend: !protectedUser && (user.role === 'owner' || (['administrator', 'moderator'].includes(user.role) && target.role === 'user')),
   };
 }
 
@@ -111,7 +111,7 @@ function userAction(target, action, done) {
   formDialog({
     title: action === 'role' ? 'Change role' : action === 'suspend' ? 'Suspend user' : 'Restore access',
     content: `<p class="dialog-copy"><strong>${esc(target.displayName)}</strong></p>
-      ${action === 'role' ? `<label class="field"><span>Role</span><select name="role">${options([['user', 'User'], ['developer', 'Developer — official challenges'], ['moderator', 'Moderator — Community moderation']], target.role)}</select></label>` : ''}
+      ${action === 'role' ? `<label class="field"><span>Role</span><select name="role">${options([['user', 'User'], ['administrator', 'Administrator — publish announcements and manage Community'], ['developer', 'Developer — official challenges'], ['moderator', 'Moderator — Community moderation']], target.role)}</select></label>` : ''}
       ${action === 'suspend' ? '<p class="small-muted">This user will be unable to use Community, and their publications and comments will be hidden until access is restored.</p>' : ''}
       <label class="field"><span>Reason${action === 'suspend' ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${action === 'suspend' ? 'required' : ''}></textarea></label>`,
     submit: action === 'role' ? 'Save role' : action === 'suspend' ? 'Suspend' : 'Restore access',
@@ -205,7 +205,7 @@ export async function renderAdmin(ctx, container, alive) {
   const user = ctx.user;
   const sequence = ++renderSequence;
   const active = () => Boolean(alive()) && sequence === renderSequence;
-  if (!user || !['owner', 'developer', 'moderator'].includes(user.role)) {
+  if (!user || !['owner', 'administrator', 'developer', 'moderator'].includes(user.role)) {
     container.innerHTML = '<div class="empty-state"><h2>Administration is unavailable</h2><p>Your account does not have access to Community administration.</p></div>';
     return;
   }
@@ -225,9 +225,11 @@ export async function renderAdmin(ctx, container, alive) {
   const tabs = developer
     ? [['overview', 'Overview'], ['official', 'Official challenges']]
     : [['overview', 'Overview'],
-      ...(owner ? [['statistics', 'Statistics'], ['feedback', 'Feedback'], ['official', 'Official challenges']] : []),
+      ...(owner ? [['statistics', 'Statistics'], ['feedback', 'Feedback']] : []),
+      ...(['owner', 'administrator'].includes(user.role) ? [['official', 'Official challenges']] : []),
       ['listings', 'Community challenges'], ['reports', 'Reports'], ['users', 'Users and team'],
-      ...(owner ? [['announcements', 'Announcements'], ['files', 'Published files']] : []),
+      ...(['owner', 'administrator'].includes(user.role) ? [['announcements', 'Announcements']] : []),
+      ...(owner ? [['files', 'Published files']] : []),
       ['audit', 'Activity log'], ...(owner ? [['health', 'Service health']] : []), ['settings', 'Settings']];
   if (!tabs.some(([id]) => id === state.tab)) { state.tab = 'overview'; state.page = 1; }
   const reload = () => renderAdmin(ctx, container, alive);
@@ -252,7 +254,7 @@ export async function renderAdmin(ctx, container, alive) {
   let loadError = null;
   container.setAttribute('aria-busy', 'true');
   try {
-    if (OWNER_TABS.includes(tab) && !owner) throw new Error('Only the owner can open this section.');
+    if (OWNER_TABS.includes(tab) && !owner && !(tab === 'announcements' && user.role === 'administrator')) throw new Error('Only the owner can open this section.');
     if (tab === 'overview') {
       data = await adminApi('/admin/overview', undefined, (d) => Boolean(d && d.stats && Array.isArray(d.recent)));
     } else if (tab === 'official' || tab === 'listings') {
@@ -355,7 +357,7 @@ export async function renderAdmin(ctx, container, alive) {
           <div class="community-actions">
             <button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}">Preview</button>
             ${l.pendingUpdate ? `<button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}" data-pending="1">Preview update</button>` : ''}
-            ${l.source === 'official' && (user.role === 'owner' || developer) ? `<button type="button" class="button button-quiet button-small" data-admin-edit="${esc(l.id)}">Edit details</button>` : ''}
+            ${l.source === 'official' && (['owner', 'administrator'].includes(user.role) || developer) ? `<button type="button" class="button button-quiet button-small" data-admin-edit="${esc(l.id)}">Edit details</button>` : ''}
             ${moderationActions(user, l)}
             ${user.role === 'owner' ? `<button type="button" class="button button-quiet button-small community-danger" data-admin-delete="${esc(l.id)}">Delete</button>` : ''}
           </div>
@@ -374,7 +376,7 @@ export async function renderAdmin(ctx, container, alive) {
         <div class="community-actions community-section-actions">
           ${!developer ? '<button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>' : ''}
           ${owner ? '<button type="button" class="button button-secondary" data-go="statistics">View statistics</button><button type="button" class="button button-secondary" data-go="feedback">Read feedback</button>' : ''}
-          ${['owner', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
+          ${['owner', 'administrator', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
         </div>
         <h2>Recent publications</h2>${listingRows(data.recent)}`;
     } else if (tab === 'official' || tab === 'listings') {
@@ -645,6 +647,7 @@ export async function renderAdmin(ctx, container, alive) {
         return reload();
       },
     };
+    if (tab === 'announcements' && user.role === 'administrator') bindAnnouncements(root, data, env);
     if (owner) {
       if (tab === 'statistics') bindStatistics(root, data, env);
       else if (tab === 'feedback') bindFeedback(root, data, env);

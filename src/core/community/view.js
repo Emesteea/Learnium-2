@@ -60,7 +60,7 @@ async function refreshLocal() {
 }
 
 const copiesOf = (id) => localChallenges.filter((c) => c.community?.listingId === id);
-const staff = () => Boolean(user && !user.suspended && ['owner', 'developer', 'moderator'].includes(user.role));
+const staff = () => Boolean(user && !user.suspended && ['owner', 'administrator', 'developer', 'moderator'].includes(user.role));
 
 function announceUser() {
   window.dispatchEvent(new CustomEvent('learnium-community-user', { detail: { admin: staff(), role: user?.role || '', accountId, user } }));
@@ -713,7 +713,7 @@ async function renderDetail(id, container, alive, authWarning = '') {
   const latest = copies.reduce((best, copy) => !best || (copy.community.version || 0) > (best.community.version || 0) ? copy : best, null);
   const update = Boolean(latest && published && listing.version > (latest.community.version || 0));
   const supported = Boolean(getModule(listing.moduleId)?.community);
-  const canEdit = listing.isMine || user?.role === 'owner' || (listing.source === 'official' && user?.role === 'developer');
+  const canEdit = listing.isMine || ['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer');
 
   container.innerHTML = `
     <a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>
@@ -902,7 +902,7 @@ async function renderComments(panel, listing, valid, updateCount) {
   }
   if (!valid()) return;
 
-  const canReply = Boolean(user && (listing.isMine || ['owner', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
+  const canReply = Boolean(user && (listing.isMine || ['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
   const open = listing.commentsEnabled && listing.status === 'published';
 
   async function refresh() {

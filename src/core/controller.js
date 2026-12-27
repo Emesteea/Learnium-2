@@ -67,15 +67,21 @@ function challengeCard(challenge) {
 }
 
 let communityModule = null;
+let announcementsModule = null;
 let communityNavigation = 0;
 
+function announcementHash(hash = location.hash) {
+  return hash === '#/announcements' || hash.startsWith('#/announcements/');
+}
+
 function communityHash(hash = location.hash) {
-  return hash === '#/community' || hash.startsWith('#/community/');
+  return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash);
 }
 
 function updateMainNavigation() {
-  const community = state.view === 'community';
-  for (const [id, selected] of [['nav-my-challenges', !community], ['nav-community', community]]) {
+  const announcements = state.view === 'community' && announcementHash();
+  const community = state.view === 'community' && !announcements;
+  for (const [id, selected] of [['nav-my-challenges', !community && !announcements], ['nav-community', community], ['nav-announcements', announcements]]) {
     const link = document.getElementById(id);
     if (!link) continue;
     link.classList.toggle('is-active', selected);
@@ -87,6 +93,7 @@ function updateMainNavigation() {
 function clearCommunityHash() {
   communityNavigation += 1;
   communityModule?.closeCommunity();
+  announcementsModule?.closeAnnouncements();
   if (communityHash()) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
 }
 
@@ -99,14 +106,23 @@ async function enterCommunity() {
       }
       await waitForLocalWrites();
     }
-    communityModule ||= await import('./community/view.js');
+    const announcements = announcementHash();
+    if (announcements) announcementsModule ||= await import('./announcements/view.js');
+    else communityModule ||= await import('./community/view.js');
     if (navigation !== communityNavigation || !communityHash()) return;
+    if (announcements) communityModule?.closeCommunity();
+    else announcementsModule?.closeAnnouncements();
     if (state.view !== 'community') leaveModule();
     state.view = 'community';
     state.challengeId = null;
     state.parentId = null;
     state.entryId = null;
     hideUpdateBanner();
+    if (announcements) {
+      updateMainNavigation();
+      await announcementsModule.renderAnnouncements({ root: appRoot, goHome });
+      return;
+    }
     communityModule.initCommunity({
       root: appRoot,
       goHome,
@@ -118,7 +134,7 @@ async function enterCommunity() {
     track('page', `community-${['discover', 'challenge', 'publish', 'favourites', 'published', 'admin'].includes(communityPage) ? communityPage : 'discover'}`);
     await communityModule.renderCommunity();
   } catch (error) {
-    showToast(error.message || 'Could not open Community.', 'error');
+    showToast(error.message || (announcementHash() ? 'Could not open Announcements.' : 'Could not open Community.'), 'error');
     if (navigation === communityNavigation && state.view !== 'community') {
       // Keep the current challenge open if its changes could not be saved.
       clearCommunityHash();
@@ -689,6 +705,7 @@ export async function startApp(modules = []) {
     });
     window.addEventListener('learnium-account-changed', () => {
       communityModule?.communityAccountChanged().catch((error) => showToast(error.message, 'error'));
+      announcementsModule?.announcementsAccountChanged().catch((error) => showToast(error.message, 'error'));
     });
     if (!communityHash()) track('page', 'home');
     if (communityHash()) enterCommunity();

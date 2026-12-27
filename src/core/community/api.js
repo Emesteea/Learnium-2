@@ -42,7 +42,7 @@ async function diagnoseUnavailable(base) {
   return error('Could not reach Community. Check your internet connection and try again.', 'network_error');
 }
 
-export async function api(path, { method = 'GET', body, raw = false, anonymous = false } = {}) {
+export async function api(path, { method = 'GET', body, raw = false, anonymous = false, binary = false } = {}) {
   const base = await communityUrl();
   const connection = anonymous ? null : await getConnection();
   const accountId = connection?.account?.id || null;
@@ -50,13 +50,13 @@ export async function api(path, { method = 'GET', body, raw = false, anonymous =
   const send = async (force = false) => {
     const headers = {};
     if (connection) headers.Authorization = `Bearer ${connection.managed ? connection.credential : await getAccessToken({ force })}`;
-    if (method === 'POST') headers['Content-Type'] = 'application/json';
+    if (method === 'POST') headers['Content-Type'] = binary ? 'application/octet-stream' : 'application/json';
     if (connection) await assertAccount(accountId);
     try {
       return await fetch(`${base}/community${path}`, {
         method,
         headers,
-        ...(method === 'POST' ? { body: JSON.stringify(body || {}) } : {}),
+        ...(method === 'POST' ? { body: binary ? body : JSON.stringify(body || {}) } : {}),
         credentials: 'omit',
         cache: 'no-store',
         redirect: 'error',

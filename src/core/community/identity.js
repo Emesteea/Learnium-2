@@ -56,7 +56,7 @@ export function readIdentity(form) {
   const name = validateProfileName(box.querySelector('[name=identityName]').value, profileId, listProfiles());
   if (name.toLowerCase() === 'my profile') throw new Error('Choose a name for your profile before sharing, or use an anonymous name.');
   if (name.includes('@')) throw new Error('Choose a profile name without an email address.');
-  if (/^(learnium|official|admin|administrator|moderator)$/i.test(name) && !['owner', 'developer', 'moderator'].includes(box.dataset.role)) {
+  if (/^(learnium|official|admin|administrator|moderator)$/i.test(name) && !['owner', 'administrator', 'developer', 'moderator'].includes(box.dataset.role)) {
     throw new Error('Choose a different profile name.');
   }
   return { anonymous: false, profileId, name };
