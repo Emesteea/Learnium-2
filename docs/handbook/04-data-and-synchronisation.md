@@ -177,7 +177,9 @@ Deletions are synchronised as deletion records, called tombstones. After merging
 
 ### Scheduling and recovery
 
-Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. Startup waits up to five seconds for synchronisation before continuing with local data. The user can also choose to continue with local data immediately. Failed attempts are retried.
+Synchronisation runs at startup, about three seconds after local changes, when the browser comes back online, when the user returns to the app, and every minute while the app is visible. When the profile has local data or has synchronised before, Learnium opens immediately and synchronises in the background. On the first synchronisation of an empty profile, startup waits up to five seconds to download its data, and the user can choose to continue with local data immediately. The top-bar indicator distinguishes changes saved on the device from data synchronised with Google Drive. Failed attempts are retried. After two failed attempts, when offline, or when synchronisation takes longer than 30 seconds, a non-blocking notice offers **Retry** and **Continue with local data**.
+
+Switching profiles saves pending changes and displays **Switching to [Profile Name]** while the selected profile opens. The choice is saved locally and uploaded to Cloudflare by the newly opened page, and Google Drive synchronisation then runs in the background.
 
 Each profile keeps the latest three regular recovery snapshots in Google Drive. Snapshots are created initially, after 25 change packs, when there are changes and a day has passed, or when requested manually. A user downloads a snapshot and restores it through **Backup & data**.
 

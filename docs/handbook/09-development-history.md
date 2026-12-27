@@ -175,3 +175,10 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Transferring guest data from the original `main` workspace into an existing account now keeps the default `chess-notebook-local` database. Learnium still hides the transferred workspace. Google sign-in errors now describe sign-in when the request expires or is invalid.
 - **Decisions and reasons:** The earlier Chess Notebook app shares the original database when both apps run in the same browser on the same website. Deleting that database after copying would also remove the data used by Chess Notebook.
 - **References:** [Pull request #10](https://github.com/Emesteea/Learnium-2/pull/10).
+
+## 2026-12-27 — Background synchronisation, profile switching, and homepage filters
+
+- **Changes:** Profiles with local data now open immediately while Google Drive synchronises in the background. Added a non-blocking notice for synchronisation failures. Profile switching displays the name of the selected profile. Added homepage search, filters, and grouping, with optional category and difficulty fields for challenges.
+- **Decisions and reasons:** The previous startup overlay blocked interaction for up to five seconds on every visit. A loading screen remains for the first download of an empty profile. New challenge fields are optional, so existing challenges need no migration.
+- **Techniques:** Deferred the initial synchronisation until the controller rendered the local data. Saved the selected profile locally before reloading and uploaded that choice from the new page.
+- **References:** Branch `cursor/stage1-usability-1957`.

@@ -12,6 +12,8 @@ import { getCurrentProfileId, getProfile, listProfiles, markAllProfilesDirty, on
 import { callProfile } from '../profile-bridge.js';
 import { syncProfileList, withAccountSyncLock } from './profiles.js';
 import { currentAccountSession, getSession } from '../session.js';
+import { getAll } from '../db.js';
+import { profileSwitchTarget } from '../profile-transition.js';
 
 let callbacks = {};
 let connection = null;
@@ -25,6 +27,42 @@ let started = false;
 let conflictCount = 0;
 let lastSyncAt = null;
 let updateBanner = null;
+let deferredStartup = false;
+let failureCount = 0;
+let failureNotice = null;
+let failureDismissed = false;
+
+function removeFailureNotice() {
+  failureNotice?.remove();
+  failureNotice = null;
+}
+
+function showFailureNotice() {
+  if (!connection || failureDismissed) return;
+  if (!failureNotice) {
+    failureNotice = document.createElement('aside');
+    failureNotice.className = 'sync-failure-notice';
+    failureNotice.setAttribute('role', 'status');
+    failureNotice.setAttribute('aria-label', 'Synchronisation problem');
+    failureNotice.innerHTML = `<p></p><div class="sync-actions"><button type="button" class="button button-secondary button-small" data-retry>Retry</button><button type="button" class="button button-quiet button-small" data-local>Continue with local data</button></div>`;
+    document.body.append(failureNotice);
+    failureNotice.querySelector('[data-retry]').addEventListener('click', async () => {
+      if (['reconnect'].includes(status.kind) || status.code === 'account_mismatch') {
+        await showSyncDialog();
+        return;
+      }
+      await runSync({ full: true });
+    });
+    failureNotice.querySelector('[data-local]').addEventListener('click', () => {
+      failureDismissed = true;
+      removeFailureNotice();
+      showToast('You are using the data saved on this device. Open the synchronisation status to try again.', 'info');
+    });
+  }
+  failureNotice.querySelector('p').textContent = `Synchronisation could not be completed. ${status.message}`;
+  failureNotice.querySelector('[data-retry]').textContent =
+    status.kind === 'reconnect' || status.code === 'account_mismatch' ? 'Open Drive settings' : 'Retry';
+}
 
 function downloadJson(value, filename) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
@@ -52,7 +90,7 @@ async function updateIndicator() {
     offline: 'Offline',
     error: 'Sync paused',
     reconnect: 'Reconnect Drive',
-    pending: 'Changes pending',
+    pending: 'Saved on device',
     conflict: 'Review conflicts',
   };
   let kind = status.kind;
@@ -60,7 +98,8 @@ async function updateIndicator() {
   if (kind === 'synced' && conflictCount) kind = 'conflict';
   button.textContent = labels[kind] || 'Google Drive';
   button.dataset.status = kind;
-  button.title = status.message;
+  button.title = `${status.message}${pending ? ` ${pending} change${pending === 1 ? '' : 's'} waiting to synchronise.` : ''}`;
+  button.setAttribute('aria-label', `${button.textContent}. ${button.title}`);
 
   const panel = document.querySelector('[data-sync-status]');
   if (panel) {
@@ -106,9 +145,18 @@ export async function runSync(options = {}) {
     return running;
   }
   clearTimeout(debounceTimer);
+  const slowTimer = setTimeout(() => {
+    if (!connection || status.kind !== 'syncing') return;
+    showFailureNotice();
+    if (failureNotice) {
+      failureNotice.querySelector('p').textContent =
+        'Synchronisation is taking longer than expected. Your changes are saved on this device, and you can continue working while Learnium finishes.';
+    }
+  }, 30000);
   running = (async () => {
     if (navigator.onLine === false) {
       setStatus('offline', 'You are offline. Changes are saved on this device and will sync when you reconnect.');
+      showFailureNotice();
       return null;
     }
     setStatus('syncing', 'Synchronising with Google Drive…');
@@ -165,6 +213,7 @@ export async function runSync(options = {}) {
       connection = await getConnection();
       if (!connection) {
         conflictCount = 0;
+        removeFailureNotice();
         setStatus('disconnected', 'Google Drive is not connected.');
         return null;
       }
@@ -172,6 +221,9 @@ export async function runSync(options = {}) {
       lastSyncAt = state?.lastSyncAt || result?.lastSyncAt || null;
       conflictCount = (state ? Object.keys(state.conflicts).length : 0) + (result?.otherConflicts || 0);
       retryCount = 0;
+      failureCount = 0;
+      failureDismissed = false;
+      removeFailureNotice();
       clearTimeout(retryTimer);
       if (result?.snapshotError) {
         setStatus('synced', `Your data is synchronised. The recovery snapshot could not be saved: ${result.snapshotError}`);
@@ -198,12 +250,16 @@ export async function runSync(options = {}) {
         setStatus('error', error.message || 'Synchronisation failed. Your local data is saved.');
         scheduleRetry();
       }
+      status.code = error.code;
+      failureCount += 1;
+      if (failureCount >= 2 || ['reconnect_required', 'account_mismatch'].includes(error.code)) showFailureNotice();
       return null;
     }
   })();
   try {
     return await running;
   } finally {
+    clearTimeout(slowTimer);
     running = null;
     window.dispatchEvent(new Event('learnium-sync-finished'));
     window.dispatchEvent(new Event('learnium-drive-status'));
@@ -214,11 +270,12 @@ export async function runSync(options = {}) {
   }
 }
 
-function showStartupOverlay() {
+function showStartupOverlay(switchingTo = null) {
   const overlay = document.createElement('div');
   overlay.className = 'sync-startup';
   overlay.setAttribute('role', 'status');
-  overlay.innerHTML = `<div class="sync-startup-card"><div class="sync-spinner" aria-hidden="true"></div><h2>Synchronising Learnium 2</h2><p>Checking Google Drive for your latest learning data.</p><button type="button" class="button button-secondary">Continue with local data</button></div>`;
+  const title = switchingTo ? `Switching to ${switchingTo.name}` : 'Loading your learning data';
+  overlay.innerHTML = `<div class="sync-startup-card"><div class="sync-spinner" aria-hidden="true"></div><h2>${esc(title)}</h2><p>Downloading this profile's learning data from Google Drive for the first time.</p><button type="button" class="button button-secondary">Continue with local data</button></div>`;
   document.body.append(overlay);
   const shell = document.querySelector('#app-shell');
   if (shell) shell.inert = true;
@@ -250,22 +307,34 @@ export async function prepareSync(options = {}) {
   document.querySelector('.topbar-actions')?.prepend(button);
 
   if (connection) {
-    const overlay = showStartupOverlay();
-    try {
-      const { state } = await getSyncState();
-      lastSyncAt = state?.lastSyncAt || null;
-      conflictCount = state ? Object.keys(state.conflicts).length : 0;
-      await Promise.race([
-        runSync({ full: true }),
-        new Promise((resolve) => {
-          overlay.querySelector('button').addEventListener('click', resolve, { once: true });
-          setTimeout(resolve, 5000);
-        }),
-      ]);
-    } finally {
-      overlay.remove();
-      const shell = document.querySelector('#app-shell');
-      if (shell) shell.inert = false;
+    const { state } = await getSyncState();
+    lastSyncAt = state?.lastSyncAt || null;
+    conflictCount = state ? Object.keys(state.conflicts).length : 0;
+    const challenges = await getAll('challenges');
+    const hasLocalData = Boolean(state?.lastSyncAt) || challenges.length > 0;
+    if (hasLocalData || navigator.onLine === false) {
+      deferredStartup = true;
+      setStatus(navigator.onLine === false ? 'offline' : 'pending',
+        navigator.onLine === false
+          ? 'You are offline. You can continue using the data saved on this device.'
+          : 'Your data is available on this device. Checking Google Drive in the background…');
+    } else {
+      const overlay = showStartupOverlay(profileSwitchTarget());
+      let timer;
+      try {
+        await Promise.race([
+          runSync({ full: true }),
+          new Promise((resolve) => {
+            overlay.querySelector('button').addEventListener('click', resolve, { once: true });
+            timer = setTimeout(resolve, 5000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+        overlay.remove();
+        const shell = document.querySelector('#app-shell');
+        if (shell) shell.inert = false;
+      }
     }
   }
   if (authError) setTimeout(() => {
@@ -305,6 +374,7 @@ export function startSync() {
     const previous = connection;
     connection = current;
     if (!current) {
+      removeFailureNotice();
       if (previous) {
         conflictCount = 0;
         setStatus('disconnected', 'Google Drive is not connected.');
@@ -336,6 +406,11 @@ export function startSync() {
     if (connection && document.visibilityState === 'visible' && navigator.onLine !== false &&
         status.kind !== 'reconnect' && !running) runSync();
   }, 60000);
+
+  if (deferredStartup) {
+    deferredStartup = false;
+    if (connection) void runSync({ full: true });
+  }
 
   // A startup synchronisation may finish after the timeout and before listeners exist.
   if (connection && running) {
@@ -383,6 +458,7 @@ export async function disconnectAccount() {
   rerun = false;
   connection = null;
   conflictCount = 0;
+  removeFailureNotice();
   setStatus('disconnected', 'Google Drive is not connected.');
   if (!currentAccountSession()) track('sign_out');
   window.dispatchEvent(new Event('learnium-account-changed'));

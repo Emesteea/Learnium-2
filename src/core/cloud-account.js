@@ -286,11 +286,12 @@ export function pendingActiveProfileKey() {
   return workspaceKey('learnium2-pending-active-profile');
 }
 
-export async function rememberActiveProfile(id) {
+export async function rememberActiveProfile(id, { wait = true } = {}) {
   const session = currentAccountSession();
   if (!session) return;
   const value = { id, updatedAt: new Date().toISOString() };
   localStorage.setItem(pendingActiveProfileKey(), JSON.stringify(value));
+  if (!wait) return;
   try {
     await Promise.race([
       syncCloudAccount(),
