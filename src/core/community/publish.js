@@ -1,6 +1,7 @@
 import { getAll, getById, put } from '../db.js';
 import { getChallengeModuleId, getModule } from '../modules.js';
 import { getConnection, beginConnection } from '../sync/auth.js';
+import { getCommunityConnection } from '../session.js';
 import { openDialog, closeDialog, showToast } from '../dom.js';
 import { getCurrentProfileId, getWorkspaceId } from '../profiles.js';
 import { dateNow } from '../utils.js';
@@ -80,8 +81,14 @@ export async function startPublishing(ctx, { challengeId = '', listingId = '', o
       return;
     }
     if (!await requireSignIn('Sign in with Google to publish a challenge. The published content is stored in your Google Drive.')) return;
+    const identity = await getCommunityConnection();
     const connection = await getConnection();
-    const accountId = connection.account.id;
+    if (!connection) {
+      const { showAccountSetup } = await import('../account-status.js');
+      showAccountSetup({ drive: true, message: 'Connect Google Drive to publish challenges. Published challenges are stored in your Google Drive.' });
+      return;
+    }
+    const accountId = identity.account.id;
     if (draft && draft.accountId !== accountId) throw new Error('Your Google account changed. Start publishing again.');
     const [{ user }, { items: mine }] = await Promise.all([api('/me'), api('/mine')]);
     if (user.suspended) throw new Error('Your Community account is suspended.');

@@ -114,6 +114,8 @@ async function createApi() {
 
 export async function startProfileBridge() {
   try {
+    const { sessionAllowsCurrentWorkspace } = await import('./session.js');
+    if (!sessionAllowsCurrentWorkspace()) throw new Error('This account is not open in this browser.');
     const [{ registerModules }, { default: modules }] = await Promise.all([
       import('./modules.js'),
       import('../modules/registry.js'),

@@ -1,5 +1,5 @@
 import '../app-services.css';
-import { getConnection } from './sync/auth.js';
+import { getCommunityConnection as getConnection } from './session.js';
 import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from './profiles.js';
 import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';

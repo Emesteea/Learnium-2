@@ -1,6 +1,6 @@
 import { escapeHtml } from '../utils.js';
 import { getCurrentProfile, getProfile, listProfiles, renameProfile, validateProfileName } from '../profiles.js';
-import { getConnection } from '../sync/auth.js';
+import { getCommunityConnection as getConnection } from '../session.js';
 import { post, assertAccount } from './api.js';
 
 const esc = (value = '') => escapeHtml(value ?? '');

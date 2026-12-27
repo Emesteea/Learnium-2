@@ -1,4 +1,5 @@
-import { getAccessToken, getConnection } from '../sync/auth.js';
+import { getAccessToken } from '../sync/auth.js';
+import { getCommunityConnection as getConnection } from '../session.js';
 import { getAuthServiceUrl, normalizeAuthServiceUrl } from '../sync/config.js';
 import { MAX_PACKAGE_BYTES, sha256, validatePackage } from './package.js';
 
@@ -48,7 +49,7 @@ export async function api(path, { method = 'GET', body, raw = false, anonymous =
 
   const send = async (force = false) => {
     const headers = {};
-    if (connection) headers.Authorization = `Bearer ${await getAccessToken({ force })}`;
+    if (connection) headers.Authorization = `Bearer ${connection.managed ? connection.credential : await getAccessToken({ force })}`;
     if (method === 'POST') headers['Content-Type'] = 'application/json';
     if (connection) await assertAccount(accountId);
     try {

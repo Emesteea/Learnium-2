@@ -2,6 +2,7 @@ import './sync.css';
 import { openDialog, closeDialog, showToast } from '../dom.js';
 import { track, flushStatistics } from '../analytics.js';
 import { escapeHtml as esc } from '../utils.js';
+import { GOOGLE_ICON } from '../google-icon.js';
 import { beginConnection, completeConnection, disconnectConnection, getConnection } from './auth.js';
 import { getMeta } from './storage.js';
 import { syncEngine, getSyncState, resetSyncState, withSyncLock, requestFullScan } from './engine.js';
@@ -10,6 +11,7 @@ import { onLocalChange } from './tracking.js';
 import { getCurrentProfileId, getProfile, listProfiles, markAllProfilesDirty, onProfilesChanged, setWorkspaceOwner, DEFAULT_PROFILE_ID } from '../profiles.js';
 import { callProfile } from '../profile-bridge.js';
 import { syncProfileList, withAccountSyncLock } from './profiles.js';
+import { currentAccountSession, getSession } from '../session.js';
 
 let callbacks = {};
 let connection = null;
@@ -203,6 +205,8 @@ export async function runSync(options = {}) {
     return await running;
   } finally {
     running = null;
+    window.dispatchEvent(new Event('learnium-sync-finished'));
+    window.dispatchEvent(new Event('learnium-drive-status'));
     if (rerun) {
       rerun = false;
       if (connection && !['reconnect', 'error', 'offline'].includes(status.kind)) schedule(1000);
@@ -296,6 +300,20 @@ export function startSync() {
     if (connection && profiles.some((profile) => profile.dirty) && status.kind !== 'reconnect') schedule(1000);
   });
   window.addEventListener('online', () => { if (connection) runSync(); });
+  window.addEventListener('learnium-drive-status', async () => {
+    const current = await getConnection().catch(() => null);
+    const previous = connection;
+    connection = current;
+    if (!current) {
+      if (previous) {
+        conflictCount = 0;
+        setStatus('disconnected', 'Google Drive is not connected.');
+      }
+    } else if (!previous || previous.connectedAt !== current.connectedAt) {
+      setStatus('pending', 'Google Drive is connected.');
+      schedule(300);
+    }
+  });
   window.addEventListener('offline', () => {
     if (connection) setStatus('offline', 'You are offline. Changes are saved on this device and will sync when you reconnect.');
   });
@@ -366,7 +384,7 @@ export async function disconnectAccount() {
   connection = null;
   conflictCount = 0;
   setStatus('disconnected', 'Google Drive is not connected.');
-  track('sign_out');
+  if (!currentAccountSession()) track('sign_out');
   window.dispatchEvent(new Event('learnium-account-changed'));
 }
 
@@ -377,7 +395,32 @@ export async function showSyncDialog() {
   const localRecovery = await getMeta('localRecovery') || [];
 
   let bodyHtml;
-  if (!connection) {
+  const account = currentAccountSession();
+  const linked = account?.state?.drive;
+  if (!connection && getSession()) {
+    if (!account) {
+      bodyHtml = `<div class="sync-stack">
+        <p class="dialog-copy">Sign in to Learnium with Google to create your account. You can then connect Google Drive to synchronise your learning data across devices.</p>
+        <p class="small-muted">Your guest data will be added to your account automatically.</p>
+        <div class="form-error" data-sync-error role="alert"></div>
+        <div class="dialog-actions"><button type="button" class="google-signin-button" style="width:auto" data-sync-signin>${GOOGLE_ICON}<span>Continue with Google</span></button></div>
+      </div>`;
+    } else {
+      bodyHtml = `<div class="sync-stack">
+        <p class="dialog-copy">${linked
+          ? `Google Drive is disconnected. Your account remains linked to <strong>${esc(linked.email || linked.name || 'your Google Drive')}</strong>. Reconnect this Drive to continue synchronising all of your profiles.`
+          : 'Connect Google Drive to use your challenges, lessons, and practice history on your computer and phone. All profiles in your Learnium account share one Google Drive.'}</p>
+        <p class="small-muted">Learnium stores its synchronisation data in a private app folder. Your connection is saved securely so your other devices can connect automatically.</p>
+        <p class="small-muted sync-policy">Read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a> before connecting.</p>
+        <div class="account-setup-actions">
+          <button type="button" class="button button-primary" data-sync-connect>${linked ? 'Reconnect Google Drive' : 'Use the same Google account'}${linked?.email || account.user.email ? ` (${esc(linked?.email || account.user.email)})` : ''}</button>
+          ${linked ? '' : '<button type="button" class="button button-secondary" data-sync-connect-other>Choose another Google account</button>'}
+        </div>
+        <section class="sync-recovery"><h3>Storage</h3><p class="small-muted">Export challenges to keep a copy on your computer, or restore previously exported challenges.</p><div class="sync-actions"><button type="button" class="button button-secondary" data-sync-storage>Manage storage</button></div></section>
+        <div class="form-error" data-sync-error role="alert"></div>
+      </div>`;
+    }
+  } else if (!connection) {
     bodyHtml = `<p class="dialog-copy">Connect Google Drive to use your challenges, lessons, and practice history on your computer and phone. Learnium stores its synchronisation data in a private app folder in your Drive.</p>
       <p class="small-muted sync-policy">Read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a> before connecting.</p>
       <form data-sync-connect-form class="sync-stack">
@@ -389,6 +432,7 @@ export async function showSyncDialog() {
       <div><strong>${esc(connection.account.name || 'Google Drive')}</strong><div class="small-muted">${esc(connection.account.email || '')}</div></div>
       <div class="sync-status" data-sync-status><strong data-sync-message></strong><small data-sync-detail></small></div>
       ${mismatch ? `<div class="sync-warning"><p>This device previously synchronised with another Google account. Merging will combine this device's current data with the newly connected account.</p><button type="button" class="button button-primary" data-sync-merge>Merge data into this account</button></div>` : ''}
+      <section class="drive-storage" data-drive-storage><div data-storage-summary class="small-muted">Checking Google Drive storage…</div><div class="sync-actions"><button type="button" class="button button-secondary button-small" data-sync-storage>Manage storage</button></div></section>
       <div class="sync-actions">
         ${status.kind === 'reconnect'
           ? '<button type="button" class="button button-primary" data-sync-reconnect>Reconnect Google Drive</button>'
@@ -396,7 +440,9 @@ export async function showSyncDialog() {
         <button type="button" class="button button-secondary" data-sync-conflicts ${conflictCount ? '' : 'hidden'}>Review conflicts</button>
         <button type="button" class="button button-quiet" data-sync-disconnect>Disconnect</button>
       </div>
-      <p class="small-muted">Learnium stays connected on this device until you disconnect or clear the browser's site data. Disconnecting keeps your local data and your Google Drive files.</p>
+      <p class="small-muted">${connection.managed
+          ? 'This Google Drive is shared by all profiles in your account and connects automatically on your other devices. Disconnecting pauses synchronisation on every device and keeps your data.'
+          : "Learnium stays connected on this device until you disconnect or clear the browser's site data. Disconnecting keeps your local data and your Google Drive files."}</p>
       ${mismatch ? '' : `<section class="sync-recovery"><h3>Recovery snapshots</h3><p class="small-muted">Learnium periodically saves complete recovery copies to Google Drive.</p><div class="sync-actions"><button type="button" class="button button-secondary" data-sync-snapshots>View recovery snapshots</button><button type="button" class="button button-quiet" data-sync-create-snapshot>Create snapshot now</button></div><div data-sync-snapshot-list></div></section>`}
       <div class="form-error" data-sync-error role="alert"></div>
     </div>`;
@@ -435,10 +481,63 @@ export async function showSyncDialog() {
     }
   });
 
+  const connect = async (different = false) => {
+    const { prepareAccountLeave } = await import('../account-ui.js');
+    await prepareAccountLeave();
+    try { await navigator.storage?.persist?.(); } catch { /* Optional persistent storage. */ }
+    await beginConnection({ different });
+  };
+  action('[data-sync-connect]', () => connect(false));
+  action('[data-sync-connect-other]', () => connect(true));
+  action('[data-sync-signin]', async () => {
+    const { signInWithGoogle } = await import('../account-ui.js');
+    await signInWithGoogle();
+  });
+  action('[data-sync-storage]', async () => {
+    const { showStorageManager } = await import('../storage-manager.js');
+    await showStorageManager();
+  });
+  const storageSummary = body.querySelector('[data-storage-summary]');
+  if (storageSummary) {
+    import('../account-status.js').then(async ({ readDriveQuota, formatBytes }) => {
+      const quota = await readDriveQuota();
+      if (!storageSummary.isConnected) return;
+      if (!quota) { storageSummary.textContent = 'Google Drive storage information is unavailable.'; return; }
+      storageSummary.innerHTML = quota.limit
+        ? `<span>${esc(formatBytes(quota.usage))} of ${esc(formatBytes(quota.limit))} used across your Google account</span><progress max="${quota.limit}" value="${Math.min(quota.usage, quota.limit)}" aria-label="Google Drive storage used"></progress>`
+        : esc(`${formatBytes(quota.usage)} used across your Google account`);
+    }).catch(() => {
+      if (storageSummary.isConnected) storageSummary.textContent = 'Could not check Google Drive storage.';
+    });
+  }
+
   action('[data-sync-now]', async () => { await runSync({ full: true }); });
-  action('[data-sync-reconnect]', async () => { await beginConnection(); });
+  action('[data-sync-reconnect]', () => connect(false));
   action('[data-sync-conflicts]', showConflicts);
   action('[data-sync-disconnect]', async () => {
+    if (currentAccountSession()) {
+      const body = openDialog({
+        title: 'Disconnect Google Drive?',
+        body: `<p class="dialog-copy">Synchronisation will pause on all devices signed in to this account. You will remain signed in to Learnium, and your data will be kept.</p>
+          <p class="small-muted">You can reconnect the same Google Drive later. Community publications require a connected Google Drive to publish or update.</p>
+          <div class="form-error" data-error role="alert"></div>
+          <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-primary" data-confirm-disconnect>Disconnect</button></div>`,
+      });
+      body.querySelector('[data-cancel]').addEventListener('click', () => showSyncDialog());
+      body.querySelector('[data-confirm-disconnect]').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          await disconnectAccount();
+          showToast('Google Drive disconnected. Your data remains on this device.');
+          await showSyncDialog();
+        } catch (error) {
+          body.querySelector('[data-error]').textContent = error.message;
+          button.disabled = false;
+        }
+      });
+      return;
+    }
     await disconnectAccount();
     showToast('Google Drive disconnected. Your data remains on this device.');
     await showSyncDialog();
@@ -458,7 +557,7 @@ export async function showSyncDialog() {
       }
       markAllProfilesDirty();
       const current = await getConnection();
-      if (current) setWorkspaceOwner(current.account);
+      if (current && !currentAccountSession()) setWorkspaceOwner(current.account);
     });
     requestFullScan();
     await showSyncDialog();

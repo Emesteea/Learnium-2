@@ -5,7 +5,7 @@ import {
 } from './profiles.js';
 import { openDialog, closeDialog, showToast } from './dom.js';
 import { escapeHtml as esc } from './utils.js';
-import { getSignedInUser, showAccountDialog, showFeedbackDialog, rememberSignedInUser } from './account-ui.js';
+import { getSignedInUser, showAccountDialog, showFeedbackDialog, rememberSignedInUser, showSignOutDialog } from './account-ui.js';
 import { callProfile } from './profile-bridge.js';
 import { downloadBackupPayload, scheduleAutomaticBackup, flushPendingAutomaticBackup } from './backup.js';
 import { cleanupDeletedProfiles } from './profile-cleanup.js';
@@ -51,6 +51,9 @@ export async function switchProfile(id) {
     await prepareToLeave();
     if (shell) shell.inert = true;
     await flushPendingAutomaticBackup().catch((error) => console.warn(error));
+    const { rememberActiveProfile } = await import('./cloud-account.js');
+    selectProfile(id);
+    await rememberActiveProfile(id);
     reloadIntoProfile(id);
   } catch (error) {
     switching = false;
@@ -85,7 +88,8 @@ function renderMenu() {
       ${user
         ? `<button type="button" class="profile-menu-item profile-account-item" data-profile-account><span><strong>${esc(user.name || 'Google account')}</strong><small>${esc(user.email || '')}</small></span></button>
            ${services.role ? `<button type="button" class="profile-menu-item" data-profile-community-admin>${panelLabel(services.role)}${services.newFeedback ? ` <span class="profile-menu-count">${services.newFeedback}</span>` : ''}</button>` : ''}
-           <button type="button" class="profile-menu-item" data-profile-feedback>Feedback${services.unreadFeedback ? ` <span class="profile-menu-count">${services.unreadFeedback} new ${services.unreadFeedback === 1 ? 'reply' : 'replies'}</span>` : ''}</button>`
+           <button type="button" class="profile-menu-item" data-profile-feedback>Feedback${services.unreadFeedback ? ` <span class="profile-menu-count">${services.unreadFeedback} new ${services.unreadFeedback === 1 ? 'reply' : 'replies'}</span>` : ''}</button>
+           <button type="button" class="profile-menu-item" data-profile-signout>Sign out</button>`
         : '<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>'}
     </div>`;
   menu.querySelectorAll('[data-switch-profile]').forEach((item) => {
@@ -96,6 +100,10 @@ function renderMenu() {
   menu.querySelector('[data-profile-account]').addEventListener('click', () => {
     closeMenu();
     showAccountDialog().catch((error) => showToast(error.message, 'error'));
+  });
+  menu.querySelector('[data-profile-signout]')?.addEventListener('click', () => {
+    closeMenu();
+    if (user) showSignOutDialog(user);
   });
   menu.querySelector('[data-profile-community-admin]')?.addEventListener('click', () => {
     closeMenu();

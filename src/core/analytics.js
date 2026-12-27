@@ -1,4 +1,5 @@
-import { getAccessToken, getConnection } from './sync/auth.js';
+import { getAccessToken } from './sync/auth.js';
+import { getCommunityConnection as getConnection } from './session.js';
 import { getAuthServiceUrl, normalizeAuthServiceUrl } from './sync/config.js';
 
 const VISITOR_KEY = 'learnium2-visitor';
@@ -138,7 +139,7 @@ async function send(events, leaving) {
   const connection = await getConnection().catch(() => null);
   const headers = { 'Content-Type': 'application/json' };
   if (connection) {
-    try { headers.Authorization = `Bearer ${await getAccessToken()}`; }
+    try { headers.Authorization = `Bearer ${connection.managed ? connection.credential : await getAccessToken()}`; }
     catch { /* Send as a visitor if the sign-in needs to be renewed. */ }
   }
   if (!statisticsEnabled()) return;

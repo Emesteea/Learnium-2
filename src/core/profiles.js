@@ -376,6 +376,46 @@ export function createWorkspace({ owner = null, guest = false } = {}) {
   return id;
 }
 
+export function getWorkspace(id = context.workspace) {
+  const ws = readRegistry().workspaces[id];
+  return ws ? structuredClone(ws) : null;
+}
+
+export function listWorkspaceDetails() {
+  return Object.entries(readRegistry().workspaces).map(([id, ws]) => ({ id, ...structuredClone(ws) }));
+}
+
+export function updateWorkspace(id, update) {
+  const registry = readRegistry();
+  const ws = registry.workspaces[id];
+  if (!ws) throw new Error('This account is not available on this device.');
+  update(ws);
+  saveRegistry(registry);
+  return structuredClone(ws);
+}
+
+export function removeWorkspace(id) {
+  const registry = readRegistry();
+  if (!registry.workspaces[id]) return;
+  if (id === MAIN_WORKSPACE) {
+    registry.workspaces[id] = { ...initialWorkspace(), transferred: true };
+  } else {
+    delete registry.workspaces[id];
+  }
+  if (!registry.workspaces[registry.activeWorkspace]) registry.activeWorkspace = MAIN_WORKSPACE;
+  saveRegistry(registry);
+}
+
+export function selectWorkspaceProfile(workspace, profile) {
+  const registry = readRegistry();
+  const ws = registry.workspaces[workspace];
+  if (!ws?.profiles.some((p) => p.id === profile && !p.deleted)) return;
+  ws.activeId = profile;
+  registry.activeWorkspace = workspace;
+  saveRegistry(registry);
+  persistTab({ workspace, profile });
+}
+
 export function onProfilesChanged(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
