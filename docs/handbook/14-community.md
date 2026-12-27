@@ -4,21 +4,22 @@ Community is a free section of Learnium 2 where learners discover, copy, and pub
 
 ## How it works
 
-- The creator's Google Drive stores each published challenge in the visible **Learnium Published Challenges** folder. Each publication or update creates a separate JSON file, shared with anyone who has its link.
-- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, shared profile names, likes, favourites, comments, feedback, announcements, usage statistics, reports, and moderation records.
+- The Google Drive connected to the creator's Learnium account stores each published challenge in the visible **Learnium Published Challenges** folder. Each publication or update creates a separate JSON file, shared with anyone who has its link.
+- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, shared profile names, likes, favourites, comments, feedback, announcements, usage statistics, reports, and moderation records. The same database stores Learnium accounts and their profiles.
 - The Worker delivers published files to learners because Google Drive's public download addresses do not allow browsers on other websites to read them directly. The browser checks the file's checksum before saving a copy.
 - Adding a challenge creates an independent copy in the selected profile. The copy is stored in the existing IndexedDB database and is included in synchronisation and backups.
-- Normal Google sign-in requests only `drive.appdata`. The first publication requests the additional `drive.file` permission.
+- Google sign-in requests only `openid`, `email`, and `profile`. Connecting Google Drive separately requests `drive.appdata`. The first publication requests the additional `drive.file` permission for the connected Drive.
+- Publications, comments, reactions, feedback, and administrative permissions belong to the Learnium account. Signed-in users can comment, react, and send feedback without connecting Google Drive. Publishing or updating a challenge requires a connected Drive. Disconnecting Drive keeps the account's Community content and permissions.
 
 ## Enable Community
 
-Do these steps before deploying the frontend. Existing users keep their current Google Drive synchronisation.
+Do these steps before deploying the frontend. Existing users keep their current Google Drive synchronisation. If the Worker and database already exist, reuse them and follow [Updating the existing deployment](13-google-drive-sync.md#updating-the-existing-deployment).
 
 ### 1. Create a database
 
 1. In [Cloudflare](https://dash.cloudflare.com/), open **Storage & databases → D1 SQL Database**.
 2. Create a database named `learnium-2-community`. The free plan is sufficient to start.
-3. No SQL needs to be entered. The Worker creates its tables automatically. The same table definitions are in [`workers/community/schema.sql`](../../workers/community/schema.sql).
+3. No SQL needs to be entered. The Worker creates its tables automatically. The Community table definitions are in [`workers/community/schema.sql`](../../workers/community/schema.sql), and the account table definitions are in [`workers/community/accounts.js`](../../workers/community/accounts.js).
 
 ### 2. Connect the database to the existing Worker
 
@@ -33,7 +34,8 @@ Do these steps before deploying the frontend. Existing users keep their current 
 1. Open [Google Auth platform → Data Access](https://console.cloud.google.com/auth/scopes?project=learnium-518906) in the project used by Learnium.
 2. Keep the existing `https://www.googleapis.com/auth/drive.appdata` scope.
 3. Add `https://www.googleapis.com/auth/drive.file`, which lets Learnium create and manage files that Learnium itself creates.
-4. Save the changes.
+4. Add the basic `openid`, `email`, and `profile` permissions if they are missing.
+5. Save the changes.
 
 No new redirect address is needed.
 
@@ -41,8 +43,9 @@ No new redirect address is needed.
 
 1. Open the existing `learnium-2-auth` Worker and choose **Edit code**. Save a copy of the current code first if you want an easy way to restore it.
 2. Replace its contents with the complete contents of [`workers/community/deploy.js`](../../workers/community/deploy.js) and deploy.
-3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true,"version":2}`.
+3. Open `https://learnium-2-auth.<your-subdomain>.workers.dev/community/health`. It should show `{"ok":true,"configured":true,"version":3}`.
 4. Open `<worker address>/health` and check that authentication still reports `{"ok":true,"configured":true}`.
+5. Open `<worker address>/account/health` and check that accounts report `{"ok":true,"configured":true,"version":3}`.
 
 If you use Wrangler, enable the D1 binding in [`workers/google-drive-auth/wrangler.toml`](../../workers/google-drive-auth/wrangler.toml), enter the database ID, and run:
 
@@ -52,15 +55,15 @@ npx wrangler deploy --config workers/google-drive-auth/wrangler.toml
 
 ### 5. Deploy and check the website
 
-Run **Deploy Learnium 2 to GitHub Pages**. The frontend uses the existing authentication service address automatically.
+After deploying the combined Worker, the project owner runs **Deploy Learnium 2 to GitHub Pages**. The frontend uses the existing authentication service address automatically.
 
 Sign in with the owner account, open **Community**, and publish a small challenge. Open it in a private browser window and add it to check that public downloads work. Then check that personal challenges still synchronise.
 
-If the frontend is deployed before the Worker is configured, Community shows that it is unavailable, and personal challenges continue to work.
+If the frontend is deployed before the Worker is configured, Google sign-in and Community are unavailable. Guests can still save personal challenges in their browser.
 
 ## Optional configuration
 
-- `COMMUNITY_OWNER_IDS`: comma-separated Google Drive permission identifiers for owner accounts, as an alternative to `COMMUNITY_OWNER_EMAIL`.
+- `COMMUNITY_OWNER_IDS`: comma-separated identifiers for owner accounts, as an alternative to `COMMUNITY_OWNER_EMAIL`. Existing owners can retain their previous Google Drive permission identifiers through migration. Email addresses are the simplest way to register new owners.
 - `GOOGLE_API_KEY`: an optional Google API key for the Drive API. If set, the Worker tries this API first when downloading public files.
 - `VITE_COMMUNITY_URL`: an optional frontend build variable for using a separate Community service. Leave it unset to use the existing authentication service.
 
@@ -83,7 +86,7 @@ export const ADMINS = [
 ];
 ```
 
-Run `npm run build:worker` and deploy `workers/community/deploy.js`. The Worker compares this list with the email address of the verified Google account. The profile menu and Google account dialog show **Admin panel**, **Developer panel**, or **Moderation panel** according to the role returned by the server. Every administrative request is checked by the server.
+Run `npm run build:worker` and deploy `workers/community/deploy.js`. The Worker compares this list with the verified email address of the Google account used to sign in to Learnium. Connecting a different Google account for Drive does not change administrative permissions. The profile menu and Learnium account dialog show **Admin panel**, **Developer panel**, or **Moderation panel** according to the role returned by the server. Every administrative request is checked by the server.
 
 To give someone a developer or moderator role, search for their profile name in **Admin panel → Users and team**, or ask them to send their Community user ID, shown by selecting **Profile** in Community.
 
@@ -93,7 +96,7 @@ Publications, comments, and feedback use the active profile's name by default. I
 
 Users can select **Use an anonymous name** separately for each publication, comment, and feedback message. Others then see a generated learner name. The owner can identify the account for moderation.
 
-Signed-in users send feedback directly to the Community database. Users can read replies and delete their messages in **Feedback → My feedback**.
+Signed-in users send feedback directly to the Community database, whether or not Google Drive is connected. Users can read replies and delete their messages in **Feedback → My feedback**.
 
 ## Administration tools
 
@@ -115,7 +118,7 @@ Moderators can hide a challenge from Learnium. The underlying file belongs to it
 
 ## Development
 
-Community interface code is in `src/core/community/`. The service is in `workers/community/worker.js`.
+Community interface code is in `src/core/community/`. The service is in `workers/community/worker.js`, which authenticates Community requests with the Learnium session.
 
 Each discipline can provide an optional `community` adapter as described in [Community publishing](11-module-development.md#community-publishing). Chess has its own adapter.
 

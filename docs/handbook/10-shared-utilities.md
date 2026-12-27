@@ -17,6 +17,7 @@ The import paths in the examples are written for a file at `src/modules/<module-
 - [Excel imports and document previews](#excel-imports-and-document-previews)
 - [Community publishing](#community-publishing)
 - [Profiles and module lookup](#profiles-and-module-lookup)
+- [Accounts and storage management](#accounts-and-storage-management)
 
 ## Module context
 
@@ -508,4 +509,42 @@ import { getChallengeModuleId, getModule } from '../../core/modules.js';
 const moduleName = getModule(getChallengeModuleId(challenge))?.name;
 ```
 
-Synchronisation, account management, and administration services are operated by Core. Their files are listed in [Architecture](03-architecture.md#core-files).
+## Accounts and storage management
+
+Synchronisation, account management, and administration services are operated by Core. Their files are listed in [Architecture](03-architecture.md#core-files). Core features can reuse the following functions. Discipline modules should continue to save learning data through the module context.
+
+| File | Export | Behaviour |
+| --- | --- | --- |
+| [`src/core/session.js`](../../src/core/session.js) | `accountUser()` | Returns a copy of the signed-in Learnium user for the current workspace, or `null`. |
+| `src/core/session.js` | `getSession()` | Returns the browser's saved session, including guest and signed-out sessions, or `null`. |
+| `src/core/session.js` | `currentAccountSession()` | Returns the signed-in session when it belongs to the current workspace, or `null`. This object contains the session token; keep it out of module data and backups. |
+| `src/core/session.js` | `accountRequest(path = "", options = {})` | Sends an authenticated request to the account service under `/account`. Options include `method`, `body`, `session`, and `keepalive`. Returns the parsed response and throws an error with a `code` on failure. |
+| `src/core/session.js` | `getCommunityConnection()` | Returns the credentials used for Community requests, based on the Learnium session. |
+| [`src/core/cloud-account.js`](../../src/core/cloud-account.js) | `syncCloudAccount(extra = {})` | Sends local profile changes to Cloudflare D1 and applies the account's profiles and Drive connection state locally. |
+| [`src/core/account-ui.js`](../../src/core/account-ui.js) | `showAccountDialog()` | Opens the Learnium account dialog, or the sign-in dialog for a guest. |
+| `src/core/account-ui.js` | `prepareAccountLeave()` | Saves pending work through the handler registered by the controller before leaving the current workspace. |
+| [`src/core/account-status.js`](../../src/core/account-status.js) | `showAccountSetup({ drive = false, message = "" } = {})` | Opens account setup. Pass `drive: true` to open the Google Drive connection step directly. |
+| `src/core/account-status.js` | `readDriveQuota({ force = false } = {})` | Returns the connected Drive's storage usage and limit, or `null` when disconnected. Caches the result for five minutes unless `force` is true. |
+| `src/core/account-status.js` | `quotaLevel(value = quota)` | Returns `ok`, `warning`, or `full` for a storage quota. |
+| `src/core/account-status.js` | `formatBytes(bytes)` | Formats a byte count as B, KB, MB, GB, or TB. |
+| [`src/core/storage-manager.js`](../../src/core/storage-manager.js) | `showStorageManager()` | Opens the dialog for exporting, permanently deleting, and restoring selected challenges. |
+| `src/core/storage-manager.js` | `restoreExportedFile(file)` | Reads a backup file and adds its challenges to existing data. Returns `{ restored, copied, skipped }`. |
+| [`src/core/challenge-data.js`](../../src/core/challenge-data.js) | `selectChallenges(data, challengeIds)` | Returns the selected challenges and their related records from a set of database stores. |
+| `src/core/challenge-data.js` | `challengeRecordKeys(data, challengeIds, historical = [])` | Returns the synchronisation keys of records belonging to the selected challenges. |
+| `src/core/challenge-data.js` | `copyChallengeData(data, challengeId)` | Creates an independent copy of a challenge with new identifiers. |
+| `src/core/challenge-data.js` | `dataSize(data)` | Returns the approximate size of data as UTF-8 JSON bytes. |
+| [`src/core/challenge-restore.js`](../../src/core/challenge-restore.js) | `restoreChallenges(input, profile = getCurrentProfileId())` | Adds challenges to a profile, skipping identical ones and saving differing ones as copies. Validate imported files before calling it. |
+| [`src/core/workspace-data.js`](../../src/core/workspace-data.js) | `readWorkspaceData(workspace, profile)` | Reads the learning data of a profile in a specified workspace. |
+| `src/core/workspace-data.js` | `appendWorkspaceData(workspace, profile, incoming, transferId)` | Adds records without replacing existing content. A repeated `transferId` for the same destination does nothing. |
+| `src/core/workspace-data.js` | `hasLearningData(data)` | Returns whether the data contains learning records, module documents, or attachments. |
+| [`src/core/sync/profiles.js`](../../src/core/sync/profiles.js) | `withAccountSyncLock(callback)` | Runs an account-wide storage operation while holding the workspace's synchronisation lock, when the browser supports Web Locks. |
+| [`src/core/google-icon.js`](../../src/core/google-icon.js) | `GOOGLE_ICON` | SVG markup for the Google sign-in button. |
+
+From a file in `src/core/`, load the storage manager only when the user opens it:
+
+```js
+export async function openStorageManager() {
+  const { showStorageManager } = await import('./storage-manager.js');
+  await showStorageManager();
+}
+```

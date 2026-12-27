@@ -44,7 +44,8 @@ The project owner decides product direction and major architectural changes. Imp
 | Shared appearance | `src/styles.css` |
 | Profiles and profile capacity | `src/core/profiles.js`, `src/core/profile-ui.js` |
 | Backup and restore | `src/core/backup.js`, `src/core/profile-backup-ui.js` |
-| Sign-in and synchronisation | `src/core/account-ui.js`, `src/core/sync/`, `workers/google-drive-auth/` |
+| Sign-in and accounts | `src/core/welcome.js`, `src/core/session.js`, `src/core/cloud-account.js`, `src/core/account-ui.js`, `workers/community/accounts.js` |
+| Synchronisation and storage management | `src/core/sync/`, `src/core/account-status.js`, `src/core/storage-manager.js`, `workers/google-drive-auth/` |
 | Community | `src/core/community/`, `src/community.css`, `workers/community/` |
 | Help, privacy, or terms | `public/about.html`, `public/privacy.html`, `public/terms.html` |
 
@@ -64,11 +65,14 @@ The unit tests in `tests/google-drive-auth.test.js` cover authentication and rel
 Browser tests use Playwright and simulated Google services. With the development server running and Playwright installed, run:
 
 ```sh
+node tests/accounts.browser.cjs
 node tests/google-drive-sync.browser.cjs
 node tests/profiles.browser.cjs
 node tests/community.browser.cjs
 node tests/administration.browser.cjs
 ```
+
+`tests/accounts.browser.cjs` covers the welcome page, guest transfer, separate sign-in and Drive connections, multiple devices, storage cleanup and restore, disconnection, sign-out, and migration of existing users.
 
 Set `PLAYWRIGHT_MODULE` to the Playwright module location, `CHROMIUM_PATH` to a browser executable, and `LEARNIUM_TEST_URL` to another app address if needed. If the development server uses a custom authentication service, set `LEARNIUM_TEST_AUTH_URL` for the synchronisation test.
 
@@ -100,9 +104,12 @@ All `VITE_` variables are included in the public browser bundle. Never put a cli
 
 The source repository is [Emesteea/Learnium-2](https://github.com/Emesteea/Learnium-2). The published site is [https://emesteea.github.io/Learnium-2/](https://emesteea.github.io/Learnium-2/).
 
+The project owner merges changes and deploys them.
+
 1. Make changes on a branch, verify them, and open a pull request into `main`.
-2. After the changes are merged, open **Actions → Deploy Learnium 2 to GitHub Pages** and run the workflow manually.
-3. Check the published site.
+2. After the owner merges the changes, deploy the combined Cloudflare Worker first if the Worker changed.
+3. Open **Actions → Deploy Learnium 2 to GitHub Pages** and run the workflow manually.
+4. Check the published site.
 
 The workflow in `.github/workflows/deploy.yml` is started manually with `workflow_dispatch`; merging into `main` does not publish the site automatically. It installs dependencies with `npm ci`, builds the app, and publishes `dist/`. The repository's Pages source must be set to **GitHub Actions**.
 
@@ -110,4 +117,6 @@ Vite uses `/Learnium-2/` as the base path. Use `import.meta.env.BASE_URL` when r
 
 Files in `public/` are copied directly to the published site. Keep `public/googlec79db40f6898e937.html`, which verifies ownership of the site for Google.
 
-The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](13-google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Once Community is enabled, deploy the generated `workers/community/deploy.js`, which includes both authentication and Community. Run `npm run build:worker` after changing either service. See [Community](14-community.md). Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.
+The Cloudflare Worker is deployed separately from the website. Learnium accounts require the generated `workers/community/deploy.js`, which includes authentication, accounts, and Community, together with the `COMMUNITY_DB` D1 binding. Always deploy the combined Worker before deploying a frontend that depends on it to GitHub Pages. Run `npm run build:worker` after changing either service.
+
+Reuse the existing Worker, D1 database, and secrets to keep the project on free service tiers. See [Updating the existing deployment](13-google-drive-sync.md#updating-the-existing-deployment) for the account update, [Google Drive synchronisation](13-google-drive-sync.md) for Google OAuth settings and allowed addresses, and [Community](14-community.md) for initial database setup. Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.
