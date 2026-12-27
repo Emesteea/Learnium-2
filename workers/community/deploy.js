@@ -2821,8 +2821,8 @@ async function route(request, env, execution) {
 	const user = await authenticate(request, env, db, !publicRead);
 	if (parts[0] === "announcements" && parts.length === 1 && method === "GET") {
 		const time = now();
-		return json({ items: (await db.all(`SELECT * FROM community_announcements WHERE enabled=1 AND (ends_at IS NULL OR ends_at>?)
-       ORDER BY starts_at DESC LIMIT 100`, time)).map(presentAnnouncement) });
+		return json({ items: (await db.all(`SELECT * FROM community_announcements WHERE enabled=1 AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)
+       ORDER BY starts_at DESC LIMIT 100`, time, time)).map(presentAnnouncement) });
 	}
 	if (user?.suspended) {
 		if (!(method === "GET" && parts[0] === "me")) fail(403, "suspended", "Your Community account is suspended. Your personal challenges still work.");

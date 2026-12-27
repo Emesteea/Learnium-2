@@ -1937,8 +1937,8 @@ async function route(request, env, execution) {
   if (parts[0] === 'announcements' && parts.length === 1 && method === 'GET') {
     const time = now();
     const rows = await db.all(
-      `SELECT * FROM community_announcements WHERE enabled=1 AND (ends_at IS NULL OR ends_at>?)
-       ORDER BY starts_at DESC LIMIT 100`, time);
+      `SELECT * FROM community_announcements WHERE enabled=1 AND starts_at<=? AND (ends_at IS NULL OR ends_at>?)
+       ORDER BY starts_at DESC LIMIT 100`, time, time);
     return json({ items: rows.map(presentAnnouncement) });
   }
   if (user?.suspended) {
