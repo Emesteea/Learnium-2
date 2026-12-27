@@ -1719,6 +1719,45 @@ h3 {
 .analysis-control-menu button:hover {
   background: #f1f5fa;
 }
+.analysis-sound-toggle,
+.analysis-sound-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #34475f;
+}
+.analysis-sound-volume input {
+  width: 90px;
+}
+.comment-group h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: #5b6b7c;
+}
+.comment-type {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #6b7c8f;
+}
+.chess-resume-panel {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: #f7fafc;
+}
+.chess-missed-list {
+  display: grid;
+  gap: 6px;
+}
 .exploration-line {
   display: flex;
   flex-wrap: wrap;

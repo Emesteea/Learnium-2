@@ -19,6 +19,7 @@ export class ChessBoard {
     this.selected = null;
     this.dragFrom = null;
     this.markFrom = null;
+    this.markHighlight = false;
     this.lastMove = null;
     this.render();
   }
@@ -113,8 +114,8 @@ export class ChessBoard {
   }
 
   handleSquareClick(square, event) {
-    if (!this.canMove || event.button !== 0) return;
-    if (this.selected) {
+    if (event.button !== 0) return;
+    if (this.canMove && this.selected) {
       if (this.selected === square) {
         this.selected = null;
         this.render();
@@ -131,11 +132,13 @@ export class ChessBoard {
       this.tryMove(from, square);
       return;
     }
-    const piece = this.game.get(square);
+    const piece = this.canMove ? this.game.get(square) : null;
     if (piece) {
       this.selected = square;
       this.render();
+      return;
     }
+    if (!this.game.get(square) && this.marks.length) this.clearMarks();
   }
 
   handlePointerDown(square, event) {
@@ -143,6 +146,7 @@ export class ChessBoard {
       event.preventDefault();
       this.markFrom = square;
       this.pointerIsMarking = true;
+      this.markHighlight = Boolean(event.shiftKey);
       return;
     }
     if (event.button === 0 && this.canMove && this.game.get(square)) this.dragFrom = square;
@@ -155,7 +159,9 @@ export class ChessBoard {
       this.pointerIsMarking = false;
       this.markFrom = null;
       if (from && from !== square) this.toggleMark({ type: 'arrow', from, to: square, color: 'blue' });
+      else if (from && this.markHighlight) this.toggleMark({ type: 'highlight', square: from, color: 'yellow' });
       else if (from) this.toggleMark({ type: 'circle', square: from, color: 'red' });
+      this.markHighlight = false;
     }
   }
 
@@ -226,8 +232,8 @@ export class ChessBoard {
     const defs = document.createElementNS(svg.namespaceURI, 'defs');
     const marker = document.createElementNS(svg.namespaceURI, 'marker');
     marker.setAttribute('id', 'arrow-head');
-    marker.setAttribute('markerWidth', '4');
-    marker.setAttribute('markerHeight', '4');
+    marker.setAttribute('markerWidth', '3.2');
+    marker.setAttribute('markerHeight', '3.2');
     marker.setAttribute('refX', '2.7');
     marker.setAttribute('refY', '2');
     marker.setAttribute('orient', 'auto');
@@ -247,21 +253,34 @@ export class ChessBoard {
         line.setAttribute('x2', to.x);
         line.setAttribute('y2', to.y);
         line.setAttribute('stroke', mark.color === 'green' ? '#2e9d65' : mark.color === 'yellow' ? '#d3a82d' : '#d54848');
-        line.setAttribute('stroke-width', '0.18');
+        line.setAttribute('stroke-width', '0.1');
+        line.setAttribute('stroke-opacity', '0.62');
         line.setAttribute('stroke-linecap', 'round');
         line.setAttribute('marker-end', 'url(#arrow-head)');
         line.style.color = mark.color === 'green' ? '#2e9d65' : mark.color === 'yellow' ? '#d3a82d' : '#d54848';
+        line.style.opacity = '0.72';
         svg.append(line);
       } else if (mark.type === 'circle') {
         const pos = orientSquare(mark.square);
         const circle = document.createElementNS(svg.namespaceURI, 'circle');
         circle.setAttribute('cx', pos.x);
         circle.setAttribute('cy', pos.y);
-        circle.setAttribute('r', '0.42');
+        circle.setAttribute('r', '0.4');
         circle.setAttribute('fill', 'none');
         circle.setAttribute('stroke', mark.color === 'green' ? '#2e9d65' : mark.color === 'yellow' ? '#d3a82d' : '#d54848');
-        circle.setAttribute('stroke-width', '0.12');
+        circle.setAttribute('stroke-width', '0.07');
+        circle.setAttribute('stroke-opacity', '0.7');
         svg.append(circle);
+      } else if (mark.type === 'highlight') {
+        const pos = orientSquare(mark.square);
+        const highlight = document.createElementNS(svg.namespaceURI, 'rect');
+        highlight.setAttribute('x', String(pos.x - 0.5));
+        highlight.setAttribute('y', String(pos.y - 0.5));
+        highlight.setAttribute('width', '1');
+        highlight.setAttribute('height', '1');
+        highlight.setAttribute('fill', mark.color === 'green' ? '#2e9d65' : mark.color === 'red' ? '#d54848' : '#d3a82d');
+        highlight.setAttribute('fill-opacity', '0.28');
+        svg.append(highlight);
       }
     }
     return svg;

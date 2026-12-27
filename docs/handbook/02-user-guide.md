@@ -88,7 +88,7 @@ Chess uses the shared Common Tools and adds Puzzles, Lines, Diagrams, and Games 
 - **Diagrams** show a position for viewing and analysis.
 - **Notes** support formatted text and images.
 
-Positions use FEN, and move sequences use PGN, the standard text formats for chess. In **Solve** or **Train** mode, play the saved moves and receive hints or reveal a move when needed. Training follows the main line of the PGN, so save alternative branches as separate Lines. In **Analyse** mode, explore legal moves, add comments, and mark the board with arrows and circles. Chess does not include an engine that evaluates positions.
+Positions use FEN, and move sequences use PGN, the standard text formats for chess. In **Solve** or **Train** mode, play the saved moves and receive hints or reveal a move when needed. Training follows the main line of the PGN, so save alternative branches as separate Lines. In **Analyse** mode, explore legal moves, add typed comments, reorder them, and mark the board with arrows, circles, and highlights. Right-click a square to circle it, Shift+right-click to highlight it, and right-drag to draw an arrow. Left-click an empty square or use **Clear marks** to remove temporary marks. **Analyse This Move** opens the same comment editor used for other analysis comments. The analysis menu can save the current line, copy it, download a PNG of the board, and copy or download a validated FEN or PGN. Quiet move, capture, check, and castling sounds can be turned off or adjusted. A Chess challenge can resume the last opened activity and lists puzzles that had earlier mistakes. Chess does not include an engine that evaluates positions.
 
 Learnium 2 can restore backups from the earlier Chess Notebook application through **Backup & data**.
 

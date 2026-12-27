@@ -1,6 +1,5 @@
 import { TYPES } from './data.js';
 import { parseLine, positionForPgn, validateFen } from './pgn.js';
-import { DEFAULT_POSITION } from 'chess.js';
 import { invalid, isObject, list, pick, text } from '../../core/community/content.js';
 
 const square = (value) => {
@@ -47,7 +46,7 @@ export const chessCommunity = {
         if (!result.fen) throw new Error('Missing starting position.');
         parseLine(result.solutionPgn || '', result.fen);
       } else if (entry.type === 'line') {
-        parseLine(result.pgn || '', DEFAULT_POSITION);
+        parseLine(result.pgn || '', result.startFen || positionForPgn(result.pgn));
       } else if (entry.type === 'game') {
         if (result.pgn) parseLine(result.pgn, result.startFen || positionForPgn(result.pgn));
       } else if (entry.type === 'diagram' && !result.fen) {
@@ -77,6 +76,7 @@ export const chessCommunity = {
       const cleaned = pick(row, {
         kind: 'string', moveIndex: 'number', positionFen: 'string', text: 'string',
         source: 'string', pgnIndex: 'number', deleted: 'boolean',
+        annotationType: 'string', order: 'number',
       });
       if (row.kind === 'marks') {
         cleaned.marks = list(row.marks || [], 'board marks').map((mark) => {
@@ -84,6 +84,7 @@ export const chessCommunity = {
           const color = ['green', 'yellow', 'red'].includes(mark.color) ? mark.color : 'red';
           if (mark.type === 'arrow') return { type: 'arrow', from: square(mark.from), to: square(mark.to), color };
           if (mark.type === 'circle') return { type: 'circle', square: square(mark.square), color };
+          if (mark.type === 'highlight') return { type: 'highlight', square: square(mark.square), color };
           return invalid('This challenge contains an invalid chessboard mark.');
         });
       }

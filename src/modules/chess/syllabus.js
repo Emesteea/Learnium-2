@@ -5,9 +5,55 @@ import { dashboardPanel } from './dashboard.js';
 import { openEntryForm } from './forms.js';
 import { openActivity } from './trainer.js';
 import { TYPES, typeMeta } from './data.js';
-import { dateNow, nextOrder, uid } from '../../core/utils.js';
+import { dateNow, escapeHtml, nextOrder, uid } from '../../core/utils.js';
+import { getSetting } from '../../core/db.js';
+import { lastRememberedChessEntry, rememberChessEntry } from './resume.js';
 
 const CHESS_TYPES = new Set(CHESS_SPECIALISED_TYPES.map((type) => type.id));
+let chessApi = null;
+
+function missedPuzzles(api) {
+  const puzzleIds = new Set(api.entries.filter((entry) => entry.type === 'puzzle').map((entry) => entry.id));
+  const missed = new Map();
+  for (const session of api.sessions || []) {
+    if (!puzzleIds.has(session.entryId) || !(session.mistakes > 0)) continue;
+    missed.set(session.entryId, (missed.get(session.entryId) || 0) + session.mistakes);
+  }
+  return [...missed.entries()]
+    .map(([id, mistakes]) => ({ entry: api.entry(id), mistakes }))
+    .filter((row) => row.entry);
+}
+
+function chessListExtra(api, parent) {
+  if (parent) return '';
+  const lastId = lastRememberedChessEntry();
+  const last = lastId ? api.entry(lastId) : null;
+  const missed = missedPuzzles(api);
+  if (!last && !missed.length) return '';
+  const resume = last
+    ? `<button type="button" class="button button-secondary" data-chess-open="${escapeHtml(last.id)}">Continue ${escapeHtml(last.title)}</button>`
+    : '';
+  const missedList = missed.length
+    ? `<div class="chess-missed-list"><strong>Practise missed puzzles</strong>${missed
+        .map((row) => `<button type="button" class="practice-row" data-chess-open="${escapeHtml(row.entry.id)}"><span>${escapeHtml(row.entry.title)}</span><small>${row.mistakes} earlier mistake${row.mistakes === 1 ? '' : 's'}</small></button>`)
+        .join('')}</div>`
+    : '';
+  return `<section class="chess-resume-panel">${resume}${missedList}</section>`;
+}
+
+function bindChessExtras() {
+  document.querySelectorAll('[data-chess-open]').forEach((button) => {
+    button.onclick = () => chessApi?.openEntry(button.dataset.chessOpen);
+  });
+}
+
+if (!globalThis.__learniumChessOpenBound) {
+  globalThis.__learniumChessOpenBound = true;
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-chess-open]');
+    if (button) chessApi?.openEntry(button.dataset.chessOpen);
+  });
+}
 
 function chessDashboard(entries, title, sessions) {
   return dashboardPanel(entries, title, sessions, TYPES);
@@ -111,7 +157,12 @@ const syllabus = createSyllabus({
   specialisedLabel: 'Materials',
   types: CHESS_SPECIALISED_TYPES,
   dashboard: chessDashboard,
+  listExtra: chessListExtra,
   emptyText: 'This container can hold Items, Common Tools, Puzzles, Lines, Diagrams, and Games.',
+  async initialize(api) {
+    chessApi = api;
+    rememberChessEntry((await getSetting(`chess-last:${api.context.challenge.id}`)) || null);
+  },
   retainPracticeOnDelete: true,
   openForm: openChessForm,
   importEntries: importChessEntries,
@@ -126,4 +177,17 @@ const syllabus = createSyllabus({
   },
 });
 
-export const { open, renderCurrent, close, flush } = syllabus;
+export async function open(context) {
+  await syllabus.open(context);
+  bindChessExtras();
+}
+
+export async function renderCurrent() {
+  if (chessApi?.context?.challenge?.id) {
+    rememberChessEntry((await getSetting(`chess-last:${chessApi.context.challenge.id}`)) || lastRememberedChessEntry());
+  }
+  await syllabus.renderCurrent();
+  bindChessExtras();
+}
+
+export const { close, flush } = syllabus;
