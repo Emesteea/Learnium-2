@@ -6,7 +6,7 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides access to the homepage, profiles, Help & About, and Settings.
+- The persistent top bar provides **My challenges** and **Community** navigation, profiles, Help & About, and Settings. On smaller screens, the two navigation links appear on a second row.
 - The homepage shows overall progress and the current profile's challenges.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
@@ -114,6 +114,7 @@ Each module's `index.js` default-exports an object:
 | `flush()` | Optional, needed for delayed saves | Saves pending changes; returning `false` prevents the pending transition |
 | `close()` | Optional | Cleans up timers, listeners, and other resources |
 | `data` | Recommended | Declares `stores` used by the module and optional `validate()` and `prepareRestore()` functions |
+| `community` | Optional | Defines publishable content for Community. Use `createSyllabusCommunity()` for modules based on the shared syllabus |
 | `getProgress(challenge, data)` | Recommended | Synchronous function returning `{ completed, total }` or `{ percent }` |
 | `cardLabel`, `cardDescription`, `getCardDetails()` | Optional | Text and progress details for homepage challenge cards |
 

@@ -45,6 +45,7 @@ The project owner decides product direction and major architectural changes. Imp
 | Profiles and profile capacity | `src/core/profiles.js`, `src/core/profile-ui.js` |
 | Backup and restore | `src/core/backup.js`, `src/core/profile-backup-ui.js` |
 | Sign-in and synchronisation | `src/core/account-ui.js`, `src/core/sync/`, `workers/google-drive-auth/` |
+| Community | `src/core/community/`, `src/community.css`, `workers/community/` |
 | Help, privacy, or terms | `public/about.html`, `public/privacy.html`, `public/terms.html` |
 
 A change to the shared syllabus affects General, Web Development, and Rubik's Cube. Check all three. Chess has its own syllabus and needs separate changes when the same behaviour should apply there.
@@ -58,13 +59,14 @@ npm test
 npm run build
 ```
 
-The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour.
+The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour. `tests/community.test.js` covers the Community service using an in-memory SQLite database.
 
 Browser tests use Playwright and simulated Google services. With the development server running and Playwright installed, run:
 
 ```sh
 node tests/google-drive-sync.browser.cjs
 node tests/profiles.browser.cjs
+node tests/community.browser.cjs
 ```
 
 Set `PLAYWRIGHT_MODULE` to the Playwright module location, `CHROMIUM_PATH` to a browser executable, and `LEARNIUM_TEST_URL` to another app address if needed. If the development server uses a custom authentication service, set `LEARNIUM_TEST_AUTH_URL` for the synchronisation test.
@@ -87,6 +89,7 @@ The application includes default public configuration for the existing Google an
 | --- | --- |
 | `VITE_GOOGLE_AUTH_URL` | Overrides the default Cloudflare authentication service address |
 | `VITE_GOOGLE_CLIENT_ID` | Overrides the public client ID exported by `src/core/sync/config.js`; the Worker's `GOOGLE_CLIENT_ID` controls the actual authorisation flow |
+| `VITE_COMMUNITY_URL` | Optional separate Community service address; defaults to the authentication service |
 | `VITE_FEEDBACK_EMAIL` | Overrides the address that receives feedback emails |
 
 For local overrides, create `.env.local` and restart the development server. For the deployed site, set repository variables under **Settings → Secrets and variables → Actions → Variables** and run the deployment workflow again.
@@ -107,4 +110,4 @@ Vite uses `/Learnium-2/` as the base path. Use `import.meta.env.BASE_URL` when r
 
 Files in `public/` are copied directly to the published site. Keep `public/googlec79db40f6898e937.html`, which verifies ownership of the site for Google.
 
-The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](../google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.
+The Cloudflare Worker is deployed separately from the website. See [Google Drive synchronisation](../google-drive-sync.md) for its setup, Google OAuth settings, allowed addresses, and public policy links. Once Community is enabled, deploy the generated `workers/community/deploy.js`, which includes both authentication and Community. Run `npm run build:worker` after changing either service. See [Community](../community.md). Changing the Worker requires deploying it to Cloudflare; running the GitHub Pages workflow updates only the website.

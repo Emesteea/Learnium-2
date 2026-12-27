@@ -1,5 +1,6 @@
 import { open, renderCurrent } from './syllabus.js';
 import { chessData } from './data.js';
+import { chessCommunity } from './community.js';
 import { countDirect, formatDate } from '../../core/utils.js';
 
 export default {
@@ -21,6 +22,7 @@ export default {
     };
   },
   data: chessData,
+  community: chessCommunity,
   open,
   render: renderCurrent,
 };

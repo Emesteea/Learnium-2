@@ -38,6 +38,7 @@ Future ideas are labelled as such throughout this handbook. A future idea become
 - [Module template guide](../../templates/module/README.md): full module contract, syllabus configuration, dashboard fields, and visual components.
 - [Dashboard design](../module-dashboard-design.md): reasons behind the shared dashboard design.
 - [Google Drive synchronisation](../google-drive-sync.md): setup and operation of the authentication service and synchronisation.
+- [Community](../community.md): sharing challenges, Community architecture, and enabling the service.
 - [Profiles and Google accounts](../profiles.md): profile capacity and storage settings.
 - [General](../../src/modules/general-learning/README.md), [Web Development](../../src/modules/web-development/README.md), and [Rubik's Cube](../../src/modules/rubiks-cube/README.md): details of individual modules.
 

@@ -13,6 +13,7 @@ Learnium 2 already uses the public OAuth client ID from the previous Learnium ap
 1. Sign in to [Cloudflare](https://dash.cloudflare.com/) and open **Workers & Pages**.
 2. Create a Worker named `learnium-2-auth`, starting with the Hello World template, and deploy it.
 3. Choose **Edit code**, replace the template with the complete contents of [`workers/google-drive-auth/worker.js`](../workers/google-drive-auth/worker.js), and deploy again.
+   If Community is enabled, deploy [`workers/community/deploy.js`](../workers/community/deploy.js), which contains both services. See [Community](community.md).
 4. Open the Worker's **Settings → Variables and Secrets**. Add a **Secret** named `GOOGLE_CLIENT_SECRET`. Copy its value from the existing **Learnium** Web application client in [Google Auth platform → Clients](https://console.cloud.google.com/auth/clients?project=learnium-518906). Save the secret in Cloudflare only.
 5. Copy the Worker's address, for example `https://learnium-2-auth.<your-subdomain>.workers.dev`. Opening `<worker address>/health` should show `{"ok":true,"configured":true}`.
 

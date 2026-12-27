@@ -81,6 +81,7 @@ function renderMenu() {
     <div class="profile-menu-section">
       ${user
         ? `<button type="button" class="profile-menu-item profile-account-item" data-profile-account><span><strong>${esc(user.name || 'Google account')}</strong><small>${esc(user.email || '')}</small></span></button>
+           ${communityAdminFor(user) ? '<button type="button" class="profile-menu-item" data-profile-community-admin>Community administration</button>' : ''}
            <button type="button" class="profile-menu-item" data-profile-feedback>Send feedback</button>`
         : '<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>'}
     </div>`;
@@ -92,6 +93,10 @@ function renderMenu() {
   menu.querySelector('[data-profile-account]').addEventListener('click', () => {
     closeMenu();
     showAccountDialog().catch((error) => showToast(error.message, 'error'));
+  });
+  menu.querySelector('[data-profile-community-admin]')?.addEventListener('click', () => {
+    closeMenu();
+    location.hash = '#/community/admin';
   });
   menu.querySelector('[data-profile-feedback]')?.addEventListener('click', () => {
     closeMenu();
@@ -173,12 +178,16 @@ function showDeleteProfile(id) {
   const body = openDialog({
     title: `Delete “${profile.name}”?`,
     body: `<p class="dialog-copy">This deletes the profile and all of its challenges, content, and practice history. If Google Drive is connected, the deletion also applies to your other devices. Other profiles will remain unchanged.</p>
+      <p class="small-muted" data-published-warning hidden>This profile contains challenges published to Community. Those publications will remain public until you remove them in Community → My published.</p>
       ${shared ? '<p class="small-muted">This original profile shares its local data with the earlier Chess Notebook app when both are used at the same website address.</p>' : ''}
       <div class="profile-actions"><button type="button" class="button button-secondary" data-download-profile>Download a backup first</button></div>
       <div class="form-error" data-error role="alert"></div>
       <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-danger" data-confirm-delete>Delete profile</button></div>`,
   });
   const errorBox = body.querySelector('[data-error]');
+  callProfile(id, 'communityPublications').then((count) => {
+    if (body.isConnected && count) body.querySelector('[data-published-warning]').hidden = false;
+  }).catch(() => {});
   body.querySelector('[data-cancel]').addEventListener('click', showManageProfiles);
   body.querySelector('[data-download-profile]').addEventListener('click', async () => {
     try {
@@ -207,6 +216,20 @@ function showDeleteProfile(id) {
     }
   });
 }
+
+function communityAdminFor(account) {
+  if (!account?.id) return false;
+  try { return localStorage.getItem(`learnium2-community-admin:${account.id}`) === '1'; }
+  catch { return false; }
+}
+
+window.addEventListener('learnium-community-user', async (event) => {
+  try {
+    const account = await getSignedInUser();
+    if (account?.id) localStorage.setItem(`learnium2-community-admin:${account.id}`, event.detail?.admin ? '1' : '0');
+    renderMenu();
+  } catch { /* The Community page still shows administration to authorised users. */ }
+});
 
 async function refreshUser() {
   try { user = await getSignedInUser(); }

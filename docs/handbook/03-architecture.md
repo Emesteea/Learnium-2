@@ -53,7 +53,7 @@ A few existing details reflect this history:
 4. `src/start.js` loads global styles and calls `startApp(modules)` in `src/core/controller.js`.
 5. The controller registers and validates the modules, prepares optional synchronisation, loads the profile's data, applies the theme, connects global controls, renders the homepage, and starts synchronisation.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, and `unavailable`; reloading the page returns to the homepage. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
@@ -144,6 +144,10 @@ Learnium-2/
 | `integrity.js` | Validates synchronised data and repairs relationships between records |
 | `profiles.js` | Synchronises profile names, creation, and deletion |
 | `ui.js`, `sync.css` | Synchronisation schedule, status dialog, update banner, and conflict resolution |
+
+### Community
+
+`src/core/community/` contains the Community interface, publishing dialogs, administration, API client, Google Drive publishing functions, and package conversion. `workers/community/` contains the Community service and its database schema. The combined Worker routes `/community/` requests to Community and all other requests to the existing authentication service. See [Community](../community.md).
 
 ## Module files
 

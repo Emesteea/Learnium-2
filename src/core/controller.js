@@ -57,12 +57,74 @@ function challengeCard(challenge) {
   return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}" data-challenge="${challenge.id}">
     <div class="challenge-card-top"><span class="eyebrow">${escapeHtml(cardLabel)}</span><div class="card-top-actions">${completionLabel}${state.challengeSort === 'manual' ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
     <button type="button" class="challenge-card-open" data-open-challenge="${challenge.id}"><h2>${escapeHtml(challenge.title)}</h2><p>${escapeHtml(challenge.description || challenge.objective || cardDescription)}</p></button>
+    ${challenge.community?.listingId ? `<div class="challenge-community-source">From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a></div>` : ''}
     <div class="challenge-card-meta"><span class="progress-pill">${escapeHtml(details.progress)}</span>${completionDate}${range ? `<span>${escapeHtml(range)}</span>` : ''}</div>
     <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span><button type="button" class="text-button" data-open-challenge="${challenge.id}">Open challenge →</button></div>
   </article>`;
 }
 
+let communityModule = null;
+let communityNavigation = 0;
+
+function communityHash(hash = location.hash) {
+  return hash === '#/community' || hash.startsWith('#/community/');
+}
+
+function updateMainNavigation() {
+  const community = state.view === 'community';
+  for (const [id, selected] of [['nav-my-challenges', !community], ['nav-community', community]]) {
+    const link = document.getElementById(id);
+    if (!link) continue;
+    link.classList.toggle('is-active', selected);
+    if (selected) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+function clearCommunityHash() {
+  communityNavigation += 1;
+  communityModule?.closeCommunity();
+  if (communityHash()) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+}
+
+async function enterCommunity() {
+  const navigation = ++communityNavigation;
+  try {
+    if (state.view !== 'community') {
+      if (activeModule?.flush && await activeModule.flush() === false) {
+        throw new Error('Save your current changes before continuing.');
+      }
+      await waitForLocalWrites();
+    }
+    communityModule ||= await import('./community/view.js');
+    if (navigation !== communityNavigation || !communityHash()) return;
+    if (state.view !== 'community') leaveModule();
+    state.view = 'community';
+    state.challengeId = null;
+    state.parentId = null;
+    state.entryId = null;
+    hideUpdateBanner();
+    communityModule.initCommunity({
+      root: appRoot,
+      goHome,
+      openChallenge,
+      localChanged: async () => { state.appData = await loadData(); },
+    });
+    updateMainNavigation();
+    await communityModule.renderCommunity();
+  } catch (error) {
+    showToast(error.message || 'Could not open Community.', 'error');
+    if (navigation === communityNavigation && state.view !== 'community') {
+      // Keep the current challenge open if its changes could not be saved.
+      clearCommunityHash();
+      if (!activeModule) goHome();
+    }
+  }
+}
+
 function renderHome() {
+  clearCommunityHash();
+  updateMainNavigation();
   const challenges = active(state.appData.challenges);
   const challengeSort = state.challengeSort;
   const visibleChallenges = challenges.filter((challenge) => state.challengeTab === 'completed' ? challenge.completed : !challenge.completed);
@@ -160,11 +222,15 @@ function showChallengeMenu(id, anchor) {
   document.querySelectorAll('.floating-menu').forEach((node) => node.remove());
   const menu = document.createElement('div');
   menu.className = 'floating-menu';
-  menu.innerHTML = `<button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button><button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
+  menu.innerHTML = `<button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
   anchor.parentElement.append(menu);
   menu.querySelector('[data-edit]').addEventListener('click', () => { menu.remove(); editChallenge(id); });
   menu.querySelector('[data-settings]').addEventListener('click', () => { menu.remove(); showChallengeSettings(id); });
   menu.querySelector('[data-complete]').addEventListener('click', () => { menu.remove(); toggleChallengeComplete(id); });
+  menu.querySelector('[data-publish-community]')?.addEventListener('click', () => {
+    menu.remove();
+    location.hash = `#/community/publish/${encodeURIComponent(id)}`;
+  });
   menu.querySelector('[data-delete]').addEventListener('click', () => { menu.remove(); deleteChallenge(id); });
   setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
 }
@@ -218,7 +284,8 @@ async function deleteChallenge(id) {
   const challenge = getChallengeFrom(id);
   if (!challenge) return;
   const children = state.appData.entries.filter((item) => item.challengeId === id && !item.deletedAt);
-  const ok = await confirmAction({ title: 'Delete challenge and its contents?', message: `This will remove “${challenge.title}” and all ${children.length} content entries from your active lists. Past training history will be retained.` });
+  const published = challenge.communityPublication?.listingId ? ' This challenge was published to Community. Its public version will remain available until you unpublish or delete it in Community → My published.' : '';
+  const ok = await confirmAction({ title: 'Delete challenge and its contents?', message: `This will remove “${challenge.title}” and all ${children.length} content entries from your active lists. Past training history will be retained.${published}` });
   if (!ok) return;
   const now = dateNow();
   challenge.deletedAt = now;
@@ -275,6 +342,12 @@ function showModuleError(message) {
 }
 
 async function openChallenge(id) {
+  const fromCommunity = state.view === 'community';
+  clearCommunityHash();
+  if (fromCommunity) {
+    state.appData = await loadData();
+    pendingViewRefresh = false;
+  }
   if (pendingViewRefresh) {
     state.appData = await loadData();
     pendingViewRefresh = false;
@@ -287,6 +360,7 @@ async function openChallenge(id) {
     leaveModule();
     state.view = 'unavailable';
     state.challengeId = id;
+    updateMainNavigation();
     showModuleError(`The discipline “${moduleId}” is not available in this application. Your challenge data has been preserved.`);
     return;
   }
@@ -294,6 +368,7 @@ async function openChallenge(id) {
   activeModule = module;
   state.challengeId = id;
   state.view = 'module';
+  updateMainNavigation();
   try {
     activeContext = moduleContext(challenge, module);
     await module.open(activeContext);
@@ -442,6 +517,7 @@ async function showBackupDialog() {
 }
 
 function goHome() {
+  clearCommunityHash();
   leaveModule();
   state.view = 'home';
   state.challengeId = null;
@@ -459,6 +535,7 @@ function goHome() {
 }
 
 function render() {
+  if (state.view === 'community') return;
   if (state.view === 'home') renderHome();
   else if (activeModule) {
     const challenge = getChallengeFrom(state.challengeId);
@@ -486,6 +563,7 @@ async function refreshSyncedView() {
     renderHome();
     return;
   }
+  if (state.view === 'community') return;
   const challenge = getChallengeFrom(state.challengeId);
   if (!challenge || challenge.deletedAt) {
     goHome();
@@ -522,6 +600,10 @@ async function receiveSyncedData(options = {}) {
       renderHome();
       window.scrollTo(0, scroll);
     }
+    return;
+  }
+  if (state.view === 'community') {
+    pendingViewRefresh = false;
     return;
   }
   if (options.force) {
@@ -569,7 +651,27 @@ export async function startApp(modules = []) {
       },
     });
     await startProfileUI({ prepareToLeave });
-    render();
+    document.querySelector('#nav-my-challenges')?.addEventListener('click', async (event) => {
+      event.preventDefault();
+      if (state.view === 'home') return;
+      try {
+        if (activeModule?.flush && await activeModule.flush() === false) throw new Error('Save your current changes before continuing.');
+        goHome();
+      } catch (error) { showToast(error.message, 'error'); }
+    });
+    window.addEventListener('hashchange', () => {
+      if (communityHash()) {
+        enterCommunity();
+        window.scrollTo(0, 0);
+      } else if (state.view === 'community') {
+        goHome();
+      }
+    });
+    window.addEventListener('learnium-account-changed', () => {
+      communityModule?.communityAccountChanged().catch((error) => showToast(error.message, 'error'));
+    });
+    if (communityHash()) enterCommunity();
+    else render();
     appStarted = true;
     startSync();
     if (changedDuringStartup) await receiveSyncedData();

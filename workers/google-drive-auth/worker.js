@@ -6,6 +6,7 @@
 
 const DEFAULT_CLIENT_ID = '376239237944-9iru463jsmsbsek7h8ln08v1s8ipicg0.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const PUBLISH_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DEFAULT_ORIGINS = [
   'https://emesteea.github.io',
   'http://localhost:5174',
@@ -266,6 +267,7 @@ function accessTokenResponse(data) {
   return {
     accessToken: data.access_token,
     expiresIn: Number(data.expires_in),
+    ...(typeof data.scope === 'string' ? { scope: data.scope } : {}),
   };
 }
 
@@ -360,6 +362,7 @@ async function start(request, url, env) {
   const returnTo = validateReturnUrl(singleParam(url, 'return_to'), env);
   const state = singleParam(url, 'state');
   const challenge = singleParam(url, 'code_challenge');
+  const publishing = singleParam(url, 'publishing') === '1';
   if (!isToken(state) || !/^[A-Za-z0-9_-]{43}$/.test(challenge) ||
       singleParam(url, 'code_challenge_method') !== 'S256') {
     throw new AuthError('invalid_flow');
@@ -378,6 +381,7 @@ async function start(request, url, env) {
     flowId,
     browserHash: await challengeFor(browserSecret),
     callback,
+    ...(publishing ? { publishing: true } : {}),
     expiresAt: Date.now() + FLOW_TTL,
   }, env);
 
@@ -386,7 +390,7 @@ async function start(request, url, env) {
     client_id: clientId(env),
     redirect_uri: callback,
     response_type: 'code',
-    scope: SCOPE,
+    scope: publishing ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE,
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'false',
@@ -427,6 +431,7 @@ async function callback(request, url, env) {
       challenge: flow.challenge,
       origin: new URL(flow.returnTo).origin,
       callback: flow.callback,
+      ...(flow.publishing ? { publishing: true } : {}),
       expiresAt: Math.min(flow.expiresAt, Date.now() + 5 * 60 * 1000),
     }, env);
     response = appRedirect(flow.returnTo, flow.state, { package: packageValue }, env);
@@ -452,6 +457,10 @@ async function complete(request, env) {
     redirect_uri: pack.callback,
     code_verifier: body.verifier,
   }, env);
+
+  if (pack.publishing && (typeof tokens.scope !== 'string' || !tokens.scope.split(/\s+/).includes(PUBLISH_SCOPE))) {
+    throw new AuthError('insufficient_scope', 'Permission to publish challenges was not granted. Your existing Google Drive connection is unchanged.', 403);
+  }
 
   if (typeof tokens.refresh_token !== 'string' || !tokens.refresh_token) {
     throw new AuthError('offline_access_missing', MESSAGES.offline_access_missing, 502);
