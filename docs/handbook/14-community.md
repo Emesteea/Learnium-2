@@ -2,6 +2,10 @@
 
 Community is a free section of Learnium 2 where learners discover, copy, and publish challenges. All challenges in Community are free.
 
+## Browsing challenges
+
+Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. **Favourites**, **My published**, and the administration panels remain available beside these tabs.
+
 ## How it works
 
 - The Google Drive connected to the creator's Learnium account stores each published challenge in the visible **Learnium Published Challenges** folder. Each publication or update creates a separate JSON file, shared with anyone who has its link.

@@ -175,3 +175,9 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Changes:** Transferring guest data from the original `main` workspace into an existing account now keeps the default `chess-notebook-local` database. Learnium still hides the transferred workspace. Google sign-in errors now describe sign-in when the request expires or is invalid.
 - **Decisions and reasons:** The earlier Chess Notebook app shares the original database when both apps run in the same browser on the same website. Deleting that database after copying would also remove the data used by Chess Notebook.
 - **References:** [Pull request #10](https://github.com/Emesteea/Learnium-2/pull/10).
+
+## 2026-12-27 — Separate official and community challenges
+
+- **Changes:** Added **Official Challenges** and **Community challenges** tabs to Community. **Discover** remains the default and shows a selection of official challenges first, followed by community challenges. Official challenges use purple cards and a badge identifying the Learnium team.
+- **Decisions and reasons:** Discover introduces learners to both kinds of challenges, while dedicated tabs keep official and learner-created content separate. Existing search, filters, favourites, publishing, and administration remain available. The tabs use the existing Community API, so they work with the previously deployed Worker.
+- **References:** Local branch `cursor/stage1-community-1957`.
