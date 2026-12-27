@@ -381,7 +381,7 @@ export function onProfilesChanged(listener) {
   return () => listeners.delete(listener);
 }
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (event) => {
     if (event.key === REGISTRY_KEY) for (const listener of listeners) listener({ remoteTab: true });
   });

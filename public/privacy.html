@@ -36,18 +36,24 @@
       <p>Your data remains in the browser until you delete it or clear the website's data, or until the browser removes it. Learnium may ask your browser to keep this storage persistently. Learnium 2 can open data from the earlier Chess Notebook app and shares its local database when both apps run in the same browser at the same website address.</p>
       <p>You can download a backup or, in supported browsers, connect a folder for automatic backups. Automatic folder backups keep the five newest verified copies. Before restoring a backup, Learnium downloads your current data and saves a local recovery copy; it keeps up to three of these local recovery copies.</p>
 
-      <h2>Optional Google Drive synchronisation</h2>
-      <p>When you select <strong>Connect Google Drive</strong> and approve access, Learnium requests the <code>https://www.googleapis.com/auth/drive.appdata</code> permission. This allows Learnium to view and manage its own hidden application data in Google Drive. It does not give Learnium access to your other Google Drive files.</p>
+      <p>Each profile stores its learning data separately. Learnium also stores profile names, the selected profile, and profile deletion records in your browser. A downloaded backup includes the profiles you select and their names.</p>
+
+      <h2>Optional Google sign-in and Google Drive synchronisation</h2>
+      <p>When you select <strong>Sign in with Google</strong> or <strong>Connect Google Drive</strong> and approve access, Learnium requests the <code>https://www.googleapis.com/auth/drive.appdata</code> permission. This allows Learnium to view and manage its own hidden application data in Google Drive. It does not give Learnium access to your other Google Drive files.</p>
       <p>Learnium uses this permission to:</p>
       <ul>
-        <li>Read your Google account identifier, display name, and email address, to identify and display the connected account.</li>
+        <li>Read your Google account identifier, display name, email address, and profile picture, to sign you in and display your account.</li>
+        <li>Synchronise all profiles belonging to that Google account, including their names and deletion records.</li>
         <li>Upload and download your learning data, attachments, preferences, deletion records, and conflict information, so you can use the same data on multiple devices.</li>
         <li>Save and retrieve recovery snapshots. Learnium normally keeps the three latest recovery snapshots in Google Drive.</li>
       </ul>
       <p>The first connection merges the data on your device with the Learnium data already in that Google account. After that, synchronisation runs automatically while you are connected. Your browser sends learning data directly to Google Drive over HTTPS.</p>
       <p>A Cloudflare Worker operated for Learnium handles Google sign-in and renews access so you do not need to sign in repeatedly. It processes your authorisation codes, access tokens, and account details. The Worker does not store your learning data or keep a database of users. Your browser stores your account details, an access token, and an encrypted refresh credential. Google is the service that stores your synchronised learning data.</p>
-      <p>We use Google user data only to provide and maintain synchronisation and recovery. We do not sell Google user data, use it for advertising, or use it to train artificial intelligence models.</p>
+      <p>We use Google user data only to provide sign-in and to provide and maintain synchronisation and recovery. We do not sell Google user data, use it for advertising, or use it to train artificial intelligence models.</p>
       <p>Learnium 2's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+      <h2>Feedback</h2>
+      <p>Signed-in users can prepare feedback from <strong>Settings → Feedback</strong>. Learnium opens your email app with your message and email address. The message is sent to the Learnium maintainer only when you send it from your email app. The maintainer uses this information to respond to feedback and improve Learnium. Your learning data is not automatically included.</p>
 
       <h2>Cookies and browser storage</h2>
       <p>Learnium uses browser storage for your learning data and settings. During Google sign-in, the authentication service sets a temporary security cookie that expires after up to ten minutes, and your browser temporarily stores information needed to complete sign-in. These are necessary for the connection. Learnium does not use advertising cookies.</p>
@@ -62,7 +68,7 @@
       <p>If you post a question or report on GitHub, your post and GitHub profile information are public. Please do not include sensitive personal information there.</p>
 
       <h2>Retention and deletion</h2>
-      <p>You can delete challenges and content within Learnium. Deletions synchronise to your connected devices. Deleted items may remain in synchronisation history, recovery snapshots, or backups, because Learnium retains records needed to synchronise changes and support recovery.</p>
+      <p>You can delete challenges and content within Learnium, or delete an entire profile from <strong>Manage profiles</strong>. Deleting a profile removes its local learning data and synchronises the deletion to your other devices. Deletions synchronise to your connected devices. Deleted items may remain in synchronisation history, recovery snapshots, or backups, because Learnium retains records needed to synchronise changes and support recovery.</p>
       <p>To remove your data more completely:</p>
       <ol>
         <li>Download a backup first if you want to keep a copy.</li>

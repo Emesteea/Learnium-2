@@ -231,7 +231,7 @@ export async function startProfileUI(options = {}) {
     button.setAttribute('aria-expanded', String(opening));
   });
   document.addEventListener('click', (event) => {
-    if (!wrapper.contains(event.target)) closeMenu();
+    if (!event.composedPath().includes(wrapper)) closeMenu();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !menu.hidden) {
