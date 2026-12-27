@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-The top bar contains the **Learnium 2** logo, which returns to the homepage, the profile menu, **Help & About**, and **Settings**.
+The top bar contains the **Learnium 2** logo, which returns to the homepage, **My challenges**, **Community**, **Announcements**, the profile menu, **Help & About**, and **Settings**.
 
 A typical learning flow is:
 
@@ -49,31 +49,38 @@ Learning web development
 At the top level of a challenge and inside every Item, use:
 
 - **Add** to create content. You can create several Items at once by entering one title per line.
-- **Import** to add many entries from an Excel workbook. Download the template for the content type, fill it in, upload it, and review the preview before saving.
+- **Import** to add many entries from an Excel workbook, or choose **Import Challenge** to add a complete challenge package. Download the template for the content type, fill it in, upload it, and review the preview before saving.
 
 In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an import to place content in the level where you started the import. To place it elsewhere, enter a path from the challenge root, such as `Basics > First layer`. Chess uses a workbook with separate sheets for its content types.
 
-You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
+You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Click an Item row to expand or collapse its contents, and use **Open** to enter that Item. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
 
-### Common content
+Export a challenge from its menu or **Challenge settings**. Import a challenge package from the homepage or a module **Import** menu. Import always creates a new copy and requires the matching discipline. This is separate from backup restore.
 
-General, Web Development, and Rubik's Cube share these content types:
+### Common Tools
+
+Every discipline uses the same Common Tools. **Add** and **Import** show them in a Tools column, beside that discipline's Materials.
 
 | Type | Use |
 | --- | --- |
 | **Item** | Groups other content into a section of the syllabus. |
-| **Lesson** | Formatted learning material, with optional embedded images. |
-| **Note** | Formatted personal notes, with optional embedded images. |
+| **Lesson** | Structured learning material with objectives, examples, resources, related activities, and images. |
+| **Note** | A quick autosaving note. You can convert a Note into a Lesson. |
+| **Reference** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. Existing Material entries remain available as References. |
+| **Links** | A collection of web or email links, with descriptions and tags. |
+| **Tasks** | A checklist with optional start dates, due dates, and filters. |
+| **Milestones** | Dated goals shown as a connected, horizontal, or vertical timeline. |
+| **Timetable** | A weekly routine with time sections for each day. |
+| **Drawing** | A canvas for sketches, shapes, and arrows, with PNG export. |
 | **Quiz** | Multiple-choice, true/false, and typed-answer questions, with immediate feedback and optional explanations. |
 | **Flashcards** | A deck of cards to review, rating each card Again, Hard, or Got it. |
 | **Exercise** | A task with instructions, an optional reference answer, and criteria for assessing your own work. |
-| **Material** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. |
 
 ## Disciplines
 
 ### Chess
 
-Chess has its own syllabus with Items, Puzzles, Lines, Diagrams, and Games, as well as Notes.
+Chess uses the shared Common Tools and adds Puzzles, Lines, Diagrams, and Games as Chess Materials.
 
 - **Puzzles** store a starting position and a solution.
 - **Lines** store opening or other move sequences for practice.

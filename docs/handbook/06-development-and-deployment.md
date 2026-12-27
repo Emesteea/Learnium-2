@@ -49,7 +49,7 @@ The project owner decides product direction and major architectural changes. Imp
 | Community | `src/core/community/`, `src/community.css`, `workers/community/` |
 | Help, privacy, or terms | `public/about.html`, `public/privacy.html`, `public/terms.html` |
 
-A change to the shared syllabus affects General, Web Development, and Rubik's Cube. Check all three. Chess has its own syllabus and needs separate changes when the same behaviour should apply there.
+A change to the shared syllabus affects Chess, General, Web Development, and Rubik's Cube. Check all four. Chess trainer, board, and import behaviour for Puzzles, Lines, Diagrams, and Games still lives in the Chess module.
 
 ## Testing
 

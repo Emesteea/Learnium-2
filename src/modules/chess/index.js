@@ -1,11 +1,13 @@
-import { open, renderCurrent } from './syllabus.js';
+import { close, flush, open, renderCurrent } from './syllabus.js';
 import { chessData } from './data.js';
 import { chessCommunity } from './community.js';
 import { countDirect, formatDate } from '../../core/utils.js';
+import { REQUIRED_COMMON_TOOL_IDS } from '../../core/syllabus/common-tools.js';
 
 export default {
   id: 'chess',
   name: 'Chess',
+  commonTools: REQUIRED_COMMON_TOOL_IDS,
   cardLabel: 'Chess challenge',
   cardDescription: 'A personal learning programme.',
   getProgress(challenge, data) {
@@ -25,4 +27,6 @@ export default {
   community: chessCommunity,
   open,
   render: renderCurrent,
+  close,
+  flush,
 };

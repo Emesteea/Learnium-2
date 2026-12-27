@@ -6,7 +6,7 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides **My challenges** and **Community** navigation, profiles, Help & About, and Settings. On smaller screens, the two navigation links appear on a second row.
+- The persistent top bar provides **My challenges**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. On smaller screens, the navigation links appear on a second row.
 - The homepage shows overall progress and the current profile's challenges.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
@@ -73,14 +73,18 @@ Every current discipline module is an interactive syllabus. New modules should u
 The shared syllabus provides:
 
 - Unlimited nesting through Items.
-- **Add** and **Import** at the challenge root and inside every Item.
-- Common Item, Lesson, Note, Quiz, Flashcards, Exercise, and Material content.
+- **Add** and **Import** at the challenge root and inside every Item, with **Tools** and **Materials** columns.
+- Common Tools: Items, Notes, Lessons, References, Links, Tasks, Milestones, Timetable, and Drawing. Quizzes, Flashcards, and Exercises remain available as shared practice tools.
+- Notes are quick autosaving references. Lessons add objectives, examples, resources, and related activities. A Note can be converted into a Lesson without rewriting existing content.
+- New images in Notes and Lessons are compressed and stored as attachments. Existing embedded images remain visible. Click an image to open the shared viewer.
 - Excel templates, import previews, sorting, completion controls, attachments, and a default dashboard.
 - Storage scoped to the current challenge.
 
-Add specialised tools as additional content types with `specialised: true`. They then appear in a separate group in the same **Add** and **Import** menus at every level. Optional starter content can help beginners, but the learner decides how to organise the challenge.
+The Common Tools collection is compulsory for every existing and future module. Modules must use the shared implementation in `src/core/syllabus/` and must not recreate those tools. Each module also registers its specialised Materials, such as Chess puzzles or Rubik's Cube algorithms, through `types` with `specialised: true`. Those Materials appear in the Materials column of the same **Add** and **Import** menus.
 
-Chess is the exception in implementation: it retains its original syllabus because Learnium 2 was built from Chess Notebook. It still follows the same user-facing pattern of nested Items with Add and Import. Use the shared syllabus for new modules.
+Every registered module must export `commonTools` listing the required Common Tool identifiers. Core rejects a module that omits any of them.
+
+Chess uses the shared syllabus for Common Tools and keeps Puzzles, Lines, Diagrams, and Games as specialised Materials. Chess training history is retained when an entry is deleted.
 
 ### Extending the shared syllabus
 

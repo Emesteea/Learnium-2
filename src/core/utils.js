@@ -115,6 +115,8 @@ export function sanitizeRichText(html = "") {
     "A",
     "BLOCKQUOTE",
     "IMG",
+    "FIGURE",
+    "FIGCAPTION",
   ]);
 
   const cleanNode = (node) => {
@@ -128,12 +130,16 @@ export function sanitizeRichText(html = "") {
         // Handle images separately
         if (child.tagName === "IMG") {
           const src = child.getAttribute("src") || "";
+          const assetId = child.getAttribute("data-learnium-asset") || "";
+          const size = child.getAttribute("data-size") || "";
+          const align = child.getAttribute("data-align") || "";
 
           const safeImage = /^data:image\/(png|jpeg|gif|webp);base64,/i.test(
             src,
           );
+          const safeAsset = /^[A-Za-z0-9._:-]{8,80}$/.test(assetId);
 
-          if (!safeImage) {
+          if (!safeImage && !safeAsset) {
             child.remove();
             return;
           }
@@ -144,7 +150,10 @@ export function sanitizeRichText(html = "") {
             child.removeAttribute(attr.name);
           });
 
-          child.setAttribute("src", src);
+          if (safeImage) child.setAttribute("src", src);
+          if (safeAsset) child.setAttribute("data-learnium-asset", assetId);
+          if (["small", "medium", "full"].includes(size)) child.setAttribute("data-size", size);
+          if (["left", "center", "right"].includes(align)) child.setAttribute("data-align", align);
           child.setAttribute("alt", alt);
 
           return;

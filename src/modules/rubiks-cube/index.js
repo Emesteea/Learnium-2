@@ -31,6 +31,7 @@ import {
   updateCube,
 } from "./features/persistence.js";
 import { dashboardPanel, getLearningProgress } from "./dashboard.js";
+import { REQUIRED_COMMON_TOOL_IDS } from "../../core/syllabus/common-tools.js";
 
 const textBlock = (text) => (text ? `<p class="rc-text">${esc(text)}</p>` : "");
 
@@ -972,6 +973,7 @@ export default {
   community: cubeCommunity,
   id: MODULE_ID,
   name: "Rubik's Cube",
+  commonTools: REQUIRED_COMMON_TOOL_IDS,
   cardLabel: "Rubik's Cube challenge",
   cardDescription:
     "Learn to solve the cube, practise algorithms, and track your solves.",

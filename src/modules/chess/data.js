@@ -1,12 +1,12 @@
 import { sanitizeRichText } from '../../core/utils.js';
+import { CHESS_SPECIALISED_TYPES, COMMON_TYPES } from '../../core/syllabus/common-tools.js';
+import { createSyllabusData } from '../../core/syllabus/data/storage.js';
+
+const syllabusData = createSyllabusData('chess');
 
 export const TYPES = [
-  { id: "item", label: "Item", icon: "▤" },
-  { id: "puzzle", label: "Puzzle", icon: "♟" },
-  { id: "line", label: "Line", icon: "♜" },
-  { id: "diagram", label: "Diagram", icon: "▦" },
-  { id: "game", label: "Game", icon: "♞" },
-  { id: "note", label: "Note", icon: "✎" },
+  ...COMMON_TYPES,
+  ...CHESS_SPECIALISED_TYPES,
 ];
 
 export const TYPE_LABELS = Object.fromEntries(
@@ -24,9 +24,14 @@ export function typeMeta(type) {
 }
 
 export const chessData = {
-  stores: ['entries', 'sessions', 'annotations', 'imports'],
-  settingsPrefixes: ['sort:'],
+  stores: ['entries', 'sessions', 'annotations', 'imports', 'settings'],
+  settingsPrefixes: ['sort:', 'chess-asset:'],
   prepareRestore(data) {
-    data.entries = data.entries.map((entry) => entry.type === 'note' ? { ...entry, content: sanitizeRichText(entry.content || '') } : entry);
+    syllabusData.prepareRestore(data);
+    data.entries = data.entries.map((entry) =>
+      ['note', 'lesson'].includes(entry.type)
+        ? { ...entry, content: sanitizeRichText(entry.content || '') }
+        : entry,
+    );
   },
 };

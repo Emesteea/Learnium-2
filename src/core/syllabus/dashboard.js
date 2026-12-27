@@ -44,7 +44,7 @@ export function getDashboardData(entries = [], sessions = [], title = 'This chal
           { value: duration(time), label: 'spent practising' },
         ]
       : [],
-    metrics: ['lesson', 'note', 'quiz', 'flashcards', 'exercise'].map(metric),
+    metrics: ['lesson', 'note', 'quiz', 'flashcards', 'exercise', 'link', 'task', 'milestone', 'timetable', 'drawing'].map(metric),
     insights: [
       {
         title: 'Practice results',

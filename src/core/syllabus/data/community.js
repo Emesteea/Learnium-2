@@ -11,6 +11,10 @@ const common = {
   detail: 'string',
   criteria: 'strings',
   responseEnabled: 'boolean',
+  objectives: 'string',
+  examples: 'string',
+  resources: 'string',
+  related: 'string',
 };
 
 export function createSyllabusCommunity(moduleId, options = {}) {
@@ -46,8 +50,15 @@ export function createSyllabusCommunity(moduleId, options = {}) {
         if (!assetId) invalid(`The file for “${entry.title || 'Material'}” is missing.`);
         result.assetId = assetId;
       } else if (entry.type === 'material') {
-        invalid(`The file for “${entry.title || 'Material'}” is missing.`);
+        invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
       }
+      if (entry.links != null) result.links = list(entry.links, 'link').map((link) => pick(link, { title: 'string', url: 'string', description: 'string', tags: 'strings' }));
+      if (entry.tasks != null) result.tasks = list(entry.tasks, 'task').map((task) => pick(task, { title: 'string', description: 'string', startDate: 'string', dueDate: 'string', done: 'boolean' }));
+      if (entry.milestones != null) result.milestones = list(entry.milestones, 'milestone').map((item) => pick(item, { title: 'string', date: 'string', status: 'string', description: 'string', relatedTasks: 'strings' }));
+      if (entry.slots != null) result.slots = list(entry.slots, 'timetable').map((slot) => pick(slot, { day: 'string', start: 'string', end: 'string', activity: 'string' }));
+      if (entry.timelineView) result.timelineView = entry.timelineView;
+      if (entry.notes) result.notes = entry.notes;
+      if (entry.drawing != null) result.drawing = entry.drawing;
       if (options.fields) Object.assign(result, pick(entry, options.fields));
       if (options.extend) Object.assign(result, options.extend(entry, context));
       return result;

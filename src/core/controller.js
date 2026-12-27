@@ -21,6 +21,7 @@ import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBan
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
 import { finishProfileSwitch } from './profile-transition.js';
+import { buildChallengePackage, downloadChallengePackage, importChallengePackage, readChallengePackage } from './challenge-package.js';
 
 const state = {
   view: 'home',
@@ -175,7 +176,7 @@ function renderHome() {
   const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
   const completedChallenges = challenges.filter((item) => item.completed).length;
   setAppContent(`<section class="home-page">
-    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div>
+    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="heading-actions"><label class="button button-secondary file-button">Import Challenge<input type="file" accept="application/json,.json" data-import-challenge hidden></label><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
     <div class="overview-strip"><div title="Discipline modules available to use"><span class="overview-number">${modules.length}</span><span>Available modules</span></div><div title="Modules with active challenges"><span class="overview-number">${activeModules}</span><span>Active modules</span></div><div><span class="overview-number">${challenges.length}</span><span>Total challenges</span></div><div><span class="overview-number">${challenges.length - completedChallenges}</span><span>Active challenges</span></div><div><span class="overview-number">${completedChallenges}</span><span>Completed challenges</span></div></div>
     ${globalDashboard(challenges, state.appData)}
     <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
@@ -230,6 +231,11 @@ function renderHome() {
   }));
   appRoot.querySelector('#new-challenge')?.addEventListener('click', createChallenge);
   appRoot.querySelector('#empty-new-challenge')?.addEventListener('click', createChallenge);
+  appRoot.querySelector('[data-import-challenge]')?.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) await startChallengeImport(file);
+  });
   appRoot.querySelectorAll('[data-open-challenge]').forEach((button) => button.addEventListener('click', () => openChallenge(button.dataset.openChallenge)));
   appRoot.querySelectorAll('[data-challenge-menu]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showChallengeMenu(button.dataset.challengeMenu, button); }));
   if (challengeSort === 'manual' && !state.challengeGroup) bindChallengeOrdering(ordered);
@@ -269,6 +275,70 @@ function bindChallengeOrdering(challenges) {
   });
 }
 
+async function challengePackageData() {
+  const [challenges, entries, sessions, annotations, settings, imports] = await Promise.all([
+    getAll('challenges'), getAll('entries'), getAll('sessions'), getAll('annotations'), getAll('settings'), getAll('imports'),
+  ]);
+  return { challenges, entries, sessions, annotations, settings, imports };
+}
+
+async function exportChallengeFile(id) {
+  try {
+    const pack = buildChallengePackage(await challengePackageData(), id);
+    const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const safe = String(pack.challenge.title || 'challenge').replace(/[^\w.-]+/g, '-').slice(0, 60);
+    downloadChallengePackage(pack, `learnium-challenge-${safe}-${stamp}.json`);
+    showToast('Challenge package downloaded.');
+  } catch (error) {
+    showToast(error.message || 'Could not export this challenge.', 'error');
+  }
+}
+
+async function startChallengeImport(file, expectedModuleId = '') {
+  try {
+    let selected = file;
+    if (!selected) {
+      selected = await new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'application/json,.json';
+        input.addEventListener('change', () => resolve(input.files?.[0] || null));
+        input.click();
+      });
+    }
+    if (!selected) return;
+    const parsed = JSON.parse(await selected.text());
+    const pack = readChallengePackage(parsed);
+    if (!getModule(pack.moduleId)) {
+      throw new Error('This package belongs to a discipline that is not available in this version of Learnium.');
+    }
+    if (expectedModuleId && pack.moduleId !== expectedModuleId) {
+      throw new Error('Import this challenge into the matching discipline.');
+    }
+    const body = openDialog({
+      title: 'Import challenge',
+      body: `<p class="dialog-copy">This file contains <strong>${escapeHtml(pack.preview.title)}</strong> for ${escapeHtml(getModule(pack.moduleId)?.name || pack.moduleId)}.</p>
+        <p>${pack.preview.entries} entries · ${pack.preview.attachments} attachments</p>
+        <p class="small-muted">Import creates a new copy. Existing challenges are kept. This is separate from backup restore.</p>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-primary" data-confirm-import>Import copy</button></div>`,
+    });
+    body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
+    body.querySelector('[data-confirm-import]').addEventListener('click', async () => {
+      try {
+        const challenge = await importChallengePackage(parsed, expectedModuleId);
+        state.appData = await loadData();
+        closeDialog();
+        showToast(`Imported “${challenge.title}”.`);
+        renderHome();
+      } catch (error) {
+        showToast(error.message || 'Could not import this challenge.', 'error');
+      }
+    });
+  } catch (error) {
+    showToast(error.message || 'Could not read this challenge package.', 'error');
+  }
+}
+
 async function createChallenge() {
   showCreateChallengeForm(async (fields) => {
     const moduleId = fields.moduleId;
@@ -298,9 +368,10 @@ function showChallengeMenu(id, anchor) {
   document.querySelectorAll('.floating-menu').forEach((node) => node.remove());
   const menu = document.createElement('div');
   menu.className = 'floating-menu';
-  menu.innerHTML = `<button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
+  menu.innerHTML = `<button type="button" data-edit>✎ Edit challenge</button><button type="button" data-export>⇩ Export challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
   anchor.parentElement.append(menu);
   menu.querySelector('[data-edit]').addEventListener('click', () => { menu.remove(); editChallenge(id); });
+  menu.querySelector('[data-export]').addEventListener('click', () => { menu.remove(); exportChallengeFile(id); });
   menu.querySelector('[data-settings]').addEventListener('click', () => { menu.remove(); showChallengeSettings(id); });
   menu.querySelector('[data-complete]').addEventListener('click', () => { menu.remove(); toggleChallengeComplete(id); });
   menu.querySelector('[data-publish-community]')?.addEventListener('click', () => {
@@ -398,6 +469,7 @@ function moduleContext(challenge, module) {
     root: appRoot,
     goHome,
     showChallengeSettings: () => showChallengeSettings(challenge.id),
+    importChallenge: () => startChallengeImport('', getChallengeModuleId(challenge)),
     toggleChallengeComplete: () => toggleWorkspaceChallengeComplete(challenge),
     storage: createModuleStorage(module.id, challenge.id, (key, value) => {
       state.appData.moduleData = { ...state.appData.moduleData, [key]: value };
@@ -555,7 +627,9 @@ function showChallengeSettings(id) {
   const entries = state.appData.entries.filter((entry) => entry.challengeId === id && !entry.deletedAt);
   const body = openDialog({ title: 'Challenge settings', body: `<p class="dialog-copy"><strong>${escapeHtml(challenge.title)}</strong> · These actions affect only this challenge.</p>
     <div class="challenge-settings-stats"><div><strong>${sessions.length}</strong><span>practice sessions</span></div><div><strong>${formatDuration(totalTime)}</strong><span>time spent practising</span></div><div><strong>${entries.filter((entry) => entry.completed).length}/${entries.length}</strong><span>entries complete</span></div></div>
+    <section class="settings-section"><div><h3>Challenge package</h3><p>Export this challenge, including nested content, attachments, annotations, and practice history.</p></div><button type="button" class="button button-secondary" data-export-challenge>Export challenge</button></section>
     <section class="settings-section settings-section-danger"><div><h3>Reset this challenge</h3><p>Choose which records to clear. Study content remains in place.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-challenge-completion>Reset completion marks</button><button type="button" class="button button-quiet" data-clear-challenge-history>Clear practice history</button></div></section>` });
+  body.querySelector('[data-export-challenge]').addEventListener('click', () => exportChallengeFile(id));
   body.querySelector('[data-reset-challenge-completion]').addEventListener('click', async () => {
     const ok = await confirmAction({ title: 'Reset this challenge’s completion marks?', message: `“${challenge.title}” and all of its entries will be marked incomplete. Practice history will be kept.`, confirmText: 'Reset completion', danger: false });
     if (!ok) return;

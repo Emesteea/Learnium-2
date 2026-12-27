@@ -27,7 +27,7 @@ export function dashboardPanel(entries, title, sessions = [], types = []) {
       const typed = entries.filter((entry) => entry.type === type.id);
       return {
         id: type.id,
-        label: `${type.label}s`,
+        label: type.plural || `${type.label}s`,
         icon: type.icon,
         completed: typed.filter((entry) => entry.completed).length,
         total: typed.length,

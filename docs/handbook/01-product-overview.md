@@ -44,7 +44,7 @@ Shared responsibilities belong to Core. Every discipline uses the same challenge
 
 Learners supply and organise their own content. Learnium does not require a fixed curriculum or a fixed number of levels. Some modules offer optional starter content to help beginners.
 
-Every discipline should feel like a simple, beginner-friendly interactive syllabus. The challenge root and every nested Item provide **Add** and **Import** buttons. Common content and specialised tools are available through these same menus.
+Every discipline should feel like a simple, beginner-friendly interactive syllabus. The challenge root and every nested Item provide **Add** and **Import** buttons. Common Tools and specialised Materials are available through these same menus.
 
 ### Separate progress and practice results
 

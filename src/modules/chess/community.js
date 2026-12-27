@@ -10,7 +10,7 @@ const square = (value) => {
 
 export const chessCommunity = {
   types: TYPES,
-  attachments: false,
+  attachments: true,
   options: [
     {
       id: 'annotations',
@@ -29,8 +29,13 @@ export const chessCommunity = {
       source: 'string', moveCount: 'number', pgn: 'string', trainSide: 'string',
       notes: 'string', caption: 'string', startFen: 'string', whiteName: 'string',
       blackName: 'string', event: 'string', date: 'string', result: 'string',
-      showPlayerNames: 'boolean',
+      showPlayerNames: 'boolean', instructions: 'string', referenceAnswer: 'string',
+      fileName: 'string', mimeType: 'string', fileSize: 'number', timelineView: 'string',
+      criteria: 'strings', responseEnabled: 'boolean',
     });
+    for (const key of ['links', 'tasks', 'milestones', 'slots', 'drawing', 'questions', 'cards']) {
+      if (source[key] != null) result[key] = source[key];
+    }
     for (const key of ['solveSide', 'trainSide']) {
       if (result[key] && !['white', 'black'].includes(result[key])) invalid(`“${entry.title}” has an invalid chess side.`);
     }

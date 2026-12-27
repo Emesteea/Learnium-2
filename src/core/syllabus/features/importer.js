@@ -23,6 +23,11 @@ export const HEADERS = {
   flashcards: ['Deck Title', 'Parent Path', 'Card Order', 'Prompt', 'Answer', 'Explanation'],
   exercise: ['Title', 'Parent Path', 'Order', 'Instructions', 'Reference Answer', 'Self-check Criteria'],
   material: ['Title', 'Parent Path', 'Order', 'Description', 'Source', 'File Name'],
+  link: ['Title', 'Parent Path', 'Order', 'URL', 'Description', 'Tags'],
+  task: ['Title', 'Parent Path', 'Order', 'Description', 'Start Date', 'Due Date', 'Completed'],
+  milestone: ['Title', 'Parent Path', 'Order', 'Date', 'Status', 'Description', 'Related Tasks'],
+  timetable: ['Title', 'Parent Path', 'Order', 'Day', 'Start', 'End', 'Activity'],
+  drawing: ['Title', 'Parent Path', 'Order', 'Description'],
 };
 export function downloadTemplate(type, customHeaders, prefix = 'general') {
   const wb = XLSX.utils.book_new();
@@ -37,7 +42,7 @@ export function downloadTemplate(type, customHeaders, prefix = 'general') {
       ],
       ['Quiz / Flashcards', 'Repeat the Quiz Title or Deck Title on every related question/card row.'],
       ['Question Type', 'Use mcq, truefalse, or typed. For MCQ Correct Answer must exactly match an option.'],
-      ['Material files', 'Select source files separately in the app and match exact File Name.'],
+      ['Reference files', 'Select source files separately in the app and match exact File Name.'],
     ]),
     'Read Me',
   );

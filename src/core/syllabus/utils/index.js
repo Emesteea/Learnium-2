@@ -10,6 +10,7 @@ import {
   sortEntries,
   uid,
 } from '../../utils.js';
+import { COMMON_TYPES } from '../common-tools.js';
 
 export {
   autoScrollDuringDrag,
@@ -24,15 +25,7 @@ export {
   uid,
 };
 
-export const TYPES = [
-  { id: 'item', label: 'Item', plural: 'Items', icon: '▤', category: 'container' },
-  { id: 'lesson', label: 'Lesson', plural: 'Lessons', icon: '▤', category: 'content' },
-  { id: 'note', label: 'Note', plural: 'Notes', icon: '✎', category: 'content' },
-  { id: 'quiz', label: 'Quiz', plural: 'Quizzes', icon: '☑', category: 'activity' },
-  { id: 'flashcards', label: 'Flashcards', plural: 'Flashcard decks', icon: '▣', category: 'activity' },
-  { id: 'exercise', label: 'Exercise', plural: 'Exercises', icon: '✍', category: 'activity' },
-  { id: 'material', label: 'Material', plural: 'Materials', icon: '▧', category: 'content' },
-];
+export const TYPES = COMMON_TYPES;
 
 export function duration(seconds = 0) {
   const n = Math.max(0, Math.floor(seconds));

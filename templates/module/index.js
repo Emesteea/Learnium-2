@@ -5,6 +5,7 @@ import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
 import { escapeHtml } from '../../core/utils.js';
 import { getLearningProgress } from './dashboard.js';
+import { REQUIRED_COMMON_TOOL_IDS } from '../../core/syllabus/common-tools.js';
 
 const MODULE_ID = 'example-discipline';
 
@@ -92,6 +93,7 @@ export default {
   id: MODULE_ID,
   name: 'Example Discipline',
   cardLabel: 'Example Discipline challenge',
+  commonTools: REQUIRED_COMMON_TOOL_IDS,
   data: createSyllabusData(MODULE_ID),
   // Only these fields are published to Community. Add specialised content fields here.
   community: createSyllabusCommunity(MODULE_ID, {
