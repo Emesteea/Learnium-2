@@ -360,21 +360,23 @@ export async function completeConnection() {
 
   const completion = (async () => {
     if (!matches) {
-      throw authError('invalid_flow', 'This Google Drive sign-in does not match a request started in this tab. Please connect again.');
+      throw authError('invalid_flow', 'This Google request does not match a request started in this tab. Please try again.');
     }
     clearPending();
+    const identityError = 'Google sign-in could not be completed or has expired. Please try again.';
     if (!Number.isFinite(pending.createdAt) || Date.now() - pending.createdAt > FLOW_TTL ||
         pending.createdAt > Date.now() + 60000) {
-      throw authError('invalid_flow', RETURN_ERRORS.invalid_flow);
+      throw authError('invalid_flow', pending.identity ? identityError : RETURN_ERRORS.invalid_flow);
     }
     if (params.has('error')) {
       const code = params.get('error');
       const known = Object.hasOwn(RETURN_ERRORS, code);
       if (pending.identity && code === 'access_denied') throw authError(code, 'Google sign-in was cancelled. You can try again or continue as a guest.');
+      if (pending.identity && code !== 'not_configured') throw authError(known ? code : 'invalid_flow', identityError);
       throw authError(known ? code : 'invalid_flow', known ? RETURN_ERRORS[code] : RETURN_ERRORS.invalid_flow);
     }
     const packageValue = params.get('package');
-    if (!packageValue) throw authError('invalid_flow', RETURN_ERRORS.invalid_flow);
+    if (!packageValue) throw authError('invalid_flow', pending.identity ? identityError : RETURN_ERRORS.invalid_flow);
 
     const data = await post(pending.serviceUrl, '/auth/complete', {
       package: packageValue,

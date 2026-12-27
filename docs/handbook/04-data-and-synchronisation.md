@@ -91,7 +91,7 @@ When a guest signs up or signs in, Learnium automatically transfers the current 
 - If the user creates a new account and that account has no existing workspace in this browser, the account takes over the guest workspace and keeps its profiles.
 - Otherwise, a single guest profile's data is added to the account's active profile. If the guest has several profiles with data or custom names, Learnium creates separate account profiles for them while the profile limit allows it, and adds any remaining guest data to the active profile.
 
-The transfer adds records and keeps existing account preferences when the same preference exists in both places. Device-specific backup folder settings are not transferred. Learnium records a pending transfer and a marker in each destination database, so an interrupted transfer can resume without duplicating data. It removes the guest workspace only after saving the data in the account. If a transfer fails, the original guest data remains available and the user can retry.
+The transfer adds records and keeps existing account preferences when the same preference exists in both places. Device-specific backup folder settings are not transferred. Learnium records a pending transfer and a marker in each destination database, so an interrupted transfer can resume without duplicating data. It removes the guest workspace only after saving the data in the account. If a transfer fails, the original guest data remains available and the user can retry. When the original `main` workspace is transferred, Learnium hides that workspace but keeps its default database, `chess-notebook-local`, because the earlier Chess Notebook app shares it.
 
 ## Google sign-in
 

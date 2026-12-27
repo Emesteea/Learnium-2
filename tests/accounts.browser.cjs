@@ -577,6 +577,36 @@ function addFile(metadata, content) {
     assert((await db(legacy)).challenges.some(ch => ch.title === 'Legacy challenge'));
     assert.equal((await session(legacy)).state.drive.email, 'legacy@example.com');
 
+    step('transfer preserves the database shared with Chess Notebook');
+    const shared = await device('Shared');
+    await shared.page.click('[data-welcome-guest]');
+    await ready(shared);
+    await addChallenge(shared, 'shared-challenge', 'Shared original challenge');
+    assert.equal((await session(shared)).workspace, 'main');
+    shared.choice.identity = 'bob';
+    await shared.page.click('#profile-button');
+    await shared.page.click('[data-profile-account]');
+    await shared.page.click('[data-account-signin]');
+    await shared.page.waitForFunction(() => JSON.parse(localStorage.getItem('learnium2-session') || '{}').mode === 'account', null, { timeout: 30000 });
+    await shared.page.waitForTimeout(500);
+    await ready(shared);
+    assert((await db(shared)).challenges.some(ch => ch.title === 'Shared original challenge'));
+    const original = await shared.page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open('chess-notebook-local');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const database = request.result;
+        const read = database.transaction('challenges').objectStore('challenges').getAll();
+        read.onsuccess = () => { database.close(); resolve(read.result.map(ch => ch.title)); };
+        read.onerror = () => { database.close(); reject(read.error); };
+      };
+    }));
+    assert.deepEqual(original, ['Shared original challenge']);
+    await signOut(shared);
+    await shared.page.click('[data-welcome-guest]');
+    await ready(shared);
+    assert.equal((await db(shared)).challenges.length, 0);
+
     assert.equal(files.get('old-file').content, '{"old":true}');
     assert.deepEqual(errors, []);
     console.log('ALL TESTS PASSED');

@@ -169,3 +169,9 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Handbook consolidation:** The [consolidated handbook](#2026-12-27--consolidated-handbook-documentation) was integrated with this update, keeping current guidance in one central handbook.
 - **Verification:** Updated the existing browser tests for guest access and separate sign-in and Drive connection. All five browser test suites passed with simulated Google services. The desktop welcome heading uses two lines.
 - **References:** [Pull request #10](https://github.com/Emesteea/Learnium-2/pull/10), [`70e1c50`](https://github.com/Emesteea/Learnium-2/commit/70e1c50735e7cf7252549c00543c45342518061c), [`088749c`](https://github.com/Emesteea/Learnium-2/commit/088749cbc61e90996ec88515538601ce2dde16d8), [`a5c9c44`](https://github.com/Emesteea/Learnium-2/commit/a5c9c44e29d27960e91a5c452fd9f1bdeb36255c), [`5503675`](https://github.com/Emesteea/Learnium-2/commit/5503675103a9bac253ba907fe8289045eba31026), [`bcaa2ef`](https://github.com/Emesteea/Learnium-2/commit/bcaa2ef23cc3ad7a197f0198f104f5ffa14f6ed9).
+
+## 2026-12-27 — Preserve shared Chess Notebook data during guest transfer
+
+- **Changes:** Transferring guest data from the original `main` workspace into an existing account now keeps the default `chess-notebook-local` database. Learnium still hides the transferred workspace. Google sign-in errors now describe sign-in when the request expires or is invalid.
+- **Decisions and reasons:** The earlier Chess Notebook app shares the original database when both apps run in the same browser on the same website. Deleting that database after copying would also remove the data used by Chess Notebook.
+- **References:** [Pull request #10](https://github.com/Emesteea/Learnium-2/pull/10).

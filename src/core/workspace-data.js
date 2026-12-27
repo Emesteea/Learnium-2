@@ -1,4 +1,4 @@
-import { dataDatabaseName, syncDatabaseName } from './profiles.js';
+import { dataDatabaseName, DEFAULT_PROFILE_ID, MAIN_WORKSPACE, syncDatabaseName } from './profiles.js';
 import { DATA_STORES, isInternalSetting, isPortable, primaryKey, queueRow } from './sync/tracking.js';
 
 function open(name) {
@@ -121,7 +121,10 @@ function deleteDatabase(name) {
 export async function deleteWorkspaceDatabases(workspace, profiles) {
   const ids = new Set(['default', ...profiles.map((p) => p.id)]);
   for (const id of ids) {
-    await deleteDatabase(dataDatabaseName(id, workspace));
+    // The earlier Chess Notebook app shares this original database.
+    if (!(workspace === MAIN_WORKSPACE && id === DEFAULT_PROFILE_ID)) {
+      await deleteDatabase(dataDatabaseName(id, workspace));
+    }
     await deleteDatabase(syncDatabaseName(id, workspace));
   }
 }
