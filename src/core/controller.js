@@ -360,6 +360,7 @@ async function openChallenge(id) {
     leaveModule();
     state.view = 'unavailable';
     state.challengeId = id;
+    updateMainNavigation();
     showModuleError(`The discipline “${moduleId}” is not available in this application. Your challenge data has been preserved.`);
     return;
   }
@@ -669,7 +670,7 @@ export async function startApp(modules = []) {
     window.addEventListener('learnium-account-changed', () => {
       communityModule?.communityAccountChanged().catch((error) => showToast(error.message, 'error'));
     });
-    if (communityHash()) await enterCommunity();
+    if (communityHash()) enterCommunity();
     else render();
     appStarted = true;
     startSync();

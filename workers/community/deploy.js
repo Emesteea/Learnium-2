@@ -787,6 +787,7 @@ async function authenticate(request, env, db, required = true) {
 	user.email = identity.email;
 	user.token = token;
 	if (isConfiguredOwner(user, env)) {
+		if (user.role !== "owner" || user.suspended) await db.run("UPDATE community_users SET role='owner', suspended=0 WHERE id=?", user.id);
 		user.role = "owner";
 		user.suspended = 0;
 	} else if (user.role === "owner") user.role = "user";
@@ -1087,9 +1088,12 @@ async function browse(db, url, user, admin = false) {
 	for (const [param, column] of [
 		["module", "module_id"],
 		["category", "category"],
-		["difficulty", "difficulty"],
 		["source", "source"]
 	]) if (p.get(param)) add(`l.${column} = ?`, p.get(param));
+	if (p.get("difficulty")) {
+		if (admin) add("l.difficulty = ?", p.get("difficulty"));
+		else add("l.difficulty IN (?, 'all')", p.get("difficulty"));
+	}
 	if (p.get("language")) add("lower(l.language) = lower(?)", p.get("language"));
 	if (p.get("tag")) add("EXISTS (SELECT 1 FROM json_each(l.tags) WHERE json_each.value = ?)", p.get("tag").toLowerCase());
 	if (p.get("featured") === "1") add("l.featured = 1");
@@ -1186,6 +1190,12 @@ async function listingRoute(ctx, listingId, action) {
 	if (method !== "POST") fail(405, "method_not_allowed", "Method not allowed.");
 	if (!user) fail(401, "sign_in_required", "Sign in with Google to use this Community feature.");
 	const body = await bodyOf(request);
+	if (action === "favourite" && body.active === false) {
+		if (await db.first("SELECT id FROM community_listings WHERE id=? AND status='deleted'", listingId)) {
+			await db.run("DELETE FROM community_reactions WHERE listing_id=? AND user_id=? AND kind='favourite'", listingId, user.id);
+			return json({ listing: null });
+		}
+	}
 	const row = await getListing(db, listingId, user);
 	const mine = row.owner_id === user.id;
 	const result = async (extra = {}) => json({
@@ -1495,13 +1505,15 @@ async function adminRoute(ctx, parts) {
 		} else if (action === "approve" || action === "restore") {
 			if (action === "approve" && row.pending_content && row.status === "published") {
 				const p = JSON.parse(row.pending_content);
+				const attribution = row.attribution || (p.attribution ? JSON.stringify(p.attribution) : null);
 				statements.push([
 					`UPDATE community_listings SET file_id=?, checksum=?, size=?, entry_count=?, version=version+1,
-          pending_content=NULL, moderation_reason='', updated_at=? WHERE id=? AND pending_content=?`,
+          attribution=?, pending_content=NULL, moderation_reason='', updated_at=? WHERE id=? AND pending_content=?`,
 					p.fileId,
 					p.checksum,
 					p.size,
 					p.entryCount,
+					attribution,
 					time,
 					target,
 					row.pending_content
@@ -1735,6 +1747,10 @@ async function route(request, env, execution) {
 				driveFileIds: files
 			});
 		}
+	}
+	if (parts[0] === "me" && parts[1] === "files" && parts.length === 3 && method === "GET") {
+		const file = await db.first("SELECT listing_id FROM community_files WHERE file_id=? AND owner_id=?", parts[2], user.id);
+		return json({ registered: Boolean(file) });
 	}
 	if (parts[0] === "listings") {
 		if (parts.length === 1 && method === "GET") return browse(db, url, user);

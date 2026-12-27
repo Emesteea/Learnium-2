@@ -76,7 +76,7 @@ Profiles and workspaces separate data within the application. They do not provid
 
 ## Google sign-in
 
-Google sign-in and Google Drive connection are the same operation. Learnium requests only the `https://www.googleapis.com/auth/drive.appdata` scope, which gives access to the application's hidden Drive folder. It reads the user's identity from Google Drive's account information.
+Google sign-in and Google Drive connection are the same operation. Normal sign-in requests only the `https://www.googleapis.com/auth/drive.appdata` scope, which gives access to the application's hidden Drive folder. When a user first publishes to Community, Learnium also requests `https://www.googleapis.com/auth/drive.file` to create and manage published files. It reads the user's identity from Google Drive's account information.
 
 The authorisation flow is:
 
@@ -161,6 +161,12 @@ Each profile is restored atomically. A restore involving several profiles proces
 ### Automatic folder backups
 
 Automatic backups use the browser's File System Access API. After changes, Core waits briefly and writes a backup to each connected folder. With multiple profiles, each automatic backup contains all profiles in the workspace. Core reads the written file back to verify it, then keeps the five newest automatic copies. Manual downloads are never removed by this rotation.
+
+## Community content
+
+Publishing creates a versioned package containing only the selected learning content. Each module's `community` adapter defines the allowed fields. Progress, practice sessions, and personal answers are excluded; notes and Chess analysis are included only when selected.
+
+Imported copies receive new identifiers and are written to the existing IndexedDB stores in one transaction. The copied challenge stores `community` information identifying the source, creator, version, and republishing permission. A creator's local challenge may store `communityPublication`, which links it to a publication; the server always determines who can edit that publication. These optional fields are preserved by synchronisation and backups and grant no server permissions.
 
 ## Compatibility rules
 

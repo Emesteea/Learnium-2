@@ -8,6 +8,7 @@
 | **Challenge** | An individual learning programme within a profile, assigned to one discipline module. |
 | **Change pack** | A Google Drive file containing a batch of changed records uploaded by synchronisation. |
 | **Chess Notebook** | The standalone chess application on which Learnium 2 was built. Some internal database and backup identifiers retain its name for compatibility. |
+| **Community** | The free section where learners discover, copy, and publish official and community challenges. |
 | **Completion** | A mark indicating that a challenge or entry is finished. Practice results are stored separately. |
 | **Conflict** | A situation in which two devices change the same record before receiving each other's changes. Learnium preserves both versions for review. |
 | **Core / Platform / Container** | The shared part of Learnium that manages challenges, navigation, profiles, storage, backups, and synchronisation. |

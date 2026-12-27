@@ -79,8 +79,9 @@ The current application includes:
 - The four discipline modules listed above.
 - One default profile, with the option to create two more.
 - Optional Google sign-in and synchronisation of all profiles through one Google Drive.
+- A free Community section for discovering, copying, and publishing official and community challenges, with favourites, likes, comments, and moderation.
 - Manual and automatic backups, with selective export and restore across profiles.
 - Light, dark, and device-based themes.
 - Public Help & About, Privacy Policy, and Terms of Service pages, and feedback by email.
 
-Learnium is a personal learning application. It does not currently include real-time collaboration, a marketplace, payments, or a built-in AI tutor. See [History and future](07-history-and-future.md) for possible extensions.
+Learnium is a personal learning application. It does not currently include real-time collaboration, payments, or a built-in AI tutor. See [History and future](07-history-and-future.md) for possible extensions.

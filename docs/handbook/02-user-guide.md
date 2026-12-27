@@ -103,6 +103,16 @@ Rubik's Cube currently supports the 3×3 cube and adds:
 
 An empty challenge offers an optional beginner syllabus. See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import formats.
 
+## Community
+
+Use **Community** in the top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
+
+- **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
+- Sign in with Google to favourite, like, comment, or report. Favourites are private to the Google account.
+- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default.
+- **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
+- Administrators see an additional administration tab. See [Community](../community.md) for setup and roles.
+
 ## Track progress
 
 Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile and progress for each discipline.

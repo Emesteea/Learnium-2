@@ -70,6 +70,10 @@ The default export contains:
 
 Chess also receives `context.shared`, which preserves the original Chess Notebook's in-memory data and rendering. New modules should use the standard context services.
 
+### Community publishing
+
+The template includes an optional `community` adapter created with `createSyllabusCommunity(MODULE_ID)`. It publishes the common syllabus fields and attachments. Add specialised content types to its `types` option and use `extend(entry, context)` to validate and copy specialised fields. Copy only teaching content, and remap references between entries using `context.entries`. A module without this adapter continues to work but cannot publish challenges.
+
 ## Module dashboard contract
 
 Core provides `renderModuleDashboard(data)` in `src/core/module-dashboard.js`. It returns HTML for a dashboard that the module places below its workspace heading. Each module calculates its own data; Core does not inspect discipline-specific content. See `src/modules/web-development/dashboard.js` for an example and `src/modules/chess/dashboard.js` for the Chess reference implementation. The [dashboard design notes](../../docs/module-dashboard-design.md) explain the design decisions.
