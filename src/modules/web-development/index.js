@@ -4,7 +4,7 @@ import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 import { getLearningProgress } from '../../core/syllabus/dashboard.js';
 import { convertLegacy, validateSyllabusDocument, validateWebEntry } from './data/syllabus-data.js';
 import { validateFiles } from './utils/index.js';
-import { close, open, renderCurrent } from './features/syllabus.js';
+import { close, flush, open, renderCurrent } from './features/syllabus.js';
 
 const shared = createSyllabusData('web-development');
 
@@ -64,4 +64,5 @@ export default {
   open,
   render: renderCurrent,
   close,
+  flush,
 };

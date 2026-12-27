@@ -1,3 +1,4 @@
+import { DEFAULT_PROFILE_ID, getCurrentProfileId } from '../profiles.js';
 import { getAccessToken } from './auth.js';
 import { sha256 } from './codec.js';
 
@@ -16,11 +17,19 @@ export class SyncError extends Error {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function isOwnFile(file) {
-  return file?.appProperties?.learniumApp === APP;
+export const PROFILE_REGISTRY_APP = 'learnium-2-profiles';
+
+export function profileDriveApp(profile = getCurrentProfileId()) {
+  // Older versions ignore files with a different application identifier.
+  return profile === DEFAULT_PROFILE_ID ? APP : `learnium-2-profile-${profile}`;
 }
 
-export function createDriveClient({ token = getAccessToken, fetchImpl = (...args) => fetch(...args), retries = 3 } = {}) {
+export function isOwnFile(file, app = profileDriveApp()) {
+  return file?.appProperties?.learniumApp === app;
+}
+
+export function createDriveClient({ token = getAccessToken, fetchImpl = (...args) => fetch(...args), retries = 3, app = profileDriveApp() } = {}) {
+  const isOwnFile = (file) => file?.appProperties?.learniumApp === app;
   async function request(url, options = {}, allowed = []) {
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
@@ -76,7 +85,7 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
         spaces: 'appDataFolder',
         pageSize: '1000',
         fields: `nextPageToken,files(${FIELDS})`,
-        q: `trashed = false and appProperties has { key='learniumApp' and value='${APP}' }`,
+        q: `trashed = false and appProperties has { key='learniumApp' and value='${app}' }`,
       });
       if (pageToken) params.set('pageToken', pageToken);
       const page = await json(`${API}/files?${params}`);
@@ -135,7 +144,7 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
         name: `learnium-2-${kind}-${extra.name || id}.json`,
         parents: ['appDataFolder'],
         mimeType: 'application/json',
-        appProperties: { learniumApp: APP, kind, sha256: hash, ...(extra.properties || {}) },
+        appProperties: { learniumApp: app, kind, sha256: hash, ...(extra.properties || {}) },
       },
     };
   }
@@ -205,5 +214,12 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
     await request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404]);
   }
 
-  return { list, startToken, changes, download, prepare, upload, remove };
+  async function removeProfileMetadata(file) {
+    if (app !== PROFILE_REGISTRY_APP || !isOwnFile(file) || file.appProperties.kind !== 'profile') {
+      throw new SyncError('Only superseded profile information can be removed.');
+    }
+    await request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404]);
+  }
+
+  return { list, startToken, changes, download, prepare, upload, remove, removeProfileMetadata };
 }

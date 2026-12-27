@@ -1,5 +1,9 @@
 import { getAuthServiceUrl, normalizeAuthServiceUrl } from './config.js';
-import { getMeta, idbRequest, syncTransaction } from './storage.js';
+import { accountTransaction as syncTransaction, getAccountMeta as getMeta, idbRequest } from './storage.js';
+import {
+  createWorkspace, getWorkspaceId, getWorkspaceOwner, listWorkspaces,
+  selectWorkspace, setWorkspaceOwner, workspaceKey,
+} from '../profiles.js';
 
 const PENDING_KEY = 'learnium-2-drive-auth-pending';
 const RETURN_PARAM = 'learnium_drive_auth';
@@ -187,6 +191,23 @@ export async function getConnection() {
   return (await getMeta('connection')) || null;
 }
 
+export async function resolveWorkspaceOwner() {
+  const owner = getWorkspaceOwner();
+  if (owner) return owner;
+  const connection = await getConnection();
+  if (connection?.account?.id) {
+    setWorkspaceOwner(connection.account);
+    return connection.account;
+  }
+  const engine = await getMeta('engine');
+  if (engine?.accountId) {
+    const previous = { id: engine.accountId, name: '', email: '' };
+    setWorkspaceOwner(previous);
+    return previous;
+  }
+  return null;
+}
+
 export async function isReconnectRequired() {
   const state = await readState();
   return Boolean(state.connection && state.reconnect && state.reconnect.revision === state.revision);
@@ -285,6 +306,41 @@ export async function completeConnection() {
       },
       connectedAt: new Date().toISOString(),
     };
+    const owner = await resolveWorkspaceOwner();
+    const existingWorkspace = listWorkspaces().find((ws) => ws.owner?.id === connection.account.id);
+    const targetWorkspace = owner?.id === connection.account.id
+      ? getWorkspaceId()
+      : existingWorkspace?.id || (owner ? createWorkspace({ owner: connection.account }) : getWorkspaceId());
+
+    if (targetWorkspace !== getWorkspaceId()) {
+      const currentState = await readState();
+      if (currentState.revision !== (pending.revision ?? null)) {
+        throw authError('connection_changed', 'The Google Drive connection changed while signing in. Please connect again.');
+      }
+      await syncTransaction('meta', 'readwrite', (tx) => {
+        const store = tx.objectStore('meta');
+        put(store, 'connection', connection);
+        put(store, TOKEN_KEY, cache);
+        put(store, REVISION_KEY, revision);
+        store.delete(RECONNECT_KEY);
+      }, targetWorkspace);
+      setWorkspaceOwner(connection.account, targetWorkspace);
+      // Leave the previous account's local data in its own workspace.
+      await syncTransaction('meta', 'readwrite', (tx) => {
+        const store = tx.objectStore('meta');
+        store.delete('connection');
+        store.delete(TOKEN_KEY);
+        store.delete(RECONNECT_KEY);
+        put(store, REVISION_KEY, randomToken());
+      });
+      selectWorkspace(targetWorkspace);
+      try {
+        sessionStorage.setItem('learnium2-account-message', `Signed in as ${connection.account.email || connection.account.name || 'Google user'}. Your Google accounts keep separate profiles.`);
+      } catch { /* The account is still connected. */ }
+      window.location.reload();
+      return new Promise(() => {});
+    }
+
     const saved = await updateIfCurrent(pending.revision ?? null, (store) => {
       put(store, 'connection', connection);
       put(store, TOKEN_KEY, cache);
@@ -295,6 +351,7 @@ export async function completeConnection() {
       throw authError('connection_changed', 'The Google Drive connection changed while signing in. Please connect again.');
     }
     activeTokenRequest = null;
+    setWorkspaceOwner(connection.account);
     return true;
   })();
 
@@ -399,7 +456,7 @@ async function obtainToken(entry) {
 
   const locks = globalThis.navigator?.locks;
   if (locks && typeof locks.request === 'function') {
-    return locks.request('learnium-2-drive-auth-refresh', refresh);
+    return locks.request(workspaceKey('learnium-2-drive-auth-refresh'), refresh);
   }
   return refresh();
 }

@@ -138,7 +138,8 @@ function addFile(metadata, content) {
         }
         if (url.pathname === '/drive/v3/files/generateIds') return send(200, { ids: [`file-${++seq}`] });
         if (url.pathname === '/drive/v3/files' && req.method() === 'GET') {
-          return send(200, { files: [...files.values()].filter(f => f.appProperties.learniumApp === 'learnium-2').map(meta) });
+          const requestedApp = (url.searchParams.get('q') || '').match(/value='([^']+)'/)?.[1] || 'learnium-2';
+          return send(200, { files: [...files.values()].filter(f => f.appProperties.learniumApp === requestedApp).map(meta) });
         }
         if (url.pathname === '/upload/drive/v3/files' && req.method() === 'POST') {
           if (url.searchParams.get('uploadType') === 'resumable') {

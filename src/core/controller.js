@@ -1,5 +1,10 @@
 import { deleteRecord, getAll, getSetting, put, putMany } from './db.js';
-import { scheduleAutomaticBackup, setBackupStatusListener, connectBackupFolder, getBackupSummary, downloadFullBackup, restoreBackupFile } from './backup.js';
+import { scheduleAutomaticBackup, setBackupStatusListener, connectBackupFolder, getBackupSummary } from './backup.js';
+import { startProfileUI, showManageProfiles } from './profile-ui.js';
+import { setProfileBackupHooks, startProfileExport, startProfileRestore } from './profile-backup-ui.js';
+import { getSignedInUser, setAccountLeaveHandler, showAccountDialog, showFeedbackDialog } from './account-ui.js';
+import { getCurrentProfile, getCurrentProfileId, listProfiles } from './profiles.js';
+import { waitForLocalWrites } from './sync/tracking.js';
 import { active, autoScrollDuringDrag, dateNow, escapeHtml, formatDate, formatDuration, naturalCompare, nextOrder, uid } from './utils.js';
 import { appRoot, closeDialog, confirmAction, openDialog, setAppContent, showToast } from './dom.js';
 import { showCreateChallengeForm } from './challenges.js';
@@ -310,12 +315,28 @@ function applyTheme(theme) {
   }
 }
 
+async function prepareToLeave({ keepOpen = false } = {}) {
+  if (activeModule?.flush) {
+    const saved = await activeModule.flush();
+    if (saved === false) throw new Error('Save your current changes before continuing.');
+  }
+  await waitForLocalWrites();
+  if (!keepOpen) {
+    leaveModule();
+    await waitForLocalWrites();
+  }
+}
+
 async function showSettingsDialog() {
   const theme = await getSetting('appearance-theme') || 'light';
-  const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
+  const user = await getSignedInUser().catch(() => null);
+  const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Google account</h3><p>${user ? `Signed in as ${escapeHtml(user.name || user.email || 'Google user')}${user.name && user.email ? ` (${escapeHtml(user.email)})` : ''}.` : 'Sign in or create an account with Google. Learnium also works without an account.'}</p></div><button type="button" class="button button-secondary" data-account-settings>${user ? 'Manage account' : 'Sign in with Google'}</button></section>
+    <section class="settings-section"><div><h3>Profiles</h3><p>Current profile: ${escapeHtml(getCurrentProfile().name)}. Create, rename, or delete profiles.</p></div><button type="button" class="button button-secondary" data-profile-settings>Manage profiles</button></section>
+    <section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
     <section class="settings-section"><div><h3>Google Drive</h3><p>Synchronise your learning data across your devices.</p></div><button type="button" class="button button-secondary" data-sync-settings>Open Google Drive</button></section>
     <section class="settings-section"><div><h3>Backup & data</h3><p>Download, restore, or connect an automatic backup folder.</p></div><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button></section>
     <section class="settings-section"><div><h3>Help &amp; About</h3><p>Get help and read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</p></div><a class="button button-secondary help-link" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Open Help &amp; About</a></section>
+    <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question by email.' : 'Sign in with Google to send feedback by email.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
     <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>` });
   const themeSelect = body.querySelector('[data-theme]');
   themeSelect.value = theme;
@@ -324,6 +345,9 @@ async function showSettingsDialog() {
     await put('settings', { key: 'appearance-theme', value: themeSelect.value });
     scheduleAutomaticBackup();
   });
+  body.querySelector('[data-account-settings]').addEventListener('click', () => showAccountDialog().catch((error) => showToast(error.message, 'error')));
+  body.querySelector('[data-profile-settings]').addEventListener('click', showManageProfiles);
+  body.querySelector('[data-feedback-settings]').addEventListener('click', () => showFeedbackDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-backup-settings]').addEventListener('click', () => showBackupDialog());
   body.querySelector('[data-sync-settings]').addEventListener('click', () => showSyncDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-reset-all-completion]').addEventListener('click', resetAllCompletionMarks);
@@ -399,31 +423,21 @@ function showChallengeSettings(id) {
 
 async function showBackupDialog() {
   const summary = await getBackupSummary();
-  const body = openDialog({ title: 'Backup & data', body: `<p class="dialog-copy">Your challenges, content, comments, and practice history are stored on this device.</p>
+  const body = openDialog({ title: 'Backup & data', body: `<p class="dialog-copy">Your challenges, content, comments, and practice history are stored on this device.${listProfiles().length > 1 ? ` Current profile: <strong>${escapeHtml(getCurrentProfile().name)}</strong>.` : ''}</p>
     <div class="backup-status-card"><strong>${summary.connected ? 'Automatic backups connected' : summary.name ? 'Backup folder needs permission' : 'No backup folder connected'}</strong><span>${summary.name ? escapeHtml(summary.name) : 'Automatic folder backups are optional; downloadable backups always work.'}</span><small>${summary.lastAutomaticBackupAt ? `Last automatic backup: ${new Date(summary.lastAutomaticBackupAt).toLocaleString()}` : 'No automatic backup has completed yet.'}</small></div>
     <div class="backup-actions"><button type="button" class="button button-primary" data-download-backup>Download full backup</button><button type="button" class="button button-secondary" data-connect-folder>${summary.name ? 'Connect / reconnect folder' : 'Choose backup folder'}</button><label class="button button-quiet file-button">Restore from backup<input type="file" accept="application/json,.json" data-restore></label></div>
-    <p class="small-muted">Automatic folder backups keep the latest five verified versions when supported by your browser. Manual downloads are never rotated.</p>` });
-  body.querySelector('[data-download-backup]').addEventListener('click', () => downloadFullBackup().catch((error) => showToast(error.message, 'error')));
+    <p class="small-muted">${listProfiles().length > 1 ? 'Automatic folder backups include all profiles in this account. ' : ''}Automatic folder backups keep the latest five verified versions when supported by your browser. Manual downloads are never rotated.</p>` });
+  body.querySelector('[data-download-backup]').addEventListener('click', () => startProfileExport().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-connect-folder]').addEventListener('click', async () => {
     try { const name = await connectBackupFolder(); showToast(`Backups will be saved to ${name}.`); closeDialog(); showBackupDialog(); }
     catch (error) { showToast(error.message || 'Could not connect the folder.', 'error'); }
   });
   body.querySelector('[data-restore]').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-    const ok = await confirmAction({ title: 'Restore this backup?', message: 'Restoring replaces the current challenges and content. A download of the current data is created first. If Google Drive is connected, the restored data will also synchronise to your other devices.' });
-    if (!ok) return;
-    try {
-      await restoreBackupFile(file);
-      const loaded = await loadData();
-      leaveModule();
-      state.appData = loaded;
-      state.view = 'home';
-      state.challengeId = null;
-      closeDialog();
-      render();
-      showToast('Backup restored.');
-    } catch (error) { showToast(error.message || 'Restore failed.', 'error'); }
+    try { await startProfileRestore(file); }
+    catch (error) { showToast(error.message || 'Restore failed.', 'error'); }
   });
 }
 
@@ -533,6 +547,28 @@ export async function startApp(modules = []) {
     });
     document.querySelector('#home-button').addEventListener('click', goHome);
     document.querySelector('#settings-button').addEventListener('click', showSettingsDialog);
+    setAccountLeaveHandler(async () => {
+      await prepareToLeave({ keepOpen: true });
+    });
+    setProfileBackupHooks({
+      prepare: async () => {
+        if (activeModule?.flush && await activeModule.flush() === false) {
+          throw new Error('Save your current changes before continuing.');
+        }
+        await waitForLocalWrites();
+      },
+      restored: async (ids) => {
+        if (!ids.includes(getCurrentProfileId())) return;
+        leaveModule();
+        state.appData = await loadData();
+        state.challengeSort = await getSetting('challenge-sort') || 'manual';
+        applyTheme(await getSetting('appearance-theme') || 'light');
+        state.view = 'home';
+        state.challengeId = null;
+        render();
+      },
+    });
+    await startProfileUI({ prepareToLeave });
     render();
     appStarted = true;
     startSync();

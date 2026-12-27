@@ -1,6 +1,7 @@
+import { dataDatabaseName, getProfile } from './profiles.js';
 import { instrumentDatabase, rawTransaction, isInternalSetting, isPortable, primaryKey, queueRow, trackingEnabled, notifyChange } from './sync/tracking.js';
 
-const DB_NAME = 'chess-notebook-local';
+const DB_NAME = dataDatabaseName();
 const DB_VERSION = 1;
 const STORES = ['challenges', 'entries', 'sessions', 'annotations', 'settings', 'imports'];
 
@@ -22,6 +23,7 @@ function transactionDone(tx, fallback = 'Storage transaction failed.') {
 }
 
 export function openDatabase() {
+  if (getProfile()?.deleted) return Promise.reject(new Error('This profile has been deleted.'));
   if (databasePromise) return databasePromise;
   databasePromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -159,6 +161,13 @@ export async function replaceAllData(data, preservedSettings = []) {
     await done.catch(() => {});
     throw error;
   }
+}
+
+export async function closeDatabase() {
+  if (!databasePromise) return;
+  const db = await databasePromise.catch(() => null);
+  db?.close();
+  databasePromise = null;
 }
 
 export async function getSetting(key) {

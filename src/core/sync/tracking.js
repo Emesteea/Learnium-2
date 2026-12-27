@@ -1,8 +1,9 @@
+import { profileKey, workspaceKey } from '../profiles.js';
 export const DATA_STORES = ['challenges', 'entries', 'sessions', 'annotations', 'settings', 'imports'];
 export const QUEUE_PREFIX = '__learnium2-sync__:';
 export const CONTROL_KEY = '__learnium2-sync-control';
 export const APPLIED_KEY = '__learnium2-sync-applied';
-const ENABLED_KEY = 'learnium2-sync-tracking';
+const ENABLED_KEY = workspaceKey('learnium2-sync-tracking');
 
 const originals = new WeakMap();
 let channel;
@@ -41,7 +42,7 @@ export function onLocalChange(listener) {
 
 function getChannel() {
   if (!channel && typeof BroadcastChannel !== 'undefined') {
-    channel = new BroadcastChannel('learnium-2-sync');
+    channel = new BroadcastChannel(profileKey('learnium-2-sync'));
     channel.onmessage = (event) => {
       for (const listener of listeners) listener({ ...event.data, remoteTab: true });
     };
@@ -63,9 +64,31 @@ export function queueRow(store, id) {
   return { key: QUEUE_PREFIX + recordKey(store, id), value: { store, id, token: randomId() } };
 }
 
+const pendingWrites = new Set();
+
+function trackWrite(tx) {
+  const promise = new Promise((resolve) => {
+    const finish = () => {
+      pendingWrites.delete(promise);
+      resolve();
+    };
+    tx.addEventListener('complete', finish, { once: true });
+    tx.addEventListener('abort', finish, { once: true });
+  });
+  pendingWrites.add(promise);
+}
+
+export async function waitForLocalWrites() {
+  // Allow queued save operations to start their transactions.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  while (pendingWrites.size) await Promise.all([...pendingWrites]);
+}
+
 export function rawTransaction(db, names, mode = 'readonly') {
   const original = originals.get(db);
-  return original ? original.call(db, names, mode) : db.transaction(names, mode);
+  const tx = original ? original.call(db, names, mode) : db.transaction(names, mode);
+  if (mode === 'readwrite') trackWrite(tx);
+  return tx;
 }
 
 // Record each changed key in the same transaction as the user's data.
@@ -76,6 +99,12 @@ export function instrumentDatabase(db) {
   originals.set(db, original);
 
   db.transaction = function (storeNames, mode = 'readonly', ...rest) {
+    const tx = createTransaction.call(db, storeNames, mode, ...rest);
+    if (mode === 'readwrite') trackWrite(tx);
+    return tx;
+  };
+
+  function createTransaction(storeNames, mode = 'readonly', ...rest) {
     const names = typeof storeNames === 'string' ? [storeNames] : [...storeNames];
     if (mode !== 'readwrite' || !trackingEnabled() || !names.some((name) => DATA_STORES.includes(name))) {
       return original.call(db, storeNames, mode, ...rest);

@@ -1604,5 +1604,5 @@ function close() {
   }
 }
 
-  return { open, renderCurrent, close };
+  return { open, renderCurrent, close, flush: flushExtension };
 }

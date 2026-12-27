@@ -96,3 +96,7 @@ After deploying, add these addresses under [Google Auth platform → Branding](h
 - Application home page: `https://emesteea.github.io/Learnium-2/`
 - Application privacy policy link: `https://emesteea.github.io/Learnium-2/privacy.html`
 - Application terms of service link: `https://emesteea.github.io/Learnium-2/terms.html`
+
+## Profiles
+
+One Google Drive connection synchronises every profile in the Learnium account. See [Profiles and Google accounts](profiles.md).
