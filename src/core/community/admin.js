@@ -1,8 +1,30 @@
-import { api, post, downloadPackage } from './api.js';
+import '../../admin.css';
+import { post, downloadPackage } from './api.js';
 import { openDialog, showToast } from '../dom.js';
 import { esc, enc, link, date, discipline, options, statusLabel, mountPreview, formDialog, toastError } from './shared.js';
+import {
+  arr, obj, num, fmt, utc, validDay, adminApi, adminError, hasItems, heading, empty, badge,
+  field, selectField, exportButton, bindListExport,
+} from './admin-utils.js';
+import { statsState, loadStatistics, renderStatistics, bindStatistics, loadHealthPage, renderHealth, bindHealth } from './admin-stats.js';
+import {
+  loadFeedback, renderFeedback, bindFeedback, loadAnnouncements, renderAnnouncements, bindAnnouncements,
+  loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
+} from './admin-owner.js';
+import { selectionBox, bulkToolbar, bindBulk } from './admin-bulk.js';
 
-const state = { tab: 'overview', page: 1, q: '', status: '', reports: 'open' };
+const initialState = () => ({
+  tab: 'overview', page: 1, q: '', status: '', reports: 'open',
+  userFilter: '', userRole: '', userSort: 'newest',
+  audit: { q: '', type: '', from: '', to: '' },
+});
+let state = initialState();
+let stateOwner = null;
+let renderSequence = 0;
+
+const OWNER_TABS = ['statistics', 'feedback', 'announcements', 'files', 'health'];
+const ROLES = [['owner', 'Owner'], ['developer', 'Developer'], ['moderator', 'Moderator'], ['user', 'User']];
+const roleLabel = (role) => ROLES.find(([id]) => id === role)?.[1] || String(role || 'Unknown');
 
 export function canModerateListing(user, listing) {
   if (!user || user.suspended) return false;
@@ -31,7 +53,7 @@ export function moderate(listing, action, done) {
   formDialog({
     title: labels[action],
     content: `<p class="dialog-copy"><strong>${esc(listing.title)}</strong></p>
-      ${action === 'hide' ? '<p class="small-muted">The challenge will be removed from Community. Learners keep copies they already added. The file remains in the creator’s Google Drive.</p>' : ''}
+      ${action === 'hide' ? '<p class="dialog-copy small-muted">The challenge will be removed from Community. Learners keep copies they already added. The file remains in the creator’s Google Drive.</p>' : ''}
       <label class="field"><span>${required ? 'Reason for the creator *' : 'Note (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${required ? 'required' : ''}></textarea></label>`,
     submit: labels[action],
     danger: required,
@@ -46,7 +68,7 @@ export function moderate(listing, action, done) {
 export function bindModeration(root, listings, done) {
   root.querySelectorAll('[data-moderate]').forEach((button) => {
     button.addEventListener('click', () => {
-      const listing = listings.find((item) => item.id === button.dataset.id);
+      const listing = arr(listings).find((item) => item.id === button.dataset.id);
       if (listing) moderate(listing, button.dataset.moderate, done);
     });
   });
@@ -64,195 +86,595 @@ async function preview(id, pending = false) {
   } catch (error) { toastError(error); }
 }
 
+function actualAuthor(user, listing) {
+  if (user?.role !== 'owner' || !listing?.actualAuthor) return '';
+  const author = listing.actualAuthor;
+  if (typeof author !== 'object') return esc(author);
+  return `${esc(author.name || 'Deleted user')}${author.id ? ` <span class="community-id">(ID: ${esc(author.id)})</span>` : ''}`;
+}
+
+function userPermissions(user, target) {
+  const protectedUser = target.role === 'owner' || target.id === user.id;
+  return {
+    role: user.role === 'owner' && !protectedUser,
+    suspend: !protectedUser && (user.role === 'owner' || (user.role === 'moderator' && target.role === 'user')),
+  };
+}
+
+function userButtons(user, target) {
+  const allowed = userPermissions(user, target);
+  return `${allowed.role ? `<button type="button" class="button button-secondary button-small" data-user-action="role" data-id="${esc(target.id)}">Change role</button>` : ''}
+    ${allowed.suspend ? `<button type="button" class="button button-quiet button-small" data-user-action="${target.suspended ? 'unsuspend' : 'suspend'}" data-id="${esc(target.id)}">${target.suspended ? 'Restore access' : 'Suspend'}</button>` : ''}`;
+}
+
+function userAction(target, action, done) {
+  formDialog({
+    title: action === 'role' ? 'Change role' : action === 'suspend' ? 'Suspend user' : 'Restore access',
+    content: `<p class="dialog-copy"><strong>${esc(target.displayName)}</strong></p>
+      ${action === 'role' ? `<label class="field"><span>Role</span><select name="role">${options([['user', 'User'], ['developer', 'Developer — official challenges'], ['moderator', 'Moderator — Community moderation']], target.role)}</select></label>` : ''}
+      ${action === 'suspend' ? '<p class="small-muted">This user will be unable to use Community, and their publications and comments will be hidden until access is restored.</p>' : ''}
+      <label class="field"><span>Reason${action === 'suspend' ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${action === 'suspend' ? 'required' : ''}></textarea></label>`,
+    submit: action === 'role' ? 'Save role' : action === 'suspend' ? 'Suspend' : 'Restore access',
+    danger: action === 'suspend',
+    onSubmit: async (form) => {
+      await post(`/admin/users/${enc(target.id)}`, { action, role: form.get('role') || undefined, reason: String(form.get('reason') || '').trim() });
+      showToast('User updated.');
+      await done();
+    },
+  });
+}
+
+async function showUserDetails(user, listed, reload, active) {
+  const body = openDialog({
+    title: 'User details',
+    wide: true,
+    body: '<div class="admin-dialog"><div class="loading-state" role="status">Loading user details…</div></div>',
+  });
+  const root = body.querySelector('.admin-dialog');
+  try {
+    const data = await adminApi(`/admin/users/${enc(listed.id)}`, undefined, (d) => Boolean(d && d.user && typeof d.user === 'object'));
+    if (!body.isConnected || !active()) return;
+    const detail = data.user;
+    const target = {
+      ...listed,
+      ...detail,
+      displayName: listed.displayName || detail.displayName || 'Unnamed user',
+      role: listed.role === 'owner' ? 'owner' : detail.role,
+    };
+    const profiles = arr(data.profiles);
+    const allListings = arr(data.listings);
+    const listings = user.role === 'owner' ? allListings : allListings.filter((l) => !l.anonymous);
+    const comments = arr(data.comments).filter((c) => user.role === 'owner' || !c.anonymous);
+    root.innerHTML = `
+      <div class="admin-detail-head">
+        <div><h3>${esc(target.displayName)}${target.id === user.id ? ' (you)' : ''}</h3>
+          <p class="small-muted community-id">ID: ${esc(target.id)}</p>
+          ${detail.displayName && detail.displayName !== target.displayName ? `<p class="small-muted">Account name: ${esc(detail.displayName)}</p>` : ''}</div>
+        <div class="community-badges">${badge(roleLabel(target.role), 'info')}${badge(target.suspended ? 'Suspended' : 'Active account', target.suspended ? 'danger' : 'success')}</div>
+      </div>
+      <dl class="admin-facts">
+        <div><dt>Joined</dt><dd>${esc(utc(target.createdAt))}</dd></div>
+        <div><dt>Last activity</dt><dd>${esc(utc(target.lastSeen, 'No activity recorded'))}</dd></div>
+        <div><dt>Last sign-in</dt><dd>${esc(utc(target.lastSignIn, 'No sign-in recorded'))}</dd></div>
+        <div><dt>Sign-ins</dt><dd>${esc(fmt(target.signIns))}</dd></div>
+        ${listed.listings !== undefined ? `<div><dt>Publications</dt><dd>${esc(fmt(listed.listings))}</dd></div>` : ''}
+      </dl>
+      ${profiles.length ? `<p class="small-muted"><strong>Profiles:</strong> ${profiles.map((p) => esc(p.name)).join(', ')}</p>` : ''}
+      <div class="community-actions admin-detail-actions">${userButtons(user, target)}</div>
+      <section class="admin-detail-section"><h3>Recent publications</h3>
+        ${listings.length ? `<ul class="admin-detail-list">${listings.map((l) => `<li>
+          <div><a href="${link(l.id)}" data-detail-link>${esc(l.title)}</a>
+            <p class="small-muted">${esc(discipline(l.moduleId))} · ${esc(utc(l.createdAt))} · ${esc(fmt(l.likes))} likes · ${esc(fmt(l.additions))} added</p>
+            ${l.anonymous ? `<p class="small-muted">Published anonymously${actualAuthor(user, l) ? ` · Actual author: ${actualAuthor(user, l)}` : ''}</p>` : ''}</div>
+          ${badge(statusLabel(l.status))}</li>`).join('')}</ul>` : '<p class="small-muted">No publications to show.</p>'}
+      </section>
+      <section class="admin-detail-section"><h3>Recent comments</h3>
+        ${comments.length ? `<ul class="admin-detail-list">${comments.map((c) => `<li><div>
+          <a href="${link(c.listingId)}" data-detail-link>${esc(c.title || 'Challenge')}</a>
+          <p class="community-text">${esc(c.body)}</p>
+          <p class="small-muted">${esc(utc(c.createdAt))}${c.anonymous ? ' · Anonymous comment' : ''}</p>
+        </div></li>`).join('')}</ul>` : '<p class="small-muted">No comments to show.</p>'}
+      </section>
+      <p class="small-muted">Up to 20 recent publications and 20 recent comments are shown.</p>`;
+    root.querySelectorAll('[data-user-action]').forEach((b) => {
+      b.onclick = () => userAction(target, b.dataset.userAction, reload);
+    });
+    root.querySelectorAll('[data-detail-link]').forEach((a) => {
+      a.addEventListener('click', () => {
+        body.closest('.dialog-backdrop')?.remove();
+      });
+    });
+  } catch (error) {
+    if (!body.isConnected || !active()) return;
+    root.innerHTML = `<div class="empty-state" role="alert"><h3>Could not load user details</h3><p>${esc(adminError(error).message)}</p>
+      <button type="button" class="button button-secondary" data-detail-retry>Try again</button></div>`;
+    root.querySelector('[data-detail-retry]').onclick = () => showUserDetails(user, listed, reload, active);
+  }
+}
+
+function sortUsers(items, sort) {
+  const result = [...items];
+  const time = (value) => Date.parse(value || '') || 0;
+  if (sort === 'oldest') result.sort((a, b) => time(a.createdAt) - time(b.createdAt));
+  else if (sort === 'name') result.sort((a, b) => String(a.displayName || '').localeCompare(String(b.displayName || '')));
+  else if (sort === 'publications') result.sort((a, b) => num(b.listings) - num(a.listings));
+  return result;
+}
+
 export async function renderAdmin(ctx, container, alive) {
   const user = ctx.user;
+  const sequence = ++renderSequence;
+  const active = () => Boolean(alive()) && sequence === renderSequence;
   if (!user || !['owner', 'developer', 'moderator'].includes(user.role)) {
     container.innerHTML = '<div class="empty-state"><h2>Administration is unavailable</h2><p>Your account does not have access to Community administration.</p></div>';
     return;
   }
+  const identity = `${user.id}:${user.role}`;
+  if (stateOwner !== identity) {
+    if (stateOwner !== null) {
+      state = initialState();
+      resetOwnerFilters();
+      Object.assign(statsState, { preset: '30', from: '', to: '', chart: 'visits' });
+    }
+    stateOwner = identity;
+    setFeedbackCount(null, null);
+  }
+
   const developer = user.role === 'developer';
+  const owner = user.role === 'owner';
   const tabs = developer
     ? [['overview', 'Overview'], ['official', 'Official challenges']]
-    : [['overview', 'Overview'], ...(user.role === 'owner' ? [['official', 'Official challenges']] : []),
-      ['listings', 'Community challenges'], ['reports', 'Reports'], ['users', 'Users and team'], ['audit', 'Activity log'], ['settings', 'Settings']];
+    : [['overview', 'Overview'],
+      ...(owner ? [['statistics', 'Statistics'], ['feedback', 'Feedback'], ['official', 'Official challenges']] : []),
+      ['listings', 'Community challenges'], ['reports', 'Reports'], ['users', 'Users and team'],
+      ...(owner ? [['announcements', 'Announcements'], ['files', 'Published files']] : []),
+      ['audit', 'Activity log'], ...(owner ? [['health', 'Service health']] : []), ['settings', 'Settings']];
   if (!tabs.some(([id]) => id === state.tab)) { state.tab = 'overview'; state.page = 1; }
   const reload = () => renderAdmin(ctx, container, alive);
   const tab = state.tab;
   const page = state.page;
+
+  const listingParams = () => {
+    const params = { source: tab === 'official' ? 'official' : 'community' };
+    if (state.status) params.status = state.status;
+    if (state.q && state.status !== 'pending') params.q = state.q;
+    return params;
+  };
+  const userParams = () => {
+    const params = { q: state.q };
+    if (state.userFilter) params.filter = state.userFilter;
+    if (state.userSort === 'active') params.sort = 'active';
+    return params;
+  };
+  const paramsString = (params) => new URLSearchParams(params).toString();
+
   let data;
+  let loadError = null;
+  container.setAttribute('aria-busy', 'true');
   try {
-    if (tab === 'overview') data = await api('/admin/overview');
-    else if (tab === 'official' || tab === 'listings') {
-      const params = new URLSearchParams({ page: String(page) });
-      if (tab === 'official') params.set('source', 'official');
-      else params.set('source', 'community');
-      if (state.status) params.set('status', state.status);
-      if (state.q && state.status !== 'pending') params.set('q', state.q);
-      data = await api(`/admin/listings?${params}`);
-    } else if (tab === 'reports') data = await api(`/admin/reports?status=${enc(state.reports)}&page=${page}`);
-    else if (tab === 'users') data = await api(`/admin/users?q=${enc(state.q)}&page=${page}`);
-    else if (tab === 'audit') data = await api(`/admin/audit?page=${page}`);
-    else if (tab === 'settings') data = await api('/admin/settings');
+    if (OWNER_TABS.includes(tab) && !owner) throw new Error('Only the owner can open this section.');
+    if (tab === 'overview') {
+      data = await adminApi('/admin/overview', undefined, (d) => Boolean(d && d.stats && Array.isArray(d.recent)));
+    } else if (tab === 'official' || tab === 'listings') {
+      data = await adminApi(`/admin/listings?${paramsString({ page: String(page), ...listingParams() })}`, undefined, hasItems);
+    } else if (tab === 'reports') data = await adminApi(`/admin/reports?status=${enc(state.reports)}&page=${page}`, undefined, hasItems);
+    else if (tab === 'users') data = await adminApi(`/admin/users?${paramsString({ ...userParams(), page: String(page) })}`, undefined, hasItems);
+    else if (tab === 'audit') data = await adminApi(`/admin/audit?${paramsString({ ...Object.fromEntries(Object.entries(state.audit).filter(([, v]) => v)), page: String(page) })}`, undefined, hasItems);
+    else if (tab === 'settings') data = await adminApi('/admin/settings', undefined, (d) => Boolean(d && d.settings && typeof d.settings === 'object'));
+    else if (tab === 'statistics') data = await loadStatistics();
+    else if (tab === 'feedback') data = await loadFeedback(page);
+    else if (tab === 'announcements') data = await loadAnnouncements();
+    else if (tab === 'files') data = await loadFiles(page);
+    else if (tab === 'health') data = await loadHealthPage();
   } catch (error) {
-    if (!alive()) return;
-    container.innerHTML = `<div class="empty-state"><h2>Could not load administration</h2><p>${esc(error.message)}</p><button class="button button-secondary" data-retry>Try again</button></div>`;
-    container.querySelector('[data-retry]').onclick = reload;
+    loadError = adminError(error);
+  }
+  if (!active()) {
+    if (sequence === renderSequence) container.removeAttribute('aria-busy');
     return;
   }
-  if (!alive()) return;
-
-  const listingRows = (items) => items.length ? `<div class="community-admin-list">${items.map((l) => `
-    <article class="community-admin-row">
-      <div class="community-admin-info"><div class="community-badges"><span class="community-badge">${esc(discipline(l.moduleId))}</span><span class="community-badge status-${esc(l.status)}">${esc(statusLabel(l.status))}</span>${l.pendingUpdate ? '<span class="community-badge status-pending">Update awaiting review</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}${l.source === 'official' ? '<span class="community-badge official">Official</span>' : ''}</div>
-      <h3><a href="${link(l.id)}">${esc(l.title)}</a></h3>
-      <p class="small-muted">By ${esc(l.creator.name)} · ${l.likes} likes · ${l.additions} added · ${esc(date(l.updatedAt))}</p>
-      ${l.moderationReason ? `<p class="small-muted">Reason: ${esc(l.moderationReason)}</p>` : ''}</div>
-      <div class="community-actions">
-        <button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}">Preview</button>
-        ${l.pendingUpdate ? `<button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}" data-pending="1">Preview update</button>` : ''}
-        ${l.source === 'official' && (user.role === 'owner' || developer) ? `<button type="button" class="button button-quiet button-small" data-admin-edit="${esc(l.id)}">Edit details</button>` : ''}
-        ${moderationActions(user, l)}
-        ${user.role === 'owner' ? `<button type="button" class="button button-quiet button-small community-danger" data-admin-delete="${esc(l.id)}">Delete</button>` : ''}
-      </div>
-    </article>`).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No challenges found</h3></div>';
-
-  let content = '';
-  if (tab === 'overview') {
-    const s = data.stats;
-    const stats = [
-      ['Published challenges', s.published], ['Awaiting review', s.pending], ['Hidden challenges', s.hidden],
-      ['Additions', s.additions],
-      ...(!developer ? [['Open reports', s.openReports], ['Community users', s.users], ['Comments', s.comments]] : []),
-    ];
-    content = `<div class="community-stats">${stats.map(([label, value]) => `<div><strong>${Number(value) || 0}</strong><span>${esc(label)}</span></div>`).join('')}</div>
-      <div class="community-actions community-section-actions">
-        ${!developer ? '<button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>' : ''}
-        ${['owner', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
-      </div>
-      <h2>Recent publications</h2>${listingRows(data.recent)}`;
-  } else if (tab === 'official' || tab === 'listings') {
-    content = `<form class="community-admin-filters">
-      <label class="field"><span>Search</span><input name="q" type="search" maxlength="200" value="${esc(state.q)}" ${state.status === 'pending' ? 'disabled' : ''}></label>
-      <label class="field"><span>Status</span><select name="status">${options([['', 'All statuses'], ['published', 'Published'], ['pending', 'Awaiting review'], ['hidden', 'Hidden'], ['rejected', 'Not approved'], ['unpublished', 'Unpublished']], state.status)}</select></label>
-      <button class="button button-secondary" type="submit">Apply</button>
-      ${tab === 'official' ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
-    </form>${listingRows(data.items)}`;
-  } else if (tab === 'reports') {
-    content = `<div class="community-admin-filters"><label class="field"><span>Show</span><select data-report-status>${options([['open', 'Open reports'], ['resolved', 'Resolved reports']], state.reports)}</select></label></div>
-      ${data.items.length ? `<div class="community-admin-list">${data.items.map((r) => `<article class="community-admin-row"><div class="community-admin-info">
-        <div class="community-badges"><span class="community-badge">${r.targetType === 'comment' ? 'Comment' : 'Challenge'}</span><span class="community-badge">${esc(r.reason)}</span></div>
-        <h3><a href="${link(r.listingId)}">${esc(r.target.title)}</a></h3>
-        ${r.target.body ? `<blockquote class="community-text">${esc(r.target.body)}</blockquote>` : ''}
-        ${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}
-        <p class="small-muted">Reported by ${esc(r.reporter.name)} · ${esc(date(r.createdAt))}</p></div>
-        ${r.status === 'open' ? `<div class="community-actions"><button type="button" class="button button-secondary button-small" data-report-action="dismiss" data-id="${esc(r.id)}">Dismiss</button><button type="button" class="button button-danger button-small" data-report-action="remove" data-id="${esc(r.id)}">${r.targetType === 'comment' ? 'Delete comment' : 'Hide challenge'}</button></div>` : ''}
-      </article>`).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No reports here</h3></div>'}`;
-  } else if (tab === 'users') {
-    content = `<form class="community-admin-filters"><label class="field"><span>Search by public name or user ID</span><input name="q" type="search" maxlength="100" value="${esc(state.q)}"></label><button class="button button-secondary">Search</button></form>
-      <p class="small-muted">Developers publish and manage official challenges. Moderators review Community challenges, comments, and reports.</p>
-      ${data.items.length ? `<div class="community-admin-list">${data.items.map((u) => {
-        const protectedUser = u.role === 'owner' || u.id === user.id;
-        const canSuspend = !protectedUser && (user.role === 'owner' || u.role === 'user');
-        return `<article class="community-admin-row"><div class="community-admin-info"><h3>${esc(u.displayName)}${u.id === user.id ? ' (you)' : ''}</h3>
-          <p class="small-muted">${esc(u.role[0].toUpperCase() + u.role.slice(1))} · ${u.listings} publications · Joined ${esc(date(u.createdAt))}${u.suspended ? ' · <strong>Suspended</strong>' : ''}</p>
-          <p class="small-muted community-id">ID: ${esc(u.id)}</p></div>
-          <div class="community-actions">
-          ${user.role === 'owner' && !protectedUser ? `<button type="button" class="button button-secondary button-small" data-user-action="role" data-id="${esc(u.id)}">Change role</button>` : ''}
-          ${canSuspend ? `<button type="button" class="button button-quiet button-small" data-user-action="${u.suspended ? 'unsuspend' : 'suspend'}" data-id="${esc(u.id)}">${u.suspended ? 'Restore access' : 'Suspend'}</button>` : ''}
-          </div></article>`;
-      }).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No users found</h3></div>'}`;
-  } else if (tab === 'audit') {
-    content = data.items.length ? `<div class="community-admin-list">${data.items.map((a) => `<article class="community-admin-row"><div class="community-admin-info"><h3>${esc(a.action.replaceAll('-', ' '))}</h3><p class="small-muted">${esc(a.actor.name)} · ${esc(date(a.createdAt))} · ${esc(a.targetType)}</p>${a.reason ? `<p class="community-text">${esc(a.reason)}</p>` : ''}</div>${a.targetType === 'listing' ? `<a class="button button-quiet button-small" href="${link(a.targetId)}">View challenge</a>` : ''}</article>`).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No activity yet</h3></div>';
-  } else if (tab === 'settings') {
-    content = `<form class="community-panel community-form" data-settings><h2>Publishing review</h2>
-      <label class="community-check"><input type="checkbox" name="requireReview" ${data.settings.requireReview ? 'checked' : ''} ${user.role === 'owner' ? '' : 'disabled'}><span><strong>Review Community challenges before publishing</strong><small>When enabled, new Community challenges and content updates wait for a moderator. Existing published versions remain visible while an update is reviewed. Official challenges are published directly.</small></span></label>
-      ${user.role === 'owner' ? '<div><button class="button button-primary">Save settings</button></div>' : '<p class="small-muted">Only the owner can change this setting.</p>'}</form>`;
-  }
-
-  container.innerHTML = `<div class="community-admin-tabs" role="tablist" aria-label="Administration">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === tab}" class="challenge-tab ${id === tab ? 'is-active' : ''}" data-admin-tab="${id}">${label}</button>`).join('')}</div>
-    ${content}
-    ${data.hasMore || page > 1 ? `<div class="community-pagination"><button type="button" class="button button-secondary" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Previous</button><span>Page ${page}</span><button type="button" class="button button-secondary" data-page="${page + 1}" ${data.hasMore ? '' : 'disabled'}>Next</button></div>` : ''}`;
+  container.removeAttribute('aria-busy');
 
   const go = (next, status = '') => {
+    if (!tabs.some(([id]) => id === next)) return;
     state.tab = next; state.page = 1; state.q = ''; state.status = status;
-    reload();
+    state.userFilter = ''; state.userRole = ''; state.userSort = 'newest';
+    return reload();
   };
-  container.querySelectorAll('[data-admin-tab]').forEach((b) => { b.onclick = () => go(b.dataset.adminTab); });
-  container.querySelectorAll('[data-go]').forEach((b) => {
-    b.onclick = () => b.dataset.go === 'pending' ? go('listings', 'pending') : go(b.dataset.go);
-  });
-  container.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => { state.page = Number(b.dataset.page); reload(); }; });
-  container.querySelectorAll('[data-official]').forEach((b) => { b.onclick = () => ctx.publish({ official: true }); });
-  const filters = container.querySelector('form.community-admin-filters');
-  if (filters) filters.onsubmit = (event) => {
-    event.preventDefault();
-    state.q = filters.elements.q?.value.trim() || '';
-    if (filters.elements.status) state.status = filters.elements.status.value;
-    state.page = 1;
-    reload();
-  };
-  filters?.elements.status?.addEventListener('change', () => filters.requestSubmit());
+  const firstPage = () => { state.page = 1; return reload(); };
 
-  const listings = tab === 'overview' ? data.recent : ['official', 'listings'].includes(tab) ? data.items : [];
-  bindModeration(container, listings, reload);
-  container.querySelectorAll('[data-admin-preview]').forEach((b) => {
-    b.onclick = () => preview(b.dataset.adminPreview, b.dataset.pending === '1');
-  });
-  container.querySelectorAll('[data-admin-edit]').forEach((b) => {
-    b.onclick = () => ctx.editDetails(listings.find((l) => l.id === b.dataset.adminEdit), reload);
-  });
-  container.querySelectorAll('[data-admin-delete]').forEach((b) => {
-    b.onclick = () => ctx.deleteListing(listings.find((l) => l.id === b.dataset.adminDelete), reload);
-  });
-  container.querySelector('[data-report-status]')?.addEventListener('change', (event) => {
-    state.reports = event.target.value; state.page = 1; reload();
-  });
-  container.querySelectorAll('[data-report-action]').forEach((b) => {
-    b.onclick = () => {
-      const report = data.items.find((r) => r.id === b.dataset.id);
-      const remove = b.dataset.reportAction === 'remove';
-      formDialog({
-        title: remove ? (report.targetType === 'comment' ? 'Delete reported comment' : 'Hide reported challenge') : 'Dismiss report',
-        content: `<p class="dialog-copy">${esc(report.target.title)}</p><label class="field"><span>Reason${remove ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${remove ? 'required' : ''}></textarea></label>`,
-        submit: remove ? 'Remove content' : 'Dismiss report',
-        danger: remove,
-        onSubmit: async (form) => {
-          await post(`/admin/reports/${enc(report.id)}`, { action: remove ? 'remove' : 'dismiss', reason: String(form.get('reason') || '').trim() });
-          showToast('Report resolved.');
-          await reload();
-        },
-      });
-    };
-  });
-  container.querySelectorAll('[data-user-action]').forEach((b) => {
-    b.onclick = () => {
-      const target = data.items.find((u) => u.id === b.dataset.id);
-      const action = b.dataset.userAction;
-      formDialog({
-        title: action === 'role' ? 'Change role' : action === 'suspend' ? 'Suspend user' : 'Restore access',
-        content: `<p class="dialog-copy"><strong>${esc(target.displayName)}</strong></p>
-          ${action === 'role' ? `<label class="field"><span>Role</span><select name="role">${options([['user', 'User'], ['developer', 'Developer — official challenges'], ['moderator', 'Moderator — Community moderation']], target.role)}</select></label>` : ''}
-          ${action === 'suspend' ? '<p class="small-muted">This user will be unable to use Community, and their publications and comments will be hidden until access is restored.</p>' : ''}
-          <label class="field"><span>Reason${action === 'suspend' ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${action === 'suspend' ? 'required' : ''}></textarea></label>`,
-        submit: action === 'role' ? 'Save role' : action === 'suspend' ? 'Suspend' : 'Restore access',
-        danger: action === 'suspend',
-        onSubmit: async (form) => {
-          await post(`/admin/users/${enc(target.id)}`, { action, role: form.get('role') || undefined, reason: String(form.get('reason') || '').trim() });
-          showToast('User updated.');
-          await reload();
-        },
-      });
-    };
-  });
-  const settings = container.querySelector('[data-settings]');
-  if (settings) settings.onsubmit = async (event) => {
-    event.preventDefault();
-    const button = settings.querySelector('button');
-    if (button) button.disabled = true;
-    try {
-      await post('/admin/settings', { requireReview: settings.elements.requireReview.checked });
-      showToast('Community settings saved.');
-    } catch (error) { toastError(error); }
-    finally { if (button) button.disabled = false; }
+  const navigation = () => {
+    const count = getFeedbackCount(user);
+    return `<div class="admin-navigation">
+      <div class="community-admin-tabs admin-tabs" role="tablist" aria-label="Administration">${tabs.map(([id, label]) =>
+        `<button type="button" role="tab" id="admin-tab-${id}" aria-controls="admin-panel" tabindex="${id === tab ? '0' : '-1'}" aria-selected="${id === tab}" class="challenge-tab ${id === tab ? 'is-active' : ''}" data-admin-tab="${id}">${esc(label)}${id === 'feedback' ? `<span class="admin-count" data-feedback-badge aria-label="${count} new feedback messages" ${count > 0 ? '' : 'hidden'}>${count > 99 ? '99+' : count}</span>` : ''}</button>`).join('')}</div>
+      <label class="field admin-mobile-nav"><span>Administration section</span><select data-admin-mobile>${tabs.map(([id, label]) =>
+        `<option value="${id}" ${id === tab ? 'selected' : ''}>${esc(label)}${id === 'feedback' && count > 0 ? ` (${count} new)` : ''}</option>`).join('')}</select></label>
+    </div>`;
   };
+
+  const bindNavigation = () => {
+    container.querySelectorAll('[data-admin-tab]').forEach((b) => {
+      b.onclick = async () => {
+        await go(b.dataset.adminTab);
+        const selected = container.querySelector(`[data-admin-tab="${CSS.escape(state.tab)}"]`);
+        if (selected && document.activeElement === document.body) selected.focus({ preventScroll: true });
+      };
+      b.onkeydown = async (event) => {
+        const index = tabs.findIndex(([id]) => id === b.dataset.adminTab);
+        let next = -1;
+        if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        if (next < 0) return;
+        event.preventDefault();
+        await go(tabs[next][0]);
+        container.querySelector(`[data-admin-tab="${CSS.escape(tabs[next][0])}"]`)?.focus({ preventScroll: true });
+      };
+    });
+    container.querySelector('[data-admin-mobile]').onchange = (event) => go(event.target.value);
+  };
+
+  const showError = (error) => {
+    container.innerHTML = `<div class="admin-panel-root">${navigation()}
+      <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-${esc(tab)}">
+        <div class="empty-state admin-error" role="alert"><h2>Could not load administration</h2><p>${esc(adminError(error).message)}</p>
+          <div class="community-actions community-center"><button type="button" class="button button-secondary" data-retry>Try again</button>
+          ${tab !== 'overview' ? '<button type="button" class="button button-quiet" data-admin-home>Back to overview</button>' : ''}</div></div>
+      </div></div>`;
+    bindNavigation();
+    container.querySelector('[data-retry]').onclick = reload;
+    container.querySelector('[data-admin-home]')?.addEventListener('click', () => go('overview'));
+  };
+
+  if (loadError) {
+    showError(loadError);
+    return;
+  }
+
+  try {
+    if (Array.isArray(data.items)) data.items = arr(data.items);
+    if (tab === 'overview') data.recent = arr(data.recent);
+
+    const listings = tab === 'overview' ? data.recent : ['official', 'listings'].includes(tab) ? data.items : [];
+    const bulkListings = ['official', 'listings'].includes(tab)
+      ? listings.filter((l) => canModerateListing(user, l) && ['published', 'pending', 'hidden', 'rejected'].includes(l.status))
+      : [];
+    const bulkReports = tab === 'reports' ? data.items.filter((r) => r.status === 'open') : [];
+
+    const listingRows = (items, selectable = false) => items.length ? `<div class="community-admin-list">${items.map((l) => `
+      <article class="community-admin-row">
+        <div class="community-admin-info">
+          ${selectable && bulkListings.includes(l) ? selectionBox(l.id, l.title) : ''}
+          <div class="community-badges"><span class="community-badge">${esc(discipline(l.moduleId))}</span><span class="community-badge status-${esc(l.status)}">${esc(statusLabel(l.status))}</span>${l.pendingUpdate ? '<span class="community-badge status-pending">Update awaiting review</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}${l.source === 'official' ? '<span class="community-badge official">Official</span>' : ''}${l.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}</div>
+          <h3><a href="${link(l.id)}">${esc(l.title)}</a></h3>
+          <p class="small-muted">By ${esc(obj(l.creator).name || 'Deleted user')} · ${esc(l.likes ?? 0)} likes · ${esc(l.additions ?? 0)} added · ${esc(date(l.updatedAt))}</p>
+          ${actualAuthor(user, l) ? `<p class="small-muted admin-actual-author">Actual author: ${actualAuthor(user, l)}</p>` : ''}
+          ${l.moderationReason ? `<p class="small-muted">Reason: ${esc(l.moderationReason)}</p>` : ''}</div>
+          <div class="community-actions">
+            <button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}">Preview</button>
+            ${l.pendingUpdate ? `<button type="button" class="button button-quiet button-small" data-admin-preview="${esc(l.id)}" data-pending="1">Preview update</button>` : ''}
+            ${l.source === 'official' && (user.role === 'owner' || developer) ? `<button type="button" class="button button-quiet button-small" data-admin-edit="${esc(l.id)}">Edit details</button>` : ''}
+            ${moderationActions(user, l)}
+            ${user.role === 'owner' ? `<button type="button" class="button button-quiet button-small community-danger" data-admin-delete="${esc(l.id)}">Delete</button>` : ''}
+          </div>
+        </article>`).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No challenges found</h3></div>';
+
+    let content = '';
+    if (tab === 'overview') {
+      const s = obj(data.stats);
+      const stats = [
+        ['Published challenges', s.published], ['Awaiting review', s.pending], ['Hidden challenges', s.hidden],
+        ['Additions', s.additions],
+        ...(!developer ? [['Open reports', s.openReports], ['Community users', s.users], ['Comments', s.comments]] : []),
+      ];
+      content = `${heading('Overview', developer ? 'Manage official challenges published by Learnium.' : 'Review Community activity and manage publications.')}
+        <div class="community-stats">${stats.map(([label, value]) => `<div><strong>${esc(fmt(value))}</strong><span>${esc(label)}</span></div>`).join('')}</div>
+        <div class="community-actions community-section-actions">
+          ${!developer ? '<button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>' : ''}
+          ${owner ? '<button type="button" class="button button-secondary" data-go="statistics">View statistics</button><button type="button" class="button button-secondary" data-go="feedback">Read feedback</button>' : ''}
+          ${['owner', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
+        </div>
+        <h2>Recent publications</h2>${listingRows(data.recent)}`;
+    } else if (tab === 'official' || tab === 'listings') {
+      content = `${heading(tab === 'official' ? 'Official challenges' : 'Community challenges',
+        tab === 'official' ? 'Publish and manage challenges from Learnium.' : 'Review submissions and manage challenges shared by learners.',
+        `${exportButton()}${tab === 'official' ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}`)}
+        <form class="community-admin-filters admin-filters">
+          <label class="field"><span>Search</span><input name="q" type="search" maxlength="200" value="${esc(state.q)}" ${state.status === 'pending' ? 'disabled' : ''}></label>
+          <label class="field"><span>Status</span><select name="status">${options([['', 'All statuses'], ['published', 'Published'], ['pending', 'Awaiting review'], ['hidden', 'Hidden'], ['rejected', 'Not approved'], ['unpublished', 'Unpublished']], state.status)}</select></label>
+          <button class="button button-secondary" type="submit">Apply</button>
+        </form>
+        ${data.total !== undefined ? `<p class="small-muted admin-result-count">${esc(fmt(data.total))} ${num(data.total) === 1 ? 'challenge' : 'challenges'}</p>` : ''}
+        ${bulkListings.length ? bulkToolbar('listings') : ''}${listingRows(data.items, true)}`;
+    } else if (tab === 'reports') {
+      content = `${heading('Reports', 'Review content reported by the Community.')}
+        <div class="community-admin-filters admin-filters"><label class="field"><span>Show</span><select data-report-status>${options([['open', 'Open reports'], ['resolved', 'Resolved reports']], state.reports)}</select></label></div>
+        ${bulkReports.length ? bulkToolbar('reports') : ''}
+        ${data.items.length ? `<div class="community-admin-list">${data.items.map((r) => {
+          const target = obj(r.target);
+          return `<article class="community-admin-row"><div class="community-admin-info">
+            ${r.status === 'open' ? selectionBox(r.id, `report about ${target.title || 'deleted challenge'}`) : ''}
+            <div class="community-badges"><span class="community-badge">${r.targetType === 'comment' ? 'Comment' : 'Challenge'}</span><span class="community-badge">${esc(r.reason)}</span></div>
+            <h3><a href="${link(r.listingId)}">${esc(target.title || 'Deleted challenge')}</a></h3>
+            ${target.body ? `<blockquote class="community-text">${esc(target.body)}</blockquote>` : ''}
+            ${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}
+            <p class="small-muted">Reported by ${esc(obj(r.reporter).name || 'Deleted user')} · ${esc(date(r.createdAt))}</p></div>
+            ${r.status === 'open' ? `<div class="community-actions"><button type="button" class="button button-secondary button-small" data-report-action="dismiss" data-id="${esc(r.id)}">Dismiss</button><button type="button" class="button button-danger button-small" data-report-action="remove" data-id="${esc(r.id)}">${r.targetType === 'comment' ? 'Delete comment' : 'Hide challenge'}</button></div>` : ''}
+          </article>`;
+        }).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No reports here</h3></div>'}`;
+    } else if (tab === 'users') {
+      const legacy = data.items.some((u) => !Object.prototype.hasOwnProperty.call(u, 'lastSeen'));
+      const local = Boolean(state.userRole) || ['oldest', 'name', 'publications'].includes(state.userSort);
+      const users = sortUsers(data.items.filter((u) => !state.userRole || u.role === state.userRole), state.userSort);
+      content = `${heading('Users and team', 'Developers publish and manage official challenges. Moderators review Community challenges, comments, and reports.', exportButton())}
+        ${legacy ? '<div class="community-notice" role="alert">The deployed Community service is an older version. Last activity is unavailable, and additional user filters and sorting may not be applied. Update the Cloudflare Worker to enable these features.</div>' : ''}
+        <form class="admin-filters" data-user-filters>
+          ${field('Search by public name or user ID', 'q', state.q, { type: 'search', max: 100 })}
+          ${selectField('Show', 'filter', [['', 'All users'], ['team', 'Administration team'], ['active', 'Active in the last 30 days'], ['suspended', 'Suspended']], state.userFilter)}
+          ${selectField('Role on this page', 'role', [['', 'All roles'], ...ROLES], state.userRole)}
+          ${selectField('Sort by', 'sort', [
+            ['newest', 'Newest joined'], ['active', 'Recently active'], ['oldest', 'Oldest joined (this page)'],
+            ['name', 'Name A–Z (this page)'], ['publications', 'Most publications (this page)'],
+          ], state.userSort)}
+          <button type="submit" class="button button-secondary">Search</button>
+          <button type="button" class="button button-quiet" data-user-reset>Clear</button>
+        </form>
+        ${local ? '<p class="small-muted admin-result-count">Role filtering and the additional sorting options apply to the users on this page. CSV export applies them to all exported users.</p>' : ''}
+        ${users.length ? `<div class="community-admin-list">${users.map((u) => `
+          <article class="community-admin-row admin-user-row">
+            <div class="community-admin-info">
+              <div class="community-badges">${badge(roleLabel(u.role), u.role === 'user' ? '' : 'info')}${u.suspended ? badge('Suspended', 'danger') : ''}</div>
+              <h3><button type="button" class="admin-link-button" data-user-details="${esc(u.id)}">${esc(u.displayName || 'Unnamed user')}</button>${u.id === user.id ? ' <span class="small-muted">(you)</span>' : ''}</h3>
+              <dl class="admin-user-meta">
+                <div><dt>Joined</dt><dd>${esc(utc(u.createdAt))}</dd></div>
+                <div><dt>Last activity</dt><dd>${esc(utc(u.lastSeen, 'No activity recorded'))}</dd></div>
+                <div><dt>Publications</dt><dd>${esc(fmt(u.listings))}</dd></div>
+              </dl>
+              <p class="small-muted community-id">ID: ${esc(u.id)}</p>
+            </div>
+            <div class="community-actions">
+              <button type="button" class="button button-quiet button-small" data-user-details="${esc(u.id)}">Details</button>
+              ${userButtons(user, u)}
+            </div>
+          </article>`).join('')}</div>` : empty('No users found', state.userRole ? 'No users on this page have the selected role. Try another page or clear the filters.' : 'Try a different search or clear the filters.')}`;
+    } else if (tab === 'audit') {
+      const a = state.audit;
+      const filtered = Object.values(a).some(Boolean);
+      const mismatch = filtered && data.items.some((item) => {
+        const day = String(item.createdAt || '').slice(0, 10);
+        return (a.type && item.targetType !== a.type) || (a.from && day < a.from) || (a.to && day > a.to);
+      });
+      content = `${heading('Activity log', 'Administrative actions and moderation decisions. Dates are in UTC.', exportButton())}
+        <form class="admin-filters" data-audit-filters>
+          ${field('Search activity', 'q', a.q, { type: 'search', placeholder: 'Action, person, reason, or ID' })}
+          ${selectField('Type', 'type', [
+            ['', 'All types'], ['listing', 'Challenges'], ['comment', 'Comments'], ['user', 'Users'], ['settings', 'Settings'],
+            ...(owner ? [['feedback', 'Feedback'], ['announcement', 'Announcements']] : []),
+          ], a.type)}
+          ${field('From (UTC)', 'from', a.from, { type: 'date' })}
+          ${field('To (UTC)', 'to', a.to, { type: 'date' })}
+          <button type="submit" class="button button-secondary">Apply</button>
+          <button type="button" class="button button-quiet" data-audit-reset>Clear</button>
+          <div class="form-error admin-filter-error" data-audit-error role="alert"></div>
+        </form>
+        ${mismatch ? '<div class="community-notice" role="alert">The Community service returned activity outside the selected filters. It may be running an older version. Update the Cloudflare Worker to use activity filters.</div>' : ''}
+        ${data.items.length ? `<div class="community-admin-list">${data.items.map((entry) => `<article class="community-admin-row"><div class="community-admin-info">
+          <h3>${esc(String(entry.action || 'Activity').replaceAll('-', ' '))}</h3>
+          <p class="small-muted">${esc(obj(entry.actor).name || 'Deleted user')} · ${esc(utc(entry.createdAt))} · ${esc(entry.targetType)}</p>
+          ${entry.reason ? `<p class="community-text">${esc(entry.reason)}</p>` : ''}</div>
+          ${entry.targetType === 'listing' ? `<a class="button button-quiet button-small" href="${link(entry.targetId)}">View challenge</a>` : ''}</article>`).join('')}</div>`
+          : empty(filtered ? 'No matching activity' : 'No activity yet', filtered ? 'Try changing or clearing the filters.' : 'Administrative actions will appear here.')}`;
+    } else if (tab === 'settings') {
+      content = `${heading('Settings', 'Control how Community challenges are published.')}
+        <form class="community-panel community-form" data-settings><h2>Publishing review</h2>
+        <label class="community-check"><input type="checkbox" name="requireReview" ${data.settings.requireReview ? 'checked' : ''} ${user.role === 'owner' ? '' : 'disabled'}><span><strong>Review Community challenges before publishing</strong><small>When enabled, new Community challenges and content updates wait for a moderator. Existing published versions remain visible while an update is reviewed. Official challenges are published directly.</small></span></label>
+        ${user.role === 'owner' ? '<div><button class="button button-primary">Save settings</button></div>' : '<p class="small-muted">Only the owner can change this setting.</p>'}</form>`;
+    } else if (tab === 'statistics') content = renderStatistics(data);
+    else if (tab === 'feedback') content = renderFeedback(data);
+    else if (tab === 'announcements') content = renderAnnouncements(data);
+    else if (tab === 'files') content = renderFiles(data);
+    else if (tab === 'health') content = renderHealth(data);
+
+    const paged = ['official', 'listings', 'reports', 'users', 'audit', 'feedback', 'files'].includes(tab);
+    container.innerHTML = `<div class="admin-panel-root">${navigation()}
+      <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-${esc(tab)}">
+      ${content}
+      ${paged && (data.hasMore || page > 1) ? `<div class="community-pagination"><button type="button" class="button button-secondary" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Previous</button><span>Page ${page}</span><button type="button" class="button button-secondary" data-page="${page + 1}" ${data.hasMore ? '' : 'disabled'}>Next</button></div>` : ''}
+      </div></div>`;
+
+    const root = container.querySelector('.admin-panel-root');
+    bindNavigation();
+    root.querySelectorAll('[data-go]').forEach((b) => {
+      b.onclick = () => b.dataset.go === 'pending' ? go('listings', 'pending') : go(b.dataset.go);
+    });
+    root.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => { state.page = Number(b.dataset.page); reload(); }; });
+    root.querySelectorAll('[data-official]').forEach((b) => { b.onclick = () => ctx.publish({ official: true }); });
+    const filters = root.querySelector('form.community-admin-filters');
+    if (filters && ['official', 'listings'].includes(tab)) {
+      filters.onsubmit = (event) => {
+        event.preventDefault();
+        state.q = filters.elements.q?.value.trim() || '';
+        if (filters.elements.status) state.status = filters.elements.status.value;
+        state.page = 1;
+        reload();
+      };
+      filters.elements.status?.addEventListener('change', () => filters.requestSubmit());
+    }
+
+    bindModeration(root, listings, reload);
+    root.querySelectorAll('[data-admin-preview]').forEach((b) => {
+      b.onclick = () => preview(b.dataset.adminPreview, b.dataset.pending === '1');
+    });
+    root.querySelectorAll('[data-admin-edit]').forEach((b) => {
+      b.onclick = () => ctx.editDetails(listings.find((l) => l.id === b.dataset.adminEdit), reload);
+    });
+    root.querySelectorAll('[data-admin-delete]').forEach((b) => {
+      b.onclick = () => ctx.deleteListing(listings.find((l) => l.id === b.dataset.adminDelete), reload);
+    });
+    if (bulkListings.length) bindBulk(root, 'listings', bulkListings, { user, reload, canModerate: canModerateListing });
+    if (bulkReports.length) bindBulk(root, 'reports', bulkReports, { user, reload, canModerate: canModerateListing });
+
+    root.querySelector('[data-report-status]')?.addEventListener('change', (event) => {
+      state.reports = event.target.value; state.page = 1; reload();
+    });
+    root.querySelectorAll('[data-report-action]').forEach((b) => {
+      b.onclick = () => {
+        const report = data.items.find((r) => r.id === b.dataset.id);
+        const remove = b.dataset.reportAction === 'remove';
+        formDialog({
+          title: remove ? (report.targetType === 'comment' ? 'Delete reported comment' : 'Hide reported challenge') : 'Dismiss report',
+          content: `<p class="dialog-copy">${esc(obj(report.target).title)}</p><label class="field"><span>Reason${remove ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${remove ? 'required' : ''}></textarea></label>`,
+          submit: remove ? 'Remove content' : 'Dismiss report',
+          danger: remove,
+          onSubmit: async (form) => {
+            await post(`/admin/reports/${enc(report.id)}`, { action: remove ? 'remove' : 'dismiss', reason: String(form.get('reason') || '').trim() });
+            showToast('Report resolved.');
+            await reload();
+          },
+        });
+      };
+    });
+
+    const showUser = (target) => showUserDetails(user, target, reload, () => Boolean(alive()));
+    if (tab === 'users') {
+      const form = root.querySelector('[data-user-filters]');
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        state.q = form.elements.q.value.trim();
+        state.userFilter = form.elements.filter.value;
+        state.userRole = form.elements.role.value;
+        state.userSort = form.elements.sort.value;
+        firstPage();
+      };
+      form.querySelectorAll('select').forEach((select) => select.addEventListener('change', () => form.requestSubmit()));
+      root.querySelector('[data-user-reset]').onclick = () => {
+        state.q = ''; state.userFilter = ''; state.userRole = ''; state.userSort = 'newest';
+        firstPage();
+      };
+      root.querySelectorAll('[data-user-details]').forEach((b) => {
+        b.onclick = () => {
+          const target = data.items.find((u) => String(u.id) === b.dataset.userDetails);
+          if (target) showUser(target);
+        };
+      });
+      root.querySelectorAll('[data-user-action]').forEach((b) => {
+        b.onclick = () => {
+          const target = data.items.find((u) => String(u.id) === b.dataset.id);
+          if (target) userAction(target, b.dataset.userAction, reload);
+        };
+      });
+
+      // Export users with the same role filter and sorting as the displayed list.
+      const role = state.userRole;
+      const sort = state.userSort;
+      const exportRoot = root;
+      bindSortedUserExport(exportRoot, userParams(), role, sort);
+    }
+
+    if (tab === 'audit') {
+      const form = root.querySelector('[data-audit-filters]');
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const next = {
+          q: form.elements.q.value.trim(), type: form.elements.type.value,
+          from: form.elements.from.value, to: form.elements.to.value,
+        };
+        const error = form.querySelector('[data-audit-error]');
+        if ((next.from && !validDay(next.from)) || (next.to && !validDay(next.to)) || (next.from && next.to && next.from > next.to)) {
+          error.textContent = 'Choose a valid date range. The end date must be on or after the start date.';
+          return;
+        }
+        state.audit = next;
+        firstPage();
+      };
+      form.elements.type.addEventListener('change', () => form.requestSubmit());
+      root.querySelector('[data-audit-reset]').onclick = () => {
+        state.audit = { q: '', type: '', from: '', to: '' };
+        firstPage();
+      };
+      bindListExport(root, {
+        name: 'activity-log', path: '/admin/audit', params: { ...state.audit },
+        columns: [
+          ['Activity ID', (a) => a.id], ['Date (UTC)', (a) => a.createdAt], ['Action', (a) => a.action],
+          ['Performed by', (a) => obj(a.actor).name], ['Actor ID', (a) => obj(a.actor).id],
+          ['Type', (a) => a.targetType], ['Target ID', (a) => a.targetId], ['Reason', (a) => a.reason],
+        ],
+      });
+    }
+
+    if (tab === 'official' || tab === 'listings') {
+      bindListExport(root, {
+        name: tab === 'official' ? 'official-challenges' : 'community-challenges',
+        path: '/admin/listings', params: listingParams(),
+        columns: [
+          ['Challenge ID', (l) => l.id], ['Title', (l) => l.title], ['Discipline', (l) => discipline(l.moduleId)],
+          ['Source', (l) => l.source], ['Status', (l) => l.status], ['Pending update', (l) => l.pendingUpdate ? 'Yes' : 'No'],
+          ['Featured', (l) => l.featured ? 'Yes' : 'No'], ['Creator', (l) => obj(l.creator).name],
+          ['Anonymous', (l) => l.anonymous ? 'Yes' : 'No'],
+          ...(owner ? [
+            ['Actual author', (l) => obj(l.actualAuthor).name || ''],
+            ['Actual author ID', (l) => obj(l.actualAuthor).id || ''],
+          ] : []),
+          ['Likes', (l) => num(l.likes)], ['Favourites', (l) => num(l.favourites)], ['Copies', (l) => num(l.additions)],
+          ['Comments', (l) => num(l.comments)], ['Created (UTC)', (l) => l.createdAt], ['Updated (UTC)', (l) => l.updatedAt],
+          ['Moderation reason', (l) => l.moderationReason || ''],
+        ],
+      });
+    }
+
+    const settings = root.querySelector('[data-settings]');
+    if (settings) settings.onsubmit = async (event) => {
+      event.preventDefault();
+      if (!owner) return;
+      const button = settings.querySelector('button');
+      if (button) button.disabled = true;
+      try {
+        await post('/admin/settings', { requireReview: settings.elements.requireReview.checked });
+        showToast('Community settings saved.');
+      } catch (error) { toastError(error); }
+      finally { if (button) button.disabled = false; }
+    };
+
+    const env = {
+      user, reload, firstPage, active, open: go, showUser,
+      afterRemoval: (previous, removed) => {
+        if (!active()) return;
+        if (removed && state.page > 1 && arr(previous.items).length === 1) state.page -= 1;
+        return reload();
+      },
+    };
+    if (owner) {
+      if (tab === 'statistics') bindStatistics(root, data, env);
+      else if (tab === 'feedback') bindFeedback(root, data, env);
+      else if (tab === 'announcements') bindAnnouncements(root, data, env);
+      else if (tab === 'files') bindFiles(root, data, env);
+      else if (tab === 'health') bindHealth(root, env);
+      updateFeedbackBadge(root, user);
+      if (tab !== 'feedback') refreshFeedbackCount(root, user, active);
+    }
+  } catch (error) {
+    console.error('Could not render administration:', error);
+    if (active()) showError(error instanceof Error && error.code ? error : new Error('The Community service returned data that could not be displayed. The service may need an update. Try again or open another administration section.'));
+  }
 }
+
+function bindSortedUserExport(root, params, role, sort) {
+  // The shared exporter collects every matching page before writing the file.
+  bindListExport(root, {
+    name: 'users',
+    path: '/admin/users',
+    params,
+    filter: (u) => !role || u.role === role,
+    columns: userColumns,
+    sort: ['oldest', 'name', 'publications'].includes(sort) ? (items) => sortUsers(items, sort) : null,
+  });
+}
+
+const userColumns = [
+  ['User ID', (u) => u.id], ['Name', (u) => u.displayName], ['Role', (u) => u.role],
+  ['Suspended', (u) => u.suspended ? 'Yes' : 'No'], ['Joined (UTC)', (u) => u.createdAt],
+  ['Last activity (UTC)', (u) => u.lastSeen || ''], ['Sign-ins', (u) => num(u.signIns)],
+  ['Publications', (u) => num(u.listings)],
+];

@@ -224,12 +224,12 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await screenshot(alice, 'publishing-content');
     await alice.page.click('.community-wizard button[type=submit]');
     await alice.page.waitForSelector('[name=consent]');
-    await alice.page.fill('[name=displayName]', 'Alice Teacher');
+    await alice.page.fill('[name=identityName]', 'Alice Teacher');
     await screenshot(alice, 'publishing-preview');
     await alice.page.check('[name=consent]');
     await alice.page.click('.community-wizard button[type=submit]');
     await alice.page.waitForFunction(() => document.querySelector('.community-wizard button[type=submit]')?.textContent === 'Publish challenge');
-    assert.equal(await alice.page.inputValue('[name=displayName]'), 'Alice Teacher');
+    assert.equal(await alice.page.inputValue('[name=identityName]'), 'Alice Teacher');
     await alice.page.check('[name=consent]');
     await alice.page.click('.community-wizard button[type=submit]');
     await alice.page.waitForSelector('.community-detail');
@@ -309,6 +309,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await bob.page.waitForSelector('[data-reaction=favourite][aria-pressed=true]');
     await bob.page.click('[data-detail-tab=comments]');
     await bob.page.fill('[data-comment-form] textarea', 'Very useful <script>alert(1)</script>');
+    await bob.page.fill('[data-comment-form] [name=identityName]', 'Bob');
     await bob.page.click('[data-comment-form] button[type=submit]');
     await bob.page.locator('.community-comment').getByText('Very useful <script>alert(1)</script>').waitFor();
 

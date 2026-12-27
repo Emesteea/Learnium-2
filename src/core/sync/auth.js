@@ -257,6 +257,14 @@ export async function beginConnection({ publishing = false } = {}) {
   window.location.assign(start.href);
 }
 
+function rememberAuthEvent(event) {
+  try {
+    if (localStorage.getItem('learnium2-usage-statistics') === 'off') return;
+    const events = JSON.parse(sessionStorage.getItem('learnium2-auth-events') || '[]');
+    sessionStorage.setItem('learnium2-auth-events', JSON.stringify([...events, event].slice(-5)));
+  } catch { /* Statistics are optional. */ }
+}
+
 export async function completeConnection() {
   const current = new URL(window.location.href);
   const params = new URLSearchParams(current.hash.slice(1));
@@ -348,6 +356,7 @@ export async function completeConnection() {
         put(store, REVISION_KEY, randomToken());
       });
       selectWorkspace(targetWorkspace);
+      rememberAuthEvent('sign_in');
       try {
         sessionStorage.setItem('learnium2-account-message', `Signed in as ${connection.account.email || connection.account.name || 'Google user'}. Your Google accounts keep separate profiles.`);
       } catch { /* The account is still connected. */ }
@@ -366,6 +375,7 @@ export async function completeConnection() {
     }
     activeTokenRequest = null;
     setWorkspaceOwner(connection.account);
+    if (!pending.publishing) rememberAuthEvent('sign_in');
     return true;
   })();
 

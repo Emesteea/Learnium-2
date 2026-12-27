@@ -273,11 +273,12 @@ export async function savePackage(input, listing, { allowDuplicate = false, guar
   const module = communityModule(cleaned.moduleId);
   const challengeId = uid();
   const now = dateNow();
+  const creatorId = listing.anonymous && !listing.isMine ? `anonymous-${listing.id}` : listing.creator?.id || '';
   const attribution = cleaned.attribution || {
     listingId: listing.id,
     title: listing.title,
     creatorName: listing.creator?.name || 'Learnium learner',
-    creatorId: listing.creator?.id || '',
+    creatorId,
     allowRepublish: listing.allowRepublish === true,
   };
   const entries = cleaned.entries.map((entry) => ({
@@ -339,7 +340,7 @@ export async function savePackage(input, listing, { allowDuplicate = false, guar
             listingId: listing.id,
             title: listing.title || cleaned.challenge.title,
             creatorName: listing.creator?.name || 'Learnium learner',
-            creatorId: listing.creator?.id || '',
+            creatorId,
             version: listing.version,
             allowRepublish: listing.allowRepublish === true,
             attribution,

@@ -5,6 +5,8 @@ import { openDialog, closeDialog, showToast } from '../dom.js';
 import { getCurrentProfileId, getWorkspaceId } from '../profiles.js';
 import { dateNow } from '../utils.js';
 import { api, post, assertAccount } from './api.js';
+import { track } from '../analytics.js';
+import { identityFields, bindIdentity, readIdentity, applyIdentity } from './identity.js';
 import { hasPublishingPermission, uploadPublication, makePrivate, readPublication } from './drive.js';
 import { defaultSelection, exportChallenge, loadPublishableChallenge, validatePackage, MAX_PACKAGE_BYTES } from './package.js';
 import {
@@ -169,6 +171,22 @@ function chooseChallenge(ctx, { challenges, listing, official, user, accountId }
 
 async function openWizard(ctx, { challengeId, listing, official, user, accountId, draft = null, savedPack = null }) {
   const loaded = savedPack ? null : await loadPublishableChallenge(challengeId);
+  if (loaded?.challenge?.community?.listingId) {
+    const source = loaded.challenge.community;
+    const original = source.attribution || source;
+    if (String(original.creatorId || '').startsWith('anonymous-')) {
+      try {
+        const { items } = await api('/mine');
+        if (items.some((item) => item.id === original.listingId)) {
+          // The original creator may republish their own anonymous challenge.
+          loaded.challenge = {
+            ...loaded.challenge,
+            community: { ...source, creatorId: user.id, attribution: { ...original, creatorId: user.id } },
+          };
+        }
+      } catch { /* The server checks republishing permission. */ }
+    }
+  }
   if (loaded && restricted(loaded.challenge, user)) {
     throw new Error('The original creator shared this challenge for personal learning only. You cannot republish it to Community.');
   }
@@ -192,14 +210,14 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     selected: savedPack ? new Set(entries.map((e) => e.id)) : defaultSelection(entries),
     options: {},
     pack: null,
-    displayName: user.displayName,
+    identity: listing && listing.isMine ? { anonymous: Boolean(listing.anonymous), profileId: listing.authorProfileId || '', name: null } : { anonymous: false, profileId: '', name: null },
   };
   if (draft) {
     state.details = draft.details || state.details;
     state.official = Boolean(draft.official);
     if (Array.isArray(draft.selected)) state.selected = new Set(draft.selected);
     state.options = draft.options || {};
-    state.displayName = draft.displayName || user.displayName;
+    if (draft.identity) state.identity = draft.identity;
     state.step = 3;
   }
 
@@ -274,6 +292,19 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
         publisherId: user.id,
       });
     }
+    if (state.pack.attribution?.listingId) {
+      try {
+        const { listing: original } = await api(listingPath(state.pack.attribution.listingId), { anonymous: true });
+        state.pack = {
+          ...state.pack,
+          attribution: {
+            ...state.pack.attribution,
+            creatorName: original.creator.name,
+            creatorId: original.creator.id,
+          },
+        };
+      } catch { /* Keep the saved attribution if the original is no longer public. */ }
+    }
     const bytes = new TextEncoder().encode(JSON.stringify(state.pack)).length;
     if (bytes > MAX_PACKAGE_BYTES) throw new Error('This challenge is larger than 15 MB. Exclude some files or other content and try again.');
   }
@@ -314,7 +345,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
           ${pack.attribution ? `<p class="small-muted">Based on “${esc(pack.attribution.title)}” by ${esc(pack.attribution.creatorName)}</p>` : ''}
         </div>
         <div data-preview-root></div>
-        ${!state.official && listing?.source !== 'official' ? `<label class="field"><span>Public display name</span><input name="displayName" required maxlength="40" value="${esc(state.displayName)}"><small>Everyone can see this name. Your email address is not shown.</small></label>` : ''}
+        ${!state.official && listing?.source !== 'official' ? identityFields(user, state.identity) : ''}
         <div class="community-notice">The selected content will be saved in the <strong>Learnium Published Challenges</strong> folder in your Google Drive and shared publicly. Anyone with the file link can read it. Learners who add this challenge keep their own copy, even if you later unpublish or delete it.</div>
         <label class="community-check"><input type="checkbox" name="consent" required><span>I have reviewed this content, it contains no private information, and I have permission to share it. I agree to the <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
         ${!permitted ? '<p class="small-muted">Google will ask for permission to create and manage files that Learnium publishes. Your selections will be kept when you return.</p>' : ''}
@@ -328,7 +359,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     root.querySelector('[data-cancel]')?.addEventListener('click', closeDialog);
     root.querySelector('[data-back]')?.addEventListener('click', () => {
       if (publishing) return;
-      if (form.elements.displayName) state.displayName = form.elements.displayName.value;
+      captureIdentity(form);
       state.step -= 1;
       draw().catch(showError);
     });
@@ -365,7 +396,10 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
         state.options[input.dataset.option] = input.checked;
       }));
     }
-    if (state.step === 3) mountPreview(root.querySelector('[data-preview-root]'), state.pack);
+    if (state.step === 3) {
+      mountPreview(root.querySelector('[data-preview-root]'), state.pack);
+      bindIdentity(form);
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -383,19 +417,17 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
           state.step = 3;
           await draw();
         } else {
-          if (form.elements.displayName) {
-            state.displayName = form.elements.displayName.value.trim();
-            if (!state.displayName) throw new Error('Enter a public display name.');
-          }
+          const identity = readIdentity(form);
           await assertAccount(accountId);
           if (!await hasPublishingPermission()) {
             if (savedPack) throw new Error('Allow publishing with Google, then republish this challenge again.');
+            captureIdentity(form);
             try {
               sessionStorage.setItem(DRAFT, JSON.stringify({
                 savedAt: Date.now(), workspace: getWorkspaceId(), profile: getCurrentProfileId(),
                 accountId, challengeId, listingId: listing?.id || '', official: state.official,
                 details: state.details, selected: [...state.selected], options: state.options,
-                displayName: state.displayName,
+                identity: state.identity,
               }));
             } catch {
               throw new Error('Your browser could not save this publishing draft. Allow browser storage and try again.');
@@ -403,7 +435,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
             await beginConnection({ publishing: true });
             return;
           }
-          await publish(form);
+          await publish(form, identity);
         }
       } catch (error) {
         if (body.isConnected) {
@@ -414,7 +446,17 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     });
   }
 
-  async function publish(form) {
+  function captureIdentity(form) {
+    const box = form.querySelector('[data-identity]');
+    if (!box) return;
+    state.identity = {
+      anonymous: box.querySelector('[name=anonymous]').checked,
+      profileId: box.dataset.profileId,
+      name: box.querySelector('[name=identityName]').value,
+    };
+  }
+
+  async function publish(form, identity) {
     publishing = true;
     const progress = (message) => {
       const node = form.querySelector('[data-progress]');
@@ -428,10 +470,8 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     let result = null;
     try {
       await assertAccount(accountId);
-      if (state.displayName && state.displayName !== user.displayName) {
-        const updated = await post('/me', { displayName: state.displayName });
-        user.displayName = updated.user.displayName;
-      }
+      await applyIdentity(identity);
+      const author = identity ? { identity } : {};
       progress('Saving the challenge to Google Drive…');
       fileId = await uploadPublication(state.pack, accountId);
       await assertAccount(accountId);
@@ -443,11 +483,11 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
       };
       try {
         if (!listing) {
-          result = await post('/listings', { ...details, fileId, official: state.official });
+          result = await post('/listings', { ...details, fileId, official: state.official, ...author });
         } else if (['unpublished', 'rejected'].includes(listing.status)) {
-          result = await post(`${listingPath(listing.id)}/republish`, { fileId });
+          result = await post(`${listingPath(listing.id)}/republish`, { fileId, ...author });
         } else {
-          result = await post(`${listingPath(listing.id)}/content`, { fileId, expectedVersion: listing.version });
+          result = await post(`${listingPath(listing.id)}/content`, { fileId, expectedVersion: listing.version, ...author });
         }
       } catch (error) {
         let registered = null;
@@ -467,12 +507,11 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
           throw new Error(`${error.message} Check My published before trying again. The uploaded file is in your Learnium Published Challenges folder in Google Drive.`);
         }
       }
-
       let published = result.listing;
       let warning = '';
       if (listing) {
         try {
-          published = (await post(`${listingPath(listing.id)}/details`, details)).listing;
+          published = (await post(`${listingPath(listing.id)}/details`, { ...details, ...author })).listing;
         } catch (error) {
           warning = `The content was published, but the details could not be saved. ${error.message}`;
         }
@@ -485,6 +524,9 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
       showToast(warning || (pending ? 'Challenge submitted for review.' : listing ? 'Published challenge updated.' : 'Challenge published to Community.'), warning ? 'error' : 'success');
       await ctx.localChanged?.();
       ctx.openListing(published.id);
+    } catch (error) {
+      track('publish_failed', error?.code || 'unknown');
+      throw error;
     } finally {
       publishing = false;
       window.removeEventListener('beforeunload', warn);

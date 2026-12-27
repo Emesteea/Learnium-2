@@ -168,6 +168,8 @@ Publishing creates a versioned package containing only the selected learning con
 
 Imported copies receive new identifiers and are written to the existing IndexedDB stores in one transaction. The copied challenge stores `community` information identifying the source, creator, version, and republishing permission. A creator's local challenge may store `communityPublication`, which links it to a publication; the server always determines who can edit that publication. These optional fields are preserved by synchronisation and backups and grant no server permissions.
 
+The Community database also stores feedback and replies, announcements, and usage statistics. Only the names of profiles used for Community content or feedback are sent to this database. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups.
+
 ## Compatibility rules
 
 - Keep existing database names, module IDs, store names, and backup format identifiers stable.

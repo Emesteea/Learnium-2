@@ -1,0 +1,243 @@
+import '../app-services.css';
+import { getConnection } from './sync/auth.js';
+import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from './profiles.js';
+import { escapeHtml as esc } from './utils.js';
+import { startAnalytics, track } from './analytics.js';
+
+let started = false;
+let state = { accountId: null, user: null };
+let refreshing = null;
+let refreshAgain = false;
+let lastRefresh = 0;
+let announcements = [];
+let profileTimer = null;
+let profileSignature = '';
+let syncingProfiles = Promise.resolve();
+
+const cacheKey = (accountId) => `learnium2-community-role:${accountId}`;
+const legacyKey = (accountId) => `learnium2-community-admin:${accountId}`;
+
+export function panelLabel(role) {
+  if (role === 'developer') return 'Developer panel';
+  if (role === 'moderator') return 'Moderation panel';
+  if (role === 'owner') return 'Admin panel';
+  return '';
+}
+
+export function accountServices(accountId) {
+  if (!accountId) return { role: '', unreadFeedback: 0, newFeedback: 0 };
+  if (state.accountId === accountId && state.user) {
+    const u = state.user;
+    return {
+      role: !u.suspended && panelLabel(u.role) ? u.role : '',
+      unreadFeedback: Number(u.unreadFeedback) || 0,
+      newFeedback: Number(u.newFeedback) || 0,
+    };
+  }
+  try {
+    const cached = localStorage.getItem(cacheKey(accountId));
+    if (cached !== null) return { role: panelLabel(cached) ? cached : '', unreadFeedback: 0, newFeedback: 0 };
+    if (localStorage.getItem(legacyKey(accountId)) === '1') return { role: 'owner', unreadFeedback: 0, newFeedback: 0 };
+  } catch { /* The server still controls access. */ }
+  return { role: '', unreadFeedback: 0, newFeedback: 0 };
+}
+
+function changed() {
+  window.dispatchEvent(new Event('learnium-services-changed'));
+}
+
+export function rememberCommunityUser(accountId, user) {
+  if (!accountId) return;
+  if (state.accountId !== accountId) state = { accountId, user: null };
+  // Older responses may omit newer fields; keep the current response as authoritative.
+  state.user = user || null;
+  try {
+    const role = user && !user.suspended && panelLabel(user.role) ? user.role : '';
+    localStorage.setItem(cacheKey(accountId), role);
+    localStorage.removeItem(legacyKey(accountId));
+  } catch { /* Access is still checked by the server. */ }
+  changed();
+}
+
+async function loadAccount() {
+  const connection = await getConnection().catch(() => null);
+  const accountId = connection?.account?.id || null;
+  if (state.accountId !== accountId) {
+    state = { accountId, user: null };
+    changed();
+  }
+  if (!accountId) {
+    renderAnnouncements();
+    return null;
+  }
+  try {
+    const { api } = await import('./community/api.js');
+    const { user } = await api('/me');
+    const current = await getConnection().catch(() => null);
+    if (current?.account?.id !== accountId) return null;
+    lastRefresh = Date.now();
+    rememberCommunityUser(accountId, user);
+    await syncProfiles();
+    return user;
+  } catch (error) {
+    if (['unauthorized', 'sign_in_required', 'suspended'].includes(error.code)) {
+      const current = await getConnection().catch(() => null);
+      if (current?.account?.id === accountId) rememberCommunityUser(accountId, null);
+    }
+    return null;
+  } finally {
+    renderAnnouncements();
+  }
+}
+
+export function refreshAccountServices() {
+  if (refreshing) {
+    refreshAgain = true;
+    return refreshing;
+  }
+  refreshing = (async () => {
+    let result = null;
+    do {
+      refreshAgain = false;
+      result = await loadAccount();
+    } while (refreshAgain);
+    return result;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function signature() {
+  return JSON.stringify(listProfiles({ includeDeleted: true }).map((p) => [p.id, p.name, Boolean(p.deleted)]));
+}
+
+function syncProfiles() {
+  syncingProfiles = syncingProfiles.then(async () => {
+    const { accountId, user } = state;
+    if (!accountId || !user?.profiles?.length || user.suspended) return;
+    const owner = getWorkspaceOwner();
+    if (owner?.id && owner.id !== accountId) return;
+    const connection = await getConnection();
+    if (connection?.account?.id !== accountId) return;
+    const { syncProfileNames } = await import('./community/identity.js');
+    await syncProfileNames(user, accountId);
+    for (const registered of user.profiles) {
+      const local = getProfile(registered.id);
+      if (!local || local.deleted || local.name === registered.name) continue;
+      if (local.name.includes('@')) continue;
+      if (!['owner', 'developer', 'moderator'].includes(user.role) &&
+          /^(learnium|official|admin|administrator|moderator)$/i.test(local.name)) continue;
+      registered.name = local.name;
+    }
+  }).catch(() => { /* The next startup or reconnection retries the update. */ });
+  return syncingProfiles;
+}
+
+function dismissed() {
+  try { return JSON.parse(localStorage.getItem('learnium2-dismissed-announcements') || '[]'); }
+  catch { return []; }
+}
+
+function renderAnnouncements() {
+  let box = document.querySelector('#app-announcements');
+  const hidden = new Set(dismissed());
+  const time = Date.now();
+  const visible = announcements.filter((a) => {
+    if (Date.parse(a.startsAt) > time || (a.endsAt && Date.parse(a.endsAt) <= time)) return false;
+    if (a.audience === 'signed-in' && !state.accountId) return false;
+    if (a.audience === 'signed-out' && state.accountId) return false;
+    return !hidden.has(`${a.id}:${a.updatedAt}`);
+  }).slice(0, 5);
+  if (!visible.length) {
+    box?.remove();
+    return;
+  }
+  if (!box) {
+    box = document.createElement('aside');
+    box.id = 'app-announcements';
+    box.className = 'app-announcements';
+    box.setAttribute('aria-label', 'Announcements');
+    document.querySelector('#app-shell > header')?.after(box);
+  }
+  const html = visible.map((a) => `<div class="app-announcement is-${esc(a.kind)}" role="status">
+    <div><strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong><p>${esc(a.body)}</p></div>
+    <button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(a.title)}">×</button>
+  </div>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.querySelectorAll('[data-dismiss-announcement]').forEach((button) => {
+    button.onclick = () => {
+      const item = announcements.find((a) => a.id === button.dataset.dismissAnnouncement);
+      if (!item) return;
+      try {
+        localStorage.setItem('learnium2-dismissed-announcements', JSON.stringify([...dismissed(), `${item.id}:${item.updatedAt}`].slice(-50)));
+      } catch { announcements = announcements.filter((a) => a.id !== item.id); }
+      renderAnnouncements();
+    };
+  });
+}
+
+export async function refreshAnnouncements() {
+  if (navigator.onLine === false) return;
+  try {
+    const { api } = await import('./community/api.js');
+    const data = await api('/announcements', { anonymous: true });
+    announcements = Array.isArray(data.items) ? data.items : [];
+    renderAnnouncements();
+  } catch { /* Announcements are optional when the service is unavailable. */ }
+}
+
+export function startAppServices() {
+  if (started) return;
+  started = true;
+  try {
+    const pending = JSON.parse(sessionStorage.getItem('learnium2-auth-events') || '[]');
+    sessionStorage.removeItem('learnium2-auth-events');
+    for (const event of pending) {
+      if (['sign_in', 'sign_in_failed'].includes(event)) track(event);
+    }
+  } catch { /* Optional statistics. */ }
+  startAnalytics();
+  profileSignature = signature();
+
+  window.addEventListener('learnium-account-changed', () => {
+    state = { accountId: null, user: null };
+    changed();
+    void refreshAccountServices();
+  });
+  window.addEventListener('learnium:account-state', () => { void refreshAccountServices(); });
+  window.addEventListener('learnium-announcements-changed', () => { void refreshAnnouncements(); });
+  window.addEventListener('learnium-community-user', (event) => {
+    if (event.detail?.accountId && event.detail.user) {
+      rememberCommunityUser(event.detail.accountId, event.detail.user);
+    }
+  });
+  onProfilesChanged(() => {
+    const next = signature();
+    if (next === profileSignature) return;
+    profileSignature = next;
+    clearTimeout(profileTimer);
+    // Reload the account so profiles used publicly since startup are included.
+    profileTimer = setTimeout(() => { void refreshAccountServices(); }, 500);
+  });
+  window.addEventListener('online', () => {
+    void refreshAccountServices();
+    void refreshAnnouncements();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastRefresh > 5 * 60 * 1000) {
+      lastRefresh = Date.now();
+      void refreshAccountServices();
+      void refreshAnnouncements();
+    }
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') renderAnnouncements();
+  }, 30 * 1000);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    renderAnnouncements();
+    void refreshAnnouncements();
+  }, 10 * 60 * 1000);
+
+  void refreshAccountServices();
+  void refreshAnnouncements();
+}

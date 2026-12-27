@@ -1,0 +1,22 @@
+.community-identity { min-width: 0; margin: 0; }
+.community-identity [hidden], [data-account-admin][hidden] { display: none !important; }
+.community-identity .community-check small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.settings-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); flex: 0 0 auto; cursor: pointer; }
+.settings-toggle input { width: 16px; height: 16px; accent-color: var(--blue); }
+.profile-notification { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); flex: 0 0 auto; }
+.profile-menu-count { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: var(--blue-light); color: var(--ink); font-size: 11px; font-weight: 600; }
+.app-announcements { display: flex; flex-direction: column; gap: 8px; padding: 12px 24px 0; max-width: 1440px; margin: 0 auto; }
+.app-announcement { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.app-announcement.is-warning { border-left-color: #c58a16; }
+.app-announcement.is-maintenance { border-left-color: var(--red); }
+.app-announcement p { margin: 3px 0 0; white-space: pre-wrap; line-height: 1.5; }
+.feedback-tabs { margin-bottom: 16px; }
+.feedback-list { display: flex; flex-direction: column; gap: 12px; }
+.feedback-item { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.feedback-item p { margin: 0; }
+.feedback-reply { padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--bg); border-radius: 6px; }
+.feedback-reply p { margin: 5px 0; }
+@media (max-width: 640px) {
+  .app-announcements { padding: 10px 12px 0; }
+  .settings-toggle { flex: 1 1 auto; }
+}

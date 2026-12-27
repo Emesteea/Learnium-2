@@ -12,6 +12,8 @@ import { globalDashboard, getChallengeProgress } from './dashboard.js';
 import { registerModules, listModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
 import { createModuleStorage } from './module-data.js';
 import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
+import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
+import { startAppServices } from './app-services.js';
 
 const state = {
   view: 'home',
@@ -111,6 +113,8 @@ async function enterCommunity() {
       localChanged: async () => { state.appData = await loadData(); },
     });
     updateMainNavigation();
+    const communityPage = location.hash.split('/')[2] || 'discover';
+    track('page', `community-${['discover', 'challenge', 'publish', 'favourites', 'published', 'admin'].includes(communityPage) ? communityPage : 'discover'}`);
     await communityModule.renderCommunity();
   } catch (error) {
     showToast(error.message || 'Could not open Community.', 'error');
@@ -205,6 +209,7 @@ async function createChallenge() {
     const siblings = active(state.appData.challenges);
     const challenge = { id: uid(), moduleId, title: fields.title, description: String(fields.description || '').trim(), objective: String(fields.objective || '').trim(), startDate: fields.startDate || '', targetDate: fields.targetDate || '', completed: false, completedAt: null, sortOrder: nextOrder(siblings, 'sortOrder'), originalOrder: nextOrder(siblings, 'originalOrder'), createdAt: now, updatedAt: now, version: 1 };
     await put('challenges', challenge);
+    track('challenge_created', moduleId);
     state.appData.challenges.push(challenge);
     scheduleAutomaticBackup();
     showToast('Challenge created.');
@@ -369,10 +374,13 @@ async function openChallenge(id) {
   state.challengeId = id;
   state.view = 'module';
   updateMainNavigation();
+  track('page', 'challenge');
+  track('discipline_open', moduleId);
   try {
     activeContext = moduleContext(challenge, module);
     await module.open(activeContext);
   } catch (error) {
+    track('error', `open-${moduleId}`);
     showModuleError(error.message || 'The discipline could not be loaded.');
   }
 }
@@ -410,8 +418,9 @@ async function showSettingsDialog() {
     <section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
     <section class="settings-section"><div><h3>Google Drive</h3><p>Synchronise your learning data across your devices.</p></div><button type="button" class="button button-secondary" data-sync-settings>Open Google Drive</button></section>
     <section class="settings-section"><div><h3>Backup & data</h3><p>Download, restore, or connect an automatic backup folder.</p></div><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button></section>
+    <section class="settings-section"><div><h3>Usage statistics</h3><p>Share general usage statistics to help improve Learnium 2. Your challenges, notes, and personal learning content are not included. This setting applies to this browser.</p></div><label class="settings-toggle"><input type="checkbox" data-statistics-settings ${statisticsEnabled() ? 'checked' : ''}> Share usage statistics</label></section>
     <section class="settings-section"><div><h3>Help &amp; About</h3><p>Get help and read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</p></div><a class="button button-secondary help-link" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Open Help &amp; About</a></section>
-    <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question by email.' : 'Sign in with Google to send feedback by email.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
+    <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question, and read replies from the Learnium team.' : 'Sign in with Google to send feedback.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
     <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>` });
   const themeSelect = body.querySelector('[data-theme]');
   themeSelect.value = theme;
@@ -419,6 +428,10 @@ async function showSettingsDialog() {
     applyTheme(themeSelect.value);
     await put('settings', { key: 'appearance-theme', value: themeSelect.value });
     scheduleAutomaticBackup();
+  });
+  body.querySelector('[data-statistics-settings]').addEventListener('change', (event) => {
+    setStatisticsEnabled(event.target.checked);
+    showToast(event.target.checked ? 'Usage statistics are turned on.' : 'Usage statistics are turned off.');
   });
   body.querySelector('[data-account-settings]').addEventListener('click', () => showAccountDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-profile-settings]').addEventListener('click', showManageProfiles);
@@ -517,6 +530,7 @@ async function showBackupDialog() {
 }
 
 function goHome() {
+  if (state.view !== 'home') track('page', 'home');
   clearCommunityHash();
   leaveModule();
   state.view = 'home';
@@ -670,10 +684,12 @@ export async function startApp(modules = []) {
     window.addEventListener('learnium-account-changed', () => {
       communityModule?.communityAccountChanged().catch((error) => showToast(error.message, 'error'));
     });
+    if (!communityHash()) track('page', 'home');
     if (communityHash()) enterCommunity();
     else render();
     appStarted = true;
     startSync();
+    startAppServices();
     if (changedDuringStartup) await receiveSyncedData();
     new MutationObserver(() => {
       if (pendingViewRefresh && state.view === 'home' && !document.querySelector('#modal-root .dialog')) {

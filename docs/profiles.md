@@ -22,7 +22,7 @@ A backup of one profile uses the existing `chess-notebook-backup` format. A back
 
 ## Feedback
 
-The feedback form prepares an email for a signed-in user. The receiving address is defined in `src/core/account-ui.js`. Set `VITE_FEEDBACK_EMAIL` at build time to use a different address.
+Signed-in users send feedback directly to the Community database. Feedback uses the active profile's name or an optional anonymous name. The owner reads and replies to feedback in **Admin panel → Feedback**. Users can read replies and delete their messages in **Feedback → My feedback**.
 
 ## Tests
 

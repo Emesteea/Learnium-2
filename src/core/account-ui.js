@@ -2,9 +2,7 @@ import { beginConnection, getAccessToken, getConnection } from './sync/auth.js';
 import { openDialog, closeDialog, showToast } from './dom.js';
 import { escapeHtml as esc } from './utils.js';
 import { getWorkspaceId } from './profiles.js';
-
-// The receiving address is included in the website so the user's email app can prepare a message.
-export const FEEDBACK_EMAIL = import.meta.env?.VITE_FEEDBACK_EMAIL || 'mstahecker@gmail.com';
+import { accountServices, panelLabel, refreshAccountServices } from './app-services.js';
 
 let beforeLeave = async () => {};
 
@@ -97,6 +95,7 @@ export async function showAccountDialog() {
       ${user
         ? `<p class="dialog-copy">This Google account manages all of your Learnium profiles. Your learning data is saved in this browser and synchronised through your Google Drive.</p>
            <div class="profile-actions">
+             <button type="button" class="button button-primary" data-account-admin hidden></button>
              <button type="button" class="button button-secondary" data-account-drive>Google Drive</button>
              <button type="button" class="button button-secondary" data-account-feedback>Send feedback</button>
              <button type="button" class="button button-quiet" data-account-signout>Sign out</button>
@@ -108,6 +107,27 @@ export async function showAccountDialog() {
   });
   bindImageFallback(body);
   const errorBox = body.querySelector('[data-error]');
+  const adminButton = body.querySelector('[data-account-admin]');
+  if (adminButton && user) {
+    const updateAdmin = () => {
+      const services = accountServices(user.id);
+      adminButton.hidden = !services.role;
+      adminButton.textContent = panelLabel(services.role) + (services.newFeedback ? ` (${services.newFeedback} new feedback)` : '');
+      const feedback = body.querySelector('[data-account-feedback]');
+      if (feedback) feedback.textContent = services.unreadFeedback ? `Feedback (${services.unreadFeedback} new)` : 'Send feedback';
+    };
+    updateAdmin();
+    adminButton.addEventListener('click', async () => {
+      const current = await getConnection();
+      if (current?.account?.id !== user.id) {
+        errorBox.textContent = 'Your Google account changed. Open this dialog again.';
+        return;
+      }
+      closeDialog();
+      location.hash = '#/community/admin';
+    });
+    void refreshAccountServices().then(() => { if (body.isConnected) updateAdmin(); });
+  }
   body.querySelector('[data-account-signin]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -166,63 +186,6 @@ export async function showFeedbackDialog() {
     showToast('Sign in with Google to send feedback.', 'info');
     return;
   }
-  const body = openDialog({
-    title: 'Send feedback',
-    body: `<form class="profile-stack" data-feedback-form>
-      <label class="field"><span>Your email</span><input type="email" name="email" value="${esc(user.email || '')}" required></label>
-      <label class="field"><span>Topic</span><select name="topic"><option>Suggestion</option><option>Problem</option><option>Question</option><option>Other</option></select></label>
-      <label class="field"><span>Message</span><textarea name="message" rows="6" maxlength="3000" required placeholder="Tell us what would make Learnium better."></textarea></label>
-      <p class="small-muted">Your email app will open with a prepared message. Review it and send it from your email app. Your learning data is not included.</p>
-      <div class="form-error" data-error role="alert"></div>
-      <div data-feedback-result class="small-muted" role="status"></div>
-      <div class="dialog-actions">
-        <button type="button" class="button button-quiet" data-copy-feedback>Copy message</button>
-        <button type="submit" class="button button-primary">Open email app</button>
-      </div>
-    </form>`,
-  });
-  const form = body.querySelector('form');
-  const errorBox = body.querySelector('[data-error]');
-
-  async function prepare() {
-    const current = await getSignedInUser();
-    if (!current) throw new Error('Sign in with Google to send feedback.');
-    if (!form.reportValidity()) return null;
-    const values = new FormData(form);
-    const message = String(values.get('message') || '').trim();
-    if (!message) throw new Error('Enter your feedback message.');
-    const email = String(values.get('email') || '').trim();
-    const subject = `Learnium 2 feedback: ${values.get('topic')}`;
-    const text = `${message}\n\nFrom: ${current.name || 'Learnium user'}\nReply email: ${email}\nGoogle account: ${current.email || ''}`;
-    return { subject, text };
-  }
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    errorBox.textContent = '';
-    try {
-      const feedback = await prepare();
-      if (!feedback) return;
-      const link = document.createElement('a');
-      link.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(feedback.subject)}&body=${encodeURIComponent(feedback.text)}`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      body.querySelector('[data-feedback-result]').textContent =
-        `Your email app should now have the message ready to send. If it did not open, copy the message and email it to ${FEEDBACK_EMAIL}.`;
-    } catch (error) {
-      errorBox.textContent = error.message;
-    }
-  });
-  body.querySelector('[data-copy-feedback]').addEventListener('click', async () => {
-    errorBox.textContent = '';
-    try {
-      const feedback = await prepare();
-      if (!feedback) return;
-      await navigator.clipboard.writeText(`${feedback.subject}\n\n${feedback.text}`);
-      body.querySelector('[data-feedback-result]').textContent = `Message copied. You can send it to ${FEEDBACK_EMAIL}.`;
-    } catch (error) {
-      errorBox.textContent = error.message || 'Could not copy the message.';
-    }
-  });
+  const { openFeedback } = await import('./community/feedback.js');
+  await openFeedback();
 }
