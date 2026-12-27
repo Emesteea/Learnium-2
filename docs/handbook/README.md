@@ -1,6 +1,6 @@
 # Learnium 2 handbook
 
-Learnium 2 is a free, local-first learning platform. Learners create challenges, build their own nested syllabi, study and practise with tools suited to each discipline, and track their progress. Their data is saved in the browser, with optional Google Drive synchronisation and downloadable backups.
+Learnium 2 is a free, local-first learning platform. Learners create challenges, build their own nested syllabi, study and practise with tools suited to each discipline, and track their progress. Their learning data is saved in the browser, with optional Google Drive synchronisation and downloadable backups. Users can continue as guests or sign in with Google to a Learnium account, whose account and profile information is stored in Cloudflare D1.
 
 This handbook explains the purpose, design, rules, and architecture of the application for users, developers, and AI coding assistants.
 
@@ -11,7 +11,7 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 | [1. Product overview](01-product-overview.md) | Purpose, main concepts, product principles, available disciplines, and current scope |
 | [2. User guide](02-user-guide.md) | How to create challenges, study, use each discipline, manage profiles, synchronise, and back up data |
 | [3. Architecture](03-architecture.md) | Technical structure, startup and navigation, and the responsibility of each main folder and file |
-| [4. Data and synchronisation](04-data-and-synchronisation.md) | Data model, local storage, profiles, Google sign-in, synchronisation, backups, and restore |
+| [4. Data and synchronisation](04-data-and-synchronisation.md) | Data model, local storage, Learnium accounts, profiles, guest data, Google sign-in, synchronisation, storage cleanup, backups, and restore |
 | [5. Design and modules](05-design-and-modules.md) | Interface design rules, the shared interactive syllabus, dashboards, and how to build a new module |
 | [6. Development and deployment](06-development-and-deployment.md) | Development rules, local setup, testing, configuration, and publishing |
 | [7. History and future](07-history-and-future.md) | How the project evolved, which earlier ideas no longer apply, and possible future work |
@@ -20,7 +20,7 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 | [10. Shared utilities and components](10-shared-utilities.md) | Reusable Core functions and components, import paths, and usage examples |
 | [11. Module development](11-module-development.md) | Creating a module from the template, syllabus configuration, module contract, and dashboard fields |
 | [12. Dashboard design](12-module-dashboard-design.md) | Reasons behind the shared dashboard design |
-| [13. Google Drive synchronisation](13-google-drive-sync.md) | Setup of the authentication service, Google OAuth, and synchronisation |
+| [13. Google Drive synchronisation](13-google-drive-sync.md) | Setup and updating of the combined Cloudflare Worker, Google OAuth, and synchronisation |
 | [14. Community](14-community.md) | Sharing challenges, Community architecture, enabling the service, and administration |
 
 ## Where to start

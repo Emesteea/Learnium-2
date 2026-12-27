@@ -2,7 +2,14 @@
 
 ## Getting started
 
-Open [Learnium 2](https://emesteea.github.io/Learnium-2/) in a web browser. You can start learning immediately without signing in. To run the application locally, see [Development and deployment](06-development-and-deployment.md).
+Open [Learnium 2](https://emesteea.github.io/Learnium-2/) in a web browser. The welcome page offers two choices:
+
+- **Continue with Google** creates a free Learnium account or signs you in to an existing one. Google shares your basic identity: your account identifier, name, email address, and profile picture.
+- **Continue as guest** lets you use Learnium without an account. Guest data is saved only in this browser.
+
+New accounts see setup steps for naming their first profile and connecting Google Drive. Choose **Finish later** to start learning and connect Drive at another time. To resume setup, open your account from the profile menu and choose **Complete account setup**.
+
+To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
 The top bar contains the **Learnium 2** logo, which returns to the homepage, the profile menu, **Help & About**, and **Settings**.
 
@@ -108,11 +115,11 @@ An empty challenge offers an optional beginner syllabus. See the [Rubik's Cube g
 Use **Community** in the top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
 
 - **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
-- Sign in with Google to favourite, like, comment, or report. Favourites are private to the Google account.
-- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default.
+- Sign in with Google to favourite, like, comment, or report. These actions use your Learnium account and work without connecting Google Drive. Favourites are private to your Learnium account.
+- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. Publishing requires a connected Google Drive to store the published challenge.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
-- Owners, developers, and moderators can open their panel from the profile menu, the Google account dialog, or Community. See [Community](14-community.md) for setup and roles.
+- Owners, developers, and moderators can open their panel from the profile menu, the Learnium account dialog, or Community. See [Community](14-community.md) for setup and roles.
 
 ## Track progress
 
@@ -126,21 +133,51 @@ Learnium starts with one profile named **My profile**. Open the profile menu in 
 
 Each profile has separate challenges, content, progress, and preferences. Profile names must be unique within the account, ignoring capitalisation, and can contain up to 40 characters.
 
-Select a profile from the same menu to switch to it. Learnium saves pending changes and reopens on that profile's homepage. Choose **Manage profiles** to rename or delete profiles. Deleting a profile deletes its learning data, and the deletion reaches other devices if synchronisation is enabled. The deletion dialog offers to download a backup first. At least one profile must remain.
+Select a profile from the same menu to switch to it. Learnium saves pending changes and reopens on that profile's homepage. Choose **Manage profiles** to rename or delete profiles. Deleting a profile deletes its learning data, and the deletion reaches other devices signed in to your account. The deletion dialog offers to download a backup first. At least one profile must remain.
 
-Profiles organise learning data; they have no passwords. Anyone who can use the same browser can open its local profiles.
+When you are signed in, Learnium saves your profile list and last selected profile in Cloudflare, even if Google Drive is disconnected. Signing in on another device opens the profile you last selected.
 
-## Google account and synchronisation
+Profiles organise learning data; they have no passwords. Anyone using the same browser can open the profiles of the account or guest session currently open.
 
-Choose **Sign in with Google** from the profile menu or **Settings → Google account**, then **Continue with Google**. Signing in also connects Google Drive. The first time you sign in, your existing local profiles become associated with that account.
+## Learnium account and synchronisation
 
-One Google account manages all of its profiles. Sign in with the same Google account on another device to access them. The first synchronisation combines existing local data with the data already in that account's Google Drive, so download a backup before connecting if you want a separate copy.
+As a guest, choose **Sign in with Google** from the profile menu or **Settings → Google account**, then **Continue with Google**. Your guest data is automatically added to your Learnium account, whether you are creating an account or signing in to an existing one. A new account keeps your guest profiles. When you sign in to an existing account, data from one guest profile is added to that account's active profile. Several guest profiles are added as separate profiles if there is room within the profile limit. See [Transferring guest data](04-data-and-synchronisation.md#transferring-guest-data) for details.
+
+Your Learnium account manages all of its profiles and your Community activity. Connecting Google Drive is a separate, optional step. Open **Settings → Google Drive** and choose **Use the same Google account** or **Choose another Google account**, then approve access to Learnium's app data.
+
+All profiles in your Learnium account share one Google Drive. A Google Drive account can be linked to only one Learnium account. The first synchronisation combines existing local data with the data already in that Google Drive, so download a backup before connecting if you want a separate copy.
+
+Sign in to the same Learnium account on another device to access your profiles. Learnium saves the Drive authorisation in encrypted form in Cloudflare, so the other device connects to the same Drive automatically.
 
 Learnium stores synchronised data in a hidden application folder in Google Drive. It cannot access your other Drive files.
 
 Synchronisation runs automatically when the app opens, after changes, when the browser reconnects, when you return to the app, and periodically while the app is visible. Use **Settings → Google Drive** to check its status, synchronise manually, or review conflicts. If two devices change the same record before synchronising, Learnium keeps both versions so you can choose which to retain.
 
-Signing out stops synchronisation on that device. Your data remains in the browser and in Google Drive. To use a different Google account, sign out and sign in with the other account; that account opens its own separate set of profiles.
+### When Google Drive is not connected
+
+A full-width warning banner below the top navigation bar appears when Google Drive is not connected. Your changes are still saved in the browser. Select **Connect now** to open the connection options. Guests see **Sign in to connect**, and a previously connected account sees **Reconnect**.
+
+To pause synchronisation, open **Settings → Google Drive** and select **Disconnect**. This pauses synchronisation on all devices for your account while keeping you signed in and keeping your data. You can reconnect the same Google Drive later.
+
+### Signing out
+
+Choose **Sign out** from the profile menu or the account dialog. Learnium tries to synchronise your changes and warns you if some data has not reached Google Drive. You can download a backup from the same dialog.
+
+Signing out hides your account's profiles and learning data in this browser and returns to the welcome page. Sign in again to open them. Your other devices remain signed in, and your Google Drive connection remains saved for the account. To use a different Learnium account, sign out and sign in with the other Google account; that account opens its own separate set of profiles.
+
+If you used Learnium before sign-in and Google Drive were separated, Learnium updates your existing connection automatically when this browser still has it saved. Otherwise, sign in with the Google account you used before. Your existing profiles, learning data, and Community activity are preserved.
+
+### Freeing up Google Drive storage
+
+Learnium shows a warning banner when your Google Drive storage is at least 85% full, and another warning when it is full. This storage is shared with Gmail and Google Photos. Select **Manage storage** or **Free up space** in the banner. You can also open **Manage storage** from **Settings → Google Drive**, or **Settings → Backup & data → Export, delete, or restore selected challenges**.
+
+1. Select the challenges you want to archive. The list shows challenges from all your profiles, with the largest first.
+2. Select **Export selected** and check that the downloaded file is saved.
+3. Select **Delete selected permanently** and confirm. This removes the challenges, their content, attachments, and practice history from this device and your other synchronised devices.
+
+To bring exported challenges back, open the same storage manager and choose the file under **Restore exported challenges**. Learnium adds them to your existing data. If a challenge already exists with different content, the imported version is saved as a copy.
+
+**Clean synchronisation history** keeps your current learning data and replaces older synchronisation history and recovery snapshots with one current recovery snapshot for each profile. If deleted profiles still occupy space in Google Drive, the storage manager also lets you remove their files. Published Community versions remain available until you remove them under **Community → My published**.
 
 ## Back up and restore
 
@@ -175,6 +212,6 @@ Google Drive also keeps recent recovery snapshots. Download one from **Settings 
 
 **Help & About** opens the public help page. The homepage footer also links to the **Privacy Policy** and **Terms of Service**.
 
-Signed-in users can choose **Feedback** from the profile menu or **Send feedback** in Settings. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
+Signed-in users can choose **Feedback** from the profile menu or **Send feedback** in Settings, with or without a Google Drive connection. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
 
 Learnium collects general usage statistics. Turn off **Settings → Usage statistics → Share usage statistics** to stop sending them from this browser.
