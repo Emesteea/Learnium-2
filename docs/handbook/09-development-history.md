@@ -256,3 +256,10 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Limitations:** Code Snippets are created from the Add menu and are not yet part of the Excel import templates.
 - **Verification:** Unit tests for snippet preview workspaces, `npm test`, `npm run build`, and browser checks of side-by-side preview, console output, copy, autosave, expand, restore, and the stacked mobile layout.
 - **References:** Branch `cursor/web-snippets-e681`.
+
+## 2026-12-27 — Help topics and Chess analysis controls
+
+- **Changes:** Added Help topics for Chess practice and analysis, and for Web Development Code Snippets and full-window editors. The design handbook now records those Web Development tools beside the Chess syllabus notes. The Chess title bar now keeps Train and Analyse inside the activity panel when the side navigation is open.
+- **Decisions and reasons:** In-app Help should find the Chess and Web Development features added after the Help page was introduced. The user guide remains the detailed reference. The Chess mode buttons were wider than the remaining title-bar space and were clipped by the activity panel.
+- **Verification:** Help search unit tests, `npm test`, `npm run build`, a browser search for snippet and analyse, and a 1280px Chess Analyse layout check.
+- **References:** Branch `cursor/final-review-e681`.
