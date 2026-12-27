@@ -13,13 +13,12 @@ flowchart TD
     Gate --> Registry[src/modules/registry.js]
     Gate --> Controller[Core controller]
     Registry --> Controller
-    Controller --> Chess[Chess module]
     Controller --> Shared[Shared syllabus in Core]
+    Shared --> Chess[Chess]
     Shared --> General[General]
     Shared --> Web[Web Development]
     Shared --> Cube[Rubik's Cube]
     Controller --> Services[Core services: profiles, storage, backup, sync]
-    Chess --> Services
     Shared --> Services
     Services --> DB[(Browser IndexedDB)]
     Services --> Drive[User's Google Drive app data]
@@ -40,13 +39,13 @@ flowchart TD
 
 Modules depend on Core and must not import other modules. Core receives modules through the registry, so most Core code works with any registered module through the common module contract.
 
-General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Chess retains the syllabus and workspace inherited from Chess Notebook and connects to Core through the same module contract.
+Chess, General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Chess keeps its board, trainer, and chess imports as Specialised Materials.
 
 A few existing details reflect this history:
 
 - `src/start.js` passes the registry to Core. `src/core/profile-bridge.js` also loads the registry so that background profile frames can validate and restore module data.
 - Challenges without a `moduleId`, created by Chess Notebook, are treated as Chess challenges.
-- Chess uses `context.shared` to work with Core's in-memory records. New modules should use the shared syllabus or the standard context services.
+- Chess uses the shared syllabus for Common Tools and still uses Core storage for entries, sessions, and annotations. New modules should use the shared syllabus or the standard context services.
 - The shared syllabus originally came from General, so some of its CSS classes and default identifiers still use the name `general-learning`.
 
 ## Startup and navigation

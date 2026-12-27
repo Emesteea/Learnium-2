@@ -43,10 +43,10 @@ export function createSyllabusCommunity(moduleId, options = {}) {
       }
       if (entry.assetId) {
         const assetId = context.assets.get(entry.assetId);
-        if (!assetId) invalid(`The file for “${entry.title || 'Material'}” is missing.`);
+        if (!assetId) invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
         result.assetId = assetId;
       } else if (entry.type === 'material') {
-        invalid(`The file for “${entry.title || 'Material'}” is missing.`);
+        invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
       }
       if (options.fields) Object.assign(result, pick(entry, options.fields));
       if (options.extend) Object.assign(result, options.extend(entry, context));

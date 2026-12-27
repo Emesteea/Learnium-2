@@ -23,7 +23,7 @@ A typical learning flow is:
 
 ## Create and manage challenges
 
-Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
+Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
@@ -55,25 +55,32 @@ In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an
 
 You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
 
-### Common content
+### Common Tools and Specialised Materials
 
-General, Web Development, and Rubik's Cube share these content types:
+Every challenge has **Add** and **Import** menus with two groups. **Common Tools** are the same in every discipline:
 
 | Type | Use |
 | --- | --- |
 | **Item** | Groups other content into a section of the syllabus. |
-| **Lesson** | Formatted learning material, with optional embedded images. |
 | **Note** | Formatted personal notes, with optional embedded images. |
+| **Lesson** | Formatted learning material, with optional embedded images. |
+| **Reference** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. Existing Material entries remain available as References. |
+
+**Specialised Materials** belong to the current discipline. General, Web Development, and Rubik's Cube include:
+
+| Type | Use |
+| --- | --- |
 | **Quiz** | Multiple-choice, true/false, and typed-answer questions, with immediate feedback and optional explanations. |
 | **Flashcards** | A deck of cards to review, rating each card Again, Hard, or Got it. |
 | **Exercise** | A task with instructions, an optional reference answer, and criteria for assessing your own work. |
-| **Material** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. |
+
+Chess Specialised Materials are Puzzles, Lines, Diagrams, and Games.
 
 ## Disciplines
 
 ### Chess
 
-Chess has its own syllabus with Items, Puzzles, Lines, Diagrams, and Games, as well as Notes.
+Chess uses the same Common Tools as the other disciplines, and adds Puzzles, Lines, Diagrams, and Games. Existing Chess notes remain available. Chess Item, Note, Lesson, and Reference imports use the shared Excel templates. Puzzle, Line, Diagram, and Game imports continue to use the Chess workbook.
 
 - **Puzzles** store a starting position and a solution.
 - **Lines** store opening or other move sequences for practice.

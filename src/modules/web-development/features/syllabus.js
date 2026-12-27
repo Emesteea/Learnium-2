@@ -1,4 +1,5 @@
 import { createSyllabus } from '../../../core/syllabus/features/workspace.js';
+import { PRACTICE_TYPES } from '../../../core/syllabus/utils/index.js';
 import { plainText as textContent } from '../../../core/utils.js';
 import { getAll, getById } from '../../../core/db.js';
 import { createStorage } from '../../../core/syllabus/data/storage.js';
@@ -1324,11 +1325,11 @@ const syllabus = createSyllabus({
   systemId: 'web-development',
   name: 'Web Development',
   challengeLabel: 'Web Development Challenge',
-  specialisedLabel: 'Web Development tools',
-  types: SPECIAL_TYPES,
+  specialisedLabel: 'Specialised Materials',
+  types: [...PRACTICE_TYPES, ...SPECIAL_TYPES],
   dashboard: dashboardPanel,
   emptyText:
-    'Use Add to create Items for your topics, then add lessons, notes, exercises, and coding workspaces inside them.',
+    'Use Add to create Items for your topics, then add notes, lessons, references, exercises, and coding workspaces inside them.',
   initialize,
   formExtension,
   openForm: openSpecialForm,

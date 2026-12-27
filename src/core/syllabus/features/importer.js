@@ -37,7 +37,7 @@ export function downloadTemplate(type, customHeaders, prefix = 'general') {
       ],
       ['Quiz / Flashcards', 'Repeat the Quiz Title or Deck Title on every related question/card row.'],
       ['Question Type', 'Use mcq, truefalse, or typed. For MCQ Correct Answer must exactly match an option.'],
-      ['Material files', 'Select source files separately in the app and match exact File Name.'],
+      ['Reference files', 'Select source files separately in the app and match exact File Name.'],
     ]),
     'Read Me',
   );

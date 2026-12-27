@@ -501,7 +501,7 @@ const greeting = `<p>Welcome, ${escapeHtml(getCurrentProfile().name)}</p>`;
 
 Profile creation, deletion, and capacity changes are managed by Core; see [Accounts and profiles](04-data-and-synchronisation.md#accounts-and-profiles).
 
-[`src/core/modules.js`](../../src/core/modules.js) exports `listModules()`, `getModule(id)`, `listDisciplines()`, and `getChallengeModuleId(challenge)`. The last function returns `'chess'` for older challenges without a `moduleId`. These functions look up registered modules without importing another module directly.
+[`src/core/modules.js`](../../src/core/modules.js) exports `listModules()`, `getModule(id)`, `listDisciplines()`, and `getChallengeModuleId(challenge)`. `listDisciplines()` returns General first, then every other discipline in alphabetical order by display name. The last function returns `'chess'` for older challenges without a `moduleId`. These functions look up registered modules without importing another module directly.
 
 ```js
 import { getChallengeModuleId, getModule } from '../../core/modules.js';

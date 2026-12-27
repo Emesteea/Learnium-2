@@ -10,7 +10,7 @@ const square = (value) => {
 
 export const chessCommunity = {
   types: TYPES,
-  attachments: false,
+  attachments: true,
   options: [
     {
       id: 'annotations',
@@ -18,7 +18,7 @@ export const chessCommunity = {
       description: 'Your analysis comments and board marks are private unless you include them.',
     },
   ],
-  entry(entry) {
+  entry(entry, context = {}) {
     if (!TYPES.some((type) => type.id === entry.type)) invalid(`This challenge contains an unsupported chess content type: ${entry.type}.`);
     const source = { ...entry };
     if (typeof source.tags === 'string') source.tags = source.tags.split(/[;,]/).map((tag) => tag.trim()).filter(Boolean);
@@ -30,7 +30,15 @@ export const chessCommunity = {
       notes: 'string', caption: 'string', startFen: 'string', whiteName: 'string',
       blackName: 'string', event: 'string', date: 'string', result: 'string',
       showPlayerNames: 'boolean',
+      fileName: 'string', mimeType: 'string', fileSize: 'number',
     });
+    if (entry.assetId) {
+      const assetId = context.assets?.get(entry.assetId);
+      if (!assetId) invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
+      result.assetId = assetId;
+    } else if (entry.type === 'material') {
+      invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
+    }
     for (const key of ['solveSide', 'trainSide']) {
       if (result[key] && !['white', 'black'].includes(result[key])) invalid(`“${entry.title}” has an invalid chess side.`);
     }

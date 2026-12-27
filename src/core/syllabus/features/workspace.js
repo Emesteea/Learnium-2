@@ -1,5 +1,6 @@
 import {
-  TYPES as COMMON_TYPES,
+  COMMON_TYPES,
+  typeMenuMarkup,
   uid,
   esc,
   sortRows,
@@ -191,7 +192,7 @@ function preview(e) {
   if (e.type === 'quiz') return `${e.questions?.length || 0} questions · train and review`;
   if (e.type === 'flashcards') return `${e.cards?.length || 0} cards · recall practice`;
   if (e.type === 'exercise') return (e.instructions || 'Open-ended practice').slice(0, 100);
-  if (e.type === 'material') return `${e.fileName || 'Attached material'} · ${e.mimeType || 'File'}`;
+  if (e.type === 'material') return `${e.fileName || 'Attached reference'} · ${e.mimeType || 'File'}`;
   return '';
 }
 
@@ -227,7 +228,7 @@ async function renderList() {
     .map((n, i) => `<span>›</span><button class="crumb" data-path-index="${i}">${esc(n)}</button>`)
     .join('')}`;
   setAppContent(
-    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Lessons, Notes, Quizzes, Flashcards, Exercises, and Materials.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, and References.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
   );
   const select = appRoot.querySelector('#list-sort');
   select.value = state.listSort;
@@ -419,10 +420,16 @@ function showTypeMenu(action, anchor, pid) {
   document.querySelectorAll('.floating-menu').forEach((x) => x.remove());
   const menu = document.createElement('div');
   menu.className = `floating-menu type-menu type-menu-${action}`;
-  const menuButton = (t) => `<button data-type="${t.id}"><span>${t.icon}</span>${action === 'import' ? t.plural : t.label}</button>`;
-  const special = TYPES.filter((t) => t.specialised && !(action === 'add' && t.importOnly) && !(action === 'import' && t.addOnly));
-  menu.innerHTML = `<div class="type-menu-heading"><strong>${action === 'add' ? 'Add content' : 'Import in bulk'}</strong><small>Choose an element type</small></div>${TYPES.filter((t) => !t.specialised).map(menuButton).join('')}${special.length ? `<div class="type-menu-heading syllabus-special-heading"><strong>${esc(config.specialisedLabel || 'Specialised tools')}</strong></div>${special.map(menuButton).join('')}` : ''}`;
+  menu.innerHTML = typeMenuMarkup(TYPES, action, esc(config.specialisedLabel || 'Specialised Materials'));
   anchor.parentElement.append(menu);
+  const anchorBounds = anchor.parentElement.getBoundingClientRect();
+  const menuBounds = menu.getBoundingClientRect();
+  const roomBelow = window.innerHeight - anchorBounds.bottom;
+  const roomAbove = anchorBounds.top;
+  if (menuBounds.height + 12 > roomBelow) {
+    if (roomAbove > roomBelow) menu.classList.add('opens-upward');
+    menu.style.maxHeight = `${Math.max(160, Math.max(roomAbove, roomBelow) - 12)}px`;
+  }
   menu.querySelectorAll('[data-type]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -639,7 +646,9 @@ async function deleteEntry(id) {
   if (
     !(await confirmAction({
       title: e.type === 'item' ? 'Delete Item and its contents?' : `Delete ${meta(e.type).label}?`,
-      message: `This removes “${e.title}” and its nested content, attachments, and practice history.`,
+      message: config.retainPracticeOnDelete
+        ? `This removes “${e.title}” and its nested content. Past practice history will be retained.`
+        : `This removes “${e.title}” and its nested content, attachments, and practice history.`,
     }))
   )
     return;
@@ -648,12 +657,16 @@ async function deleteEntry(id) {
     { entries: rows.map((x) => ({ ...x, deletedAt, updatedAt: deletedAt })) },
     {
       assets: state.data.assets.filter((x) => ids.has(x.entryId)).map((x) => x.id),
-      sessions: state.data.sessions.filter((x) => ids.has(x.entryId)).map((x) => x.id),
+      ...(config.retainPracticeOnDelete
+        ? {}
+        : { sessions: state.data.sessions.filter((x) => ids.has(x.entryId)).map((x) => x.id) }),
     },
   );
   state.data.entries = state.data.entries.filter((x) => !ids.has(x.id));
   state.data.assets = state.data.assets.filter((x) => !ids.has(x.entryId));
-  state.data.sessions = state.data.sessions.filter((x) => !ids.has(x.entryId));
+  if (!config.retainPracticeOnDelete) {
+    state.data.sessions = state.data.sessions.filter((x) => !ids.has(x.entryId));
+  }
   state.run = null;
   state.view = 'list';
   renderList();
@@ -801,7 +814,7 @@ function activitySide(e, run, sessions, latest, best) {
   if (e.type === 'exercise')
     return `<p>${esc(e.instructions || 'Work on the task and then review the guidance.')}</p><div class="session-stats"><div><b>${sessions.length}</b><span>Attempts</span></div><div><b>${latest ? duration(latest.durationSeconds) : '—'}</b><span>Latest time</span></div></div><button class="button button-primary" data-start>Start exercise</button>${latest ? `<p class="small-muted">Latest self-review: ${latest.selfCompleted ? 'Completed' : 'Needs more work'}</p>` : ''}`;
   if (e.type === 'material')
-    return `<p>${esc(e.description || 'Read or open the attached source material.')}</p>${e.source ? `<p><strong>Source:</strong> ${esc(e.source)}</p>` : ''}<p><strong>${esc(e.fileName || '')}</strong><br>${esc(e.mimeType || '')} · ${Math.round((e.fileSize || 0) / 1024)} KB</p><button class="button button-secondary" data-download>Download original</button><button class="button button-quiet" data-mark-read>${e.completed ? '✓ Marked complete' : 'Mark as read'}</button>`;
+    return `<p>${esc(e.description || 'Read or open the attached reference.')}</p>${e.source ? `<p><strong>Source:</strong> ${esc(e.source)}</p>` : ''}<p><strong>${esc(e.fileName || '')}</strong><br>${esc(e.mimeType || '')} · ${Math.round((e.fileSize || 0) / 1024)} KB</p><button class="button button-secondary" data-download>Download original</button><button class="button button-quiet" data-mark-read>${e.completed ? '✓ Marked complete' : 'Mark as read'}</button>`;
   return `<p>${e.type === 'lesson' ? 'Study this lesson and mark it complete when ready.' : 'Use this note as a quick reference.'}</p>${e.completed ? '<span class="challenge-completed-badge">✓ Completed</span>' : '<button class="button button-primary" data-mark-read>Mark as studied</button>'}`;
 }
 
@@ -1139,7 +1152,7 @@ function tableHtml(rows) {
 }
 
 async function importEntries(type, pid) {
-  if (config.importEntries?.(type, pid, api)) return;
+  if (config.importEntries && (await config.importEntries(type, pid, api))) return;
   let importer;
   try {
     importer = await import('./importer.js');
@@ -1450,7 +1463,7 @@ function prepareImport(type, rows, currentParent, attachments = []) {
     });
   }
   return nonblank.map((r, i) => {
-    const title = r.Title || r['Material Title'] || '';
+    const title = r.Title || r['Reference Title'] || r['Material Title'] || '';
     if (!title) throw new Error(`Row ${i + 2} is missing a title.`);
     const parentPath = r['Parent Path'] || '';
     const parentId = mapParent(r);
@@ -1484,7 +1497,7 @@ function prepareImport(type, rows, currentParent, attachments = []) {
       if (matches.length > 1)
         throw new Error('Several selected files share this exact name; rename duplicates and try again.');
       const file = matches[0];
-      if (!file) throw new Error(`Select the file named “${fileName}” to import Material “${title}”.`);
+      if (!file) throw new Error(`Select the file named “${fileName}” to import Reference “${title}”.`);
       if (file.size > 25 * 1024 * 1024) throw new Error(`${file.name} exceeds the 25 MB limit.`);
       return { ...common, description: r.Description || '', source: r.Source || '', file, detail: file.name };
     }
@@ -1508,7 +1521,7 @@ function onFileChange(event) {
     (file) => !/\.(txt|pdf|docx|xlsx|xls)$/i.test(file.name) || file.size > 25 * 1024 * 1024,
   );
   if (invalid) {
-    showToast(`${invalid.name} is not a supported Material file or exceeds 25 MB.`, 'error');
+    showToast(`${invalid.name} is not a supported Reference file or exceeds 25 MB.`, 'error');
     event.target.value = '';
     return;
   }

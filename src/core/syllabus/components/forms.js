@@ -77,7 +77,7 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
   if (type === 'lesson' || type === 'note')
     extra =
       field(type === 'lesson' ? 'Lesson title' : 'Note title', 'title', e.title, true) +
-      `<label class="field full-width"><span>${type === 'lesson' ? 'Lesson content' : 'Reference content'} *</span><div class="editor-toolbar"><button type="button" data-command="bold"><b>B</b></button><button type="button" data-command="italic"><i>I</i></button><button type="button" data-command="formatBlock" data-value="h2">Heading</button><button type="button" data-command="insertUnorderedList">• List</button><button type="button" data-command="insertOrderedList">1. List</button><button type="button" data-insert-link>↗ Link</button><button type="button" data-insert-image>▧ Image</button><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-editor-image hidden></div><div class="rich-editor" contenteditable="true" data-rich-editor>${cleanHtml(e.content || '<p></p>')}</div><small>Images are embedded in the lesson/note and included in its backup.</small></label>`;
+      `<label class="field full-width"><span>${type === 'lesson' ? 'Lesson content' : 'Note content'} *</span><div class="editor-toolbar"><button type="button" data-command="bold"><b>B</b></button><button type="button" data-command="italic"><i>I</i></button><button type="button" data-command="formatBlock" data-value="h2">Heading</button><button type="button" data-command="insertUnorderedList">• List</button><button type="button" data-command="insertOrderedList">1. List</button><button type="button" data-insert-link>↗ Link</button><button type="button" data-insert-image>▧ Image</button><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-editor-image hidden></div><div class="rich-editor" contenteditable="true" data-rich-editor>${cleanHtml(e.content || '<p></p>')}</div><small>Images are embedded in the lesson/note and included in its backup.</small></label>`;
   if (type === 'quiz')
     extra =
       field('Quiz title', 'title', e.title, true) +
@@ -96,13 +96,13 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
       `<label class="checkbox-field"><input name="responseEnabled" type="checkbox" ${e.responseEnabled === false ? '' : 'checked'}><span>Include a private response area during practice</span></label>`;
   if (type === 'material')
     extra =
-      field('Material title', 'title', e.title, true) +
+      field('Reference title', 'title', e.title, true) +
       area('Description', 'description', e.description || '', false, 2) +
       field('Source / citation', 'source', e.source || '', false) +
       `<label class="field"><span>File ${e.id ? '(choose a replacement only if needed)' : '*'}</span><input type="file" data-material-file accept=".txt,.pdf,.docx,.xlsx,.xls,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label><small class="small-muted">Supported: TXT, PDF, DOCX, XLSX. Up to 25 MB per file.</small>`;
   if (extension?.html) extra += extension.html(type, e);
   const body = openDialog({
-    title: `${e.id ? 'Edit' : 'Add'} ${type[0].toUpperCase() + type.slice(1)}`,
+    title: `${e.id ? 'Edit' : 'Add'} ${{ item: 'Item', note: 'Note', lesson: 'Lesson', material: 'Reference', quiz: 'Quiz', flashcards: 'Flashcards', exercise: 'Exercise' }[type] || type}`,
     wide: ['quiz', 'flashcards', 'lesson', 'note'].includes(type),
     body: `<p class="dialog-copy">Adding inside <strong>${esc(parentTitle)}</strong>.</p><form class="challenge-form entry-form"><div class="form-grid">${extra}</div><div class="form-error" data-error></div><div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">${e.id ? 'Save changes' : 'Create'}</button></div></form>`,
   });
