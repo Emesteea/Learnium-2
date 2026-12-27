@@ -113,7 +113,7 @@ function entryFormMarkup(type, entry = {}) {
       placeholder: "Opening, variation, or line name",
     });
     fields += textArea(
-      "PGN from the standard starting position",
+      "PGN, optionally with SetUp and FEN headers for a custom start",
       "pgn",
       entry.pgn || "",
       {
@@ -208,10 +208,12 @@ function readForm(form, type) {
   }
   if (type === "line") {
     const pgn = value("pgn");
-    const moves = parseLine(pgn, DEFAULT_POSITION);
+    const startFen = positionForPgn(pgn);
+    const moves = parseLine(pgn, startFen);
     return {
       ...result,
       pgn,
+      startFen: startFen === DEFAULT_POSITION ? undefined : startFen,
       trainSide: value("trainSide"),
       tags,
       source: value("source"),

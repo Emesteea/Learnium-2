@@ -6,16 +6,41 @@ import {
   parseLine,
   positionForPgn,
 } from "./pgn.js";
-import { deleteRecord, getAll, put } from "../../core/db.js";
-import { formatDuration, escapeHtml, uid } from "../../core/utils.js";
+import {
+  COMMENT_TYPES,
+  annotationsForChallenge,
+  commentType,
+  commentTypeLabel,
+  groupCommentsByType,
+  nextCommentOrder,
+  sortComments,
+} from "./annotations.js";
+import {
+  analysisMoves,
+  buildAnalysisPgn,
+  downloadDataUrl,
+  downloadTextFile,
+  drawBoardPng,
+  validateExportFen,
+} from "./analysis-export.js";
+import {
+  chessSoundPrefs,
+  playMoveSound,
+  setChessSoundPrefs,
+} from "./sounds.js";
+import { deleteRecord, getAll, getSetting, put, setSetting } from "../../core/db.js";
+import { formatDuration, escapeHtml, nextOrder, uid } from "../../core/utils.js";
 import { scheduleAutomaticBackup } from "../../core/backup.js";
 import { appRoot, closeDialog, openDialog, showToast } from "../../core/dom.js";
+import { rememberChessEntry } from "./resume.js";
 
 const replyDelay = 300;
 
 function getStartPosition(entry) {
   if (entry.type === "puzzle" || entry.type === "diagram") return entry.fen;
   if (entry.type === "game") return entry.startFen || positionForPgn(entry.pgn);
+  if (entry.type === "line" && entry.startFen) return entry.startFen;
+  if (entry.type === "line" && entry.pgn) return positionForPgn(entry.pgn);
   return DEFAULT_POSITION;
 }
 
@@ -411,17 +436,26 @@ export async function openActivity(entry, handlers = {}) {
       toolbar.innerHTML = "";
       return;
     }
+    const soundPrefs = chessSoundPrefs();
     const toolbarActions =
       mode === "analyse"
         ? ""
-        : '<div class="toolbar-actions"><button type="button" class="button button-quiet button-small" data-flip>Flip board</button><button type="button" class="button button-quiet button-small" data-clear-marks>Clear marks</button></div>';
+        : `<div class="toolbar-actions"><label class="analysis-sound-toggle"><input type="checkbox" data-sound-enabled ${soundPrefs.enabled ? "checked" : ""}> Sounds</label><button type="button" class="button button-quiet button-small" data-flip>Flip board</button><button type="button" class="button button-quiet button-small" data-clear-marks>Clear marks</button></div>`;
     const help =
-      '<small class="mark-help">Right-click a square to circle it; right-drag to draw an arrow.</small>';
+      '<small class="mark-help">Right-click a square to circle it; Shift+right-click to highlight; right-drag to draw an arrow. Left-click an empty square to clear marks.</small>';
     toolbar.innerHTML = `<div><span class="position-label" data-position-label></span>${help}</div>${toolbarActions}`;
     toolbar.querySelector("[data-flip]")?.addEventListener("click", flipBoard);
     toolbar
       .querySelector("[data-clear-marks]")
       ?.addEventListener("click", () => board?.clearMarks());
+    toolbar.querySelector("[data-sound-enabled]")?.addEventListener("change", (event) => {
+      void persistSoundPrefs({ ...chessSoundPrefs(), enabled: event.currentTarget.checked });
+    });
+  }
+
+  async function persistSoundPrefs(next) {
+    const saved = setChessSoundPrefs(next);
+    await setSetting("chess-sounds", saved);
   }
 
   function updatePositionLabel() {
@@ -617,6 +651,7 @@ export async function openActivity(entry, handlers = {}) {
       promotion: move.promotion || "q",
     });
     if (!played) return;
+    playMoveSound(played, game);
     if (wrongMoveCountForCurrent === 0) activeSession.correctFirstTryMoves += 1;
     else activeSession.retries += wrongMoveCountForCurrent;
     wrongMoveCountForCurrent = 0;
@@ -674,6 +709,7 @@ export async function openActivity(entry, handlers = {}) {
         showToast("The saved line could not be replayed.", "error");
         return;
       }
+      playMoveSound(reply, game);
       activeSession.moveRecords.push({
         index: selectedMoveIndex,
         color: expected.color,
@@ -830,7 +866,7 @@ export async function openActivity(entry, handlers = {}) {
   }
 
   async function getVisibleComments(moveIndex, positionFen) {
-    const all = await getAll("annotations");
+    const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
     const markRow = all.find(
       (item) =>
         item.entryId === entry.id &&
@@ -891,9 +927,9 @@ export async function openActivity(entry, handlers = {}) {
     menu.className = "move-context-menu";
     menu.setAttribute("role", "menu");
     menu.innerHTML =
-      '<button type="button" role="menuitem">Add a comment to this move</button>';
+      '<button type="button" role="menuitem" data-analyse-move>Analyse This Move</button><button type="button" role="menuitem">Add a comment to this move</button>';
     menu.style.left = `${Math.max(8, Math.min(event.clientX, window.innerWidth - 220))}px`;
-    menu.style.top = `${Math.max(8, Math.min(event.clientY, window.innerHeight - 60))}px`;
+    menu.style.top = `${Math.max(8, Math.min(event.clientY, window.innerHeight - 90))}px`;
     document.body.append(menu);
     const onOutside = (outsideEvent) => {
       if (!menu.contains(outsideEvent.target)) closeMoveContextMenu();
@@ -904,9 +940,10 @@ export async function openActivity(entry, handlers = {}) {
     moveContextMenu = { node: menu, onOutside, onEscape };
     document.addEventListener("pointerdown", onOutside);
     document.addEventListener("keydown", onEscape);
-    const addCommentButton = menu.querySelector("button");
+    const addCommentButton = menu.querySelector("button:last-child");
+    const analyseButton = menu.querySelector("[data-analyse-move]");
     let commentActionStarted = false;
-    const addCommentToMove = async (actionEvent) => {
+    const openMoveAnalysis = async (actionEvent, withEditor) => {
       actionEvent.preventDefault();
       actionEvent.stopPropagation();
       if (commentActionStarted) return;
@@ -917,6 +954,12 @@ export async function openActivity(entry, handlers = {}) {
         showToast("Could not identify the selected move.", "error");
         return;
       }
+      if (mode !== "analyse") {
+        if (!(await leaveTrainingIfNeeded("Leave this training session to analyse the selected move?"))) return;
+        mode = "analyse";
+        renderModes();
+        renderToolbar();
+      }
       selectedMoveIndex = ply;
       clearExploration();
       try {
@@ -925,10 +968,12 @@ export async function openActivity(entry, handlers = {}) {
           appRoot.querySelector("[data-sidepanel]"),
           appRoot.querySelector("[data-result-strip]"),
         );
-        openCommentEditor({
-          moveIndex: ply - 1,
-          positionFen: move.after || startFen,
-        });
+        if (withEditor) {
+          openCommentEditor({
+            moveIndex: ply - 1,
+            positionFen: move.after || startFen,
+          });
+        }
       } catch (error) {
         showToast(
           error?.message || "Could not open the comment editor.",
@@ -936,11 +981,14 @@ export async function openActivity(entry, handlers = {}) {
         );
       }
     };
+    analyseButton.addEventListener("click", (actionEvent) => {
+      void openMoveAnalysis(actionEvent, false);
+    });
     addCommentButton.addEventListener("pointerdown", (actionEvent) => {
-      if (actionEvent.button === 0) void addCommentToMove(actionEvent);
+      if (actionEvent.button === 0) void openMoveAnalysis(actionEvent, true);
     });
     addCommentButton.addEventListener("click", (actionEvent) => {
-      void addCommentToMove(actionEvent);
+      void openMoveAnalysis(actionEvent, true);
     });
   }
 
@@ -956,20 +1004,20 @@ export async function openActivity(entry, handlers = {}) {
         : "explored position";
     const body = openDialog({
       title: `${existing ? "Edit" : "Add"} comment${label ? ` · ${label}` : ""}`,
-      body: `<form class="comment-editor-form"><label class="field"><span>Comment</span><textarea name="text" rows="5" required placeholder="Explain the idea, plan, or alternative…">${escapeHtml(existing?.text || "")}</textarea></label><div class="form-error" data-comment-error></div><div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Save comment</button></div></form>`,
+      body: `<form class="comment-editor-form"><label class="field"><span>Type</span><select name="annotationType">${COMMENT_TYPES.map((item) => `<option value="${item.id}" ${commentType(existing || {}) === item.id ? "selected" : ""}>${item.label}</option>`).join("")}</select></label><label class="field"><span>Comment</span><textarea name="text" rows="5" required placeholder="Explain the idea, plan, or alternative…">${escapeHtml(existing?.text || "")}</textarea></label><div class="form-error" data-comment-error></div><div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Save comment</button></div></form>`,
     });
     body.querySelector("[data-cancel]").addEventListener("click", closeDialog);
     body.querySelector("form").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const text = String(
-        new FormData(event.currentTarget).get("text") || "",
-      ).trim();
+      const formData = new FormData(event.currentTarget);
+      const text = String(formData.get("text") || "").trim();
+      const annotationType = commentType({ annotationType: formData.get("annotationType") });
       if (!text) {
         body.querySelector("[data-comment-error]").textContent =
           "Write a comment before saving.";
         return;
       }
-      const all = await getAll("annotations");
+      const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
       const existingRow =
         existing?.source === "pgn"
           ? all.find(
@@ -992,6 +1040,8 @@ export async function openActivity(entry, handlers = {}) {
         positionFen: scope.positionFen,
         kind: "comment",
         text,
+        annotationType,
+        order: existingRow?.order ?? nextCommentOrder(all.filter((row) => row.entryId === entry.id && row.kind === "comment" && row.moveIndex === scope.moveIndex)),
         ...(existing?.source === "pgn" ? { pgnIndex: existing.pgnIndex } : {}),
         deleted: false,
         createdAt: existingRow?.createdAt || existingRow?.updatedAt || now,
@@ -1025,7 +1075,7 @@ export async function openActivity(entry, handlers = {}) {
     const comment = comments.find((item) => item.id === id);
     if (!comment) return;
     if (comment.source === "pgn") {
-      const all = await getAll("annotations");
+      const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
       const existing = all.find(
         (row) =>
           row.entryId === entry.id &&
@@ -1142,17 +1192,9 @@ export async function openActivity(entry, handlers = {}) {
     );
     if (renderToken !== analysisRenderToken || mode !== "analyse") return;
     const annotations = annotationData.comments;
-    const sortedAnnotations = [...annotations].sort((a, b) => {
-      const timeA = Date.parse(a.createdAt || a.updatedAt || "") || 0;
-      const timeB = Date.parse(b.createdAt || b.updatedAt || "") || 0;
-      const timeOrder =
-        commentSortOrder === "oldest" ? timeA - timeB : timeB - timeA;
-      if (timeOrder) return timeOrder;
-      if (a.source === "pgn" && b.source === "pgn")
-        return (a.pgnIndex || 0) - (b.pgnIndex || 0);
-      return 0;
-    });
+    const sortedAnnotations = sortComments(annotations, commentSortOrder);
     marks = annotationData.marks;
+    const soundPrefs = chessSoundPrefs();
     controls.innerHTML = `<div class="analysis-nav-group" aria-label="Move navigation">
       <button type="button" class="nav-icon-button" data-first aria-label="First move" title="First move (↓)">⏮</button>
       <button type="button" class="nav-icon-button" data-prev aria-label="Previous move" title="Previous move (←)">‹</button>
@@ -1160,7 +1202,19 @@ export async function openActivity(entry, handlers = {}) {
       <button type="button" class="nav-icon-button" data-next aria-label="Next move" title="Next move (→)">›</button>
       <button type="button" class="nav-icon-button" data-last aria-label="Final move" title="Final move (↑)">⏭</button>
       <button type="button" class="nav-icon-button nav-menu-button" data-nav-menu aria-label="More analysis controls" title="More controls">☰</button>
-      <div class="analysis-control-menu" data-control-menu hidden><button type="button" data-reset-scratch>Reset exploration</button><button type="button" data-flip-analysis>Flip board</button><button type="button" data-clear-analysis-marks>Clear board markings</button><button type="button" data-copy-fen>Copy current FEN</button></div>
+      <div class="analysis-control-menu" data-control-menu hidden>
+        <button type="button" data-reset-scratch>Reset exploration</button>
+        <button type="button" data-flip-analysis>Flip board</button>
+        <button type="button" data-clear-analysis-marks>Clear board markings</button>
+        <button type="button" data-save-line>Save analysis line</button>
+        <button type="button" data-copy-line>Copy analysis line</button>
+        <button type="button" data-download-png>Download board PNG</button>
+        <button type="button" data-copy-fen>Copy current FEN</button>
+        <button type="button" data-download-fen>Download FEN</button>
+        <button type="button" data-download-pgn>Download PGN</button>
+        <label class="analysis-sound-toggle"><input type="checkbox" data-sound-enabled ${soundPrefs.enabled ? "checked" : ""}> Move sounds</label>
+        <label class="analysis-sound-volume">Volume <input type="range" min="0" max="1" step="0.05" value="${soundPrefs.volume}" data-sound-volume></label>
+      </div>
     </div>`;
     controls.querySelector("[data-prev]").disabled =
       selectedMoveIndex <= 0 && scratchCursor <= 0;
@@ -1198,12 +1252,38 @@ export async function openActivity(entry, handlers = {}) {
       .querySelector("[data-copy-fen]")
       .addEventListener("click", async () => {
         try {
-          await navigator.clipboard.writeText(game.fen());
+          await navigator.clipboard.writeText(validateExportFen(game.fen()));
           showToast("FEN copied.", "success");
         } catch {
           showToast("Clipboard access is unavailable in this browser.", "info");
         }
       });
+    controls.querySelector("[data-save-line]").addEventListener("click", () => {
+      void saveAnalysisLine();
+    });
+    controls.querySelector("[data-copy-line]").addEventListener("click", () => {
+      void copyAnalysisLine();
+    });
+    controls.querySelector("[data-download-png]").addEventListener("click", () => {
+      downloadBoardPng();
+    });
+    controls.querySelector("[data-download-fen]").addEventListener("click", () => {
+      try {
+        downloadTextFile(`${entry.title || "position"}.fen`, `${validateExportFen(game.fen())}\n`);
+        showToast("FEN downloaded.", "success");
+      } catch (error) {
+        showToast(error.message || "Could not download the FEN.", "error");
+      }
+    });
+    controls.querySelector("[data-download-pgn]").addEventListener("click", () => {
+      void downloadAnalysisPgn();
+    });
+    controls.querySelector("[data-sound-enabled]").addEventListener("change", (event) => {
+      void persistSoundPrefs({ ...chessSoundPrefs(), enabled: event.currentTarget.checked });
+    });
+    controls.querySelector("[data-sound-volume]").addEventListener("input", (event) => {
+      void persistSoundPrefs({ ...chessSoundPrefs(), volume: Number(event.currentTarget.value) });
+    });
 
     const moveButtons = moves
       .map(
@@ -1220,16 +1300,32 @@ export async function openActivity(entry, handlers = {}) {
           )
           .join("")}</div>`
       : "";
-    const commentItems = sortedAnnotations
+    const commentItems = groupCommentsByType(sortedAnnotations)
       .map(
-        (comment) =>
-          `<article class="comment-tile"><div class="comment-tile-text">${escapeHtml(comment.text).replace(/\n/g, "<br>")}</div><div class="comment-tile-actions"><button type="button" data-edit-comment="${escapeHtml(comment.id)}">Edit</button><button type="button" data-delete-comment="${escapeHtml(comment.id)}">Delete</button></div></article>`,
+        (group) =>
+          `<section class="comment-group"><h3>${escapeHtml(group.label)}</h3>${group.comments
+            .map(
+              (comment, index) =>
+                `<article class="comment-tile"><div class="comment-tile-text"><span class="comment-type">${escapeHtml(commentTypeLabel(comment))}</span>${escapeHtml(comment.text).replace(/\n/g, "<br>")}</div><div class="comment-tile-actions"><button type="button" data-move-comment="${escapeHtml(comment.id)}" data-direction="-1" ${index === 0 ? "disabled" : ""}>Up</button><button type="button" data-move-comment="${escapeHtml(comment.id)}" data-direction="1" ${index === group.comments.length - 1 ? "disabled" : ""}>Down</button><button type="button" data-edit-comment="${escapeHtml(comment.id)}">Edit</button><button type="button" data-delete-comment="${escapeHtml(comment.id)}">Delete</button></div></article>`,
+            )
+            .join("")}</section>`,
       )
       .join("");
     panel.innerHTML = `<div class="analysis-card"><div class="analysis-heading"><strong>Analyse</strong><span class="analysis-turn-label">${game.turn() === "w" ? "White" : "Black"} to move</span></div>
       <div class="analysis-move-area">${moves.length ? `<div class="move-list" data-move-list>${moveButtons}</div>` : '<p class="small-muted">Explore this position with any legal move.</p>'}${explorationLine}</div>
-      <div class="analysis-comment-space" data-comment-space aria-label="Comments for the selected position">${commentItems ? `<div class="comment-sort-toolbar"><span>Comments</span><label><span class="visually-hidden">Sort comments</span><select data-comment-sort aria-label="Sort comments"><option value="oldest" ${commentSortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="newest" ${commentSortOrder === "newest" ? "selected" : ""}>Newest first</option></select></label></div><div class="comment-list" aria-live="polite">${commentItems}</div>` : ""}</div>
+      <div class="analysis-comment-space" data-comment-space aria-label="Comments for the selected position"><div class="comment-sort-toolbar"><span>Comments</span><button type="button" class="button button-quiet button-small" data-add-comment>Add comment</button><label><span class="visually-hidden">Sort comments</span><select data-comment-sort aria-label="Sort comments"><option value="oldest" ${commentSortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="newest" ${commentSortOrder === "newest" ? "selected" : ""}>Newest first</option></select></label></div>${commentItems ? `<div class="comment-list" aria-live="polite">${commentItems}</div>` : '<p class="small-muted">No comments for this position yet.</p>'}</div>
       </div>`;
+    panel.querySelector("[data-add-comment]")?.addEventListener("click", () => {
+      openCommentEditor({
+        moveIndex: currentMoveIndex,
+        positionFen: currentFen,
+      });
+    });
+    panel.querySelectorAll("[data-move-comment]").forEach((button) => {
+      button.addEventListener("click", () =>
+        reorderComment(button.dataset.moveComment, Number(button.dataset.direction), sortedAnnotations),
+      );
+    });
     panel
       .querySelector("[data-comment-sort]")
       ?.addEventListener("change", (event) => {
@@ -1274,6 +1370,7 @@ export async function openActivity(entry, handlers = {}) {
       if (move.promotion) moveSpec.promotion = move.promotion;
       const played = game.move(moveSpec);
       if (!played) return;
+      playMoveSound(played, game);
       scratchMoves = scratchMoves.slice(0, scratchCursor);
       scratchMoves.push({
         san: played.san,
@@ -1296,7 +1393,7 @@ export async function openActivity(entry, handlers = {}) {
   async function handleMarksChange(nextMarks) {
     marks = nextMarks;
     if (mode !== "analyse") return;
-    const all = await getAll("annotations");
+    const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
     const positionFen = game.fen();
     const existing = all.find(
       (item) =>
@@ -1318,7 +1415,121 @@ export async function openActivity(entry, handlers = {}) {
     await touchEntry();
   }
 
+  async function commentsByMoveForLine(line) {
+    const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
+    const map = new Map();
+    line.forEach((move, index) => {
+      const texts = all
+        .filter((row) => row.entryId === entry.id && row.kind === "comment" && !row.deleted && row.text && row.moveIndex === index)
+        .map((row) => row.text);
+      if (texts.length) map.set(index, texts);
+    });
+    return map;
+  }
+
+  async function currentAnalysisExport() {
+    const line = analysisMoves(moves, selectedMoveIndex, scratchMoves, scratchCursor);
+    if (!line.length) throw new Error("Play or follow at least one move before exporting the analysis.");
+    return buildAnalysisPgn({
+      startFen,
+      moves: line,
+      commentsByMove: await commentsByMoveForLine(line),
+    });
+  }
+
+  async function saveAnalysisLine() {
+    try {
+      const exported = await currentAnalysisExport();
+      const siblings = (await getAll("entries")).filter(
+        (row) => row.challengeId === entry.challengeId && (row.parentId || null) === (entry.parentId || null) && !row.deletedAt,
+      );
+      const now = new Date().toISOString();
+      const saved = {
+        id: uid(),
+        challengeId: entry.challengeId,
+        moduleId: entry.moduleId || "chess",
+        systemId: entry.systemId || "chess",
+        parentId: entry.parentId || null,
+        type: "line",
+        title: `${entry.title} analysis`,
+        pgn: exported.pgn,
+        startFen: startFen === DEFAULT_POSITION ? undefined : startFen,
+        trainSide: userSide,
+        moveCount: analysisMoves(moves, selectedMoveIndex, scratchMoves, scratchCursor).length,
+        completed: false,
+        sortOrder: nextOrder(siblings),
+        originalOrder: nextOrder(siblings, "originalOrder"),
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      };
+      await put("entries", saved);
+      await touchEntry();
+      showToast("Analysis line saved.", "success");
+      await handlers.onSessionSaved?.();
+    } catch (error) {
+      showToast(error.message || "Could not save the analysis line.", "error");
+    }
+  }
+
+  async function copyAnalysisLine() {
+    try {
+      const exported = await currentAnalysisExport();
+      await navigator.clipboard.writeText(exported.pgn);
+      showToast("Analysis line copied.", "success");
+    } catch (error) {
+      showToast(error.message || "Could not copy the analysis line.", "error");
+    }
+  }
+
+  function downloadBoardPng() {
+    try {
+      downloadDataUrl(`${entry.title || "board"}.png`, drawBoardPng(game, { orientation, marks }));
+      showToast("Board image downloaded.", "success");
+    } catch (error) {
+      showToast(error.message || "Could not download the board image.", "error");
+    }
+  }
+
+  async function downloadAnalysisPgn() {
+    try {
+      const exported = await currentAnalysisExport();
+      downloadTextFile(`${entry.title || "analysis"}.pgn`, `${exported.pgn}\n`, "application/x-chess-pgn");
+      showToast("PGN downloaded.", "success");
+    } catch (error) {
+      showToast(error.message || "Could not download the PGN.", "error");
+    }
+  }
+
+  async function reorderComment(id, direction, comments) {
+    const group = comments.filter((item) => commentType(item) === commentType(comments.find((row) => row.id === id) || {}));
+    const index = group.findIndex((item) => item.id === id);
+    const swap = group[index + direction];
+    if (index < 0 || !swap) return;
+    const all = annotationsForChallenge(await getAll("annotations"), entry.challengeId);
+    const first = all.find((row) => row.id === id) || comments[comments.findIndex((row) => row.id === id)];
+    const second = all.find((row) => row.id === swap.id) || swap;
+    if (!first?.id || String(first.id).startsWith("pgn-") || String(second.id).startsWith("pgn-")) {
+      showToast("Save the embedded PGN comment before reordering it.", "info");
+      return;
+    }
+    const firstOrder = Number.isFinite(first.order) ? first.order : index + 1;
+    const secondOrder = Number.isFinite(second.order) ? second.order : index + direction + 1;
+    await put("annotations", { ...first, order: secondOrder, updatedAt: new Date().toISOString() });
+    await put("annotations", { ...second, order: firstOrder, updatedAt: new Date().toISOString() });
+    await touchEntry();
+    await renderAnalysisContent(
+      appRoot.querySelector("[data-board-controls]"),
+      appRoot.querySelector("[data-sidepanel]"),
+      appRoot.querySelector("[data-result-strip]"),
+    );
+  }
+
   async function renderView() {
+    const savedSounds = await getSetting("chess-sounds");
+    if (savedSounds) setChessSoundPrefs(savedSounds);
+    await setSetting(`chess-last:${entry.challengeId}`, entry.id);
+    rememberChessEntry(entry.id);
     renderShell();
   }
 

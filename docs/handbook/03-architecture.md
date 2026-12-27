@@ -174,7 +174,7 @@ Each module has an `index.js` with a default export describing the module. Addit
 
 | Module | Main files |
 | --- | --- |
-| **Chess** | `syllabus.js` for the syllabus; `forms.js` for editors; `board.js` for the chessboard; `trainer.js` for training and analysis; `pgn.js` for chess notation; `importer.js` for Excel imports; `data.js` for content types and restore handling; `dashboard.js` for progress |
+| **Chess** | `syllabus.js` for the syllabus; `forms.js` for editors; `board.js` for the chessboard; `trainer.js` for training and analysis; `pgn.js` for chess notation; `sounds.js` for move sounds; `annotations.js` for comment types and ordering; `analysis-export.js` for validated analysis export; `resume.js` for the last opened Chess activity; `importer.js` for Excel imports; `data.js` for content types and restore handling; `dashboard.js` for progress |
 | **General** | `features/workspace.js` configures the shared syllabus; `data/legacy.js` and `features/legacy-import.js` import General Learning Notebook backups; several small files re-export shared Core functionality |
 | **Web Development** | `features/syllabus.js` connects specialised tools to the shared syllabus; `features/studio.js` and `components/codemirror.js` provide the editor; `features/runner.js` runs code and tests in a sandbox; `features/utilities.js` provides developer utilities; `data/` contains starter content, migration, and validation |
 | **Rubik's Cube** | `index.js` defines the module and its tools; `components/` renders and plays cube moves; `puzzles/` contains puzzle-specific logic; `features/timer.js` handles timing; `features/persistence.js` coordinates saves; `data/` contains the data model, starter content, and statistics |

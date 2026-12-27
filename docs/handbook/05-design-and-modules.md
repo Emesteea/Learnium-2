@@ -84,7 +84,7 @@ The Common Tools collection is compulsory for every existing and future module. 
 
 Every registered module must export `commonTools` listing the required Common Tool identifiers. Core rejects a module that omits any of them.
 
-Chess uses the shared syllabus for Common Tools and keeps Puzzles, Lines, Diagrams, and Games as specialised Materials. Chess training history is retained when an entry is deleted.
+Chess uses the shared syllabus for Common Tools and keeps Puzzles, Lines, Diagrams, and Games as specialised Materials. Chess training history is retained when an entry is deleted. Analysis comments keep their existing records and may add a type and order. Saved analysis lines may include a starting FEN when the line does not begin from the standard position.
 
 ### Extending the shared syllabus
 

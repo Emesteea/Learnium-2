@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx';
-import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { sanitizeRichText, uid } from '../../core/utils.js';
 import { parseHeaders, parseLine, positionForPgn, validateFen } from './pgn.js';
 
@@ -169,7 +168,7 @@ export async function previewWorkbook(file, { challenge, parentId = null, curren
           entry = { ...baseEntry({ challengeId: challenge.id, parentId: parent, type, title, now }), fen: valid.fen, solutionPgn: pgn, solveSide, theme: cell(row, ['Theme']), difficulty: cell(row, ['Difficulty']), tags: cell(row, ['Tags']).split(/[;,]/).map((x) => x.trim()).filter(Boolean), hints: cell(row, ['Hints']), source: cell(row, ['Source']), moveCount: moves.length };
         } else if (type === 'line') {
           const pgn = cell(row, ['PGN']);
-          const moves = parseLine(pgn, DEFAULT_POSITION);
+          const moves = parseLine(pgn, positionForPgn(pgn));
           entry = { ...baseEntry({ challengeId: challenge.id, parentId: parent, type, title, now }), pgn, trainSide: importSide(cell(row, ['Side to Train']), 'white', 'Side to Train'), tags: cell(row, ['Tags']).split(/[;,]/).map((x) => x.trim()).filter(Boolean), source: cell(row, ['Source']), notes: cell(row, ['Notes']), moveCount: moves.length };
         } else if (type === 'diagram') {
           const fen = cell(row, ['FEN']);

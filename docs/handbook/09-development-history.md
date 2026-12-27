@@ -239,3 +239,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Hash addresses `#/dashboard`, `#/help`, and `#/about` open the new sections. The selected challenge tab is stored as a profile setting.
 - **Limitations:** Chess and Web Development workstreams remain unfinished.
 - **Verification:** Unit tests, production build, and browser checks of navigation, Dashboard, challenge tabs, Settings, Help, and mobile layout.
+
+## 2026-12-27 — Chess sounds, analysis, and resume
+
+- **Changes:** Added quiet Chess sounds with an on/off setting and volume control. Analysis comments now support types, grouping, and reordering while older comments remain readable. Board marks are thinner and more transparent, highlights are available, and temporary marks clear from an empty-square click or the existing clear button. Analyse mode can save, copy, and download a validated analysis line, FEN, PGN, and board PNG. Chess challenges can resume the last opened activity and practise puzzles that previously had mistakes.
+- **Decisions and reasons:** Existing annotation records are read as notes when they have no type. Analysis export is checked with chess.js before it is copied or downloaded. Lines saved from a custom position keep that starting FEN.
+- **Techniques:** Sounds use the Web Audio API. Analysis comments are loaded only for the current challenge. PNG export draws the current board, pieces, and marks onto a canvas.
+- **Limitations:** Chess still has no evaluation engine. The Web Development workstream remains unfinished.
+- **Verification:** Unit tests for sounds, comments, and export, plus `npm test` and `npm run build`.
