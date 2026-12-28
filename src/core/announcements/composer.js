@@ -2,7 +2,7 @@ import { api, post, assertAccount } from '../community/api.js';
 import { esc, enc, options, size } from '../community/shared.js';
 import { openDialog, showToast } from '../dom.js';
 import { currentAccountSession } from '../session.js';
-import { BASE, BLOCKS, KINDS, announcementLink, blockHtml } from './content.js';
+import { BASE, BLOCKS, KINDS, adminAnnouncementLink, blockHtml } from './content.js';
 
 const DRAFT_KEY = 'learnium2-announcement-composer';
 const LIMITS = { image: 5, video: 15, file: 10 };
@@ -137,7 +137,7 @@ export async function renderComposer(content, ctx, existing = null) {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
 
   content.innerHTML = `
-    <a class="community-back" href="${existing ? announcementLink(existing.id) : '#/announcements/manage'}">← ${existing ? 'Back to announcement' : 'Manage announcements'}</a>
+    <a class="community-back" href="${existing ? adminAnnouncementLink('view', existing.id) : adminAnnouncementLink()}">← ${existing ? 'Back to announcement' : 'Manage announcements'}</a>
     <div class="page-heading-row"><div><div class="eyebrow">Learnium team</div><h1>${existing ? 'Edit announcement' : 'New announcement'}</h1>
       <p class="page-lede">${publisher ? 'Combine text, media, and interactive content for your announcement.' : 'Prepare a draft and submit it to the owner or an administrator for approval.'}</p></div></div>
     ${restored ? '<div class="community-notice" role="status">Your unsaved announcement was restored. Select any file you had not uploaded again.</div>' : ''}
@@ -486,7 +486,7 @@ export async function renderComposer(content, ctx, existing = null) {
           : status === 'draft' ? 'Draft saved.'
             : status === 'scheduled' ? 'Announcement scheduled.'
               : existing ? 'Announcement updated.' : 'Announcement published.');
-        if (alive()) location.hash = announcementLink(result.announcement.id);
+        if (alive()) location.hash = adminAnnouncementLink('view', result.announcement.id);
       } catch (error) {
         showError(error);
       } finally {

@@ -257,3 +257,9 @@ CREATE TABLE IF NOT EXISTS announcement_reports (
   created_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS announcement_reports_open ON announcement_reports(reporter_id, comment_id) WHERE status='open';
+CREATE INDEX IF NOT EXISTS community_comments_user ON community_comments(user_id, created_at);
+CREATE INDEX IF NOT EXISTS community_comments_created ON community_comments(created_at);
+CREATE INDEX IF NOT EXISTS announcement_comments_created ON announcement_comments(created_at);
+CREATE INDEX IF NOT EXISTS community_reports_target ON community_reports(target_type, target_id, status);
+CREATE INDEX IF NOT EXISTS announcement_reports_comment ON announcement_reports(comment_id, status);
+CREATE INDEX IF NOT EXISTS community_audit_target ON community_audit(target_type, target_id);

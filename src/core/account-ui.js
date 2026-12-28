@@ -1,10 +1,10 @@
 import { beginConnection, beginIdentitySignIn, clearLocalDriveConnection, getAccessToken, getConnection } from './sync/auth.js';
-import { accountRequest, currentAccountSession, getCommunityConnection, getSession, hidePrivateShell, saveSession, sessionId } from './session.js';
+import { accountRequest, currentAccountSession, getSession, hidePrivateShell, saveSession, sessionId } from './session.js';
 import { GOOGLE_ICON } from './google-icon.js';
 import { openDialog, closeDialog, showToast } from './dom.js';
 import { escapeHtml as esc } from './utils.js';
 import { getWorkspaceId } from './profiles.js';
-import { accountServices, panelLabel, refreshAccountServices } from './app-services.js';
+import { accountServices, refreshAccountServices } from './app-services.js';
 
 let beforeLeave = async () => {};
 
@@ -108,7 +108,6 @@ export async function showAccountDialog() {
       ${user
         ? `<p class="dialog-copy">This account manages all of your Learnium profiles and your Community activity. Google Drive stores your synchronised learning data.</p>
            <div class="profile-actions">
-             <button type="button" class="button button-primary" data-account-admin hidden></button>
              <button type="button" class="button button-secondary" data-account-drive>Google Drive</button>
              ${!currentAccountSession()?.state?.drive?.connected && currentAccountSession() ? '<button type="button" class="button button-secondary" data-account-setup>Complete account setup</button>' : ''}
              <button type="button" class="button button-secondary" data-account-feedback>Send feedback</button>
@@ -121,26 +120,14 @@ export async function showAccountDialog() {
   });
   bindImageFallback(body);
   const errorBox = body.querySelector('[data-error]');
-  const adminButton = body.querySelector('[data-account-admin]');
-  if (adminButton && user) {
-    const updateAdmin = () => {
+  const feedback = body.querySelector('[data-account-feedback]');
+  if (feedback && user) {
+    const updateFeedback = () => {
       const services = accountServices(user.id);
-      adminButton.hidden = !services.role;
-      adminButton.textContent = panelLabel(services.role) + (services.newFeedback ? ` (${services.newFeedback} new feedback)` : '');
-      const feedback = body.querySelector('[data-account-feedback]');
-      if (feedback) feedback.textContent = services.unreadFeedback ? `Feedback (${services.unreadFeedback} new)` : 'Send feedback';
+      feedback.textContent = services.unreadFeedback ? `Feedback (${services.unreadFeedback} new)` : 'Send feedback';
     };
-    updateAdmin();
-    adminButton.addEventListener('click', async () => {
-      const current = await getCommunityConnection();
-      if (current?.account?.id !== user.id) {
-        errorBox.textContent = 'Your Google account changed. Open this dialog again.';
-        return;
-      }
-      closeDialog();
-      location.hash = '#/community/admin';
-    });
-    void refreshAccountServices().then(() => { if (body.isConnected) updateAdmin(); });
+    updateFeedback();
+    void refreshAccountServices().then(() => { if (body.isConnected) updateFeedback(); });
   }
   body.querySelector('[data-account-signin]')?.addEventListener('click', async (event) => {
     const button = event.currentTarget;

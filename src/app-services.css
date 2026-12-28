@@ -1,5 +1,5 @@
 .community-identity { min-width: 0; margin: 0; }
-.community-identity [hidden], [data-account-admin][hidden] { display: none !important; }
+.community-identity [hidden] { display: none !important; }
 .community-identity .community-check small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .settings-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); flex: 0 0 auto; cursor: pointer; }
 .settings-toggle input { width: 16px; height: 16px; accent-color: var(--blue); }
