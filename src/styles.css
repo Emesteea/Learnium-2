@@ -3206,7 +3206,7 @@ h3 {
   flex-basis: 64px;
   width: 64px;
   height: 64px;
-  background: conic-gradient(var(--module-color) var(--progress), #e9edf3 0);
+  background: conic-gradient(var(--module-color) var(--progress), color-mix(in srgb, var(--module-color) 24%, #e9edf3) 0);
 }
 .dashboard-ring-module::before {
   width: 50px;
@@ -3362,7 +3362,7 @@ h3 {
   }
 }
 :root[data-theme="dark"] .dashboard-ring-module {
-  background: conic-gradient(var(--module-color) var(--progress), #344358 0);
+  background: conic-gradient(var(--module-color) var(--progress), color-mix(in srgb, var(--module-color) 28%, #344358) 0);
 }
 :root[data-theme="dark"] .syllabus-tree-root.is-current,
 :root[data-theme="dark"] .syllabus-tree-row.is-current .syllabus-tree-item {
