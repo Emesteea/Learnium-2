@@ -240,6 +240,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     assert.equal(await owner.page.locator('.community-tabs').count(), 0);
     assert.equal(await owner.page.getAttribute('#nav-community', 'aria-current'), null);
     assert.equal(await owner.page.locator('.topbar').isVisible(), false);
+    await owner.page.keyboard.press('Control+Shift+E');
+    assert.equal(await owner.page.locator('#file-explorer').isVisible(), false);
     await owner.page.click('[data-admin-shortcut=profile]');
     await owner.page.locator('#profile-menu [data-manage-profiles]').waitFor({ state: 'visible' });
     await owner.page.screenshot({ path: path.join(OUTPUT, 'admin-profile-desktop.png') });

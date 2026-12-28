@@ -47,10 +47,11 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     assert.equal(await page.locator('.challenge-card h2', { hasText: 'Imported notes' }).count(), 1);
 
     await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').click();
-    await page.waitForSelector('.syllabus-tree');
-    await page.click('[data-tree-open="unit-1"]');
+    await page.click('[data-tree-toggle]');
+    await page.waitForSelector('.explorer-open');
+    await page.click('[data-explorer-entry="unit-1"]');
     await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Unit 1');
-    await page.click('[data-tree-open="note-1"]');
+    await page.click('[data-explorer-entry="note-1"]');
     await page.waitForSelector('.note-reading');
     await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'First note');
     await page.keyboard.press('Control+ArrowRight');
@@ -63,10 +64,10 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('#import-challenge');
     await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').click();
     await page.waitForSelector('[data-tree-toggle]');
-    if (!(await page.locator('.syllabus-tree').count())) await page.click('[data-tree-toggle]');
-    await page.waitForSelector('.syllabus-tree');
-    await page.locator('.syllabus-tree [data-tree-toggle]').click();
-    await page.waitForSelector('.syllabus-tree', { state: 'detached' });
+    await page.click('[data-tree-toggle]');
+    await page.waitForSelector('.explorer-open');
+    await page.click('[data-explorer-action="close"]');
+    await page.waitForSelector('#app-shell:not(.explorer-open)');
     await page.click('#home-button');
     await page.waitForSelector('#import-challenge');
     const importBox = await page.locator('#import-challenge').boundingBox();
