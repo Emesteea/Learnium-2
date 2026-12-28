@@ -1591,7 +1591,7 @@ function formattingOf(a) {
 	}
 }
 function dismissibleOf(a) {
-	return formatOf(a) === "media" || a.dismissible == null ? true : Boolean(a.dismissible);
+	return a.dismissible == null ? true : Boolean(a.dismissible);
 }
 function announcementLabel(title, body) {
 	if (title) return title;
@@ -2315,7 +2315,7 @@ function createAnnouncementService(h) {
       ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
 			target,
 			format,
-			Number(format === "media" || values.dismissible !== false),
+			Number(values.dismissible !== false),
 			JSON.stringify(format === "note" ? values.formatting || [] : [])
 		];
 		for (const statement of [formatStatement, ...extra]) {
@@ -2519,7 +2519,7 @@ function createAnnouncementService(h) {
 			scheduled,
 			format,
 			formatting,
-			dismissible: format === "media" ? true : dismissible,
+			dismissible,
 			banner: format === "note" ? true : banner,
 			pinned: bool(body.pinned, "Pinned", old?.pinned ?? false),
 			commentsEnabled: format === "note" ? false : commentsEnabled,
@@ -5736,6 +5736,7 @@ async function extraAdminRoute(ctx, parts) {
 	].includes(section)) return null;
 	requireRole(user, section === "announcements" ? isAdmin : isOwner);
 	if (section === "statistics" && method === "GET") return statistics(ctx);
+	if (section === "statistics" && method === "POST") return clearStatistics(ctx);
 	if (section === "feedback") {
 		if (method === "GET" && !target) {
 			const page = pageOf(url);
@@ -5981,6 +5982,20 @@ async function extraAdminRoute(ctx, parts) {
 		});
 	}
 	fail(404, "not_found", "Unknown administration action.");
+}
+async function clearStatistics(ctx) {
+	const { db, user, request } = ctx;
+	const body = await bodyOf(request);
+	if (body.action !== "clear") bad("Choose a statistics action.");
+	if (str(body.confirmation, "Confirmation", 20) !== "CLEAR") bad("Type CLEAR to confirm.");
+	await db.batch([
+		["DELETE FROM app_metrics"],
+		["DELETE FROM app_daily_visitors"],
+		["DELETE FROM app_daily_users"],
+		["DELETE FROM app_visitors"],
+		audit(user, "clear-statistics", "settings", "statistics")
+	]);
+	return json({ ok: true });
 }
 function announcementDeletionForUser(userId) {
 	const drafts = `SELECT d.announcement_id FROM announcement_details d JOIN community_announcements a ON a.id=d.announcement_id

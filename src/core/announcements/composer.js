@@ -250,7 +250,7 @@ export async function renderComposer(content, ctx, existing = null) {
           </div>
           ${check('pinned', 'Pin to the top of Announcements', state.pinned)}
           ${note ? '<p class="small-muted">Short notes are shown as a banner across Learnium and in the Announcements list.</p>' : check('banner', 'Also show as a banner across Learnium', state.banner)}
-          ${formatsAvailable && !rich ? `<div data-dismissible>${check('dismissible', 'Allow learners to close the banner', state.dismissible, 'Turn this off to keep the banner visible until it expires or you remove it.')}</div>` : ''}
+          ${formatsAvailable ? `<div data-dismissible>${check('dismissible', 'Allow learners to close the banner', state.dismissible, 'Turn this off to keep the banner visible until it expires or you remove it.')}</div>` : ''}
           ${note ? '' : check('commentsEnabled', 'Allow comments', state.commentsEnabled)}
         </section>
         <div class="form-error" data-error role="alert"></div>
@@ -652,7 +652,7 @@ export async function renderComposer(content, ctx, existing = null) {
             title: note ? '' : state.title, body: state.body, kind: state.kind, audience: state.audience,
             banner: note || state.banner, pinned: state.pinned, commentsEnabled: note ? false : state.commentsEnabled,
             blocks: blocks.map(serializeBlock), action, startsAt, endsAt,
-            ...(formatsAvailable ? { format, dismissible: rich || state.dismissible } : {}),
+            ...(formatsAvailable ? { format, dismissible: state.dismissible } : {}),
             ...(note ? { formatting: state.formatting } : {}),
             ...(existing ? { revision: state.revision } : {}),
           };

@@ -522,11 +522,14 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.waitForFunction(() => document.querySelector('[data-upload-status]')?.textContent.includes('Terms & Conditions (v2).pdf'));
     await p.fill('[data-field=caption]', 'Read the terms');
     await p.check('[data-composer] [name=banner]');
-    assert.equal(await p.locator('[name=dismissible]').count(), 0);
+    await p.waitForSelector('[name=dismissible]');
+    await p.uncheck('[name=dismissible]');
     await p.click('[data-save=release]');
     await p.waitForSelector('.announcement-article');
     const pdfId = (await p.evaluate(() => location.hash)).split('/').pop();
-    assert.equal((await call(owner, `/announcement-feed/${pdfId}`)).announcement.title, '');
+    const pdfAnnouncement = (await call(owner, `/announcement-feed/${pdfId}`)).announcement;
+    assert.equal(pdfAnnouncement.title, '');
+    assert.equal(pdfAnnouncement.dismissible, false);
     const pdfDownload = p.waitForEvent('download');
     await p.click('[data-download-media]');
     assert.equal((await pdfDownload).suggestedFilename(), 'Terms & Conditions (v2).pdf');

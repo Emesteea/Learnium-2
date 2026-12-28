@@ -19,7 +19,7 @@ const tools = {
     // Explain the fields and allowed values to the AI assistant.
     rules: '"instructions" describes what to practise.',
     // The same fields this tool saves, without id, challengeId, parentId, or type.
-    example: { title: 'First practice', instructions: 'Practise the main idea from the lesson.' },
+    example: { title: 'First practice', instructions: 'Practise the main idea from the lesson, then explain what you noticed.' },
     // Validate an imported entry and return the fields to save.
     normalize: (entry) => ({ instructions: str(entry, 'instructions') }),
   },
@@ -38,6 +38,9 @@ export const guide = {
   tips: [],
   exampleTitle: 'My Example Discipline challenge',
   exampleCategory: 'Example Discipline',
-  promptNotes: [],
+  promptNotes: [
+    'Write complete lessons with an explanation, a short example, and what the learner should notice.',
+    'Place each specialised tool in the same Item as the lesson it practises.',
+  ],
   tools: specialisedGuides(SPECIALISED_TYPES, tools),
 };

@@ -69,21 +69,25 @@ export const cubeGuide = {
   promptNotes: [
     'Keep "cube.puzzle" as "3x3". Write moves in standard notation separated by spaces, such as R U R\' U\' F2.',
     'Use well-known algorithms and check that each sequence is correct.',
+    'Write lessons that explain the idea, show the moves, and say what the cube should look like afterwards. Put the matching Interactive Cube, Algorithm, or Exercise in the same Item as the lesson.',
   ],
   examples: {
-    lesson: { title: 'Cube notation', content: '<h2>Reading moves</h2><p>Each letter names a face. R turns the right face clockwise, and R\' turns it anticlockwise.</p>' },
-    note: { title: 'Practice tip', content: '<p>Turn slowly and accurately before trying to go faster.</p>' },
+    lesson: { title: 'Cube notation', content: '<h2>Reading moves</h2><p>Each letter names a face of the cube. A plain letter turns that face clockwise as you look at it. An apostrophe turns it anticlockwise, and a 2 turns it halfway.</p><h3>Key points</h3><ul><li>R turns the right face clockwise.</li><li>R\' turns the right face anticlockwise.</li><li>R2 turns the right face halfway, in either direction.</li></ul><h3>Example</h3><p>The sequence R U R\' U\' turns the right face, then the top, then undoes those turns in reverse order. Watch each face before you turn the next one.</p>' },
+    note: { title: 'Practice tip', content: '<p>Turn slowly and accurately before trying to go faster. Say each move out loud until the notation feels familiar.</p>' },
     quiz: {
       title: 'Notation quiz',
-      instructions: 'Answer each question.',
+      instructions: 'Answer from the notation lesson, then read each explanation.',
       questions: [
-        { kind: 'mcq', prompt: 'Which face does U turn?', options: ['Up', 'Down', 'Front'], answer: 'Up', explanation: 'U stands for Up.' },
-        { kind: 'truefalse', prompt: 'R2 is a half turn of the right face.', answer: 'true', explanation: 'The 2 means two quarter turns.' },
+        { kind: 'mcq', prompt: 'Which face does U turn?', options: ['Up', 'Down', 'Front'], answer: 'Up', explanation: 'U stands for Up, the top face.' },
+        { kind: 'truefalse', prompt: 'R2 is a half turn of the right face.', answer: 'true', explanation: 'The 2 means two quarter turns, which is a half turn.' },
         { kind: 'typed', prompt: 'Which letter stands for the front face?', answer: 'F', accepted: [], caseSensitive: false, explanation: 'F stands for Front.' },
       ],
     },
-    flashcards: { title: 'Notation cards', cards: [{ prompt: 'L', answer: 'Turn the left face clockwise.', explanation: 'Clockwise as seen when looking at that face.' }] },
-    exercise: { title: 'Explain the cross', instructions: 'Describe the steps you use to make the white cross.', referenceAnswer: 'Bring each white edge to the top and match it with its centre.', criteria: ['Covers all four edges', 'Mentions matching centres'], responseEnabled: true },
+    flashcards: { title: 'Notation cards', cards: [
+      { prompt: 'L', answer: 'Turn the left face clockwise.', explanation: 'Clockwise as seen when looking at that face.' },
+      { prompt: 'R\'', answer: 'Turn the right face anticlockwise.', explanation: 'The apostrophe reverses the usual clockwise turn.' },
+    ] },
+    exercise: { title: 'Explain the cross', instructions: 'Describe the steps you use to make the white cross, including how you match each edge with its centre.', referenceAnswer: 'Bring each white edge to the top and match its other colour with the matching side centre.', criteria: ['Covers all four edges', 'Mentions matching centres'], responseEnabled: true },
   },
   tools: specialisedGuides(CUBE_TYPES, tools),
 };
