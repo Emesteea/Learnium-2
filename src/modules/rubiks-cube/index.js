@@ -1,4 +1,5 @@
 import { cubeCommunity } from "./data/community.js";
+import { cubeGuide } from "./guide.js";
 import "../../core/syllabus/styles.css";
 import "./styles.css";
 import { createSyllabus } from "../../core/syllabus/features/workspace.js";
@@ -841,6 +842,7 @@ function headerHome(event) {
 
 export default {
   community: cubeCommunity,
+  guide: cubeGuide,
   id: MODULE_ID,
   name: "Rubik's Cube",
   cardLabel: "Rubik's Cube challenge",

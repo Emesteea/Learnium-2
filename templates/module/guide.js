@@ -1,0 +1,43 @@
+import { str } from '../../core/module-guide/fields.js';
+import { specialisedGuides } from '../../core/module-guide/template.js';
+
+// Keep this file free of CSS imports so the module guide tests can load it.
+export const SPECIALISED_TYPES = [
+  {
+    id: 'interactive-practice',
+    label: 'Interactive Practice',
+    plural: 'Interactive Practices',
+    icon: '▶',
+    category: 'activity',
+  },
+];
+
+// Describe every Specialised Tool. Update these whenever a tool or its data changes.
+const tools = {
+  'interactive-practice': {
+    description: 'An interactive activity for practising this discipline.',
+    // Explain the fields and allowed values to the AI assistant.
+    rules: '"instructions" describes what to practise.',
+    // The same fields this tool saves, without id, challengeId, parentId, or type.
+    example: { title: 'First practice', instructions: 'Practise the main idea from the lesson.' },
+    // Validate an imported entry and return the fields to save.
+    normalize: (entry) => ({ instructions: str(entry, 'instructions') }),
+  },
+};
+
+export const guide = {
+  icon: '▶',
+  summary: 'A short description shown on the module tile.',
+  introduction: 'Introduce this module and what learners can do with it.',
+  purpose: 'Explain who this module is for and what it helps them achieve.',
+  steps: [
+    'Create a challenge and choose Example Discipline as its discipline.',
+    'Use Add to create an Item for each topic.',
+    'Add an Interactive Practice inside an Item.',
+  ],
+  tips: [],
+  exampleTitle: 'My Example Discipline challenge',
+  exampleCategory: 'Example Discipline',
+  promptNotes: [],
+  tools: specialisedGuides(SPECIALISED_TYPES, tools),
+};

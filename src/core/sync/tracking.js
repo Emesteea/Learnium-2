@@ -46,6 +46,7 @@ function getChannel() {
     channel.onmessage = (event) => {
       for (const listener of listeners) listener({ ...event.data, remoteTab: true });
     };
+    channel.unref?.();
   }
   return channel;
 }

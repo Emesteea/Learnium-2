@@ -232,3 +232,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `syllabusTypes()` builds each module's tool list, and module hooks run only for Specialised Tools. A repeatable cleanup in `src/core/syllabus/data/cleanup.js` runs on local load, restore, synchronisation, and Community publishing. Chess publishes Quiz & Practice Tools through the shared Community adapter.
 - **Verification:** Automated tests, frontend build, and browser tests covering all four modules on desktop and mobile.
 - **References:** Branch `cursor/step3-tool-groups-e681`.
+
+## 2026-12-28 — Modules section and AI challenge templates
+
+- **Changes:** Added **Modules** to the main navigation. It lists the available modules as tiles, and each module opens on its own page with an introduction, purpose, instructions, available tools, and an AI template that can be copied or downloaded. Learners can import the challenge an AI assistant produces by pasting it or uploading a file. Updated the module template and development rules so every module or tool change also updates its guide.
+- **Decisions and reasons:** The project owner wanted learners to understand each module and to create complete challenges with an external AI assistant. The template uses the existing export format. Reference is omitted because an AI assistant cannot attach files, and the prompt asks for a Next steps entry describing what to add by hand. Learnium does not call any AI service, and learners are responsible for checking the content. Planned modules that are not built are hidden.
+- **Techniques:** Core holds the shared prompt and shared tool examples in `src/core/module-guide/`. Each module provides `guide.js` with its page content, Specialised Tool examples, and import validation. Import assigns new identifiers and saves through the existing challenge restore path.
+- **Verification:** Automated tests, frontend build, and browser tests covering every module's template and imported content on desktop and mobile.
+- **References:** Branch `cursor/modules-tab-e681`.

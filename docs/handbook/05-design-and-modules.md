@@ -6,7 +6,8 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides **My challenges** and **Community** navigation, profiles, Help & About, and Settings. On smaller screens, the two navigation links appear on a second row.
+- The persistent top bar provides **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. On smaller screens, the navigation links appear on a second row.
+- **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and its AI template in a fixed panel on the right. On smaller screens, the template appears below the instructions.
 - The homepage shows overall progress and the current profile's challenges.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
@@ -114,6 +115,7 @@ Copy [`templates/module/`](../../templates/module/) and follow the steps in [Mod
 
 - Modules must not import other modules. Move functionality needed by several modules into Core.
 - Follow the [tool group](#tool-groups) rules and the [module consistency checklist](11-module-development.md#consistency-checklist).
+- Keep the module's [guide and AI template](11-module-development.md#module-guide-and-ai-template) up to date in the same change as any module or tool update.
 - Keep discipline-specific logic out of Core unless it is genuinely shared.
 - Store all persistent data through Core. Do not create separate databases, backup systems, or synchronisation for a module.
 - Keep each challenge's data separate from other challenges.

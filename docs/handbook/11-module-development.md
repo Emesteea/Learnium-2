@@ -8,6 +8,7 @@ Use the [module template](../../templates/module/) to develop a discipline modul
 src/modules/<module-id>/
 ├── index.js          # required default export
 ├── dashboard.js      # dashboard data and progress calculations
+├── guide.js          # Modules page content and AI template
 ├── styles.css        # optional discipline-specific styles
 ├── components/       # reusable interface elements
 ├── features/         # discipline-specific workflows
@@ -19,11 +20,11 @@ Create optional folders only when they help organise the module. Chess keeps its
 
 1. Copy `templates/module/` to `src/modules/<module-id>/`.
 2. Replace `example-discipline` and `Example Discipline` with the discipline's ID and name. Use a stable lowercase ID containing letters, numbers, and hyphens, starting with a letter. Do not change the ID after users have created challenges.
-3. Register only the discipline's own Specialised Tools in `types`. Core adds Common Tools and Quiz & Practice Tools automatically and places the groups in the **Add** and **Import** menus at every level. See [Tool groups](05-design-and-modules.md#tool-groups).
-4. Add Excel import support for specialised content.
+3. Register only the discipline's own Specialised Tools in `SPECIALISED_TYPES` in `guide.js`, which supplies `types`. Core adds Common Tools and Quiz & Practice Tools automatically and places the groups in the **Add** and **Import** menus at every level. See [Tool groups](05-design-and-modules.md#tool-groups).
+4. Add Excel import support for specialised content, and fill in the [module guide and AI template](#module-guide-and-ai-template).
 5. Use `createSyllabusData(moduleId)` for `data`, and add validation for specialised fields.
 6. Define progress and dashboard data. Export `flush` if the module saves asynchronously or after a delay.
-7. Import the module in `src/modules/registry.js` and add it to the exported list. Registering a module makes it available in the Discipline dropdown. The create form lists General first and selects it by default. Every other discipline, including a newly registered module, follows in alphabetical order by display name.
+7. Import the module in `src/modules/registry.js` and add it to the exported list. Add the module to `tests/module-guide.test.js` and `tests/module-guide.browser.cjs`. Registering a module makes it available in the Discipline dropdown and on the Modules page. The create form lists General first and selects it by default. Every other discipline, including a newly registered module, follows in alphabetical order by display name.
 8. Replace the copied template README with a short `README.md` describing the module's tools and any specific data or import behaviour.
 9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes.
 10. Run `npm test` and `npm run build`.
@@ -41,12 +42,13 @@ Before registering a module, confirm that:
 - [ ] **Add** and **Import** show Common Tools, Specialised Tools, and Quiz & Practice Tools in that order. General shows only Common Tools and Quiz & Practice Tools.
 - [ ] Discipline-specific features are Specialised Tools.
 - [ ] The `community` adapter lists the module's Specialised Tools.
+- [ ] The module's `guide` describes the module and includes an AI template example for every Specialised Tool.
 
 ## Shared interactive syllabus
 
 `src/core/syllabus/` contains the nested syllabus, the shared tool forms and activities, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
 
-To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Every module then receives it. To add a Specialised Tool, add it to that module's `types`.
+To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Add its AI template example to `SHARED_TOOLS` in `src/core/module-guide/template.js`. Every module then receives it. To add a Specialised Tool, add it to that module's `types` and its `guide`.
 
 The form, activity, preview, and import hooks below run only for the module's Specialised Tools.
 
@@ -86,6 +88,7 @@ The default export of each module's `index.js` contains:
 | `close()` | Optional. Removes timers and global event listeners when the user leaves the module. |
 | `data` | Recommended. Declares in `stores` the Core data stores used by the module, with optional `validate()` and `prepareRestore()` functions for restoring data. |
 | `community` | Optional. Defines publishable content for Community; see [Community publishing](#community-publishing). |
+| `guide` | Required for registered modules. Content for the Modules page and AI template; see [Module guide and AI template](#module-guide-and-ai-template). |
 | `cardLabel`, `cardDescription` | Optional text for the homepage challenge card. |
 | `getProgress(challenge, data)` | Recommended synchronous function returning `{ completed, total }` or `{ percent }` (0–100) for the global dashboard. Module documents are available in `data.moduleData['module:<moduleId>:<challengeId>']`. See [Refreshing and global progress](#refreshing-and-global-progress). |
 | `getCardDetails(challenge, data)` | Optional function returning plain-text `{ progress, activity }` for the challenge card. Core provides generic details when omitted. |
@@ -104,6 +107,27 @@ The default export of each module's `index.js` contains:
 ### Community publishing
 
 The template includes an optional `community` adapter created with `createSyllabusCommunity(MODULE_ID)`. It publishes both shared tool groups and their attachments. `fields` and `extend()` apply only to Specialised Tools. Add specialised content types to its `types` option and use `extend(entry, context)` to validate and copy specialised fields. Copy only teaching content, and remap references between entries using `context.entries`. A module without this adapter continues to work but cannot publish challenges.
+
+### Module guide and AI template
+
+Each module keeps its guide in `src/modules/<module-id>/guide.js`. Core renders it on the **Modules** page and combines it with the shared AI template in `src/core/module-guide/template.js`.
+
+**Whenever a module or one of its tools is created or changed, update the module's guide in the same change.** This includes the instructions, the tool descriptions, the example data, and the import validation.
+
+| Property | Purpose |
+| --- | --- |
+| `icon`, `summary` | Icon and short description shown on the module tile. |
+| `introduction`, `purpose`, `steps`, `tips` | Plain-text content for the module page. |
+| `tools` | One entry for each Specialised Tool, built with `specialisedGuides(types, guides)`. |
+| `exampleTitle`, `exampleCategory` | Challenge title and category in the example. |
+| `promptNotes` | Extra instructions for the AI assistant. |
+| `examples` | Optional discipline-themed replacements for shared tool examples. |
+
+Each tool entry has a `description`, `rules` explaining its fields, an `example` using the fields the tool saves, and a `normalize(entry)` function that validates an imported entry and returns the fields to save. Use `moreExamples` for additional variants. `normalize()` may fill in internal defaults, such as file identifiers, so the example can stay simple. Helpers in `src/core/module-guide/fields.js` produce readable validation errors.
+
+Core supplies the shared prompt and the examples for Common Tools and Quiz & Practice Tools. Reference is omitted because an AI assistant cannot attach files. The prompt asks the assistant to end with a **Next steps** entry that lists anything the learner should add by hand. The generated file uses the existing export format (`chess-notebook-backup`, version 1). `src/core/module-guide/import.js` checks the structure, assigns new identifiers, and adds the challenge to the current profile.
+
+Keep `guide.js` free of CSS imports so `tests/module-guide.test.js` can load it. That test checks that every registered module has a guide, that every tool has an example, and that the examples import.
 
 ## Module dashboard contract
 

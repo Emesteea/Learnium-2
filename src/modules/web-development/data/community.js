@@ -1,14 +1,11 @@
 import { createSyllabusCommunity } from '../../../core/syllabus/data/community.js';
 import { invalid, isObject, list, pick } from '../../../core/community/content.js';
 import { clone, safeUrl, validateFiles } from '../utils/index.js';
+import { SPECIAL_TYPES } from './types.js';
 import { validateTests } from './storage.js';
 import { convertLegacy, validateWebEntry } from './syllabus-data.js';
 
-const TYPES = [
-  { id: 'coding-workspace', label: 'Coding Workspace' },
-  { id: 'project', label: 'Project' },
-  { id: 'developer-utility', label: 'Developer Utility' },
-];
+const TYPES = SPECIAL_TYPES.filter((type) => !type.importOnly);
 
 function codeFiles(value, allowEmpty = false) {
   validateFiles(value, { allowEmpty });

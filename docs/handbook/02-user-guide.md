@@ -80,6 +80,18 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 
 ## Disciplines
 
+Open **Modules** in the top bar to read about each available module and how to use it.
+
+### Build a challenge with an AI assistant
+
+1. Open a module on the **Modules** page and copy or download its **AI template**.
+2. Give the template to an AI assistant of your choice and describe the subject and lessons you want.
+3. Paste the assistant's response into **Import a challenge**, or upload it as a file.
+4. Choose **Preview challenge**, then **Add challenge**. The challenge is added to the current profile.
+5. Open the challenge and follow its **Next steps** entry to add any images or Reference files yourself.
+
+Learnium does not contact an AI service. It checks the structure of the file and reports which entry has a problem. Review the content for accuracy yourself.
+
 ### Chess
 
 Chess uses the same Common Tools and Quiz & Practice Tools as the other disciplines, and adds Puzzles, Lines, Diagrams, and Games. Existing Chess notes remain available. Shared tools use the shared Excel templates. Puzzle, Line, Diagram, and Game imports continue to use the Chess workbook.

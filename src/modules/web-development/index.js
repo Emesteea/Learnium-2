@@ -5,6 +5,7 @@ import { getLearningProgress } from '../../core/syllabus/dashboard.js';
 import { convertLegacy, OUTDATED_SHARED_TOOLS, validateSyllabusDocument, validateWebEntry } from './data/syllabus-data.js';
 import { validateFiles } from './utils/index.js';
 import { webCommunity } from './data/community.js';
+import { webGuide } from './guide.js';
 import { close, flush, open, renderCurrent } from './features/syllabus.js';
 
 const shared = createSyllabusData('web-development');
@@ -27,6 +28,7 @@ export default {
   cardLabel: 'Web Development challenge',
   cardDescription: 'Learn, practise, and build web applications.',
   community: webCommunity,
+  guide: webGuide,
   data: {
     stores: shared.stores,
     outdatedSharedTools: OUTDATED_SHARED_TOOLS,
