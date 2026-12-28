@@ -306,4 +306,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Continuing into the next Item at the end of a level was rejected because it hides the learner's position.
 - **Techniques:** `--page-top` measures everything above the page, and CSS container units size the board from its panel. The syllabus keyboard handler moved to the explorer, with the rules in a pure function. One jump runs at a time, and holding the keys does not repeat it. Option is accepted on a Mac, where Ctrl with an arrow key can switch desktops; this was not tested on a Mac.
 - **Verification:** Unit tests, frontend build, and browser checks of every chess mode at five desktop sizes with the explorer open and closed, plus phone width, the other modules, and jumps across challenges, pages, and unfinished practice.
-- **References:** Branch `cursor/universal-jump-shortcuts-e681`.
+- **References:** Branch `cursor/universal-jump-shortcuts-e681`, pull request [#29](https://github.com/Emesteea/Learnium-2/pull/29).
