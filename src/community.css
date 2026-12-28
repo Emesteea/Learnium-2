@@ -255,3 +255,17 @@
   .community-official-section { padding: 12px; border-radius: 16px; }
   .community-official-section .community-section-heading h2 { font-size: 21px; }
 }
+
+@media (min-width: 861px) and (max-width: 1240px) {
+  .topbar { gap: 10px; padding-inline: 20px; }
+  .topbar .brand small { display: none; }
+  .topbar .brand strong { white-space: nowrap; }
+  .topbar .main-navigation { gap: 2px; margin-left: 0; }
+  .topbar .main-navigation a { padding-inline: 8px; }
+  .topbar .topbar-actions { gap: 4px; }
+  .topbar .help-label-full { display: none; }
+  .topbar .help-label-short { display: inline; }
+}
+@media (max-width: 420px) {
+  .topbar .main-navigation a { padding-inline: 2px; font-size: 11px; }
+}

@@ -5,6 +5,7 @@ import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
 import { escapeHtml } from '../../core/utils.js';
 import { getLearningProgress } from './dashboard.js';
+import { SPECIALISED_TYPES, guide } from './guide.js';
 
 const MODULE_ID = 'example-discipline';
 
@@ -18,15 +19,7 @@ const syllabus = createSyllabus({
   name: 'Example Discipline',
   challengeLabel: 'Example Discipline Challenge',
   // Register only this discipline's Specialised Tools here.
-  types: [
-    {
-      id: 'interactive-practice',
-      label: 'Interactive Practice',
-      plural: 'Interactive Practices',
-      icon: '▶',
-      category: 'activity',
-    },
-  ],
+  types: SPECIALISED_TYPES,
 
   openForm(type, existing, parentTitle, save, api) {
     if (type !== 'interactive-practice') return false;
@@ -97,8 +90,10 @@ export default {
   data: createSyllabusData(MODULE_ID),
   // Only these fields are published to Community. Add specialised content fields here.
   community: createSyllabusCommunity(MODULE_ID, {
-    types: [{ id: 'interactive-practice', label: 'Interactive Practice' }],
+    types: SPECIALISED_TYPES,
   }),
+  // Content for the Modules page and this module's AI template.
+  guide,
 
   getProgress(challenge, data) {
     return getLearningProgress((data.entries || []).filter((entry) => entry.challengeId === challenge.id));

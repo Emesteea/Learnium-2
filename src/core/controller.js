@@ -78,21 +78,27 @@ function challengeCard(challenge) {
 
 let communityModule = null;
 let announcementsModule = null;
+let modulesGuide = null;
 let communityNavigation = 0;
 
 function announcementHash(hash = location.hash) {
   return hash === '#/announcements' || hash.startsWith('#/announcements/');
 }
 
+function modulesHash(hash = location.hash) {
+  return hash === '#/modules' || hash.startsWith('#/modules/');
+}
+
 function communityHash(hash = location.hash) {
-  return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash);
+  return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash) || modulesHash(hash);
 }
 
 function updateMainNavigation() {
   const announcements = state.view === 'community' && announcementHash();
   const admin = state.view === 'community' && (location.hash === '#/community/admin' || location.hash.startsWith('#/community/admin/'));
-  const community = state.view === 'community' && !announcements && !admin;
-  for (const [id, selected] of [['nav-my-challenges', !community && !announcements && !admin], ['nav-community', community], ['nav-announcements', announcements]]) {
+  const modules = state.view === 'community' && modulesHash();
+  const community = state.view === 'community' && !announcements && !admin && !modules;
+  for (const [id, selected] of [['nav-my-challenges', !community && !announcements && !admin && !modules], ['nav-modules', modules], ['nav-community', community], ['nav-announcements', announcements]]) {
     const link = document.getElementById(id);
     if (!link) continue;
     link.classList.toggle('is-active', selected);
@@ -105,6 +111,7 @@ function clearCommunityHash() {
   communityNavigation += 1;
   communityModule?.closeCommunity();
   announcementsModule?.closeAnnouncements();
+  modulesGuide?.closeModules();
   if (communityHash()) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
 }
 
@@ -118,11 +125,14 @@ async function enterCommunity() {
       await waitForLocalWrites();
     }
     const announcements = announcementHash();
+    const modules = modulesHash();
     if (announcements) announcementsModule ||= await import('./announcements/view.js');
+    else if (modules) modulesGuide ||= await import('./module-guide/view.js');
     else communityModule ||= await import('./community/view.js');
     if (navigation !== communityNavigation || !communityHash()) return;
-    if (announcements) communityModule?.closeCommunity();
-    else announcementsModule?.closeAnnouncements();
+    if (announcements || modules) communityModule?.closeCommunity();
+    if (!announcements) announcementsModule?.closeAnnouncements();
+    if (!modules) modulesGuide?.closeModules();
     if (state.view !== 'community') leaveModule();
     state.view = 'community';
     state.challengeId = null;
@@ -132,6 +142,15 @@ async function enterCommunity() {
     if (announcements) {
       updateMainNavigation();
       await announcementsModule.renderAnnouncements({ root: appRoot, goHome });
+      return;
+    }
+    if (modules) {
+      updateMainNavigation();
+      modulesGuide.renderModules({
+        root: appRoot,
+        openChallenge,
+        localChanged: async () => { state.appData = await loadData(); },
+      });
       return;
     }
     communityModule.initCommunity({
@@ -145,7 +164,7 @@ async function enterCommunity() {
     track('page', `community-${['discover', 'challenge', 'publish', 'favourites', 'published', 'admin'].includes(communityPage) ? communityPage : 'discover'}`);
     await communityModule.renderCommunity();
   } catch (error) {
-    showToast(error.message || (announcementHash() ? 'Could not open Announcements.' : 'Could not open Community.'), 'error');
+    showToast(error.message || (announcementHash() ? 'Could not open Announcements.' : modulesHash() ? 'Could not open Modules.' : 'Could not open Community.'), 'error');
     if (navigation === communityNavigation && state.view !== 'community') {
       // Keep the current challenge open if its changes could not be saved.
       clearCommunityHash();

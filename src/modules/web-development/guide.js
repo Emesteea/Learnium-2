@@ -1,0 +1,130 @@
+import { choice, each, fail, list, object, str } from '../../core/module-guide/fields.js';
+import { specialisedGuides } from '../../core/module-guide/template.js';
+import { newCode, starterWeb } from './data/syllabus-data.js';
+import { SPECIAL_TYPES } from './data/types.js';
+import { UTILITY_OPTIONS } from './features/utilities.js';
+import { makeFile, safeUrl, uid, validateFiles } from './utils/index.js';
+
+const UTILITIES = UTILITY_OPTIONS.map(([id]) => id);
+const FILE_RULES = 'Each file has a "path" and "content". Use up to 30 files with .html, .css, .js, .json, .md, .svg, or .txt extensions. Name the main page index.html and link other files with relative paths.';
+
+function code(value) {
+  const files = each(list(value, 'files', { required: true }), 'files', (file) => {
+    if (file.content != null && typeof file.content !== 'string') fail('"content" must be text.');
+    return makeFile(str(file, 'path', { required: true }), file.content || '');
+  });
+  validateFiles(files);
+  return newCode(files);
+}
+
+function link(web, key) {
+  const value = str(web, key);
+  if (!value) return '';
+  return safeUrl(value) || fail(`"${key}" must be an http or https link.`);
+}
+
+const sampleFiles = [
+  { path: 'index.html', content: '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Counter</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1 id="count">0</h1>\n  <button id="add">Add one</button>\n  <script src="script.js"></script>\n</body>\n</html>\n' },
+  { path: 'style.css', content: 'body {\n  font-family: Arial, sans-serif;\n  padding: 24px;\n}\n' },
+  { path: 'script.js', content: '// Make the button increase the count.\nlet count = 0;\ndocument.querySelector("#add").addEventListener("click", () => {\n  count += 1;\n  document.querySelector("#count").textContent = count;\n});\n' },
+];
+
+const tools = {
+  'coding-workspace': {
+    description: 'A code editor with a live preview for HTML, CSS, and JavaScript.',
+    rules: `Put the code in "web.code.files". ${FILE_RULES} Put instructions in code comments or in a Lesson placed before the workspace.`,
+    example: { title: 'Build a counter', web: { code: { files: sampleFiles } } },
+    normalize(entry) {
+      const web = object(entry, 'web', { required: true });
+      return { web: { code: code(object(web, 'code', { required: true })) } };
+    },
+  },
+  project: {
+    description: 'A larger build with tasks, milestones, documentation, and an optional code editor.',
+    rules: '"web.kind" is "internal" to build in Learnium or "external" to build on your own computer. "web.tasks" lists tasks with a "title" and optional "milestone". Internal projects can include "web.code.files".',
+    example: {
+      title: 'Personal portfolio',
+      description: 'Build a one-page portfolio website.',
+      web: {
+        kind: 'internal',
+        repositoryUrl: '',
+        deploymentUrl: '',
+        tasks: [
+          { title: 'Write the page structure', milestone: 'First version' },
+          { title: 'Style the layout', milestone: 'First version' },
+        ],
+        documentation: 'Keep the layout responsive.',
+        code: { files: [{ path: 'index.html', content: '<h1>My portfolio</h1>\n' }] },
+      },
+    },
+    normalize(entry) {
+      const web = object(entry, 'web');
+      const kind = choice(web, 'kind', ['internal', 'external'], 'internal');
+      const tasks = list(web, 'tasks').map((task) => (typeof task === 'string' ? { title: task } : task));
+      return {
+        description: str(entry, 'description'),
+        web: {
+          kind,
+          repositoryUrl: link(web, 'repositoryUrl'),
+          deploymentUrl: link(web, 'deploymentUrl'),
+          tasks: each(tasks, 'tasks', (task) => ({
+            id: uid(), title: str(task, 'title', { required: true }), milestone: str(task, 'milestone'), completed: false,
+          })),
+          documentation: str(web, 'documentation'),
+          code: web.code != null ? code(object(web, 'code', { required: true })) : kind === 'internal' ? newCode(starterWeb()) : null,
+        },
+      };
+    },
+  },
+  'developer-utility': {
+    description: 'A small helper for JSON, URL encoding, Base64, or timestamps.',
+    rules: `"web.utility" is one of: ${UTILITIES.join(', ')}. "web.input" is optional starting text.`,
+    example: { title: 'Format JSON', web: { utility: 'json', input: '{"name":"Learnium","topics":["HTML","CSS"]}' } },
+    normalize(entry) {
+      const web = object(entry, 'web');
+      if (web.input != null && typeof web.input !== 'string') fail('"input" must be text.');
+      return { web: { utility: choice(web, 'utility', UTILITIES, 'json'), input: web.input || '' } };
+    },
+  },
+};
+
+export const webGuide = {
+  icon: '⌨',
+  summary: 'Learn HTML, CSS, and JavaScript by writing code, running it, and building projects.',
+  introduction: 'The Web Development module combines lessons with a built-in code editor and live preview. You can study a concept, try it in code, and apply it in a project within the same challenge.',
+  purpose: 'Use it to learn front-end web development step by step, practise coding, and keep track of the projects you build.',
+  steps: [
+    'Create a challenge and choose Web Development as its discipline.',
+    'Use Add to create an Item for each topic, such as HTML, CSS, or JavaScript.',
+    'Add Lessons to explain a concept and a Coding Workspace to try it.',
+    'Edit the code in a Coding Workspace and run it to see the result in the preview.',
+    'Create a Project for a larger build and break it into tasks.',
+    'Use Import to bring in existing code files.',
+  ],
+  tips: [
+    'Code runs in the browser. Use plain HTML, CSS, and JavaScript.',
+    'Choose to build a Project on your own computer when it needs tools that run outside the browser.',
+  ],
+  exampleTitle: 'Web development basics',
+  exampleCategory: 'Web Development',
+  promptNotes: [
+    'Use plain HTML, CSS, and JavaScript that runs directly in a browser without a build step.',
+    'Escape quotes and line breaks correctly inside JSON strings.',
+  ],
+  examples: {
+    lesson: { title: 'How a web page works', content: '<h2>Three languages</h2><ul><li><strong>HTML</strong> gives the page its structure.</li><li><strong>CSS</strong> styles it.</li><li><strong>JavaScript</strong> makes it interactive.</li></ul>' },
+    note: { title: 'Debugging tip', content: '<p>Read the first error in the console before changing your code.</p>' },
+    quiz: {
+      title: 'Web basics quiz',
+      instructions: 'Answer each question.',
+      questions: [
+        { kind: 'mcq', prompt: 'Which language styles a web page?', options: ['HTML', 'CSS', 'JavaScript'], answer: 'CSS', explanation: 'CSS controls how elements look.' },
+        { kind: 'truefalse', prompt: 'JavaScript can change the content of a page.', answer: 'true', explanation: 'JavaScript can update elements on the page.' },
+        { kind: 'typed', prompt: 'Which HTML element is the main heading?', answer: 'h1', accepted: ['<h1>'], caseSensitive: false, explanation: 'h1 is the top-level heading.' },
+      ],
+    },
+    flashcards: { title: 'Web terms', cards: [{ prompt: 'DOM', answer: 'The tree of objects that represents a web page.', explanation: 'JavaScript uses it to read and change the page.' }] },
+    exercise: { title: 'Plan a page', instructions: 'List the sections you would include on a portfolio page.', referenceAnswer: 'Header, about, projects, and contact.', criteria: ['Has a clear purpose', 'Lists the main sections'], responseEnabled: true },
+  },
+  tools: specialisedGuides(SPECIAL_TYPES, tools),
+};

@@ -9,6 +9,7 @@ Before changing the project, read the [Learnium 2 handbook](docs/handbook/README
 - The current Learnium 2 codebase and handbook define the project. `Chess_Training_App_Blueprint_v1_1.md` and other earlier blueprints are historical references only.
 - Follow the project owner's current instructions. Treat future ideas in the documentation as proposals.
 - Build new discipline modules from [`templates/module/`](templates/module/) using the shared interactive syllabus, as described in the [module development guide](docs/handbook/11-module-development.md). Provide **Add** and **Import** at every syllabus level, with Common Tools, Specialised Tools, and Quiz & Practice Tools in the same menus. Do not modify the shared Common Tools or Quiz & Practice Tools inside a module.
+- Whenever a module or tool is created or changed, update its Modules page instructions and AI template in the same change, as described in [Module guide and AI template](docs/handbook/11-module-development.md#module-guide-and-ai-template).
 - Keep modules independent of one another, and keep discipline-specific logic out of Core unless it is shared.
 - Store persistent data through Core. Preserve existing user data, profile isolation, and compatibility with existing databases and backups.
 - Keep the application operable without paid services. Never commit secrets.
