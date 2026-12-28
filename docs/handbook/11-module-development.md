@@ -58,7 +58,7 @@ The form, activity, preview, and import hooks below run only for the module's Sp
 | `name`, `challengeLabel` | Names displayed in the interface. |
 | `types` | Specialised Tools for this module. Core rejects identifiers that belong to a shared tool and rejects any Specialised Tools for General. Use `importOnly` or `addOnly` to show a tool in only one menu. |
 | `openForm(type, existing, parentTitle, save, api, openCommon)` | Opens the form for a specialised type and calls `save(payload)`. Return `false` to fall back to the default form. |
-| `activity(entry, api)` | Returns an object with `content` for the specialised entry. `wide: true` gives a full-width tool. An optional `mount(root, api)` function can return a cleanup function. |
+| `activity(entry, api)` | Returns an object with `content` for the specialised entry. `wide: true` gives a full-width tool. An optional `mount(root, api)` function can return a cleanup function, which must remove any timers and document listeners. An optional `leave()` function runs before another entry opens from the file explorer or a keyboard shortcut; return `false` to stay. A tool that draws its own header must include `contentsButton()` from `src/core/explorer/index.js`. |
 | `preview(entry)` | Short description shown in the syllabus. |
 | `importHeaders`, `importPrefix`, `importRow(type, row)`, `importEntries(type, parentId, api)` | Excel columns by content type, template filename prefix, conversion of imported rows, and custom imports. `importEntries()` handles the import when it returns a truthy value. |
 | `dashboard(entries, title, sessions)` | Optional custom dashboard. |

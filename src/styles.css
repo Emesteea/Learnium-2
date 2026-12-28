@@ -411,7 +411,8 @@ h3 {
   align-items: center;
   margin: -8px 0 18px;
 }
-.contents-navigation .breadcrumbs {
+.contents-navigation .breadcrumbs,
+.activity-topline .breadcrumbs {
   margin: 0;
 }
 .list-toolbar,
@@ -3234,138 +3235,19 @@ h3 {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.syllabus-shell {
-  display: grid;
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-  align-items: start;
-  max-width: 1480px;
-  margin: 0 auto;
-}
-.syllabus-shell.is-collapsed {
-  grid-template-columns: minmax(0, 1fr);
-}
-.syllabus-shell .contents-page,
-.syllabus-shell .activity-page {
-  max-width: none;
-  margin: 0;
-}
-.syllabus-tree {
-  position: sticky;
-  top: 84px;
-  max-height: calc(100vh - 100px);
-  overflow: auto;
-  margin: 28px 0 28px 18px;
-  padding: 14px 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
-}
-.syllabus-tree-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.syllabus-tree-root,
-.syllabus-tree-item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-}
-.syllabus-tree-root {
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-weight: 700;
-}
-.syllabus-tree-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.syllabus-tree-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-left: calc(var(--tree-depth) * 12px);
-}
-.syllabus-tree-expand,
-.syllabus-tree-spacer {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 28px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-}
-.syllabus-tree-expand.is-expanded {
-  transform: rotate(90deg);
-}
-.syllabus-tree-item {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-  padding: 5px 6px;
-  border-radius: 8px;
-}
-.syllabus-tree-item span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.syllabus-tree-root.is-current,
-.syllabus-tree-row.is-current .syllabus-tree-item {
-  background: var(--blue-light);
-  color: var(--navy);
-}
-.syllabus-tree-empty,
-.syllabus-tree-hint {
-  margin: 10px 4px 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-.syllabus-tree-backdrop {
-  display: none;
-}
-.contents-navigation,
-.activity-topline {
+.contents-navigation {
   flex-wrap: wrap;
 }
+.activity-topline-start {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
 @media (max-width: 860px) {
-  .syllabus-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .syllabus-tree {
-    position: fixed;
-    z-index: 30;
-    top: 72px;
-    bottom: 12px;
-    left: 12px;
-    width: min(300px, calc(100vw - 24px));
-    max-height: none;
-    margin: 0;
-    box-shadow: var(--shadow);
-  }
-  .syllabus-tree-backdrop {
-    display: block;
-    position: fixed;
-    inset: 72px 0 0;
-    z-index: 29;
-    border: 0;
-    background: rgba(16, 24, 36, 0.35);
-  }
   .home-heading-actions {
     justify-content: flex-start;
   }
 }
 :root[data-theme="dark"] .dashboard-ring-module {
   background: conic-gradient(var(--module-color) var(--progress), color-mix(in srgb, var(--module-color) 28%, #344358) 0);
-}
-:root[data-theme="dark"] .syllabus-tree-root.is-current,
-:root[data-theme="dark"] .syllabus-tree-row.is-current .syllabus-tree-item {
-  background: #24364c;
-  color: #eef4fb;
 }

@@ -70,15 +70,18 @@ async function importChessEntries(type, parentId, api) {
 
 function chessActivity(entry, api) {
   if (!CHESS_TYPES.has(entry.type)) return null;
+  let board = null;
   return {
     wide: true,
     content: '<div class="loading-state" role="status">Loading chess activity…</div>',
+    leave: () => board?.leave(),
     mount() {
       const siblings = api.entries
         .filter((row) => (row.parentId || null) === (entry.parentId || null) && row.type !== 'item')
         .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
       const index = siblings.findIndex((row) => row.id === entry.id);
       openActivity(entry, {
+        onOpen: (controls) => { board = controls; },
         breadcrumb: api.context.challenge.title,
         previousSibling: index > 0 ? siblings[index - 1] : null,
         nextSibling: index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null,
@@ -98,7 +101,7 @@ function chessActivity(entry, api) {
         },
         onSessionSaved: async () => {},
       });
-      return () => {};
+      return () => board?.close();
     },
   };
 }

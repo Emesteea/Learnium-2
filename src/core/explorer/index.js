@@ -1,0 +1,360 @@
+import './explorer.css';
+import { escapeHtml as esc } from '../utils.js';
+import { showToast } from '../dom.js';
+import { getChallengeModuleId, getModule } from '../modules.js';
+import { moduleColor } from '../dashboard.js';
+import {
+  challengeFilterChoices, emptyChallengeFilters, filterChallenges, hasChallengeFilters, options,
+} from '../challenge-filters.js';
+import { UI_ICONS } from './icons.js';
+import {
+  challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
+} from './tree.js';
+
+const PREFERENCES_KEY = 'learnium2-explorer';
+const SORTS = [
+  ['manual', 'Manual order'],
+  ['original', 'Original order'],
+  ['title-asc', 'Title A–Z'],
+  ['title-desc', 'Title Z–A'],
+  ['modified-newest', 'Recently modified'],
+  ['modified-oldest', 'Oldest modified'],
+];
+const SHORTCUTS = 'Ctrl+Shift+E: all challenges\nShift+E: this challenge\nCtrl+Left / Right: neighbouring entries\nCtrl+Shift+Left / Right: up or down a level';
+
+const phone = window.matchMedia('(max-width: 860px)');
+const expanded = new Set();
+const state = {
+  open: false,
+  scope: 'full',
+  filters: emptyChallengeFilters(),
+  panel: '',
+  ...readPreferences(),
+};
+
+let host = null;
+let workspace = null;
+let shell = null;
+let panel = null;
+let homeButton = null;
+let headMarkup = '';
+let lastChallengeId = null;
+let lastCurrent = '';
+let openingEntry = false;
+
+function readPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}');
+    return {
+      locked: saved.locked === true,
+      sort: SORTS.some(([id]) => id === saved.sort) ? saved.sort : 'manual',
+    };
+  } catch {
+    return { locked: false, sort: 'manual' };
+  }
+}
+
+function savePreferences() {
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locked: state.locked, sort: state.sort }));
+  } catch { /* The choice still applies until the app closes. */ }
+}
+
+// A permanently open panel would cover the page on a phone.
+const isLocked = () => state.locked && !phone.matches;
+// The Admin Panel replaces the whole learner layout, including this explorer.
+const isAvailable = () => host.getView().view !== 'admin';
+const isVisible = () => isAvailable() && (state.open || isLocked());
+const activeChallenges = () => host.getData().challenges.filter((row) => !row.deletedAt && !row.completed);
+
+function currentLocation() {
+  const { challengeId } = host.getView();
+  if (!challengeId) return null;
+  const id = workspace?.currentId();
+  return { challengeId, entryId: id && id !== 'root' ? id : null };
+}
+
+export function contentsButton() {
+  const shown = isVisible() && state.scope === 'challenge';
+  return `<button type="button" class="button button-quiet button-small" data-tree-toggle aria-expanded="${shown}" title="Shift+E">${shown ? 'Hide contents' : 'Contents'}</button>`;
+}
+
+function updateContentsButtons() {
+  const shown = isVisible() && state.scope === 'challenge';
+  document.querySelectorAll('[data-tree-toggle]').forEach((button) => {
+    button.textContent = shown ? 'Hide contents' : 'Contents';
+    button.setAttribute('aria-expanded', String(shown));
+  });
+}
+
+function toggleExplorer(scope) {
+  if (scope === 'challenge' && !host.getView().challengeId) return;
+  if (isVisible() && state.scope === scope) {
+    if (isLocked()) {
+      showToast('The explorer is locked open. Unlock it to close it.', 'info');
+      return;
+    }
+    state.open = false;
+  } else {
+    state.open = true;
+    state.scope = scope;
+    lastCurrent = '';
+  }
+  refreshExplorer();
+}
+
+function revealCurrent(current) {
+  const key = current ? `${current.challengeId}|${current.entryId || ''}` : '';
+  if (key === lastCurrent) return false;
+  lastCurrent = key;
+  if (!current) return false;
+  expanded.add(challengeKey(current.challengeId));
+  for (const id of entryPath(host.getData().entries, current.entryId)) expanded.add(id);
+  return true;
+}
+
+function renderHead(inChallenge) {
+  const full = state.scope === 'full';
+  const filtering = hasChallengeFilters(state.filters);
+  const tool = (action, icon, label, attributes = '') =>
+    `<button type="button" class="explorer-tool" data-explorer-action="${action}" aria-label="${label}" title="${label}" ${attributes}>${UI_ICONS[icon]}</button>`;
+  const choices = challengeFilterChoices(activeChallenges(), state.filters);
+  const select = (key, label) =>
+    `<select id="explorer-filter-${key}" data-explorer-filter="${key}" aria-label="${label}">${options(choices[key], state.filters[key])}</select>`;
+  const html = `<div class="explorer-bar">
+      <strong title="${esc(SHORTCUTS)}">Explorer</strong>
+      <div class="explorer-tools">
+        ${full ? tool('filter', 'filter', filtering ? 'Filter challenges (on)' : 'Filter challenges', `aria-expanded="${state.panel === 'filter'}" ${filtering ? 'data-on' : ''}`) : ''}
+        ${full ? tool('sort', 'sort', 'Sort challenges', `aria-expanded="${state.panel === 'sort'}"`) : ''}
+        ${tool('expand', 'expand', 'Expand all')}
+        ${tool('collapse', 'collapse', 'Collapse all')}
+        ${phone.matches ? '' : tool('lock', state.locked ? 'locked' : 'unlocked', state.locked ? 'Unlock explorer' : 'Lock explorer open', `aria-pressed="${state.locked}"`)}
+        ${tool('close', 'close', isLocked() ? 'Unlock the explorer to close it' : 'Close explorer', isLocked() ? 'disabled' : '')}
+      </div>
+    </div>
+    ${inChallenge ? `<div class="explorer-scope" role="group" aria-label="Explorer contents">
+      <button type="button" data-explorer-scope="challenge" aria-pressed="${!full}">This challenge</button>
+      <button type="button" data-explorer-scope="full" aria-pressed="${full}">All challenges</button>
+    </div>` : ''}
+    ${full && state.panel === 'filter' ? `<div class="explorer-options" role="search" aria-label="Filter explorer challenges">
+      <input type="search" id="explorer-filter-search" data-explorer-filter="search" placeholder="Search challenges…" aria-label="Search challenges in the explorer">
+      ${select('module', 'Discipline')}${select('category', 'Category')}${select('difficulty', 'Difficulty')}${select('dates', 'Other filters')}
+      ${filtering ? '<button type="button" class="text-button" data-explorer-action="clear">Clear filters</button>' : ''}
+    </div>` : ''}
+    ${full && state.panel === 'sort' ? `<div class="explorer-options"><select id="explorer-sort" data-explorer-sort aria-label="Sort explorer challenges">${options(SORTS, state.sort)}</select></div>` : ''}`;
+  if (html === headMarkup) return;
+  headMarkup = html;
+  const head = panel.querySelector('.explorer-head');
+  const focused = head.contains(document.activeElement) ? document.activeElement : null;
+  const focusTarget = focused?.id ? `#${focused.id}` : focused?.dataset.explorerAction ? `[data-explorer-action="${focused.dataset.explorerAction}"]` : focused?.dataset.explorerScope ? `[data-explorer-scope="${focused.dataset.explorerScope}"]` : '';
+  const selection = focused?.type === 'search' ? [focused.selectionStart, focused.selectionEnd] : null;
+  head.innerHTML = html;
+  const search = head.querySelector('[data-explorer-filter="search"]');
+  if (search) search.value = state.filters.search;
+  if (focusTarget) {
+    const next = head.querySelector(focusTarget);
+    next?.focus({ preventScroll: true });
+    if (selection) next?.setSelectionRange(...selection);
+  }
+}
+
+function visibleChallenges() {
+  if (state.scope === 'challenge') {
+    const { challengeId } = host.getView();
+    return host.getData().challenges.filter((row) => row.id === challengeId && !row.deletedAt);
+  }
+  return orderChallenges(filterChallenges(activeChallenges(), state.filters), state.sort);
+}
+
+function renderBody(current) {
+  const data = host.getData();
+  const revealed = revealCurrent(current);
+  const challenges = visibleChallenges();
+  const body = panel.querySelector('.explorer-body');
+  const scroll = body.scrollTop;
+  const focused = body.contains(document.activeElement) ? document.activeElement.dataset : null;
+  body.innerHTML = challenges.length ? treeMarkup({
+    challenges,
+    childrenOf: indexEntries(data.entries),
+    sortFor: (challenge, parentId) => savedSort(data.moduleData, getChallengeModuleId(challenge), challenge.id, parentId),
+    moduleIdOf: getChallengeModuleId,
+    challengeIcon: (challenge) => {
+      const id = getChallengeModuleId(challenge);
+      return `<span class="explorer-icon" style="--icon:${moduleColor(id)}" title="${esc(getModule(id)?.name || id)}" aria-hidden="true">${esc(getModule(id)?.guide?.icon || '◆')}</span>`;
+    },
+    expanded,
+    current,
+    single: state.scope === 'challenge',
+  }) : `<p class="explorer-empty">${hasChallengeFilters(state.filters) ? 'No matching challenges.' : 'No active challenges.'}</p>`;
+  body.scrollTop = scroll;
+  if (focused?.explorerToggle) {
+    [...body.querySelectorAll('[data-explorer-toggle]')].find((node) => node.dataset.explorerToggle === focused.explorerToggle)?.focus({ preventScroll: true });
+  }
+  if (revealed) body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+}
+
+export function refreshExplorer() {
+  if (!panel) return;
+  const { view, challengeId } = host.getView();
+  if (challengeId !== lastChallengeId) {
+    // A challenge opened from the full explorer keeps the full explorer in place.
+    if (!challengeId) state.scope = 'full';
+    else if (!openingEntry) state.scope = 'challenge';
+    lastChallengeId = challengeId;
+  }
+  const visible = isVisible();
+  shell.classList.toggle('explorer-open', visible);
+  shell.classList.toggle('explorer-locked', isLocked());
+  // On phones the panel covers the page, so keep the spacing to avoid a jump.
+  shell.classList.toggle('has-explorer-button', view === 'home' && (!visible || phone.matches));
+  homeButton.hidden = view !== 'home' || visible;
+  panel.inert = !visible;
+  updateContentsButtons();
+  if (!visible) return;
+  renderHead(Boolean(challengeId));
+  renderBody(currentLocation());
+}
+
+function toggleExpanded(key) {
+  if (expanded.has(key)) expanded.delete(key);
+  else expanded.add(key);
+  refreshExplorer();
+}
+
+async function openFromExplorer(challengeId, entryId) {
+  if (openingEntry) return;
+  const current = currentLocation();
+  const sameChallenge = current?.challengeId === challengeId;
+  if (sameChallenge && current.entryId === entryId) {
+    const key = entryId || challengeKey(challengeId);
+    const expandable = entryId ? host.getData().entries.find((row) => row.id === entryId)?.type === 'item' : state.scope === 'full';
+    if (expandable) toggleExpanded(key);
+    return;
+  }
+  openingEntry = true;
+  try {
+    if (sameChallenge && workspace) {
+      if (!(await workspace.open(entryId || 'root'))) return;
+    } else {
+      if (workspace && !(await workspace.leave())) return;
+      await host.openChallenge(challengeId, entryId);
+    }
+    window.scrollTo(0, 0);
+    if (phone.matches) state.open = false;
+  } catch (error) {
+    showToast(error.message || 'Could not open this entry.', 'error');
+  } finally {
+    openingEntry = false;
+    refreshExplorer();
+  }
+}
+
+function runAction(action) {
+  if (action === 'close') state.open = false;
+  else if (action === 'lock') {
+    state.locked = !state.locked;
+    state.open = true;
+    savePreferences();
+  } else if (action === 'filter' || action === 'sort') {
+    state.panel = state.panel === action ? '' : action;
+  } else if (action === 'clear') state.filters = emptyChallengeFilters();
+  else if (action === 'expand' || action === 'collapse') {
+    for (const key of expandableKeys(visibleChallenges(), indexEntries(host.getData().entries))) {
+      if (action === 'expand') expanded.add(key);
+      else expanded.delete(key);
+    }
+  }
+  refreshExplorer();
+  const search = panel.querySelector('[data-explorer-filter="search"]');
+  if (action === 'clear') {
+    if (search) search.value = '';
+    search?.focus();
+  } else if (action === 'filter' && !phone.matches) search?.focus();
+  else if (action === 'close' && !homeButton.hidden) homeButton.focus({ preventScroll: true });
+}
+
+function onPanelClick(event) {
+  const target = event.target.closest('button');
+  if (!target || target.disabled) return;
+  const { explorerAction, explorerScope, explorerToggle, explorerChallenge, explorerEntry } = target.dataset;
+  if (explorerAction) runAction(explorerAction);
+  else if (explorerScope) {
+    if (state.scope === explorerScope) return;
+    state.scope = explorerScope;
+    lastCurrent = '';
+    refreshExplorer();
+  } else if (explorerToggle) toggleExpanded(explorerToggle);
+  else if (explorerChallenge) void openFromExplorer(explorerChallenge, explorerEntry || null);
+}
+
+function onPanelInput(event) {
+  const key = event.target.dataset.explorerFilter;
+  if (key) state.filters[key] = event.target.value;
+  else if (event.target.matches('[data-explorer-sort]')) {
+    state.sort = event.target.value;
+    savePreferences();
+  } else return;
+  refreshExplorer();
+}
+
+export function isExplorerShortcut(event) {
+  if (event.defaultPrevented || event.repeat || !event.shiftKey || event.altKey || event.metaKey) return false;
+  // Keyboards for other scripts report their own letter for the E key.
+  if (event.key?.toLowerCase() !== 'e' && !(event.key?.charCodeAt(0) > 127 && event.code === 'KeyE')) return false;
+  if (event.target?.isContentEditable || event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return false;
+  return !document.querySelector('#modal-root .dialog');
+}
+
+function onShortcut(event) {
+  if (shell.hidden || shell.inert || !isAvailable() || !isExplorerShortcut(event)) return;
+  if (!event.ctrlKey && !host.getView().challengeId) return;
+  event.preventDefault();
+  toggleExplorer(event.ctrlKey ? 'full' : 'challenge');
+}
+
+// The open syllabus reports its position and decides whether it is safe to leave.
+export function attachExplorerWorkspace(next) {
+  workspace = next;
+  return () => { if (workspace === next) workspace = null; };
+}
+
+export function startExplorer(options) {
+  host = options;
+  shell = document.querySelector('#app-shell');
+  panel = document.createElement('aside');
+  panel.id = 'file-explorer';
+  panel.className = 'file-explorer';
+  panel.setAttribute('aria-label', 'File explorer');
+  panel.innerHTML = '<div class="explorer-head"></div><nav class="explorer-body" aria-label="Challenges and contents"></nav>';
+  const backdrop = document.createElement('div');
+  backdrop.className = 'explorer-backdrop';
+  homeButton = document.createElement('button');
+  homeButton.type = 'button';
+  homeButton.id = 'explorer-button';
+  homeButton.className = 'explorer-button';
+  homeButton.title = 'Open file explorer (Ctrl+Shift+E)';
+  homeButton.setAttribute('aria-label', 'Open file explorer');
+  homeButton.innerHTML = UI_ICONS.explorer;
+  shell.querySelector('#app').before(homeButton, backdrop, panel);
+
+  homeButton.addEventListener('click', () => {
+    toggleExplorer('full');
+    panel.querySelector('[data-explorer-action="close"]')?.focus({ preventScroll: true });
+  });
+  backdrop.addEventListener('click', () => runAction('close'));
+  panel.addEventListener('click', onPanelClick);
+  panel.addEventListener('input', onPanelInput);
+  document.addEventListener('click', (event) => {
+    if (event.target.closest?.('[data-tree-toggle]')) toggleExplorer('challenge');
+  });
+  document.addEventListener('keydown', onShortcut);
+  phone.addEventListener('change', () => {
+    if (phone.matches) state.open = false;
+    refreshExplorer();
+  });
+
+  const header = shell.querySelector(':scope > header');
+  const measure = () => document.documentElement.style.setProperty('--topbar-height', `${header.offsetHeight}px`);
+  measure();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(header);
+}

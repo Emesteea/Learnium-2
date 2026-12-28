@@ -139,8 +139,7 @@ Learnium-2/
 
 | File in `src/core/syllabus/` | Responsibility |
 | --- | --- |
-| `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, contents tree, and module extension points |
-| `features/tree.js` | Renders the syllabus contents tree |
+| `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, and module extension points |
 | `components/forms.js` | Forms for common content types and rich-text editing |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
@@ -167,6 +166,8 @@ Learnium-2/
 | `ui.js`, `sync.css` | Synchronisation schedule, status dialog, update banner, and conflict resolution |
 
 ### Modules section
+
+`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
 
 `src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

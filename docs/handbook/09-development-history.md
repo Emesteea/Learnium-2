@@ -289,3 +289,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Branding is saved in the existing `community_settings` table and read from a public Worker address. Logos are limited to small PNG, JPEG, or WebP images stored as data URLs. Homepage import restores a valid export when possible and otherwise uses the module challenge importer. The shared syllabus renders the tree and handles the keyboard shortcuts.
 - **Verification:** Unit tests, frontend build, Worker build, and browser checks for the homepage, import, contents tree, and branding form.
 - **References:** Branch `cursor/stage7-branding-home-tree-e681`, pull request [#27](https://github.com/Emesteea/Learnium-2/pull/27).
+
+## 2026-12-28 — File explorer
+
+- **Changes:** A compact file explorer replaces the challenge contents tree. It opens from a button below the logo on the homepage, from **Contents** inside a challenge, or with Ctrl+Shift+E (all challenges) and Shift+E (this challenge). It has its own filter and sort, Expand all, Collapse all, a lock that keeps it open, and an icon for each content type. It now works beside the chessboard.
+- **Decisions and reasons:** The owner wanted one explorer for the homepage and challenges, sized like the VS Code explorer. The lock replaced an "open by default" setting so each learner can choose. Filters and sorting are separate from the homepage's. The explorer is not shown in the administration panel, which hides the learner layout.
+- **Alternatives considered:** Keeping the tree inside each page was rejected because tools that draw their own page, such as Chess, removed it, and toggling it re-rendered the current activity.
+- **Techniques:** The panel sits outside `#app`, and CSS moves the page. Activities can supply `leave()` so unfinished work is confirmed before another entry opens. Chess uses it to save an unfinished training session, and now stops its timer and keyboard listener when it closes.
+- **Verification:** Unit tests, frontend build, and browser checks on desktop, narrow desktop, and phone sizes in light and dark themes, including Chess training, the coding workspace, and the cube timer. Ctrl+Shift+E was also checked in Firefox, which uses it for a developer tool. `tests/community.browser.cjs` stops at the same step before and after this change because a synchronisation notice covers a dialog button.
+- **References:** Branch `cursor/file-explorer-e681`, pull request [#28](https://github.com/Emesteea/Learnium-2/pull/28).
