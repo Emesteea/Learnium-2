@@ -82,8 +82,12 @@
   #app-shell.explorer-open > .app-announcements,
   #app-shell.explorer-open > .drive-warning-banner { width: auto; margin-left: var(--explorer-width); }
 }
+/* Pages keep their content clear of the button until their own side margin is wide enough. */
 @media (min-width: 861px) and (max-width: 1240px) {
-  #app-shell.has-explorer-button .home-page { padding-left: 62px; }
+  #app-shell.has-explorer-button > #app > :is(.home-page, .contents-page) { padding-left: 62px; }
+}
+@media (min-width: 861px) and (max-width: 1800px) {
+  #app-shell.has-explorer-button > #app > .activity-page { padding-left: 62px; }
 }
 /* Wide tools keep their full size here unless the explorer is locked beside them. A chessboard always moves aside. */
 @media (min-width: 861px) and (max-width: 1080px) {
@@ -112,5 +116,5 @@
   .explorer-row, .explorer-link, .explorer-twisty { height: 32px; }
   .explorer-twisty { flex-basis: 26px; width: 26px; }
   #app-shell:not(:has(> .app-announcements)) > .explorer-button { position: absolute; }
-  #app-shell.has-explorer-button:not(:has(> .app-announcements, > .drive-warning-banner:not([hidden]))) .home-page { padding-top: 56px; }
+  #app-shell.has-explorer-button:not(:has(> .app-announcements, > .drive-warning-banner:not([hidden]))) > #app > :is(.home-page, .contents-page, .activity-page) { padding-top: 56px; }
 }

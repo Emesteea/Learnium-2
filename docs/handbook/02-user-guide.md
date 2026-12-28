@@ -33,7 +33,7 @@ Use a challenge's actions menu to pin it, edit it, open its settings, export it,
 
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the button below the logo on the homepage, or press **Ctrl+Shift+E** anywhere. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the button below the logo, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
@@ -51,7 +51,7 @@ Opening another entry saves your changes, or asks first if practice is in progre
 | **Ctrl+Shift+Left** | Up one level. From the top of a challenge, returns to the homepage with the full explorer open and that challenge highlighted. |
 | **Ctrl+Shift+Right** | Down one level, to the entry you last opened there, or the first one. |
 
-Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. The shortcuts stop at the first and last entry and do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
+Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. The shortcuts stop at the first and last entry and do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
 
 ## Build a syllabus
 

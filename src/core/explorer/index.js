@@ -25,6 +25,11 @@ const IS_MAC = /Mac/.test(navigator.platform);
 const JUMP_KEY = IS_MAC ? 'Option' : 'Ctrl';
 const SHORTCUTS = `Ctrl+Shift+E: all challenges\nShift+E: this challenge\n${JUMP_KEY}+Left / Right: previous or next\n${JUMP_KEY}+Shift+Left / Right: up or down a level`;
 
+// Holding a jump shortcut takes at most one step in this time, so that each entry can be seen.
+const HOLD_STEP_MS = 70;
+// A press still waiting after this long was meant for an earlier page.
+const PRESS_EXPIRES_MS = 1000;
+
 const phone = window.matchMedia('(max-width: 860px)');
 const expanded = new Set();
 const state = {
@@ -39,7 +44,7 @@ let host = null;
 let workspace = null;
 let shell = null;
 let panel = null;
-let homeButton = null;
+let openButton = null;
 let headMarkup = '';
 let lastChallengeId = null;
 let lastCurrent = '';
@@ -48,6 +53,10 @@ let openingEntry = false;
 let highlighted = null;
 // The last child opened in each container, so that moving up and down again returns to it.
 const lastVisited = new Map();
+// Presses waiting for the current jump to finish.
+const pressed = [];
+let jumping = false;
+let lastJumpAt = 0;
 let lastTracked = '';
 
 function readPreferences() {
@@ -223,7 +232,7 @@ function renderBody(current) {
 
 export function refreshExplorer() {
   if (!panel) return;
-  const { view, challengeId } = host.getView();
+  const { challengeId } = host.getView();
   if (challengeId !== lastChallengeId) {
     // A challenge opened from the full explorer keeps the full explorer in place.
     if (!challengeId) {
@@ -238,8 +247,8 @@ export function refreshExplorer() {
   shell.classList.toggle('explorer-open', visible);
   shell.classList.toggle('explorer-locked', isLocked());
   // On phones the panel covers the page, so keep the spacing to avoid a jump.
-  shell.classList.toggle('has-explorer-button', view === 'home' && (!visible || phone.matches));
-  homeButton.hidden = view !== 'home' || visible;
+  shell.classList.toggle('has-explorer-button', isAvailable() && (!visible || phone.matches));
+  openButton.hidden = !isAvailable() || visible;
   panel.inert = !visible;
   updateContentsButtons();
   if (!visible) return;
@@ -302,7 +311,7 @@ function runAction(action) {
     if (search) search.value = '';
     search?.focus();
   } else if (action === 'filter' && !phone.matches) search?.focus();
-  else if (action === 'close' && !homeButton.hidden) homeButton.focus({ preventScroll: true });
+  else if (action === 'close' && !openButton.hidden) openButton.focus({ preventScroll: true });
 }
 
 function onPanelClick(event) {
@@ -375,15 +384,36 @@ async function jump(direction) {
   } else highlightChallenge(target.highlight);
 }
 
+function canJump() {
+  if (shell.hidden || shell.inert || !isAvailable() || document.querySelector('#modal-root .dialog')) return false;
+  // Outside a challenge the keys move the explorer's highlight, so it must be visible.
+  return Boolean(host.getView().challengeId) || isVisible();
+}
+
+async function runJumps() {
+  if (jumping) return;
+  jumping = true;
+  try {
+    while (pressed.length) {
+      const { direction, at } = pressed.shift();
+      if (performance.now() - at > PRESS_EXPIRES_MS || !canJump()) continue;
+      lastJumpAt = performance.now();
+      await jump(direction);
+    }
+  } finally {
+    jumping = false;
+  }
+}
+
 function onJumpKey(event) {
   const direction = jumpDirection(event, IS_MAC);
-  if (!direction || event.defaultPrevented || shell.hidden || shell.inert || !isAvailable()) return;
-  // Outside a challenge the keys move the explorer's highlight, so it must be visible.
-  if (!host.getView().challengeId && !isVisible()) return;
+  if (!direction || event.defaultPrevented || !canJump()) return;
   if (event.target?.isContentEditable || event.target?.closest?.('input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable="true"]')) return;
-  if (document.querySelector('#modal-root .dialog')) return;
   event.preventDefault();
-  if (!event.repeat) void jump(direction);
+  // Every press counts. A held key only continues once the last step is done, so releasing it stops at once.
+  if (event.repeat && (jumping || performance.now() - lastJumpAt < HOLD_STEP_MS)) return;
+  pressed.push({ direction, at: performance.now() });
+  void runJumps();
 }
 
 export function isExplorerShortcut(event) {
@@ -417,16 +447,16 @@ export function startExplorer(options) {
   panel.innerHTML = '<div class="explorer-head"></div><nav class="explorer-body" aria-label="Challenges and contents"></nav>';
   const backdrop = document.createElement('div');
   backdrop.className = 'explorer-backdrop';
-  homeButton = document.createElement('button');
-  homeButton.type = 'button';
-  homeButton.id = 'explorer-button';
-  homeButton.className = 'explorer-button';
-  homeButton.title = 'Open file explorer (Ctrl+Shift+E)';
-  homeButton.setAttribute('aria-label', 'Open file explorer');
-  homeButton.innerHTML = UI_ICONS.explorer;
-  shell.querySelector('#app').before(homeButton, backdrop, panel);
+  openButton = document.createElement('button');
+  openButton.type = 'button';
+  openButton.id = 'explorer-button';
+  openButton.className = 'explorer-button';
+  openButton.title = 'Open file explorer (Ctrl+Shift+E)';
+  openButton.setAttribute('aria-label', 'Open file explorer');
+  openButton.innerHTML = UI_ICONS.explorer;
+  shell.querySelector('#app').before(openButton, backdrop, panel);
 
-  homeButton.addEventListener('click', () => {
+  openButton.addEventListener('click', () => {
     toggleExplorer('full');
     panel.querySelector('[data-explorer-action="close"]')?.focus({ preventScroll: true });
   });
