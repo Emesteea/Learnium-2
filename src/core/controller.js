@@ -15,6 +15,7 @@ import {
   filterChallenges, groupedChallengesMarkup, hasChallengeFilters, setChallengeFiltersOpen,
 } from './challenge-filters.js';
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
+import { importChallengeFile } from './challenge-import.js';
 import { registerModules, listModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
 import { createModuleStorage } from './module-data.js';
 import { cleanLocalSharedTools } from './syllabus/data/storage.js';
@@ -206,7 +207,8 @@ function renderHome() {
   const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
   const completedChallenges = challenges.filter((item) => item.completed).length;
   setAppContent(`<section class="home-page">
-    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div>
+    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="home-heading-actions"><button type="button" class="button button-secondary button-large" id="import-challenge">Import challenge</button><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
+    <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
     <div class="overview-strip"><div title="Discipline modules available to use"><span class="overview-number">${modules.length}</span><span>Available modules</span></div><div title="Modules with active challenges"><span class="overview-number">${activeModules}</span><span>Active modules</span></div><div><span class="overview-number">${challenges.length}</span><span>Total challenges</span></div><div><span class="overview-number">${challenges.length - completedChallenges}</span><span>Active challenges</span></div><div><span class="overview-number">${completedChallenges}</span><span>Completed challenges</span></div></div>
     ${globalDashboard(challenges, state.appData)}
     <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
@@ -261,6 +263,25 @@ function renderHome() {
   }));
   appRoot.querySelector('#new-challenge')?.addEventListener('click', createChallenge);
   appRoot.querySelector('#empty-new-challenge')?.addEventListener('click', createChallenge);
+  const importButton = appRoot.querySelector('#import-challenge');
+  const importFile = appRoot.querySelector('#import-challenge-file');
+  importButton?.addEventListener('click', () => importFile?.click());
+  importFile?.addEventListener('change', async () => {
+    const file = importFile.files?.[0];
+    importFile.value = '';
+    if (!file) return;
+    importButton.disabled = true;
+    try {
+      const result = await importChallengeFile(file);
+      if (result.kind === 'import') showToast(`Imported ${result.challenge.title}.`);
+      else if (result.restored || result.copied) showToast(`Imported ${result.restored + result.copied} challenge${result.restored + result.copied === 1 ? '' : 's'}.`);
+      else showToast(result.skipped ? 'Those challenges are already in this profile.' : 'No challenges were imported.');
+    } catch (error) {
+      showToast(error.message || 'Could not import that challenge.', 'error');
+    } finally {
+      importButton.disabled = false;
+    }
+  });
   appRoot.querySelectorAll('[data-open-challenge]').forEach((button) => button.addEventListener('click', () => openChallenge(button.dataset.openChallenge)));
   appRoot.querySelectorAll('[data-challenge-menu]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showChallengeMenu(button.dataset.challengeMenu, button); }));
   if (challengeSort === 'manual' && !state.challengeGroup) bindChallengeOrdering(ordered);

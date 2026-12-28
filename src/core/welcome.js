@@ -18,6 +18,7 @@ import { getAuthServiceUrl } from './sync/config.js';
 import { escapeHtml as esc } from './utils.js';
 
 import { GOOGLE_ICON } from './google-icon.js';
+import { applyBranding, brandMark, getBranding } from './branding.js';
 import { finishProfileSwitch, profileSwitchTarget, rememberProfileSwitch, showProfileSwitch } from './profile-transition.js';
 import { getProfile } from './profiles.js';
 export { GOOGLE_ICON };
@@ -51,7 +52,7 @@ function showWelcome(message = '', retry = null) {
   root.className = 'welcome-page';
   root.innerHTML = `
     <header class="welcome-header">
-      <div class="welcome-brand"><span class="brand-mark" aria-hidden="true">L</span><span><strong>Learnium 2</strong><small>Multi-Learning Platform</small></span></div>
+      <div class="welcome-brand"><span class="brand-mark" aria-hidden="true">${esc(brandMark())}</span><span><strong>${esc(getBranding().name)}</strong><small>${esc(getBranding().tagline)}</small></span></div>
       <a href="${base()}about.html">Help &amp; About</a>
     </header>
     <main class="welcome-main">
@@ -66,8 +67,8 @@ function showWelcome(message = '', retry = null) {
         </ul>
       </section>
       <section class="welcome-card" aria-labelledby="welcome-title">
-        <span class="welcome-card-mark" aria-hidden="true">L</span>
-        <h2 id="welcome-title">Welcome to Learnium</h2>
+        <span class="welcome-card-mark" aria-hidden="true">${esc(brandMark())}</span>
+        <h2 id="welcome-title">Welcome to ${esc(getBranding().name === 'Learnium 2' ? 'Learnium' : getBranding().name)}</h2>
         <p class="welcome-card-copy">Sign in or create your free account to continue.</p>
         <div class="form-error welcome-error" role="alert">${esc(message)}</div>
         ${retry ? '<button type="button" class="button button-primary welcome-retry">Try again</button>' : ''}
@@ -80,6 +81,7 @@ function showWelcome(message = '', retry = null) {
     </main>
     <footer class="welcome-footer">Free to use. No paid subscription required.</footer>`;
   document.body.append(root);
+  applyBranding();
   const errorBox = root.querySelector('.welcome-error');
   root.querySelector('[data-welcome-google]').addEventListener('click', async (event) => {
     const button = event.currentTarget;
@@ -108,7 +110,8 @@ function showLoading(message) {
     root.className = 'welcome-page';
     document.body.append(root);
   }
-  root.innerHTML = `<div class="welcome-loading" role="status"><span class="brand-mark" aria-hidden="true">L</span><p>${esc(message)}</p></div>`;
+  root.innerHTML = `<div class="welcome-loading" role="status"><span class="brand-mark" aria-hidden="true">${esc(brandMark())}</span><p>${esc(message)}</p></div>`;
+  applyBranding();
 }
 
 async function migrate(legacy) {

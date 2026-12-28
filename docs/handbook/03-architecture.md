@@ -53,7 +53,7 @@ A few existing details reflect this history:
 1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
-4. `src/start.js` loads global styles and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
+4. `src/start.js` loads global styles, applies the public website branding, and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
 5. The controller registers and validates the modules, prepares optional synchronisation, loads the profile's data, applies the theme, connects global controls, renders the homepage, and starts synchronisation and Drive status warnings.
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
@@ -108,6 +108,8 @@ Learnium-2/
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
 | `module-data.js` | Saves one JSON document per module and challenge through `context.storage` |
 | `dashboard.js` | Calculates and renders platform-wide progress |
+| `branding.js` | Loads and applies the website name, tagline, and logo |
+| `challenge-import.js` | Imports a challenge from the homepage |
 | `module-dashboard.js` | Renders the common dashboard layout from data supplied by a module |
 | `profiles.js` | Profile and workspace registry, profile limits, database names, and merging of remote profile information |
 | `profile-ui.js` | Profile menu and dialogs for creating, switching, renaming, and deleting profiles |
@@ -137,7 +139,8 @@ Learnium-2/
 
 | File in `src/core/syllabus/` | Responsibility |
 | --- | --- |
-| `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, and module extension points |
+| `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, contents tree, and module extension points |
+| `features/tree.js` | Renders the syllabus contents tree |
 | `components/forms.js` | Forms for common content types and rich-text editing |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |

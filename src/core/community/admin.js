@@ -17,6 +17,7 @@ import { loadActivity, renderActivity, bindActivity, resetActivityFilters, showU
 import { setUserLinks, clearUserLinks, userLink } from './admin-users.js';
 import { shortcutsHtml, bindShortcuts } from './admin-shortcuts.js';
 import { ADMIN_ANNOUNCEMENTS, adminAnnouncementLink } from '../announcements/content.js';
+import { applyBranding, DEFAULT_BRANDING } from '../branding.js';
 
 const initialState = () => ({
   tab: 'overview', page: 1, q: '', status: '', reports: 'open',
@@ -601,10 +602,22 @@ export async function renderAdmin(ctx, container, alive) {
           ${entry.targetType === 'user' && entry.targetId ? `<button type="button" class="button button-quiet button-small" data-admin-user="${esc(entry.targetId)}">View user</button>` : ''}</article>`).join('')}</div>`
           : empty(filtered ? 'No matching activity' : 'No activity yet', filtered ? 'Try changing or clearing the filters.' : 'Administrative actions will appear here.')}`;
     } else if (tab === 'settings') {
-      content = `${heading('Settings', 'Control how Community challenges are published.')}
+      const branding = data.settings.branding || DEFAULT_BRANDING;
+      content = `${heading('Settings', 'Control publishing review and the website name, tagline, and logo.')}
         <form class="community-panel community-form" data-settings><h2>Publishing review</h2>
         <label class="community-check"><input type="checkbox" name="requireReview" ${data.settings.requireReview ? 'checked' : ''} ${user.role === 'owner' ? '' : 'disabled'}><span><strong>Review Community challenges before publishing</strong><small>When enabled, new Community challenges and content updates wait for a moderator. Existing published versions remain visible while an update is reviewed. Official challenges are published directly.</small></span></label>
         ${user.role === 'owner' ? '<div><button class="button button-primary">Save settings</button></div>' : '<p class="small-muted">Only the owner can change this setting.</p>'}</form>
+        ${user.role === 'owner' ? `<form class="community-panel community-form" data-branding>
+          <h2>Website branding</h2>
+          <p>Change the name, tagline, and logo shown in the top bar and on the welcome page. Leave the logo empty to use the first letter of the website name.</p>
+          <label class="field"><span>Website name</span><input name="name" maxlength="40" required value="${esc(branding.name || DEFAULT_BRANDING.name)}"></label>
+          <label class="field"><span>Tagline</span><input name="tagline" maxlength="80" value="${esc(branding.tagline ?? DEFAULT_BRANDING.tagline)}"></label>
+          <label class="field"><span>Logo</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <div class="branding-preview" data-branding-preview>${branding.logo ? `<img src="${esc(branding.logo)}" alt="">` : `<span class="brand-mark" aria-hidden="true">${esc((branding.name || 'L').trim().charAt(0).toUpperCase() || 'L')}</span>`}<span><strong>${esc(branding.name || DEFAULT_BRANDING.name)}</strong><small>${esc(branding.tagline ?? DEFAULT_BRANDING.tagline)}</small></span></div>
+          <label class="community-check"><input type="checkbox" name="removeLogo" ${branding.logo ? '' : 'disabled'}><span><strong>Remove the current logo</strong></span></label>
+          <div class="form-error" data-branding-error role="alert"></div>
+          <div><button class="button button-primary">Save branding</button></div>
+        </form>` : ''}
         ${user.role === 'owner' ? `<form class="community-panel community-form" data-clear-statistics>
           <h2>Usage statistics</h2>
           <p>Clear visits, visitors, sign-ins, page views, and the other usage counts shown in Statistics. Users, Community challenges, comments, feedback, and account activity stay.</p>
@@ -784,6 +797,68 @@ export async function renderAdmin(ctx, container, alive) {
       } catch (error) { toastError(error); }
       finally { if (button) button.disabled = false; }
     };
+
+    const brandingForm = root.querySelector('[data-branding]');
+    if (brandingForm) {
+      let logoData = data.settings.branding?.logo || '';
+      const preview = brandingForm.querySelector('[data-branding-preview]');
+      const errorBox = brandingForm.querySelector('[data-branding-error]');
+      const paintPreview = () => {
+        const name = brandingForm.elements.name.value.trim() || DEFAULT_BRANDING.name;
+        const tagline = brandingForm.elements.tagline.value.trim();
+        preview.innerHTML = `${logoData ? `<img src="${esc(logoData)}" alt="">` : `<span class="brand-mark" aria-hidden="true">${esc(name.charAt(0).toUpperCase() || 'L')}</span>`}<span><strong>${esc(name)}</strong><small>${esc(tagline)}</small></span>`;
+      };
+      brandingForm.elements.name.addEventListener('input', paintPreview);
+      brandingForm.elements.tagline.addEventListener('input', paintPreview);
+      brandingForm.elements.logo.addEventListener('change', async () => {
+        errorBox.textContent = '';
+        const file = brandingForm.elements.logo.files[0];
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 100000) {
+          errorBox.textContent = 'Choose a PNG, JPEG, or WebP logo smaller than about 100 KB.';
+          brandingForm.elements.logo.value = '';
+          return;
+        }
+        logoData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Could not read the logo.'));
+          reader.readAsDataURL(file);
+        }).catch((error) => {
+          errorBox.textContent = error.message;
+          return '';
+        });
+        if (logoData) brandingForm.elements.removeLogo.checked = false;
+        brandingForm.elements.removeLogo.disabled = !logoData;
+        paintPreview();
+      });
+      brandingForm.elements.removeLogo.addEventListener('change', () => {
+        if (brandingForm.elements.removeLogo.checked) {
+          logoData = '';
+          brandingForm.elements.logo.value = '';
+          paintPreview();
+        }
+      });
+      brandingForm.onsubmit = async (event) => {
+        event.preventDefault();
+        if (!owner) return;
+        const button = brandingForm.querySelector('button[type="submit"], button:not([type])') || brandingForm.querySelector('button');
+        errorBox.textContent = '';
+        if (button) button.disabled = true;
+        try {
+          const saved = await post('/admin/branding', {
+            name: brandingForm.elements.name.value,
+            tagline: brandingForm.elements.tagline.value,
+            logo: brandingForm.elements.removeLogo.checked ? '' : logoData,
+          });
+          applyBranding(saved.branding);
+          showToast('Website branding saved.');
+        } catch (error) {
+          errorBox.textContent = error?.message || String(error);
+          toastError(error);
+        } finally { if (button) button.disabled = false; }
+      };
+    }
 
     const clearStatistics = root.querySelector('[data-clear-statistics]');
     if (clearStatistics) clearStatistics.onsubmit = async (event) => {

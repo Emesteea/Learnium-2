@@ -281,3 +281,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Formatted announcement text is stored as styled text runs and rendered as escaped text. Message formatting uses the existing `announcement_formats` record; content-element formatting is stored with each element. The importer locates the challenge object that starts with `"format"` and reads a balanced JSON object, so braces in the surrounding instructions or in chess comments do not break the paste.
 - **Verification:** Unit tests, frontend build, Worker build, and browser checks for announcement formatting and the module import area.
 - **References:** Branch `cursor/announcement-formatting-import-e681`, pull request [#26](https://github.com/Emesteea/Learnium-2/pull/26).
+
+## 2026-12-28 — Website branding, homepage progress, and syllabus contents
+
+- **Changes:** The owner can change the website name, tagline, and logo in Admin Settings. The homepage shows discipline progress as coloured circles that wrap onto the next line, and **Import challenge** sits beside **New Challenge**. Each challenge has a contents tree. Ctrl+Left and Ctrl+Right move between neighbouring entries, and Ctrl+Shift+Left and Ctrl+Shift+Right move up or down a level.
+- **Decisions and reasons:** Branding is stored by the Community Worker so guests and signed-in learners see the same identity. Homepage import accepts exported challenges, backups, and module AI templates. The contents tree stays available while reading or practising an entry.
+- **Techniques:** Branding is saved in the existing `community_settings` table and read from a public Worker address. Logos are limited to small PNG, JPEG, or WebP images stored as data URLs. Homepage import restores a valid export when possible and otherwise uses the module challenge importer. The shared syllabus renders the tree and handles the keyboard shortcuts.
+- **Verification:** Unit tests, frontend build, Worker build, and browser checks for the homepage, import, contents tree, and branding form.
+- **References:** Branch `cursor/stage7-branding-home-tree-e681`, pull request [#27](https://github.com/Emesteea/Learnium-2/pull/27).

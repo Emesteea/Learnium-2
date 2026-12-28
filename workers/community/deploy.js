@@ -4400,6 +4400,35 @@ async function verifyFile(fileId, user, env, db) {
 async function reviewRequired(db) {
 	return (await db.first("SELECT value FROM community_settings WHERE key = 'requireReview'"))?.value === "true";
 }
+var DEFAULT_BRANDING = {
+	name: "Learnium 2",
+	tagline: "Multi-Learning Platform",
+	logo: ""
+};
+var BRAND_LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+var MAX_BRAND_LOGO = 16e4;
+async function readBranding(db) {
+	const rows = await db.all("SELECT key, value FROM community_settings WHERE key IN ('siteName', 'siteTagline', 'siteLogo')");
+	const values = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+	const logo = typeof values.siteLogo === "string" && values.siteLogo.length <= MAX_BRAND_LOGO && BRAND_LOGO.test(values.siteLogo) ? values.siteLogo : "";
+	return {
+		name: values.siteName || DEFAULT_BRANDING.name,
+		tagline: values.siteTagline ?? DEFAULT_BRANDING.tagline,
+		logo
+	};
+}
+function brandingInput(body) {
+	const name = str(body.name, "Website name", 40, { required: true });
+	const tagline = str(body.tagline, "Tagline", 80);
+	if (body.logo != null && typeof body.logo !== "string") bad("Logo must be text.");
+	const logo = typeof body.logo === "string" ? body.logo.trim() : "";
+	if (logo && (logo.length > MAX_BRAND_LOGO || !BRAND_LOGO.test(logo))) bad("Choose a PNG, JPEG, or WebP logo smaller than about 100 KB.");
+	return {
+		name,
+		tagline,
+		logo
+	};
+}
 async function listingFiles(db, listingId) {
 	return (await db.all("SELECT file_id FROM community_files WHERE listing_id = ?", listingId)).map((r) => r.file_id);
 }
@@ -5105,7 +5134,23 @@ async function adminRoute(ctx, parts) {
 			if (typeof value !== "boolean") bad("Choose a review setting.");
 			await db.batch([["INSERT INTO community_settings (key,value) VALUES ('requireReview',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", String(value)], audit(user, value ? "enable-review" : "disable-review", "settings", "requireReview")]);
 		} else if (method !== "GET") fail(405, "method_not_allowed", "Method not allowed.");
-		return json({ settings: { requireReview: await reviewRequired(db) } });
+		return json({ settings: {
+			requireReview: await reviewRequired(db),
+			branding: await readBranding(db)
+		} });
+	}
+	if (section === "branding" && !target) {
+		requireRole(user, isOwner);
+		if (method === "POST") {
+			const next = brandingInput(await bodyOf(request, 2e5));
+			await db.batch([
+				["INSERT INTO community_settings (key,value) VALUES ('siteName',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", next.name],
+				["INSERT INTO community_settings (key,value) VALUES ('siteTagline',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", next.tagline],
+				["INSERT INTO community_settings (key,value) VALUES ('siteLogo',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", next.logo],
+				audit(user, "update-branding", "settings", "branding", next.name)
+			]);
+		} else if (method !== "GET") fail(405, "method_not_allowed", "Method not allowed.");
+		return json({ branding: await readBranding(db) });
 	}
 	fail(404, "not_found", "Unknown administration action.");
 }
@@ -6093,13 +6138,14 @@ async function route(request, env, execution) {
 	if (!env.COMMUNITY_DB) fail(503, "not_configured", "Community is not available yet. Your personal challenges still work.");
 	await initialize(env.COMMUNITY_DB);
 	const db = database(env.COMMUNITY_DB);
-	const publicRead = method === "GET" && (parts[0] === "listings" || parts[0] === "announcements" || parts[0] === "announcement-feed") || method === "POST" && parts[0] === "analytics";
+	const publicRead = method === "GET" && (parts[0] === "listings" || parts[0] === "announcements" || parts[0] === "announcement-feed" || parts[0] === "branding") || method === "POST" && parts[0] === "analytics";
 	if (method === "POST" && parts[0] === "analytics" && parts[1] === "delete" && parts.length === 2) {
 		const visitor = str((await bodyOf(request)).visitor, "Visitor", 80, { required: true });
 		await db.batch([["DELETE FROM app_daily_visitors WHERE visitor_id=?", visitor], ["DELETE FROM app_visitors WHERE id=?", visitor]]);
 		return json({ ok: true });
 	}
 	const user = await authenticate(request, env, db, !publicRead);
+	if (parts[0] === "branding" && parts.length === 1 && method === "GET") return json({ branding: await readBranding(db) });
 	if (parts[0] === "announcements" && parts.length === 1 && method === "GET") {
 		const time = now();
 		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
