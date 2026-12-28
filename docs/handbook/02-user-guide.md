@@ -166,7 +166,18 @@ Use **Community** in the top bar to browse free official and community challenge
 
 ## Track progress
 
-Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile and a coloured progress circle for each discipline. The circles wrap onto the next line when the row is full.
+Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile, challenges and entries completed, and practice time in total and over the last 7 days.
+
+The homepage dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, it shows a single panel. With several, it adds each discipline's progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
+
+### Challenge tiles
+
+Each discipline has its own colour: blue for General, gold for Chess, orange for Web Development, and rose pink for Rubik's Cube. The tile also shows where a challenge came from:
+
+- **Your own challenges** have a coloured left edge and a light tint.
+- **Community challenges** have a full border in the discipline's colour and a **Community** label.
+- **Official challenges** are purple with an **Official** badge.
+- **Completed challenges** are green, whatever their discipline or source.
 
 Overall progress is the average of all challenges, with each challenge carrying equal weight. A challenge that you mark complete counts as 100%. Otherwise, its progress comes from its module.
 

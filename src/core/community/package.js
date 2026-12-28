@@ -339,6 +339,7 @@ export async function savePackage(input, listing, { allowDuplicate = false, guar
           version: 1,
           community: {
             listingId: listing.id,
+            source: listing.source === 'official' ? 'official' : 'community',
             title: listing.title || cleaned.challenge.title,
             creatorName: listing.creator?.name || 'Learnium learner',
             creatorId,

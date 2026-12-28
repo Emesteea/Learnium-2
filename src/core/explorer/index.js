@@ -2,7 +2,7 @@ import './explorer.css';
 import { escapeHtml as esc, sortEntries } from '../utils.js';
 import { showToast } from '../dom.js';
 import { getChallengeModuleId, getModule } from '../modules.js';
-import { moduleColor } from '../dashboard.js';
+import { challengeIconColor } from '../module-colors.js';
 import {
   challengeFilterChoices, emptyChallengeFilters, filterChallenges, hasChallengeFilters, options,
 } from '../challenge-filters.js';
@@ -217,7 +217,7 @@ function renderBody(current) {
     moduleIdOf: getChallengeModuleId,
     challengeIcon: (challenge) => {
       const id = getChallengeModuleId(challenge);
-      return `<span class="explorer-icon" style="--icon:${moduleColor(id)}" title="${esc(getModule(id)?.name || id)}" aria-hidden="true">${esc(getModule(id)?.guide?.icon || '◆')}</span>`;
+      return `<span class="explorer-icon" style="--icon:${challengeIconColor(challenge)}" title="${esc(getModule(id)?.name || id)}" aria-hidden="true">${esc(getModule(id)?.guide?.icon || '◆')}</span>`;
     },
     expanded,
     current,

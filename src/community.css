@@ -221,14 +221,7 @@
 .community-official-section .community-section-heading h2 { font-size: 25px; }
 .community-official-intro { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .community-official-section .community-section-heading a { color: #4b3a9b; font-weight: 700; }
-.community-card.community-card-official {
-  border: 1px solid #b9adea; border-top: 5px solid #5b45ad;
-  background: linear-gradient(180deg, #faf8ff 0%, var(--panel) 48%);
-  box-shadow: 0 8px 24px rgba(75, 58, 155, 0.12);
-}
-.community-card.community-card-official:hover { border-color: #6c56c4; box-shadow: 0 12px 30px rgba(75, 58, 155, 0.2); }
 .community-card-official .community-card-top { flex-wrap: wrap; }
-.community-card-official .community-card-open h3 { font-size: 20px; }
 .community-badge.official, :root[data-theme="dark"] .community-badge.official {
   background: #4b3a9b; border-color: #4b3a9b; color: #fff;
   padding: 4px 10px; white-space: normal;
@@ -244,10 +237,6 @@
   border-color: #5c4e91; background: linear-gradient(135deg, #292342 0%, #1e2438 100%);
 }
 :root[data-theme="dark"] .community-detail-official > .community-card-top { border-top-color: #9b87ef; }
-:root[data-theme="dark"] .community-card.community-card-official {
-  border-color: #6d5bae; border-top-color: #9b87ef;
-  background: linear-gradient(180deg, #2b2545 0%, var(--panel) 55%);
-}
 :root[data-theme="dark"] .community-official-section .eyebrow,
 :root[data-theme="dark"] .community-official-section .community-section-heading a,
 :root[data-theme="dark"] .community-page .community-tabs a[href="#/community/official"] { color: #c4b5fd; }

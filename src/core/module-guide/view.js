@@ -3,6 +3,7 @@ import { showToast } from '../dom.js';
 import { getModule, listDisciplines } from '../modules.js';
 import { getCurrentProfile } from '../profiles.js';
 import { escapeHtml as esc } from '../utils.js';
+import { moduleColor } from '../module-colors.js';
 import { prepareChallengeImport, saveChallengeImport } from './import.js';
 import { challengePrompt, guideGroups } from './template.js';
 
@@ -17,7 +18,7 @@ function availableModules() {
 }
 
 function icon(module) {
-  return `<span class="module-guide-icon" aria-hidden="true">${esc(module.guide.icon || module.name.slice(0, 1))}</span>`;
+  return `<span class="module-guide-icon" style="--module-color:${moduleColor(module.id)}" aria-hidden="true">${esc(module.guide.icon || module.name.slice(0, 1))}</span>`;
 }
 
 function listMarkup() {
@@ -79,7 +80,7 @@ function pageMarkup(module, prompt) {
         </aside>
         <section class="module-guide-import" aria-labelledby="module-import-title">
           <h2 id="module-import-title">Import a challenge</h2>
-          <label class="field"><span>Paste the challenge JSON</span><textarea rows="6" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
+          <label class="field"><span>Paste the challenge JSON</span><textarea rows="8" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
           <label class="field"><span>Or choose a file</span><input type="file" accept=".json,.txt,application/json,text/plain" data-import-file></label>
           <div class="form-error" data-import-error role="alert"></div>
           <div class="module-guide-actions">

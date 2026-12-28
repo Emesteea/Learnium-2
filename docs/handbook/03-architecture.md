@@ -108,6 +108,7 @@ Learnium-2/
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
 | `module-data.js` | Saves one JSON document per module and challenge through `context.storage` |
 | `dashboard.js` | Calculates and renders platform-wide progress |
+| `module-colors.js` | Holds the module and reserved colours, and identifies own, Community, and official challenges |
 | `branding.js` | Loads and applies the website name, tagline, and logo |
 | `challenge-import.js` | Imports a challenge from the homepage |
 | `module-dashboard.js` | Renders the common dashboard layout from data supplied by a module |

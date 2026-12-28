@@ -7,8 +7,8 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 ## Interface structure
 
 - The persistent top bar provides the website logo and name, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. The owner can change the name, tagline, and logo in **Admin → Settings**. On smaller screens, the navigation links appear on a second row. The top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
-- **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** joined directly below it. On smaller screens, the template and import area appear below the instructions.
-- The homepage shows overall progress, a wrapping row of coloured discipline circles, **Import challenge**, and the current profile's challenges.
+- **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** directly below it. The template is almost as tall as the window, and the import area keeps its full height, so the page scrolls to reach it. On smaller screens, the template and import area appear below the instructions.
+- The homepage shows **Import challenge**, a dashboard limited to the [disciplines in use](02-user-guide.md#track-progress), and the current profile's challenges. Module progress appears as circles, and as full-width bars at 620 px and below.
 - The file explorer slides in from the left, 212 px wide with 22 px rows. The page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. While it is closed, its button sits below the logo on every other page. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading. The [jump shortcuts](02-user-guide.md#jump-shortcuts) are handled by Core, so modules must not use Ctrl or Option with the arrow keys.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
@@ -101,6 +101,20 @@ Configure additional content types, forms, activities, imports, and dashboards a
 ## Module contract
 
 Each module's `index.js` default-exports an object describing the module and its lifecycle. Core opens a challenge by calling `open(context)`. The [integration contract](11-module-development.md#integration-contract) defines every module property and the context that Core provides.
+
+### Module and challenge colours
+
+`src/core/module-colors.js` holds every module colour. Tiles, the homepage dashboard, the Modules page, and explorer icons all read from it. `src/challenge-tiles.css` defines the tile styles once for all modules, so modules must not style their own tiles.
+
+Three colours and their close shades are reserved, and no current or future module may use them:
+
+| Colour | Meaning |
+| --- | --- |
+| Purple | Official challenges |
+| Green | Completed challenges and overall progress |
+| Red | Errors and deletion |
+
+An official tile shows its module by icon and name only. `tests/module-colors.test.js` fails when a module has no colour, shares one, or uses a colour within 25 degrees of a reserved hue.
 
 ## Dashboards and progress
 
