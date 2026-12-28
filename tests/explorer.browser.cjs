@@ -52,7 +52,13 @@ async function seed(page) {
     const isOpen = () => page.locator('#app-shell').evaluate((node) => node.classList.contains('explorer-open'));
     const waitOpen = (open) => page.waitForFunction((value) => document.querySelector('#app-shell').classList.contains('explorer-open') === value, open);
     const box = (selector) => page.locator(selector).first().boundingBox();
-    const settle = () => page.waitForTimeout(260);
+    const settle = () => page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      await frame();
+      await frame();
+      await Promise.all(document.getAnimations().filter((item) => item instanceof CSSTransition).map((item) => item.finished.catch(() => {})));
+      await frame();
+    });
     const action = (name) => page.click(`${PANEL} [data-explorer-action="${name}"]`);
     const heading = (text) => page.waitForFunction((value) => document.querySelector('#app h1')?.textContent === value, text);
     const challengeNames = () => page.locator(`${PANEL} .is-challenge .explorer-label`).allTextContents();
