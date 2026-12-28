@@ -604,7 +604,14 @@ export async function renderAdmin(ctx, container, alive) {
       content = `${heading('Settings', 'Control how Community challenges are published.')}
         <form class="community-panel community-form" data-settings><h2>Publishing review</h2>
         <label class="community-check"><input type="checkbox" name="requireReview" ${data.settings.requireReview ? 'checked' : ''} ${user.role === 'owner' ? '' : 'disabled'}><span><strong>Review Community challenges before publishing</strong><small>When enabled, new Community challenges and content updates wait for a moderator. Existing published versions remain visible while an update is reviewed. Official challenges are published directly.</small></span></label>
-        ${user.role === 'owner' ? '<div><button class="button button-primary">Save settings</button></div>' : '<p class="small-muted">Only the owner can change this setting.</p>'}</form>`;
+        ${user.role === 'owner' ? '<div><button class="button button-primary">Save settings</button></div>' : '<p class="small-muted">Only the owner can change this setting.</p>'}</form>
+        ${user.role === 'owner' ? `<form class="community-panel community-form" data-clear-statistics>
+          <h2>Usage statistics</h2>
+          <p>Clear visits, visitors, sign-ins, page views, and the other usage counts shown in Statistics. Users, Community challenges, comments, feedback, and account activity stay.</p>
+          <label class="field"><span>Type CLEAR to confirm</span><input name="confirmation" autocomplete="off" required></label>
+          <div class="form-error" data-clear-error role="alert"></div>
+          <div><button type="submit" class="button button-secondary">Clear usage statistics</button></div>
+        </form>` : ''}`;
     } else if (tab === 'statistics') content = renderStatistics(data);
     else if (tab === 'feedback') content = renderFeedback(data);
     else if (tab === 'announcements') {
@@ -776,6 +783,29 @@ export async function renderAdmin(ctx, container, alive) {
         showToast('Community settings saved.');
       } catch (error) { toastError(error); }
       finally { if (button) button.disabled = false; }
+    };
+
+    const clearStatistics = root.querySelector('[data-clear-statistics]');
+    if (clearStatistics) clearStatistics.onsubmit = async (event) => {
+      event.preventDefault();
+      if (!owner) return;
+      const button = clearStatistics.querySelector('button');
+      const errorBox = clearStatistics.querySelector('[data-clear-error]');
+      const confirmation = clearStatistics.elements.confirmation.value.trim();
+      errorBox.textContent = '';
+      if (confirmation !== 'CLEAR') {
+        errorBox.textContent = 'Type CLEAR to confirm.';
+        return;
+      }
+      if (button) button.disabled = true;
+      try {
+        await post('/admin/statistics', { action: 'clear', confirmation });
+        clearStatistics.elements.confirmation.value = '';
+        showToast('Usage statistics cleared.');
+      } catch (error) {
+        errorBox.textContent = error?.message || String(error);
+        toastError(error);
+      } finally { if (button) button.disabled = false; }
     };
 
     const env = {

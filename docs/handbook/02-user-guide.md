@@ -85,7 +85,7 @@ Open **Modules** in the top bar to read about each available module and how to u
 ### Build a challenge with an AI assistant
 
 1. Open a module on the **Modules** page and copy or download its **AI template**.
-2. Give the template to an AI assistant of your choice and describe the subject and lessons you want.
+2. Give the template to an AI assistant of your choice and describe the subject and lessons you want. The template asks for complete lessons, nested Items, and practice for each topic.
 3. Paste the assistant's response into **Import a challenge**, or upload it as a file.
 4. Choose **Preview challenge**, then **Add challenge**. The challenge is added to the current profile.
 5. Open the challenge and follow its **Next steps** entry to add any images or Reference files yourself.
@@ -250,4 +250,4 @@ Google Drive also keeps recent recovery snapshots. Download one from **Settings 
 
 Signed-in users can choose **Feedback** from the profile menu or **Send feedback** in Settings, with or without a Google Drive connection. Write a suggestion, problem, or question and send it directly to Learnium. Use your profile name or an anonymous name. Read replies under **My feedback**. Your learning data is not included.
 
-Learnium collects general usage statistics. Turn off **Settings → Usage statistics → Share usage statistics** to stop sending them from this browser.
+Learnium collects general usage statistics. Turn off **Settings → Usage statistics → Share usage statistics** to stop sending them from this browser. The owner can clear the collected usage statistics from **Admin → Settings**.

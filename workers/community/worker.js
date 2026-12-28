@@ -1953,6 +1953,7 @@ async function extraAdminRoute(ctx, parts) {
   requireRole(user, section === 'announcements' ? isAdmin : isOwner);
 
   if (section === 'statistics' && method === 'GET') return statistics(ctx);
+  if (section === 'statistics' && method === 'POST') return clearStatistics(ctx);
 
   if (section === 'feedback') {
     if (method === 'GET' && !target) {
@@ -2125,6 +2126,21 @@ async function extraAdminRoute(ctx, parts) {
     });
   }
   fail(404, 'not_found', 'Unknown administration action.');
+}
+
+async function clearStatistics(ctx) {
+  const { db, user, request } = ctx;
+  const body = await bodyOf(request);
+  if (body.action !== 'clear') bad('Choose a statistics action.');
+  if (str(body.confirmation, 'Confirmation', 20) !== 'CLEAR') bad('Type CLEAR to confirm.');
+  await db.batch([
+    ['DELETE FROM app_metrics'],
+    ['DELETE FROM app_daily_visitors'],
+    ['DELETE FROM app_daily_users'],
+    ['DELETE FROM app_visitors'],
+    audit(user, 'clear-statistics', 'settings', 'statistics'),
+  ]);
+  return json({ ok: true });
 }
 
 

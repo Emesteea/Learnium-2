@@ -131,7 +131,7 @@ Usernames throughout the panel open the user details dialog for the owner, admin
 
 The panel also supports bulk moderation, CSV exports, and filtering the activity log.
 
-Usage statistics are collected by `src/core/analytics.js`. The browser sends general events and does not send learning content. Users can turn collection off in **Settings → Usage statistics**. Visitor and daily activity records expire after 90 days; aggregated daily counts expire after two years.
+Usage statistics are collected by `src/core/analytics.js`. The browser sends general events and does not send learning content. Users can turn collection off in **Settings → Usage statistics**. Visitor and daily activity records expire after 90 days; aggregated daily counts expire after two years. The owner can clear usage statistics in **Admin → Settings** by typing **CLEAR**. This deletes the visit, visitor, and daily usage records. Users, Community challenges, comments, feedback, and account activity stay.
 
 By default, challenges appear immediately after publishing. The owner can enable **Admin → Settings → Review Community challenges before publishing**.
 
@@ -153,7 +153,7 @@ The format, the closable banner setting, and short note formatting are stored in
 
 Media and content announcements hold up to 12 elements: text, important notes, images with captions, vertical or landscape videos with captions, polls, questions and answers, downloadable attachments, and external links. Images must be PNG, JPEG, GIF, or WebP and no larger than 5 MB. Videos must be MP4 or WebM, about 60 seconds or shorter (the server allows up to 61 seconds), and no larger than 15 MB. Downloadable attachments, including PDFs, can be up to 15 MB and use supported document, data, image, or ZIP formats.
 
-Publishers can publish immediately or schedule a future date and time. An announcement remains available permanently unless an expiration date is set. Publishers can also pin it, choose its audience, turn comments on or off, show it as a banner, edit it, unpublish it, archive it, or delete it. Archived announcements can be restored as drafts. For Short note and Title and message announcements, the publisher can choose whether learners may close the banner. A banner that cannot be closed stays visible until the announcement expires or is unpublished, archived, or deleted.
+Publishers can publish immediately or schedule a future date and time. An announcement remains available permanently unless an expiration date is set. Publishers can also pin it, choose its audience, turn comments on or off, show it as a banner, edit it, unpublish it, archive it, or delete it. Archived announcements can be restored as drafts. For Short note, Title and message, and Media and content announcements, the publisher can choose whether learners may close the banner. A banner that cannot be closed stays visible until the announcement expires or is unpublished, archived, or deleted.
 
 Banners stay fixed below the top bar while the page scrolls behind them. When several banners are shown, the banner area is limited in height and scrolls internally. Closing a banner hides only that banner and leaves the announcement unread. The closed state is tied to the announcement's last update, so editing the announcement shows the same banner again without changing whether it was read. Signed-in users' closed banners are stored in the `announcement_dismissals` table and apply across their devices; guests' closed banners are stored in their browser.
 

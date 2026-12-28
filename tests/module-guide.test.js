@@ -60,6 +60,13 @@ for (const module of modules) {
     const prompt = challengePrompt(module);
     assert.ok(prompt.includes(JSON.stringify(example, null, 2)));
     assert.match(prompt, /Next steps/);
+    assert.match(prompt, /Write complete lessons/);
+    assert.match(prompt, /Nest Items/);
+    assert.ok(example.data.entries.some((entry) => entry.type === 'item' && entry.parentId));
+    if (module.id === 'chess') {
+      assert.match(prompt, /Add comments on moves when necessary/);
+      assert.match(prompt, /\{Controls the centre\.\}|\{White takes the centre\.\}/);
+    }
     const { data } = prepareChallengeImport(`Here you go:\n\`\`\`json\n${JSON.stringify(example)}\n\`\`\``, module);
     assert.equal(data.challenges[0].moduleId, module.id);
     assert.notEqual(data.challenges[0].id, 'challenge-1');

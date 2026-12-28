@@ -23,7 +23,7 @@ export function formattingOf(a) {
   } catch { return []; }
 }
 export function dismissibleOf(a) {
-  return formatOf(a) === 'media' || a.dismissible == null ? true : Boolean(a.dismissible);
+  return a.dismissible == null ? true : Boolean(a.dismissible);
 }
 export function announcementLabel(title, body) {
   if (title) return title;
@@ -630,7 +630,7 @@ export function createAnnouncementService(h) {
     const formatStatement = [`INSERT INTO announcement_formats (announcement_id,format,dismissible,formatting)
       SELECT ?,?,?,? WHERE /*guard*/
       ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
-      target, format, Number(format === 'media' || values.dismissible !== false), JSON.stringify(format === 'note' ? values.formatting || [] : [])];
+      target, format, Number(values.dismissible !== false), JSON.stringify(format === 'note' ? values.formatting || [] : [])];
     // Extra statements are guarded by the same write token.
     for (const statement of [formatStatement, ...extra]) {
       const [sql, ...args] = statement;
@@ -800,7 +800,7 @@ export function createAnnouncementService(h) {
     const commentsEnabled = bool(body.commentsEnabled, 'Comments', old?.commentsEnabled ?? true);
     const values = {
       title, body: text, kind, audience, startsAt, endsAt, state, blocks, scheduled,
-      format, formatting, dismissible: format === 'media' ? true : dismissible,
+      format, formatting, dismissible,
       banner: format === 'note' ? true : banner,
       pinned: bool(body.pinned, 'Pinned', old?.pinned ?? false),
       commentsEnabled: format === 'note' ? false : commentsEnabled,

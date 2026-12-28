@@ -110,21 +110,26 @@ export const webGuide = {
   promptNotes: [
     'Use plain HTML, CSS, and JavaScript that runs directly in a browser without a build step.',
     'Escape quotes and line breaks correctly inside JSON strings.',
+    'Write lessons that explain the idea, show a short code example in the lesson text, and say what the learner should notice. Put a Coding Workspace after the lesson so the learner can try the same idea.',
+    'Place a Project in its own Item, with tasks that follow the lessons already taught.',
   ],
   examples: {
-    lesson: { title: 'How a web page works', content: '<h2>Three languages</h2><ul><li><strong>HTML</strong> gives the page its structure.</li><li><strong>CSS</strong> styles it.</li><li><strong>JavaScript</strong> makes it interactive.</li></ul>' },
-    note: { title: 'Debugging tip', content: '<p>Read the first error in the console before changing your code.</p>' },
+    lesson: { title: 'How a web page works', content: '<h2>Three languages</h2><p>A page in the browser is built from three languages that work together.</p><ul><li><strong>HTML</strong> gives the page its structure, such as headings, paragraphs, and buttons.</li><li><strong>CSS</strong> styles that structure: colours, spacing, and layout.</li><li><strong>JavaScript</strong> makes the page respond, for example when someone clicks a button.</li></ul><h3>Example</h3><p>A heading written as h1 is structure. A rule that makes that heading blue is style. A script that changes the heading text after a click is behaviour.</p>' },
+    note: { title: 'Debugging tip', content: '<p>Read the first error in the console before changing your code. Fix that error, reload, and only then look at the next one.</p>' },
     quiz: {
       title: 'Web basics quiz',
-      instructions: 'Answer each question.',
+      instructions: 'Answer from the lesson, then read each explanation.',
       questions: [
-        { kind: 'mcq', prompt: 'Which language styles a web page?', options: ['HTML', 'CSS', 'JavaScript'], answer: 'CSS', explanation: 'CSS controls how elements look.' },
-        { kind: 'truefalse', prompt: 'JavaScript can change the content of a page.', answer: 'true', explanation: 'JavaScript can update elements on the page.' },
+        { kind: 'mcq', prompt: 'Which language styles a web page?', options: ['HTML', 'CSS', 'JavaScript'], answer: 'CSS', explanation: 'CSS controls how elements look. HTML provides the structure, and JavaScript adds behaviour.' },
+        { kind: 'truefalse', prompt: 'JavaScript can change the content of a page.', answer: 'true', explanation: 'JavaScript can update elements on the page after it has loaded.' },
         { kind: 'typed', prompt: 'Which HTML element is the main heading?', answer: 'h1', accepted: ['<h1>'], caseSensitive: false, explanation: 'h1 is the top-level heading.' },
       ],
     },
-    flashcards: { title: 'Web terms', cards: [{ prompt: 'DOM', answer: 'The tree of objects that represents a web page.', explanation: 'JavaScript uses it to read and change the page.' }] },
-    exercise: { title: 'Plan a page', instructions: 'List the sections you would include on a portfolio page.', referenceAnswer: 'Header, about, projects, and contact.', criteria: ['Has a clear purpose', 'Lists the main sections'], responseEnabled: true },
+    flashcards: { title: 'Web terms', cards: [
+      { prompt: 'DOM', answer: 'The tree of objects that represents a web page.', explanation: 'JavaScript uses it to read and change the page.' },
+      { prompt: 'What does HTML provide?', answer: 'The structure of the page.', explanation: 'Headings, paragraphs, links, and buttons are HTML.' },
+    ] },
+    exercise: { title: 'Plan a page', instructions: 'List the sections you would include on a portfolio page and say which language would create the structure.', referenceAnswer: 'Header, about, projects, and contact. HTML creates that structure.', criteria: ['Has a clear purpose', 'Lists the main sections', 'Mentions HTML for structure'], responseEnabled: true },
   },
   tools: specialisedGuides(SPECIAL_TYPES, tools),
 };

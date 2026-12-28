@@ -585,6 +585,12 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await adminTab('audit');
     await owner.page.locator('#admin-panel').getByText('feature', { exact: true }).first().waitFor();
     await adminTab('health');
+    await adminTab('settings');
+    await owner.page.waitForSelector('[data-clear-statistics]');
+    await owner.page.fill('[data-clear-statistics] [name=confirmation]', 'clear');
+    await owner.page.click('[data-clear-statistics] button');
+    await owner.page.getByText('Type CLEAR to confirm.').waitFor();
+    await screenshot(owner, 'admin-settings-desktop');
 
     step('admin panel on mobile');
     await owner.page.setViewportSize({ width: 390, height: 844 });

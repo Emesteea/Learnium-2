@@ -168,6 +168,25 @@ test('statistics record visitors, users, and errors', async () => {
   assert.equal((await ok('/admin/statistics', 'registered')).summary.uniqueVisitors, 0);
 });
 
+test('the owner can clear usage statistics without removing other records', async () => {
+  const visitor = 'visitor-0000000000000002';
+  await ok('/analytics', 'alice', { visitor, context: { language: 'en', device: 'desktop', browser: 'Chrome', referrer: 'direct' }, events: [{ type: 'visit' }, { type: 'page', value: 'home' }] });
+  const before = await ok('/admin/statistics', 'registered');
+  assert.ok(before.summary.visits >= 1);
+  const users = before.summary.totalUsers;
+  assert.equal((await call('/admin/statistics', 'alice', { action: 'clear', confirmation: 'CLEAR' })).status, 403);
+  assert.equal((await call('/admin/statistics', 'registered', { action: 'clear', confirmation: 'clear' })).status, 400);
+  await ok('/admin/statistics', 'registered', { action: 'clear', confirmation: 'CLEAR' });
+  const after = await ok('/admin/statistics', 'registered');
+  assert.equal(after.summary.visits, 0);
+  assert.equal(after.summary.uniqueVisitors, 0);
+  assert.equal(after.summary.pageViews, 0);
+  assert.equal(after.summary.totalUsers, users);
+  assert.equal(env.COMMUNITY_DB.sqlite.prepare('SELECT COUNT(*) AS n FROM app_metrics').get().n, 0);
+  assert.equal(env.COMMUNITY_DB.sqlite.prepare('SELECT COUNT(*) AS n FROM app_visitors').get().n, 0);
+  assert.ok(env.COMMUNITY_DB.sqlite.prepare('SELECT COUNT(*) AS n FROM community_users').get().n >= users);
+});
+
 test('administration tools manage announcements, files, bulk actions, and logs', async () => {
   const moderator = (await ok('/me', 'moderator')).user;
   await ok(`/admin/users/${moderator.id}`, 'registered', { action: 'role', role: 'moderator' });

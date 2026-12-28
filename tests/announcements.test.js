@@ -362,7 +362,8 @@ test('PDF attachments and every content element can be published together', asyn
   })).announcement;
   assert.equal(a.title, '');
   assert.equal(a.format, 'media');
-  assert.equal(a.dismissible, true);
+  assert.equal(a.dismissible, false);
+  assert.equal((await call('/announcement-feed/dismiss', 'bob', { id: a.id, version: a.updatedAt })).status, 400);
   assert.equal(a.blocks.find((b) => b.type === 'link').url, 'https://example.com/docs');
   for (const [media, bytes] of [[first, small], [second, large]]) {
     const response = await request(`/announcement-feed/media/${media.id}`);
@@ -404,6 +405,11 @@ test('announcement formats control titles, formatting, and closable banners', as
   const edited = (await ok(`/announcement-feed/${message.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
   assert.equal(edited.dismissible, true);
   assert.equal(edited.format, 'message');
+  const mediaBanner = (await ok('/announcement-feed', 'owner', { format: 'media', title: 'Media', body: 'Picture', action: 'publish', banner: true, dismissible: false, blocks: [{ type: 'text', text: 'Stay visible' }] })).announcement;
+  assert.equal(mediaBanner.dismissible, false);
+  const closableMedia = (await ok(`/announcement-feed/${mediaBanner.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
+  assert.equal(closableMedia.dismissible, true);
+  await ok(`/announcement-feed/${mediaBanner.id}/action`, 'owner', { action: 'delete' });
   await ok(`/announcement-feed/${message.id}/comments`, 'alice', { body: 'Named' });
   await ok(`/announcement-feed/${message.id}/comments`, 'alice', { body: 'Hidden name', identity: { anonymous: true } });
   const ids = async (who) => Object.fromEntries((await ok(`/announcement-feed/${message.id}/comments`, who)).items.map((c) => [c.body, c.authorId]));
