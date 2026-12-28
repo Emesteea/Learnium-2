@@ -10,6 +10,7 @@ import { deleteRecord, getAll, put } from "../../core/db.js";
 import { formatDuration, escapeHtml, uid } from "../../core/utils.js";
 import { scheduleAutomaticBackup } from "../../core/backup.js";
 import { appRoot, closeDialog, openDialog, showToast } from "../../core/dom.js";
+import { contentsButton } from "../../core/explorer/index.js";
 
 const replyDelay = 300;
 
@@ -49,7 +50,20 @@ function sessionSummary(session) {
 }
 
 export async function openActivity(entry, handlers = {}) {
+  let closed = false;
+  let opened = false;
+  let dispose = () => {};
+  handlers.onOpen?.({
+    leave: () => !opened || leaveTrainingIfNeeded(
+      "Leave this training session? Its current result will be saved as incomplete.",
+    ),
+    close() {
+      closed = true;
+      dispose();
+    },
+  });
   const sessions = await getAll("sessions");
+  if (closed) return;
   const priorSessions = sessions.filter(
     (item) => item.entryId === entry.id && item.status === "completed",
   );
@@ -212,7 +226,7 @@ export async function openActivity(entry, handlers = {}) {
     const activityMarkup = noteLayout
       ? `
         <div class="activity-topline">
-          <button class="back-link" type="button" data-back>← Back</button>
+          <div class="activity-topline-start"><button class="back-link" type="button" data-back>← Back</button>${contentsButton()}</div>
           <div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>
           <div class="activity-top-actions">
             <button class="button ${entry.completed ? "button-complete" : "button-quiet"} button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
@@ -241,7 +255,7 @@ export async function openActivity(entry, handlers = {}) {
           <div class="activity-right-column">
             <div class="activity-info-panel">
               <div class="activity-topline">
-                <button class="back-link" type="button" data-back>← Back</button>
+                <div class="activity-topline-start"><button class="back-link" type="button" data-back>← Back</button>${contentsButton()}</div>
                 <div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>
                 <div class="activity-top-actions">
                   <button class="button button-quiet button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
@@ -663,7 +677,7 @@ export async function openActivity(entry, handlers = {}) {
       "info",
     );
     setTimeout(() => {
-      if (mode !== "train" || completed || !activeSession) return;
+      if (closed || mode !== "train" || completed || !activeSession) return;
       const reply = game.move({
         from: expected.from,
         to: expected.to,
@@ -1093,6 +1107,7 @@ export async function openActivity(entry, handlers = {}) {
   function handleActivityKeydown(event) {
     if (
       mode !== "analyse" ||
+      event.ctrlKey ||
       appRoot.querySelector(".dialog-backdrop") ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName) ||
       event.target?.isContentEditable
@@ -1319,6 +1334,12 @@ export async function openActivity(entry, handlers = {}) {
   }
 
   async function renderView() {
+    dispose = () => {
+      clearInterval(sessionTimer);
+      document.removeEventListener("keydown", handleActivityKeydown);
+      closeMoveContextMenu();
+    };
+    opened = true;
     renderShell();
   }
 

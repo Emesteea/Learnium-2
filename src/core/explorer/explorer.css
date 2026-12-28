@@ -1,0 +1,111 @@
+#app-shell {
+  --explorer-width: 212px;
+  --explorer-space: 0px;
+}
+.file-explorer {
+  position: fixed; z-index: 18; top: var(--topbar-height, 72px); bottom: 0; left: 0;
+  width: var(--explorer-width);
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  transform: translateX(-100%); visibility: hidden;
+  transition: transform .18s ease-out, visibility 0s linear .18s;
+}
+.explorer-open > .file-explorer { transform: none; visibility: visible; transition: transform .18s ease-out; }
+
+.explorer-head { flex: 0 0 auto; border-bottom: 1px solid var(--line); }
+.explorer-bar { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 4px 0 10px; }
+.explorer-bar > strong { overflow: hidden; font-size: 11px; font-weight: 600; color: var(--muted); text-overflow: ellipsis; }
+.explorer-tools { display: flex; flex: 0 0 auto; }
+.explorer-tool {
+  position: relative; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--muted);
+}
+.explorer-tool svg { width: 14px; height: 14px; }
+.explorer-tool:hover:not(:disabled), .explorer-tool[aria-expanded="true"] { background: var(--blue-light); color: var(--ink); }
+.explorer-tool[aria-pressed="true"], .explorer-tool[data-on] { color: var(--blue); }
+.explorer-tool[data-on]::after {
+  content: ""; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue);
+}
+.explorer-scope { display: grid; grid-template-columns: 1fr 1fr; margin: 0 6px 6px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.explorer-scope button { height: 22px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.explorer-scope button[aria-pressed="true"] { background: var(--blue-light); color: var(--ink); font-weight: 600; }
+.explorer-options { display: grid; gap: 4px; padding: 0 6px 6px; }
+.explorer-options input, .explorer-options select {
+  width: 100%; min-width: 0; height: 26px; padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font-size: 12px;
+}
+.explorer-options .text-button { justify-self: start; font-size: 11px; }
+
+.explorer-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 4px 0 12px; scrollbar-width: thin; }
+.explorer-body ul { margin: 0; padding: 0; list-style: none; }
+.explorer-row { display: flex; align-items: center; height: 22px; padding-left: calc(2px + var(--depth) * 10px); }
+.explorer-row:hover { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.explorer-row.is-current { background: var(--blue-light); }
+.explorer-twisty {
+  flex: 0 0 16px; display: grid; place-items: center; width: 16px; height: 22px; padding: 0;
+  border: 0; background: transparent; color: var(--muted);
+}
+.explorer-twisty svg { width: 14px; height: 14px; }
+.explorer-twisty.is-open svg { transform: rotate(90deg); }
+.explorer-link {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 6px 0 1px;
+  border: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 22px; text-align: left;
+}
+.explorer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer-row.is-challenge .explorer-label { font-weight: 700; }
+.explorer-icon { flex: 0 0 16px; display: grid; place-items: center; width: 16px; height: 16px; color: var(--icon); font-size: 13px; line-height: 1; }
+.explorer-icon svg { width: 15px; height: 15px; }
+:root[data-theme="dark"] .explorer-icon { color: color-mix(in srgb, var(--icon) 55%, #fff); }
+.explorer-empty { margin: 0; padding: 3px 10px 3px 30px; color: var(--muted); font-size: 12px; }
+.file-explorer button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+.explorer-button {
+  position: fixed; z-index: 19; top: calc(var(--topbar-height, 72px) + 10px); left: 14px;
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted);
+}
+.explorer-button[hidden] { display: none; }
+.explorer-button svg { width: 19px; height: 19px; }
+.explorer-button:hover { background: var(--blue-light); color: var(--ink); }
+.explorer-backdrop { display: none; }
+
+/* The page and its banners make room for the explorer. */
+#app-shell > #app,
+#app-shell > .app-announcements,
+#app-shell > .drive-warning-banner { transition: margin-left .18s ease-out; }
+#app-shell > #app { margin-left: var(--explorer-space); }
+#app-shell.has-explorer-button > .app-announcements,
+#app-shell.has-explorer-button > .drive-warning-banner { padding-left: 60px; }
+
+@media (min-width: 861px) {
+  #app-shell.explorer-open { --explorer-space: var(--explorer-width); }
+  #app-shell.explorer-open > .app-announcements,
+  #app-shell.explorer-open > .drive-warning-banner { width: auto; margin-left: var(--explorer-width); }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  #app-shell.has-explorer-button .home-page { padding-left: 62px; }
+}
+/* Wide tools keep their full size here unless the explorer is locked beside them. */
+@media (min-width: 861px) and (max-width: 1080px) {
+  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity, > #app > .activity-page[data-entry-type]) { --explorer-space: 0px; }
+  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity, > #app > .activity-page[data-entry-type]) > .file-explorer { box-shadow: 6px 0 20px rgba(16, 24, 36, .18); }
+  #app-shell.explorer-locked .activity-layout { grid-template-columns: minmax(0, 1fr) minmax(270px, .8fr); }
+  #app-shell.explorer-locked .activity-info-panel .activity-titlebar { flex-direction: column; }
+  #app-shell.explorer-locked .activity-info-panel .activity-breadcrumb { display: none; }
+  #app-shell.explorer-locked .activity-info-panel .activity-topline { grid-template-columns: minmax(0, 1fr) auto; }
+  #app-shell.explorer-locked .activity-info-panel .activity-topline button { white-space: nowrap; padding-inline: 5px; }
+}
+@media (max-width: 860px) {
+  .file-explorer { z-index: 30; width: min(280px, calc(100vw - 48px)); box-shadow: var(--shadow); }
+  .explorer-open > .explorer-backdrop {
+    display: block; position: fixed; z-index: 29; inset: var(--topbar-height, 72px) 0 0; background: rgba(16, 24, 36, .35);
+  }
+  .explorer-bar { height: 40px; }
+  .explorer-tool { width: 32px; height: 32px; }
+  .explorer-scope button { height: 30px; }
+  .explorer-options input, .explorer-options select { height: 36px; font-size: 16px; }
+  .explorer-row, .explorer-link, .explorer-twisty { height: 32px; }
+  .explorer-twisty { flex-basis: 26px; width: 26px; }
+  #app-shell:not(:has(> .app-announcements)) > .explorer-button { position: absolute; }
+  #app-shell.has-explorer-button:not(:has(> .app-announcements, > .drive-warning-banner:not([hidden]))) .home-page { padding-top: 56px; }
+}

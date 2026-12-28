@@ -23,6 +23,7 @@ import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBan
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
 import { finishProfileSwitch } from './profile-transition.js';
+import { refreshExplorer, startExplorer } from './explorer/index.js';
 
 const state = {
   view: 'home',
@@ -112,6 +113,7 @@ function updateMainNavigation() {
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  refreshExplorer();
 }
 
 function clearCommunityHash() {
@@ -478,9 +480,10 @@ function leaveModule() {
   hideUpdateBanner();
 }
 
-function moduleContext(challenge, module) {
+function moduleContext(challenge, module, startEntryId = null) {
   return {
     challenge,
+    startEntryId,
     root: appRoot,
     goHome,
     showChallengeSettings: () => showChallengeSettings(challenge.id),
@@ -508,7 +511,7 @@ function showModuleError(message) {
   appRoot.querySelector('[data-module-home]').addEventListener('click', goHome);
 }
 
-async function openChallenge(id) {
+async function openChallenge(id, entryId = null) {
   const fromCommunity = state.view === 'community';
   clearCommunityHash();
   if (fromCommunity) {
@@ -539,7 +542,7 @@ async function openChallenge(id) {
   track('page', 'challenge');
   track('discipline_open', moduleId);
   try {
-    activeContext = moduleContext(challenge, module);
+    activeContext = moduleContext(challenge, module, entryId);
     await module.open(activeContext);
   } catch (error) {
     track('error', `open-${moduleId}`);
@@ -819,6 +822,11 @@ export async function startApp(modules = []) {
     applyTheme(await getSetting('appearance-theme') || 'light');
     setBackupStatusListener(({ status, message }) => {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
+    });
+    startExplorer({
+      getData: () => state.appData,
+      getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),
+      openChallenge,
     });
     document.querySelector('#home-button').addEventListener('click', goHome);
     document.querySelector('#settings-button').addEventListener('click', showSettingsDialog);
