@@ -297,4 +297,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Keeping the tree inside each page was rejected because tools that draw their own page, such as Chess, removed it, and toggling it re-rendered the current activity.
 - **Techniques:** The panel sits outside `#app`, and CSS moves the page. Activities can supply `leave()` so unfinished work is confirmed before another entry opens. Chess uses it to save an unfinished training session, and now stops its timer and keyboard listener when it closes.
 - **Verification:** Unit tests, frontend build, and browser checks on desktop, narrow desktop, and phone sizes in light and dark themes, including Chess training, the coding workspace, and the cube timer. Ctrl+Shift+E was also checked in Firefox, which uses it for a developer tool. `tests/community.browser.cjs` stops at the same step before and after this change because a synchronisation notice covers a dialog button.
-- **References:** Branch `cursor/file-explorer-e681`.
+- **References:** Branch `cursor/file-explorer-e681`, pull request [#28](https://github.com/Emesteea/Learnium-2/pull/28).
