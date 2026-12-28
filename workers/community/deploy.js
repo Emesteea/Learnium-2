@@ -1184,7 +1184,7 @@ var MB = 1048576;
 var MEDIA_LIMITS = {
 	image: 5 * MB,
 	video: 15 * MB,
-	file: 10 * MB
+	file: 15 * MB
 };
 var ascii = (bytes, start, end) => String.fromCharCode(...bytes.subarray(start, end));
 var ATTACHMENT_TYPES = {
@@ -1355,11 +1355,20 @@ function webmInfo(bytes) {
 		height
 	};
 }
+function isPdf(bytes) {
+	return bytes.length >= 5 && ascii(bytes, 0, 5) === "%PDF-";
+}
+function attachmentName(bytes, type, name) {
+	if (type !== "file" || !isPdf(bytes)) return name;
+	const extension = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+	return Object.hasOwn(ATTACHMENT_TYPES, extension) ? name : `${name.slice(-176)}.pdf`;
+}
 function inspectMedia(bytes, type, name, hints = {}) {
 	if (!Object.hasOwn(MEDIA_LIMITS, type)) throw new Error("Choose an image, video, or attachment.");
 	if (!bytes.length) throw new Error("The selected file is empty.");
 	if (bytes.length > MEDIA_LIMITS[type]) throw new Error(`${type === "image" ? "Images" : type === "video" ? "Videos" : "Attachments"} must be ${MEDIA_LIMITS[type] / MB} MB or smaller.`);
 	const detected = detectType(bytes);
+	if (type !== "file" && isPdf(bytes)) throw new Error("This is a PDF. Add it with the Downloadable file element.");
 	if (type === "image") {
 		if (![
 			"image/png",
@@ -1416,6 +1425,34 @@ var REACTIONS = [
 	"celebrate",
 	"helpful"
 ];
+var FORMATS = [
+	"note",
+	"message",
+	"media"
+];
+var NOTE_LIMIT = 500;
+var ANNOUNCEMENT_BODY_LIMIT = 524288;
+function formatOf(a) {
+	if (FORMATS.includes(a.format)) return a.format;
+	return a.blocks && a.blocks !== "[]" ? "media" : "message";
+}
+function formattingOf(a) {
+	try {
+		const runs = JSON.parse(a.formatting || "[]");
+		return Array.isArray(runs) ? runs : [];
+	} catch {
+		return [];
+	}
+}
+function dismissibleOf(a) {
+	return formatOf(a) === "media" || a.dismissible == null ? true : Boolean(a.dismissible);
+}
+function announcementLabel(title, body) {
+	if (title) return title;
+	const text = String(body || "").replace(/\s+/g, " ").trim();
+	if (!text) return "Untitled announcement";
+	return text.length > 80 ? `${text.slice(0, 77).trimEnd()}…` : text;
+}
 var canPublishAnnouncements = (u) => Boolean(u && !u.suspended && ["owner", "administrator"].includes(u.role));
 var isTeam = (u) => Boolean(u && !u.suspended && TEAM.includes(u.role));
 var canModerate$1 = (u) => Boolean(u && !u.suspended && [
@@ -1424,10 +1461,11 @@ var canModerate$1 = (u) => Boolean(u && !u.suspended && [
 	"moderator"
 ].includes(u.role));
 var SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
+  LEFT JOIN announcement_formats f ON f.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 var ACTIVE = "a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)";
 function stateOf(a) {
@@ -1455,6 +1493,7 @@ function deleteAnnouncementData(target) {
 		["DELETE FROM community_authors WHERE target_type='announcement-comment' AND target_id IN (SELECT id FROM announcement_comments WHERE announcement_id=?)", target],
 		...[
 			"announcement_details",
+			"announcement_formats",
 			"announcement_reads",
 			"announcement_reactions",
 			"announcement_votes",
@@ -1542,6 +1581,9 @@ function createAnnouncementService(h) {
 				body: a.body,
 				kind: a.kind,
 				audience: a.audience,
+				format: formatOf(a),
+				dismissible: dismissibleOf(a),
+				...formatOf(a) === "note" ? { formatting: formattingOf(a) } : {},
 				startsAt: a.starts_at,
 				endsAt: a.ends_at,
 				createdAt: a.created_at,
@@ -1610,6 +1652,15 @@ function createAnnouncementService(h) {
 		eligible.sort((a, b) => Number(b.id === user?.learniumAccount) - Number(a.id === user?.learniumAccount));
 		return eligible;
 	}
+	async function driveError(response, message) {
+		const error = /* @__PURE__ */ new Error(`${message} (${response.status}).`);
+		error.driveStatus = response.status;
+		try {
+			const data = await response.json();
+			error.driveReason = data?.error?.errors?.[0]?.reason || data?.error?.status || "";
+		} catch {}
+		return error;
+	}
 	async function driveJson(token, url, options = {}) {
 		const response = await googleFetch(url, {
 			...options,
@@ -1618,12 +1669,7 @@ function createAnnouncementService(h) {
 				Authorization: `Bearer ${token}`
 			}
 		});
-		if (!response.ok) {
-			await response.body?.cancel();
-			const error = /* @__PURE__ */ new Error(`Google Drive could not complete the request (${response.status}).`);
-			error.driveStatus = response.status;
-			throw error;
-		}
+		if (!response.ok) throw await driveError(response, "Google Drive could not complete the request");
 		if (response.status === 204) return {};
 		const text = await response.text();
 		return text ? JSON.parse(text) : {};
@@ -1684,10 +1730,7 @@ function createAnnouncementService(h) {
 			},
 			body: JSON.stringify(meta)
 		});
-		if (!start.ok) {
-			await start.body?.cancel();
-			throw new Error(`Google Drive could not start the upload (${start.status}).`);
-		}
+		if (!start.ok) throw await driveError(start, "Google Drive could not start the upload");
 		const location = new URL(start.headers.get("Location") || "about:blank");
 		if (location.protocol !== "https:" || location.hostname !== "www.googleapis.com") throw new Error("Google Drive returned an unexpected upload address.");
 		return driveJson(token, location.href, {
@@ -1701,14 +1744,18 @@ function createAnnouncementService(h) {
 		const token = await tokenFor(env, m.storage_account_id);
 		if (!token) return false;
 		try {
-			if (shared) await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}/permissions?fields=id`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					type: "anyone",
-					role: "reader"
-				})
-			});
+			if (shared) try {
+				await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}/permissions?fields=id`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						type: "anyone",
+						role: "reader"
+					})
+				});
+			} catch (error) {
+				if (!(await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}?fields=permissions(type,role)`).catch(() => null))?.permissions?.some((p) => p.type === "anyone")) throw error;
+			}
 			else {
 				const file = await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}?fields=permissions(id,type)`);
 				for (const p of file.permissions || []) if (p.type === "anyone") await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(m.drive_file_id)}/permissions/${encodeURIComponent(p.id)}`, { method: "DELETE" });
@@ -1716,13 +1763,19 @@ function createAnnouncementService(h) {
 			await db.run("UPDATE announcement_media SET shared=? WHERE id=?", Number(shared), m.id);
 			m.shared = Number(shared);
 			return true;
-		} catch {
+		} catch (error) {
+			console.error("Announcement sharing failed:", error?.message || error);
+			m.shareStatus = error?.driveStatus || 0;
 			return false;
 		}
 	}
+	function shareFailure(m) {
+		if (m.shareStatus === 404) fail(409, "file_unavailable", `“${m.name}” is no longer in Google Drive. Replace or remove it and try again.`);
+		fail(409, "drive_required", `Learnium could not share “${m.name}” from Google Drive. Reconnect the Google Drive that stores it and try again.`);
+	}
 	async function shareFor(env, db, announcementId, extraIds = []) {
 		const rows = await db.all("SELECT * FROM announcement_media WHERE announcement_id=? OR id IN (SELECT value FROM json_each(?))", announcementId, JSON.stringify(extraIds));
-		for (const m of rows) if (!await setShared(env, db, m, true)) fail(409, "drive_required", "Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.");
+		for (const m of rows) if (!await setShared(env, db, m, true)) shareFailure(m);
 	}
 	async function hideMedia(env, db, announcementId) {
 		const rows = await db.all("SELECT * FROM announcement_media WHERE announcement_id=?", announcementId);
@@ -1731,7 +1784,24 @@ function createAnnouncementService(h) {
 		return failed;
 	}
 	function cleanName(value) {
-		return str(value, "File name", 255, { required: true }).replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(-180);
+		return str(typeof value === "string" ? value.trim().slice(-255) : value, "File name", 255, { required: true }).replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(-180);
+	}
+	async function readUpload(request, type) {
+		const limit = MEDIA_LIMITS[type];
+		const tooLarge = () => fail(413, "too_large", `${type === "image" ? "Images" : type === "video" ? "Videos" : "Attachments"} must be ${limit / 1048576} MB or smaller.`);
+		const length = Number(request.headers.get("Content-Length"));
+		if (length > limit) tooLarge();
+		if (length > 0) {
+			const bytes = new Uint8Array(await request.arrayBuffer());
+			if (bytes.length > limit) tooLarge();
+			return bytes;
+		}
+		try {
+			return await readBytes(request.body, limit);
+		} catch (error) {
+			if (error.code === "too_large") tooLarge();
+			throw error;
+		}
 	}
 	function inspect(bytes, type, name, hints) {
 		try {
@@ -1751,7 +1821,7 @@ function createAnnouncementService(h) {
 		requireCheck(user, isTeam);
 		const type = url.searchParams.get("type") || "";
 		if (!Object.hasOwn(MEDIA_LIMITS, type)) bad("Choose an image, video, or attachment.");
-		const name = cleanName(url.searchParams.get("name"));
+		let name = cleanName(url.searchParams.get("name"));
 		await limit(db, user, "announcement-upload", 40);
 		const contentType = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
 		if (contentType === "application/json") {
@@ -1773,6 +1843,7 @@ function createAnnouncementService(h) {
 			const response = await googleFetch(`${DRIVE$1}/files/${encodeURIComponent(fileId)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
 			if (!response.ok) fail(400, "file_unavailable", "Learnium could not read the file in your Google Drive.");
 			const bytes = await readBytes(response.body, MEDIA_LIMITS[type]);
+			name = attachmentName(bytes, type, name);
 			const info = inspect(bytes, type, name, {
 				duration: body.duration,
 				orientation: body.orientation
@@ -1795,18 +1866,20 @@ function createAnnouncementService(h) {
 			return json({ media: mediaView(m, true) }, 201);
 		}
 		if (contentType !== "application/octet-stream") fail(415, "invalid_request", "Expected a file upload.");
-		const bytes = await readBytes(request.body, MEDIA_LIMITS[type]);
+		const bytes = await readUpload(request, type);
+		name = attachmentName(bytes, type, name);
 		const info = inspect(bytes, type, name, {
 			duration: url.searchParams.get("duration"),
 			orientation: url.searchParams.get("orientation")
 		});
 		const checksum = await hash(bytes);
 		const candidates = await ownerStorage(env, user) || [];
+		let failure = null;
 		for (const candidate of candidates) {
 			const token = await tokenFor(env, candidate.id);
 			if (!token) continue;
 			let uploaded;
-			try {
+			for (let attempt = 0; attempt < 2 && !uploaded; attempt++) try {
 				uploaded = await uploadToDrive(token, bytes, {
 					name,
 					mimeType: info.mimeType,
@@ -1816,10 +1889,16 @@ function createAnnouncementService(h) {
 						sha256: checksum
 					}
 				});
-				if (!uploaded?.id) throw new Error("Google Drive did not confirm the upload.");
-			} catch {
-				continue;
+				if (!uploaded?.id) {
+					uploaded = null;
+					throw new Error("Google Drive did not confirm the upload.");
+				}
+			} catch (error) {
+				failure = error;
+				const status = error.driveStatus;
+				if (status && status < 500 && status !== 429) break;
 			}
+			if (!uploaded) continue;
 			try {
 				const m = await saveMedia(db, user, {
 					driveFileId: uploaded.id,
@@ -1837,6 +1916,11 @@ function createAnnouncementService(h) {
 				await driveJson(token, `${DRIVE$1}/files/${encodeURIComponent(uploaded.id)}`, { method: "DELETE" }).catch(() => {});
 				throw error;
 			}
+		}
+		if (failure) {
+			console.error("Announcement upload failed:", failure.message);
+			if (failure.driveReason === "storageQuotaExceeded") fail(409, "owner_drive_unavailable", "The owner’s Google Drive is full. Free some space, or use your own Google Drive to upload this file.");
+			fail(409, "owner_drive_unavailable", "Google Drive could not save this file in the owner’s Google Drive. Try again, or use your own Google Drive to upload this file.");
 		}
 		fail(409, "owner_drive_unavailable", "The owner’s Google Drive is not available for announcement media. Use your own Google Drive to upload this file.");
 	}
@@ -1869,23 +1953,26 @@ function createAnnouncementService(h) {
 				return null;
 			}
 		};
-		if (m.shared) {
+		const publicly = async () => {
 			try {
-				bytes = await publicDownload(m.drive_file_id, env);
+				return await publicDownload(m.drive_file_id, env);
 			} catch {
-				bytes = null;
+				return null;
 			}
-			if (!bytes) bytes = await authenticated();
-		} else {
-			bytes = await authenticated();
-			if (!bytes && isPublic) try {
-				bytes = await publicDownload(m.drive_file_id, env);
-			} catch {
-				bytes = null;
+		};
+		const sources = m.shared || isPublic ? [authenticated, publicly] : [authenticated];
+		let verified = false;
+		for (const source of sources) {
+			const candidate = await source();
+			if (!candidate) continue;
+			bytes = candidate;
+			if (await hash(candidate) === m.checksum) {
+				verified = true;
+				break;
 			}
 		}
 		if (!bytes) fail(410, "content_unavailable", "This file is unavailable in Google Drive.");
-		if (await hash(bytes) !== m.checksum) fail(409, "content_changed", "This file in Google Drive has changed or is unavailable.");
+		if (!verified) fail(409, "content_changed", "This file in Google Drive has changed or is unavailable.");
 		if (isPublic && !m.shared) {
 			const sharing = setShared(env, db, m, true);
 			if (ctx.execution?.waitUntil) ctx.execution.waitUntil(sharing);
@@ -1943,7 +2030,8 @@ function createAnnouncementService(h) {
 					caption: str(b.caption, "Caption", 500)
 				});
 			} else if (b.type === "link") {
-				const raw = str(b.url, "Link", 2e3, { required: true });
+				let raw = str(b.url, "Link", 2e3, { required: true });
+				if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && /^[^\s/]+\.[^\s/]+/.test(raw)) raw = `https://${raw}`;
 				let url;
 				try {
 					url = new URL(raw);
@@ -2069,7 +2157,17 @@ function createAnnouncementService(h) {
 				token
 			]);
 		}
-		for (const statement of extra) {
+		const format = values.format || (values.blocks.length ? "media" : "message");
+		const formatStatement = [
+			`INSERT INTO announcement_formats (announcement_id,format,dismissible,formatting)
+      SELECT ?,?,?,? WHERE /*guard*/
+      ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
+			target,
+			format,
+			Number(format === "media" || values.dismissible !== false),
+			JSON.stringify(format === "note" ? values.formatting || [] : [])
+		];
+		for (const statement of [formatStatement, ...extra]) {
 			const [sql, ...args] = statement;
 			statements.push([sql.replaceAll("/*guard*/", "EXISTS (SELECT 1 FROM announcement_details guard WHERE guard.announcement_id=? AND guard.write_token=?)"), ...insertGuard(sql, args, target, token)]);
 		}
@@ -2114,13 +2212,53 @@ function createAnnouncementService(h) {
 			pinned: Boolean(a.pinned),
 			commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
 			reviewNote: a.review_note || "",
-			scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now()
+			scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now(),
+			format: formatOf(a),
+			dismissible: dismissibleOf(a),
+			formatting: formattingOf(a)
 		};
+	}
+	function cleanFormatting(input) {
+		if (!Array.isArray(input) || input.length > 200) bad("The short note formatting is invalid.");
+		const runs = [];
+		for (const run of input) {
+			if (!isObject(run) || typeof run.text !== "string") bad("The short note formatting is invalid.");
+			const text = run.text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
+			if (!text) continue;
+			const style = {
+				bold: run.bold === true,
+				italic: run.italic === true,
+				underline: run.underline === true
+			};
+			const last = runs.at(-1);
+			if (last && last.bold === style.bold && last.italic === style.italic && last.underline === style.underline) last.text += text;
+			else runs.push({
+				text,
+				...style
+			});
+		}
+		while (runs.length) {
+			runs[0].text = runs[0].text.trimStart();
+			if (runs[0].text) break;
+			runs.shift();
+		}
+		while (runs.length) {
+			const last = runs.at(-1);
+			last.text = last.text.trimEnd();
+			if (last.text) break;
+			runs.pop();
+		}
+		return runs.map((r) => ({
+			text: r.text,
+			...r.bold ? { bold: true } : {},
+			...r.italic ? { italic: true } : {},
+			...r.underline ? { underline: true } : {}
+		}));
 	}
 	async function save(ctx, target = null) {
 		const { db, user, env, request } = ctx;
 		requireCheck(user, isTeam);
-		const body = await bodyOf(request);
+		const body = await bodyOf(request, ANNOUNCEMENT_BODY_LIMIT);
 		const publisher = canPublishAnnouncements(user);
 		const previous = target ? await get(db, target) : null;
 		if (previous && !publisher && !ownDraft(user, previous)) fail(403, "forbidden", "You can edit only your own drafts.");
@@ -2136,8 +2274,26 @@ function createAnnouncementService(h) {
 		].includes(action)) bad("Choose how to save the announcement.");
 		if (!publisher && !["draft", "submit"].includes(action)) fail(403, "forbidden", "Developers and moderators can save drafts and submit them for approval.");
 		await limit(db, user, "announcement-save", 60);
-		const title = str(body.title ?? old?.title, "Title", 120, { required: true });
-		const text = str(body.body !== void 0 ? body.body : old?.body, "Message", 5e3);
+		const blocks = await validateBlocks(db, body.blocks, user, previous);
+		let format = body.format;
+		if (format === void 0) {
+			if (blocks.length) format = "media";
+			else if (old?.format === "note") format = "note";
+			else if (old?.format === "media" && (body.blocks === void 0 || !(body.title ?? old.title))) format = "media";
+			else format = "message";
+		} else if (!FORMATS.includes(format)) bad("Choose an announcement format.");
+		if (format !== "media" && blocks.length) bad("Choose Media and content to add content elements.");
+		const title = format === "note" ? "" : str(body.title ?? old?.title, "Title", 120, { required: format === "message" });
+		let text = str(body.body !== void 0 ? body.body : old?.body, format === "note" ? "Short note" : "Message", format === "note" ? NOTE_LIMIT : 5e3);
+		let formatting = [];
+		if (format === "note") {
+			if (body.formatting !== void 0) {
+				formatting = cleanFormatting(body.formatting);
+				text = str(formatting.map((r) => r.text).join(""), "Short note", NOTE_LIMIT);
+			} else if (old?.format === "note" && old.body === text) formatting = old.formatting;
+			if (!text) bad("Write the short note.");
+			if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
+		}
 		const kind = body.kind ?? old?.kind ?? "info";
 		const audience = body.audience ?? old?.audience ?? "all";
 		if (![
@@ -2150,7 +2306,7 @@ function createAnnouncementService(h) {
 			"signed-in",
 			"signed-out"
 		].includes(audience)) bad("Choose a valid audience.");
-		const blocks = await validateBlocks(db, body.blocks, user, previous);
+		if (format === "message" && !text) bad("Write the message.");
 		if (!text && !blocks.length) bad("Add text or at least one content element.");
 		const time = now();
 		let state;
@@ -2195,8 +2351,11 @@ function createAnnouncementService(h) {
 		const removed = (previous ? await db.all("SELECT * FROM announcement_media WHERE announcement_id=?", announcementId) : []).filter((m) => !mediaIds.includes(m.id));
 		if (state === "published" && startsAt <= time && (!endsAt || endsAt > time)) for (const mediaId of mediaIds) {
 			const m = await db.first("SELECT * FROM announcement_media WHERE id=?", mediaId);
-			if (m && !await setShared(env, db, m, true)) fail(409, "drive_required", "Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.");
+			if (m && !await setShared(env, db, m, true)) shareFailure(m);
 		}
+		const dismissible = bool(body.dismissible, "Closable banner", old?.dismissible ?? true);
+		const banner = bool(body.banner, "Banner", old?.banner ?? false);
+		const commentsEnabled = bool(body.commentsEnabled, "Comments", old?.commentsEnabled ?? true);
 		const values = {
 			title,
 			body: text,
@@ -2207,9 +2366,12 @@ function createAnnouncementService(h) {
 			state,
 			blocks,
 			scheduled,
-			banner: bool(body.banner, "Banner", old?.banner ?? false),
+			format,
+			formatting,
+			dismissible: format === "media" ? true : dismissible,
+			banner: format === "note" ? true : banner,
 			pinned: bool(body.pinned, "Pinned", old?.pinned ?? false),
-			commentsEnabled: bool(body.commentsEnabled, "Comments", old?.commentsEnabled ?? true),
+			commentsEnabled: format === "note" ? false : commentsEnabled,
 			reviewNote: action === "submit" ? "" : old?.reviewNote || ""
 		};
 		const mediaJson = JSON.stringify(mediaIds);
@@ -2229,7 +2391,7 @@ function createAnnouncementService(h) {
 			announcementId,
 			JSON.stringify(pollIds)
 		]);
-		await commit(db, previous, announcementId, values, extra, user, previous ? "edit" : action, title);
+		await commit(db, previous, announcementId, values, extra, user, previous ? "edit" : action, announcementLabel(title, text));
 		for (const m of removed) await setShared(env, db, m, false);
 		if (state === "published" && startsAt > time) await hideMedia(env, db, announcementId);
 		return json({ announcement: await present(db, await get(db, announcementId), user) }, previous ? 200 : 201);
@@ -2257,7 +2419,7 @@ function createAnnouncementService(h) {
 			await db.batch([
 				...deleteAnnouncementData(target),
 				["DELETE FROM community_announcements WHERE id=?", target],
-				audit(user, "announcement-delete", "announcement", target, a.title)
+				audit(user, "announcement-delete", "announcement", target, announcementLabel(a.title, a.body))
 			]);
 			return json({ ok: true });
 		}
@@ -2292,7 +2454,7 @@ function createAnnouncementService(h) {
 			values.state = "draft";
 		} else bad("Unknown announcement action.");
 		if (values.state === "published" && values.startsAt <= time) await shareFor(env, db, target);
-		await commit(db, a, target, values, [], user, action, values.reviewNote || a.title);
+		await commit(db, a, target, values, [], user, action, values.reviewNote || announcementLabel(a.title, a.body));
 		let mediaWarning = false;
 		if (values.state !== "published") mediaWarning = await hideMedia(env, db, target) > 0;
 		return json({
@@ -2520,7 +2682,8 @@ function createAnnouncementService(h) {
 				storage: {
 					ownerDrive: Boolean(storage?.length),
 					ownerDriveEnabled: setting?.value !== "false"
-				}
+				},
+				formats: FORMATS
 			});
 		}
 		if (parts.length === 2 && target === "settings" && method === "POST") {
@@ -2534,7 +2697,7 @@ function createAnnouncementService(h) {
 		if (parts.length === 2 && target === "moderation" && method === "GET") {
 			requireCheck(user, canModerate$1);
 			const page = pageOf(url);
-			const rows = await db.all(`SELECT r.*, a.title FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id
+			const rows = await db.all(`SELECT r.*, a.title, a.body FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id
          WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 21 OFFSET ?`, (page - 1) * 20);
 			const items = [];
 			for (const r of rows.slice(0, 20)) {
@@ -2542,7 +2705,7 @@ function createAnnouncementService(h) {
 				items.push({
 					id: r.id,
 					announcementId: r.announcement_id,
-					title: r.title,
+					title: announcementLabel(r.title, r.body),
 					reason: r.reason,
 					details: r.details,
 					createdAt: r.created_at,
@@ -2628,17 +2791,15 @@ var CATEGORIES$1 = [
 	"reactions",
 	"publications",
 	"additions",
-	"reports",
 	"polls",
-	"reads",
-	"feedback"
+	"reads"
 ];
 var SOURCES = [
 	"community",
 	"official",
-	"announcements",
-	"feedback"
+	"announcements"
 ];
+var ANNOUNCEMENT_TITLE = "COALESCE(NULLIF(a.title, ''), NULLIF(substr(a.body, 1, 80), ''), 'Untitled announcement')";
 var COMMENT_SOURCES = {
 	community: {
 		table: "community_comments",
@@ -2667,7 +2828,7 @@ function createActivityService(h) {
         FROM community_comments c JOIN community_users u ON u.id=c.user_id
         LEFT JOIN community_listings l ON l.id=c.listing_id`;
 		return `SELECT c.id, c.user_id, c.announcement_id AS target_id, c.body, c.deleted, c.created_at, c.updated_at,
-      c.kind, c.answer, 'announcements' AS source, COALESCE(a.title, 'Deleted announcement') AS title,
+      c.kind, c.answer, 'announcements' AS source, CASE WHEN a.id IS NULL THEN 'Deleted announcement' ELSE ${ANNOUNCEMENT_TITLE} END AS title,
       CASE WHEN a.id IS NULL THEN 'deleted' WHEN a.enabled=1 THEN 'published' ELSE 'unpublished' END AS target_status,
       ${authorSql("announcement-comment", "c")} AS shown_name, ${announcementAnonymous} AS anonymous,
       (SELECT COUNT(*) FROM announcement_reports r WHERE r.comment_id=c.id AND r.status='open') AS open_reports
@@ -2814,8 +2975,7 @@ function createActivityService(h) {
 			"question"
 		].includes(kind)) bad("Choose a valid comment type.");
 		const spam = spamSql(user);
-		const keys = Object.keys(COMMENT_SOURCES).filter((key) => !f.source || f.source === "announcements" === (key === "announcements"));
-		const { rows, hasMore } = await collect(db, f.source === "feedback" ? [] : keys.map((key) => {
+		const { rows, hasMore } = await collect(db, Object.keys(COMMENT_SOURCES).filter((key) => !f.source || f.source === "announcements" === (key === "announcements")).map((key) => {
 			const { conditions, args } = where(f, user);
 			if (status === "visible") conditions.push("s.deleted=0");
 			if (status === "hidden") conditions.push(`s.deleted=2`);
@@ -2840,10 +3000,10 @@ function createActivityService(h) {
 			hasMore
 		});
 	}
-	function activitySources(user) {
+	function activitySources() {
 		const listing = (alias) => `JOIN community_listings l ON l.id=${alias}.listing_id AND l.status!='deleted'`;
 		const announcement = (alias) => `JOIN community_announcements a ON a.id=${alias}.announcement_id`;
-		const sources = [
+		return [
 			[
 				"comments",
 				"community",
@@ -2865,7 +3025,7 @@ function createActivityService(h) {
 				"reactions",
 				"announcements",
 				`SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id, r.reaction AS kind, '' AS body,
-        'announcements' AS source, a.title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
+        'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
         FROM announcement_reactions r ${announcement("r")}`
 			],
 			[
@@ -2883,27 +3043,10 @@ function createActivityService(h) {
         FROM community_listings l JOIN community_users u ON u.id=l.owner_id WHERE l.status!='deleted'`
 			],
 			[
-				"reports",
-				"community",
-				`SELECT r.id, r.reporter_id AS user_id, r.listing_id AS target_id, r.target_type AS kind,
-        r.reason || CASE WHEN r.details!='' THEN ': ' || r.details ELSE '' END AS body,
-        COALESCE(l.source, 'community') AS source, COALESCE(NULLIF(l.title, ''), 'Deleted challenge') AS title, r.status AS target_status,
-        r.created_at, NULL AS shown_name, 0 AS anonymous
-        FROM community_reports r LEFT JOIN community_listings l ON l.id=r.listing_id`
-			],
-			[
-				"reports",
-				"announcements",
-				`SELECT r.id, r.reporter_id AS user_id, r.announcement_id AS target_id, 'comment' AS kind,
-        r.reason || CASE WHEN r.details!='' THEN ': ' || r.details ELSE '' END AS body,
-        'announcements' AS source, a.title, r.status AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
-        FROM announcement_reports r ${announcement("r")}`
-			],
-			[
 				"polls",
 				"announcements",
 				`SELECT v.announcement_id || ':' || v.block_id || ':' || v.user_id AS id, v.user_id, v.announcement_id AS target_id,
-        'vote' AS kind, '' AS body, 'announcements' AS source, a.title, 'published' AS target_status, v.created_at,
+        'vote' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, v.created_at,
         NULL AS shown_name, 0 AS anonymous, v.block_id
         FROM announcement_votes v ${announcement("v")}`
 			],
@@ -2911,29 +3054,19 @@ function createActivityService(h) {
 				"reads",
 				"announcements",
 				`SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id,
-        'read' AS kind, '' AS body, 'announcements' AS source, a.title, 'published' AS target_status, r.read_at AS created_at,
+        'read' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.read_at AS created_at,
         NULL AS shown_name, 0 AS anonymous
         FROM announcement_reads r ${announcement("r")}`
 			]
 		];
-		if (isOwner(user)) sources.push([
-			"feedback",
-			"feedback",
-			`SELECT f.id, f.user_id, f.id AS target_id, 'feedback' AS kind, f.body,
-        'feedback' AS source, f.topic AS title, f.status AS target_status, f.created_at,
-        ${authorSql("feedback", "f")} AS shown_name, ${anonymousSql("feedback", "f")} AS anonymous
-        FROM community_feedback f JOIN community_users u ON u.id=f.user_id`
-		]);
-		return sources;
 	}
 	async function listActivity(ctx) {
 		const { db, user, url, env } = ctx;
 		const f = filters(url);
 		const category = url.searchParams.get("category") || "";
 		if (category && !CATEGORIES$1.includes(category)) bad("Choose a valid activity type.");
-		if (category === "feedback") requireRole(user, isOwner);
 		const spam = spamSql(user);
-		const { rows, hasMore } = await collect(db, activitySources(user).filter(([name, key]) => (category ? name === category : name !== "reads") && (!f.source || (["community", "official"].includes(f.source) ? key === "community" : key === f.source))).map(([name, key, select]) => {
+		const { rows, hasMore } = await collect(db, activitySources().filter(([name, key]) => (category ? name === category : name !== "reads") && (!f.source || (["community", "official"].includes(f.source) ? key === "community" : key === f.source))).map(([name, key, select]) => {
 			const { conditions, args } = where(f, user);
 			const extra = name === "comments" ? `, ${spam.repeated} AS repeated, ${spam.burst} AS burst` : "";
 			return {
@@ -3442,6 +3575,12 @@ CREATE INDEX IF NOT EXISTS announcement_comments_created ON announcement_comment
 CREATE INDEX IF NOT EXISTS community_reports_target ON community_reports(target_type, target_id, status);
 CREATE INDEX IF NOT EXISTS announcement_reports_comment ON announcement_reports(comment_id, status);
 CREATE INDEX IF NOT EXISTS community_audit_target ON community_audit(target_type, target_id);
+CREATE TABLE IF NOT EXISTS announcement_formats (
+  announcement_id TEXT PRIMARY KEY,
+  format TEXT NOT NULL,
+  dismissible INTEGER NOT NULL DEFAULT 1,
+  formatting TEXT NOT NULL DEFAULT '[]'
+);
 `;
 var CommunityError = class extends Error {
 	constructor(status, code, message) {
@@ -3505,9 +3644,9 @@ async function readBytes(stream, limit, status = 413) {
 	}
 	return result;
 }
-async function bodyOf(request) {
+async function bodyOf(request, maximum = 65536) {
 	if ((request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json") fail(415, "invalid_request", "Expected a JSON request.");
-	const bytes = await readBytes(request.body, 65536);
+	const bytes = await readBytes(request.body, maximum);
 	try {
 		const data = JSON.parse(new TextDecoder().decode(bytes) || "{}");
 		if (!isObject(data)) throw new Error();
@@ -4621,8 +4760,17 @@ async function adminRoute(ctx, parts) {
 		const page = pageOf(url);
 		const q = str(url.searchParams.get("q"), "Search", 100).toLowerCase();
 		const filter = url.searchParams.get("filter") || "";
-		const conditions = ["(? = '' OR instr(lower(u.display_name), ?) > 0 OR u.id=? OR EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=u.id AND instr(lower(p.name), ?) > 0))"];
-		const args = [
+		const owner = isOwner(user);
+		if (owner) await initializeAccounts(ctx.env);
+		const conditions = [`(? = '' OR instr(lower(u.display_name), ?) > 0 OR u.id=? OR EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=u.id AND instr(lower(p.name), ?) > 0)${owner ? " OR EXISTS (SELECT 1 FROM learnium_accounts la WHERE la.community_user_id=u.id AND (instr(lower(la.email), ?) > 0 OR instr(lower(la.drive_email), ?) > 0))" : ""})`];
+		const args = owner ? [
+			q,
+			q,
+			q,
+			q,
+			q,
+			q
+		] : [
 			q,
 			q,
 			q,
@@ -4637,7 +4785,7 @@ async function adminRoute(ctx, parts) {
 		const order = url.searchParams.get("sort") === "active" ? "a.last_seen DESC, u.created_at DESC" : "u.created_at DESC";
 		const rows = await db.all(`SELECT u.*, a.last_seen, a.sign_ins,
         (SELECT group_concat(p.name, ', ') FROM community_profiles p WHERE p.user_id=u.id) AS profile_names,
-        (SELECT COUNT(*) FROM community_listings l WHERE l.owner_id=u.id AND l.status != 'deleted') AS listings
+        (SELECT COUNT(*) FROM community_listings l WHERE l.owner_id=u.id AND l.status != 'deleted') AS listings${owner ? ", (SELECT la.email FROM learnium_accounts la WHERE la.community_user_id=u.id LIMIT 1) AS email" : ""}
        FROM community_users u LEFT JOIN community_activity a ON a.user_id=u.id
        WHERE ${conditions.join(" AND ")}
        ORDER BY ${order} LIMIT 21 OFFSET ?`, ...args, (page - 1) * 20);
@@ -4650,10 +4798,12 @@ async function adminRoute(ctx, parts) {
 				createdAt: u.created_at,
 				listings: Number(u.listings),
 				lastSeen: u.last_seen || null,
-				signIns: Number(u.sign_ins || 0)
+				signIns: Number(u.sign_ins || 0),
+				...owner ? { email: u.email || "" } : {}
 			})),
 			page,
-			hasMore: rows.length > 20
+			hasMore: rows.length > 20,
+			...owner ? { guests: await guestSummary(db) } : {}
 		});
 	}
 	if (method === "POST" && section === "users" && target) {
@@ -5222,6 +5372,51 @@ async function checkPublicFile(fileId) {
 	} catch {}
 	return unavailable ? "unavailable" : "unknown";
 }
+async function accountDetails(env, db, other) {
+	const accounts = await initializeAccounts(env);
+	const account = await accounts.first(`SELECT id, email, name, drive_id, drive_email, drive_credential IS NOT NULL AS drive_connected, drive_connected_at, created_at
+     FROM learnium_accounts WHERE community_user_id=? OR legacy_drive_id=? OR 'learnium:' || id=?
+     ORDER BY community_user_id=? DESC LIMIT 1`, other.id, other.google_id, other.google_id, other.id);
+	const n = async (sql, ...args) => Number((await db.first(sql, ...args))?.n || 0);
+	const counts = {
+		comments: await n("SELECT COUNT(*) AS n FROM community_comments WHERE user_id=? AND deleted=0", other.id) + await n("SELECT COUNT(*) AS n FROM announcement_comments WHERE user_id=? AND deleted=0", other.id),
+		feedback: await n("SELECT COUNT(*) AS n FROM community_feedback WHERE user_id=?", other.id)
+	};
+	if (!account) return {
+		linked: false,
+		email: (await accounts.first("SELECT email FROM learnium_legacy_identities WHERE drive_id=?", other.google_id))?.email || "",
+		createdAt: other.created_at,
+		drive: null,
+		profiles: 0,
+		sessions: 0,
+		...counts
+	};
+	return {
+		linked: true,
+		email: account.email || "",
+		name: account.name || "",
+		createdAt: account.created_at,
+		drive: account.drive_id ? {
+			email: account.drive_email || "",
+			connected: Boolean(account.drive_connected),
+			connectedAt: account.drive_connected_at || null
+		} : null,
+		profiles: await n("SELECT COUNT(*) AS n FROM learnium_profiles WHERE account_id=? AND deleted=0", account.id),
+		sessions: await n("SELECT COUNT(*) AS n FROM learnium_sessions WHERE account_id=? AND expires_at>?", account.id, Date.now()),
+		...counts
+	};
+}
+async function guestSummary(db) {
+	const day = today();
+	const rows = await db.all(`SELECT day, dimension, SUM(count) AS n FROM app_metrics WHERE metric='visitor_type' AND day>=? AND day<=? GROUP BY day, dimension`, dayOffset(day, -29), day);
+	const sum = (dimension, since) => rows.filter((r) => r.dimension === dimension && r.day >= since).reduce((t, r) => t + Number(r.n || 0), 0);
+	return {
+		today: sum("guest", day),
+		week: sum("guest", dayOffset(day, -6)),
+		month: sum("guest", dayOffset(day, -29)),
+		signedInMonth: sum("signed in", dayOffset(day, -29))
+	};
+}
 async function extraAdminRoute(ctx, parts) {
 	const { db, user, method, request, url, env } = ctx;
 	const section = parts[1];
@@ -5315,6 +5510,7 @@ async function extraAdminRoute(ctx, parts) {
 				lastSignIn: activity?.last_sign_in || null
 			},
 			profiles: isOwner(user) ? await db.all("SELECT name FROM community_profiles WHERE user_id=? ORDER BY updated_at DESC", target) : [],
+			...isOwner(user) ? { account: await accountDetails(env, db, other) } : {},
 			listings: visibleListings.map((r) => present(r, user)),
 			comments: visibleComments.map((c) => ({
 				id: c.id,
@@ -5582,6 +5778,7 @@ function announcementDeletionForUser(userId) {
 	return [
 		["UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (" + drafts + ")", userId],
 		...[
+			"announcement_formats",
 			"announcement_reads",
 			"announcement_reactions",
 			"announcement_votes",
@@ -5664,15 +5861,23 @@ async function route(request, env, execution) {
 	const user = await authenticate(request, env, db, !publicRead);
 	if (parts[0] === "announcements" && parts.length === 1 && method === "GET") {
 		const time = now();
-		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
        LEFT JOIN announcement_details d ON d.announcement_id=a.id
+       LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
        AND (d.announcement_id IS NULL OR d.banner=1)
        ORDER BY a.starts_at DESC LIMIT 100`, time, time)).map((a) => {
 			const result = presentAnnouncement(a);
+			result.format = formatOf(a);
+			result.dismissible = dismissibleOf(a);
+			if (result.format === "note") result.formatting = formattingOf(a);
 			if (a.extended) {
 				result.extended = true;
-				if (result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+				if (result.format !== "note" && result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+				if (result.format === "media" && !result.body) try {
+					const summary = JSON.parse(a.blocks || "[]").map((b) => b.caption || b.text || b.question || b.label || b.prompt || "").find(Boolean) || "";
+					result.body = summary.length > 300 ? `${summary.slice(0, 297)}…` : summary;
+				} catch {}
 			}
 			return result;
 		}) });

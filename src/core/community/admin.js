@@ -13,7 +13,8 @@ import {
   loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
 } from './admin-owner.js';
 import { selectionBox, bulkToolbar, bindBulk } from './admin-bulk.js';
-import { loadActivity, renderActivity, bindActivity, loadComments, renderComments, bindComments, resetActivityFilters } from './admin-activity.js';
+import { loadActivity, renderActivity, bindActivity, resetActivityFilters } from './admin-activity.js';
+import { shortcutsHtml, bindShortcuts } from './admin-shortcuts.js';
 import { ADMIN_ANNOUNCEMENTS, adminAnnouncementLink } from '../announcements/content.js';
 
 const initialState = () => ({
@@ -142,6 +143,26 @@ function userAction(target, action, done) {
   });
 }
 
+function accountFacts(account) {
+  const fact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+  const drive = account.drive;
+  return `<section class="admin-detail-section" data-account-details><h3>Account</h3>
+    <dl class="admin-facts">
+      ${fact('User type', 'Signed-in user')}
+      ${fact('Account email', account.email || 'Not recorded')}
+      ${fact('Account created', utc(account.createdAt))}
+      ${account.name ? fact('Google account name', account.name) : ''}
+      ${fact('Google Drive', drive ? (drive.connected ? 'Connected' : 'Disconnected') : 'Not connected')}
+      ${fact('Google Drive email', drive?.email || 'None')}
+      ${drive ? fact('Google Drive connected on', utc(drive.connectedAt, 'Not recorded')) : ''}
+      ${account.linked ? fact('Learning profiles', fmt(account.profiles)) + fact('Active sign-in sessions', fmt(account.sessions)) : ''}
+      ${fact('Comments', fmt(account.comments))}
+      ${fact('Feedback messages', fmt(account.feedback))}
+    </dl>
+    ${account.linked ? '' : '<p class="small-muted">This user has not signed in with the current Learnium account system.</p>'}
+  </section>`;
+}
+
 async function showUserDetails(user, listed, reload, active) {
   const body = openDialog({
     title: 'User details',
@@ -168,8 +189,10 @@ async function showUserDetails(user, listed, reload, active) {
         <div><h3>${esc(target.displayName)}${target.id === user.id ? ' (you)' : ''}</h3>
           <p class="small-muted community-id">ID: ${esc(target.id)}</p>
           ${detail.displayName && detail.displayName !== target.displayName ? `<p class="small-muted">Account name: ${esc(detail.displayName)}</p>` : ''}</div>
-        <div class="community-badges">${badge(roleLabel(target.role), 'info')}${badge(target.suspended ? 'Suspended' : 'Active account', target.suspended ? 'danger' : 'success')}</div>
+        <div class="community-badges">${badge('Signed-in user', 'info')}${badge(roleLabel(target.role), 'info')}${badge(target.suspended ? 'Suspended' : 'Active account', target.suspended ? 'danger' : 'success')}</div>
       </div>
+      ${user.role === 'owner' && data.account ? accountFacts(data.account) : ''}
+      ${user.role === 'owner' && !data.account ? '<p class="community-notice" role="status">Account email and Google Drive details will be available after the Learnium service is updated.</p>' : ''}
       <dl class="admin-facts">
         <div><dt>Joined</dt><dd>${esc(utc(target.createdAt))}</dd></div>
         <div><dt>Last activity</dt><dd>${esc(utc(target.lastSeen, 'No activity recorded'))}</dd></div>
@@ -243,7 +266,7 @@ export async function renderAdmin(ctx, container, alive) {
   const owner = user.role === 'owner';
   const tabs = developer
     ? [['overview', 'Overview'], ['official', 'Official challenges'], ['announcements', 'Announcements']]
-    : [['overview', 'Overview'], ['activity', 'User activity'], ['comments', 'Comments'],
+    : [['overview', 'Overview'], ['activity', 'User activity'],
       ...(owner ? [['statistics', 'Statistics'], ['feedback', 'Feedback']] : []),
       ...(['owner', 'administrator'].includes(user.role) ? [['official', 'Official challenges']] : []),
       ['listings', 'Community challenges'], ['reports', 'Reports'], ['users', 'Users and team'],
@@ -292,7 +315,6 @@ export async function renderAdmin(ctx, container, alive) {
     else if (tab === 'feedback') data = await loadFeedback(page);
     else if (tab === 'announcements') data = announcementView === 'banners' ? await loadAnnouncements() : {};
     else if (tab === 'activity') data = await loadActivity(page);
-    else if (tab === 'comments') data = await loadComments(page);
     else if (tab === 'files') data = await loadFiles(page);
     else if (tab === 'health') data = await loadHealthPage();
   } catch (error) {
@@ -321,16 +343,20 @@ export async function renderAdmin(ctx, container, alive) {
       <div class="admin-header-actions"><span class="admin-role">${esc(roleLabel(user.role))}</span><button type="button" class="button button-secondary button-small" data-admin-exit>← Back to Learnium</button></div>
     </header>
     <div class="admin-navigation">
+      <div class="admin-nav-inner">
       <p class="admin-nav-label">Sections</p>
       <div class="community-admin-tabs admin-tabs" role="tablist" aria-orientation="vertical" aria-label="Administration">${tabs.map(([id, label]) =>
         `<button type="button" role="tab" id="admin-tab-${id}" aria-controls="admin-panel" tabindex="${id === tab ? '0' : '-1'}" aria-selected="${id === tab}" class="challenge-tab ${id === tab ? 'is-active' : ''}" data-admin-tab="${id}">${esc(label)}${id === 'feedback' ? `<span class="admin-count" data-feedback-badge aria-label="${count} new feedback messages" ${count > 0 ? '' : 'hidden'}>${count > 99 ? '99+' : count}</span>` : ''}</button>`).join('')}</div>
       <label class="field admin-mobile-nav"><span>Administration section</span><select data-admin-mobile>${tabs.map(([id, label]) =>
         `<option value="${id}" ${id === tab ? 'selected' : ''}>${esc(label)}${id === 'feedback' && count > 0 ? ` (${count} new)` : ''}</option>`).join('')}</select></label>
+      ${shortcutsHtml()}
+      </div>
     </div>`;
   };
 
   const bindNavigation = () => {
     container.querySelector('[data-admin-exit]').onclick = () => ctx.goHome();
+    bindShortcuts(container);
     container.querySelectorAll('[data-admin-tab]').forEach((b) => {
       b.onclick = async () => {
         await go(b.dataset.adminTab);
@@ -447,8 +473,20 @@ export async function renderAdmin(ctx, container, alive) {
       const users = sortUsers(data.items.filter((u) => !state.userRole || u.role === state.userRole), state.userSort);
       content = `${heading('Users and team', 'Developers publish and manage official challenges. Moderators review Community challenges, comments, and reports.', exportButton())}
         ${legacy ? '<div class="community-notice" role="alert">The deployed Community service is an older version. Last activity is unavailable, and additional user filters and sorting may not be applied. Update the Cloudflare Worker to enable these features.</div>' : ''}
+        ${owner && data.guests ? `<section class="admin-panel admin-guests" data-guest-summary>
+          <div class="community-badges">${badge('Guest users')}</div>
+          <h3>Guest visits</h3>
+          <p class="small-muted">Guests use Learnium without an account, so only anonymous visit counts are recorded.</p>
+          <dl class="admin-user-meta">
+            <div><dt>Today</dt><dd>${esc(fmt(data.guests.today))}</dd></div>
+            <div><dt>Last 7 days</dt><dd>${esc(fmt(data.guests.week))}</dd></div>
+            <div><dt>Last 30 days</dt><dd>${esc(fmt(data.guests.month))}</dd></div>
+            <div><dt>Signed-in visits, last 30 days</dt><dd>${esc(fmt(data.guests.signedInMonth))}</dd></div>
+          </dl>
+          <button type="button" class="button button-quiet button-small" data-go="statistics">View statistics</button>
+        </section>` : ''}
         <form class="admin-filters" data-user-filters>
-          ${field('Search by public name or user ID', 'q', state.q, { type: 'search', max: 100 })}
+          ${field(owner && data.guests ? 'Search by name, email, or user ID' : 'Search by public name or user ID', 'q', state.q, { type: 'search', max: 100 })}
           ${selectField('Show', 'filter', [['', 'All users'], ['team', 'Administration team'], ['active', 'Active in the last 30 days'], ['suspended', 'Suspended']], state.userFilter)}
           ${selectField('Role on this page', 'role', [['', 'All roles'], ...ROLES], state.userRole)}
           ${selectField('Sort by', 'sort', [
@@ -462,8 +500,9 @@ export async function renderAdmin(ctx, container, alive) {
         ${users.length ? `<div class="community-admin-list">${users.map((u) => `
           <article class="community-admin-row admin-user-row">
             <div class="community-admin-info">
-              <div class="community-badges">${badge(roleLabel(u.role), u.role === 'user' ? '' : 'info')}${u.suspended ? badge('Suspended', 'danger') : ''}</div>
+              <div class="community-badges">${badge('Signed-in user')}${badge(roleLabel(u.role), u.role === 'user' ? '' : 'info')}${u.suspended ? badge('Suspended', 'danger') : ''}</div>
               <h3><button type="button" class="admin-link-button" data-user-details="${esc(u.id)}">${esc(u.displayName || 'Unnamed user')}</button>${u.id === user.id ? ' <span class="small-muted">(you)</span>' : ''}</h3>
+              ${owner && u.email ? `<p class="small-muted admin-user-email">${esc(u.email)}</p>` : ''}
               <dl class="admin-user-meta">
                 <div><dt>Joined</dt><dd>${esc(utc(u.createdAt))}</dd></div>
                 <div><dt>Last activity</dt><dd>${esc(utc(u.lastSeen, 'No activity recorded'))}</dd></div>
@@ -520,11 +559,10 @@ export async function renderAdmin(ctx, container, alive) {
         ${announcementView === 'banners' ? renderAnnouncements(data) : '<div class="announcements-page admin-announcements" data-announcement-admin></div>'}`;
     }
     else if (tab === 'activity') content = renderActivity(data, { user, moderationActions });
-    else if (tab === 'comments') content = renderComments(data, { user });
     else if (tab === 'files') content = renderFiles(data);
     else if (tab === 'health') content = renderHealth(data);
 
-    const paged = ['official', 'listings', 'reports', 'users', 'audit', 'feedback', 'files', 'activity', 'comments'].includes(tab);
+    const paged = ['official', 'listings', 'reports', 'users', 'audit', 'feedback', 'files', 'activity'].includes(tab);
     container.innerHTML = `<div class="admin-panel-root">${navigation()}
       <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-${esc(tab)}">
       ${content}
@@ -694,7 +732,6 @@ export async function renderAdmin(ctx, container, alive) {
     };
     const activityEnv = { ...env, bindModeration, deleteListing: ctx.deleteListing };
     if (tab === 'activity') bindActivity(root, data, activityEnv);
-    else if (tab === 'comments') bindComments(root, data, activityEnv);
     else if (tab === 'announcements') {
       if (announcementView === 'banners') bindAnnouncements(root, data, env);
       else {

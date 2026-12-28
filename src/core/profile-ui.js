@@ -18,6 +18,7 @@ let wrapper;
 let button;
 let menu;
 let user = null;
+let anchor = null;
 
 function avatar(profile) {
   const initial = Array.from(profile?.name?.trim() || '?')[0].toLocaleUpperCase();
@@ -28,6 +29,36 @@ function closeMenu() {
   if (!menu) return;
   menu.hidden = true;
   button?.setAttribute('aria-expanded', 'false');
+  if (anchor) {
+    anchor.setAttribute('aria-expanded', 'false');
+    anchor = null;
+    menu.classList.remove('is-floating');
+    menu.removeAttribute('style');
+    wrapper.append(menu);
+  }
+}
+
+// Open the same profile menu beside another control, such as the Admin Panel shortcut.
+export function toggleProfileMenu(control) {
+  if (!menu) return;
+  const opening = anchor !== control || menu.hidden;
+  closeMenu();
+  if (!opening) return;
+  renderMenu();
+  anchor = control;
+  (document.querySelector('#app-shell') || document.body).append(menu);
+  menu.classList.add('is-floating');
+  menu.hidden = false;
+  control.setAttribute('aria-expanded', 'true');
+  const rect = control.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  const beside = rect.right + 8 + width <= innerWidth - 8;
+  const left = beside ? rect.right + 8 : Math.max(8, Math.min(rect.left, innerWidth - width - 8));
+  const top = beside ? rect.top : rect.bottom + 8;
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
+  menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
 }
 
 export function reloadIntoProfile(id, message = '') {
@@ -263,14 +294,18 @@ export async function startProfileUI(options = {}) {
     button.setAttribute('aria-expanded', String(opening));
   });
   document.addEventListener('click', (event) => {
-    if (!event.composedPath().includes(wrapper)) closeMenu();
+    const path = event.composedPath();
+    if (anchor && (path.includes(anchor) || path.includes(menu))) return;
+    if (!path.includes(wrapper)) closeMenu();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !menu.hidden) {
+      const target = anchor || button;
       closeMenu();
-      button.focus();
+      target.focus();
     }
   });
+  window.addEventListener('hashchange', () => { if (anchor) closeMenu(); });
 
   const handleChange = async () => {
     if (getProfile(getCurrentProfileId())?.deleted) {

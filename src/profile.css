@@ -109,3 +109,4 @@
 }
 @keyframes profile-switch-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #profile-switch-overlay .sync-spinner { animation: none; } }
+.profile-menu.is-floating { position: fixed; right: auto; z-index: 1000; max-height: calc(100vh - 16px); overflow-y: auto; }

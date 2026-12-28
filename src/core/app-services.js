@@ -5,6 +5,7 @@ import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from '
 import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';
 import { startAnnouncementNotifications, refreshAnnouncementNotifications } from './announcements/notifications.js';
+import { formatOf, isDismissible, noteHtml, announcementLabel } from './announcements/format.js';
 
 let started = false;
 let state = { accountId: null, user: null };
@@ -143,12 +144,15 @@ function renderAnnouncements() {
   let box = document.querySelector('#app-announcements');
   const hidden = new Set(dismissed());
   const time = Date.now();
-  const visible = announcements.filter((a) => {
+  const current = announcements.filter((a) => {
     if (Date.parse(a.startsAt) > time || (a.endsAt && Date.parse(a.endsAt) <= time)) return false;
     if (a.audience === 'signed-in' && !state.accountId) return false;
     if (a.audience === 'signed-out' && state.accountId) return false;
-    return !hidden.has(`${a.id}:${a.updatedAt}`);
-  }).slice(0, 5);
+    return !isDismissible(a) || !hidden.has(`${a.id}:${a.updatedAt}`);
+  });
+  // Banners that cannot be closed are always shown.
+  let room = 5 - current.filter((a) => !isDismissible(a)).length;
+  const visible = current.filter((a) => !isDismissible(a) || room-- > 0);
   if (!visible.length) {
     box?.remove();
     return;
@@ -160,15 +164,21 @@ function renderAnnouncements() {
     box.setAttribute('aria-label', 'Announcements');
     document.querySelector('#app-shell > header')?.after(box);
   }
-  const html = visible.map((a) => `<div class="app-announcement is-${esc(a.kind)}" role="status">
-    <div><strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong><p>${esc(a.body)}</p>${a.extended ? `<a href="#/announcements/view/${esc(encodeURIComponent(a.id))}">Read announcement</a>` : ''}</div>
-    <button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(a.title)}">×</button>
-  </div>`).join('');
+  const html = visible.map((a) => {
+    const note = formatOf(a) === 'note';
+    const content = note
+      ? `<div class="announcement-note">${noteHtml(a)}</div>`
+      : `<div>${a.title ? `<strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong>` : a.kind === 'maintenance' ? '<strong>Maintenance</strong>' : ''}${a.body ? `<p>${esc(a.body)}</p>` : ''}${a.extended ? `<a href="#/announcements/view/${esc(encodeURIComponent(a.id))}">Read announcement</a>` : ''}</div>`;
+    return `<div class="app-announcement is-${esc(a.kind)} ${note ? 'is-note' : ''}" role="status">
+    ${content}
+    ${isDismissible(a) ? `<button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(announcementLabel(a))}">×</button>` : ''}
+  </div>`;
+  }).join('');
   if (box.innerHTML !== html) box.innerHTML = html;
   box.querySelectorAll('[data-dismiss-announcement]').forEach((button) => {
     button.onclick = () => {
       const item = announcements.find((a) => a.id === button.dataset.dismissAnnouncement);
-      if (!item) return;
+      if (!item || !isDismissible(item)) return;
       try {
         localStorage.setItem('learnium2-dismissed-announcements', JSON.stringify([...dismissed(), `${item.id}:${item.updatedAt}`].slice(-50)));
       } catch { announcements = announcements.filter((a) => a.id !== item.id); }

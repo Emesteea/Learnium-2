@@ -5,27 +5,37 @@ import { selectionBox } from './admin-bulk.js';
 
 const CATEGORIES = [
   ['', 'All activity'], ['comments', 'Comments'], ['reactions', 'Likes and reactions'], ['publications', 'Publications'],
-  ['additions', 'Challenges added'], ['reports', 'Reports sent'], ['polls', 'Poll votes'], ['reads', 'Announcements read'],
+  ['additions', 'Challenges added'], ['polls', 'Poll votes'], ['reads', 'Announcements read'],
 ];
 const SOURCES = [['', 'All sources'], ['community', 'Community challenges'], ['official', 'Official challenges'], ['announcements', 'Announcements']];
-const SOURCE_LABELS = { community: 'Community challenge', official: 'Official challenge', announcements: 'Announcement', feedback: 'Feedback' };
+const SOURCE_LABELS = { community: 'Community challenge', official: 'Official challenge', announcements: 'Announcement' };
 const STATUS = { visible: ['Visible', 'success'], hidden: ['Hidden', 'warning'], removed: ['Removed', 'danger'] };
 const KINDS = { comment: 'Comment', reply: 'Reply', question: 'Question' };
 const FLAGS = { repeated: 'Repeated text', frequent: 'Frequent posting' };
 const REACTIONS = { like: 'liked', celebrate: 'celebrated', helpful: 'gave a Helpful reaction to' };
 
 const emptyActivity = () => ({ category: '', source: '', q: '', user: '', userId: '', from: '', to: '' });
-const emptyComments = () => ({ source: '', kind: '', status: '', q: '', user: '', userId: '', from: '', to: '' });
+const emptyComments = () => ({ kind: '', status: '' });
 let activity = emptyActivity();
 let comments = emptyComments();
+const commentParams = () => {
+  const { category, ...shared } = activity;
+  return { ...shared, ...comments };
+};
+const isComments = () => activity.category === 'comments';
+// Reports and feedback have their own sections; hide them if an older service still returns them.
+const ordinary = (item) => !['reports', 'feedback'].includes(item.category);
 
 export function resetActivityFilters() {
   activity = emptyActivity();
   comments = emptyComments();
 }
 
-export const loadActivity = (page) => adminApi(`/admin/activity?${query({ ...activity, page })}`, undefined, hasItems);
-export const loadComments = (page) => adminApi(`/admin/comments?${query({ ...comments, page })}`, undefined, hasItems);
+export async function loadActivity(page) {
+  if (isComments()) return { ...await adminApi(`/admin/comments?${query({ ...commentParams(), page })}`, undefined, hasItems), commentsView: true };
+  const data = await adminApi(`/admin/activity?${query({ ...activity, page })}`, undefined, hasItems);
+  return { ...data, items: data.items.filter(ordinary) };
+}
 
 function targetLink(area, target, { comment = false } = {}) {
   if (!target?.id || target.status === 'deleted') return '';
@@ -100,22 +110,22 @@ function describe(item) {
     case 'reactions': return REACTIONS[item.kind] || 'reacted to';
     case 'publications': return 'published';
     case 'additions': return 'added';
-    case 'reports': return item.kind === 'comment' ? 'reported a comment on' : 'reported';
     case 'polls': return 'voted in a poll on';
     case 'reads': return 'read';
-    case 'feedback': return 'sent feedback:';
     default: return 'interacted with';
   }
 }
 
 export function renderActivity(data, { user, moderationActions }) {
   const owner = user.role === 'owner';
-  const categories = owner ? [...CATEGORIES, ['feedback', 'Feedback']] : CATEGORIES;
+  const categories = CATEGORIES;
   const items = arr(data.items);
-  return `${heading('User activity', 'See and moderate what learners are doing across Community and Announcements. Dates are in UTC.', exportButton())}
+  const top = `${heading('User activity', 'See and moderate what learners are doing across Community and Announcements. Dates are in UTC.', exportButton())}
     <div class="admin-categories" role="group" aria-label="Activity type">${categories.map(([id, label]) =>
-      `<button type="button" class="admin-category ${activity.category === id ? 'is-active' : ''}" aria-pressed="${activity.category === id}" data-activity-category="${id}">${esc(label)}</button>`).join('')}</div>
-    ${filterForm(activity, selectField('Source', 'source', owner ? [...SOURCES, ['feedback', 'Feedback']] : SOURCES, activity.source))}
+      `<button type="button" class="admin-category ${activity.category === id ? 'is-active' : ''}" aria-pressed="${activity.category === id}" data-activity-category="${id}">${esc(label)}</button>`).join('')}</div>`;
+  if (data.commentsView) return top + renderComments(data, { user });
+  return `${top}
+    ${filterForm(activity, selectField('Source', 'source', SOURCES, activity.source))}
     ${activity.category ? '' : '<p class="small-muted admin-result-count">Announcement reads are listed only under Announcements read.</p>'}
     ${items.length ? `<div class="community-admin-list">${items.map((item) => {
       const target = obj(item.target);
@@ -129,15 +139,10 @@ export function renderActivity(data, { user, moderationActions }) {
           actions += moderationActions(user, item.listing);
           if (owner) actions += button('delete-listing', item.id, 'Delete', 'button-quiet community-danger');
         }
-        if (item.category === 'reports' && target.status === 'open') {
-          actions += button('dismiss-report', item.id, 'Dismiss') + button('remove-report', item.id, item.kind === 'comment' ? 'Delete comment' : 'Hide challenge', 'button-danger');
-        }
-        if (item.category === 'feedback') actions += button('feedback', item.id, 'Open Feedback');
         if (canActOnUser(user, item.actor)) actions += button('user', item.id, 'Moderate user', 'button-quiet');
       }
       const badges = c ? commentBadges(c) : `${badge(SOURCE_LABELS[item.source] || item.source)}${badge(label, 'info')}
         ${item.category === 'publications' ? badge(statusLabel(target.status)) : ''}
-        ${['reports', 'feedback'].includes(item.category) ? badge(target.status === 'open' ? 'Open' : String(target.status || '').replace(/^./, (m) => m.toUpperCase()), target.status === 'open' ? 'warning' : '') : ''}
         ${obj(item.actor).suspended ? badge('User suspended', 'danger') : ''}`;
       return `<article class="community-admin-row admin-activity-row" data-activity="${esc(item.id)}">
         <div class="community-admin-info">
@@ -151,13 +156,11 @@ export function renderActivity(data, { user, moderationActions }) {
     }).join('')}</div>` : empty('No activity found', 'Try changing or clearing the filters.')}`;
 }
 
-export function renderComments(data, { user }) {
+function renderComments(data, { user }) {
   const items = arr(data.items);
   const selectable = items.some((c) => c.status !== 'removed');
-  return `${heading('Comments', 'Review and moderate comments and questions from every part of Learnium. Dates are in UTC.', exportButton())}
-    <div class="admin-categories" role="group" aria-label="Comment source">${SOURCES.map(([id, label]) =>
-      `<button type="button" class="admin-category ${comments.source === id ? 'is-active' : ''}" aria-pressed="${comments.source === id}" data-comment-source="${id}">${esc(label)}</button>`).join('')}</div>
-    ${filterForm(comments, `${selectField('Status', 'status', [['', 'All statuses'], ['visible', 'Visible'], ['hidden', 'Hidden'], ['removed', 'Removed'], ['reported', 'Reported'], ['spam', 'Possible spam']], comments.status)}
+  return `${filterForm(commentParams(), `${selectField('Source', 'source', SOURCES, activity.source)}
+      ${selectField('Status', 'status', [['', 'All statuses'], ['visible', 'Visible'], ['hidden', 'Hidden'], ['removed', 'Removed'], ['reported', 'Reported'], ['spam', 'Possible spam']], comments.status)}
       ${selectField('Type', 'kind', [['', 'All types'], ['comment', 'Comments'], ['reply', 'Replies'], ['question', 'Questions']], comments.kind)}`)}
     ${selectable ? `<div class="admin-bulk" data-comment-bulk>
       <label class="community-check"><input type="checkbox" data-comment-bulk-all><span>Select all on this page</span></label>
@@ -283,7 +286,7 @@ function bindFilters(root, current, update, reset, firstPage) {
 }
 
 function bindActions(root, find, env) {
-  const { reload, open, deleteListing } = env;
+  const { reload, deleteListing } = env;
   root.querySelectorAll('[data-activity-action]').forEach((b) => {
     b.onclick = () => {
       const item = find(b.dataset.key);
@@ -294,7 +297,6 @@ function bindActions(root, find, env) {
       else if (action === 'history' && c) showHistory(c);
       else if (action === 'user') moderateUser(obj(item.actor || item.author), reload);
       else if (action === 'delete-listing') deleteListing(item.listing, reload);
-      else if (action === 'feedback') open('feedback');
       else if (action === 'remove-activity') {
         formDialog({
           title: item.category === 'polls' ? 'Remove poll vote' : 'Remove reaction',
@@ -310,20 +312,6 @@ function bindActions(root, find, env) {
             await reload();
           },
         });
-      } else if (action === 'dismiss-report' || action === 'remove-report') {
-        const remove = action === 'remove-report';
-        formDialog({
-          title: remove ? (item.kind === 'comment' ? 'Delete reported comment' : 'Hide reported challenge') : 'Dismiss report',
-          content: `<p class="dialog-copy">${esc(obj(item.target).title)}</p>
-            ${item.area === 'community' ? `<label class="field"><span>Reason${remove ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${remove ? 'required' : ''}></textarea></label>` : ''}`,
-          submit: remove ? 'Remove content' : 'Dismiss report', danger: remove,
-          onSubmit: async (form) => {
-            const path = item.area === 'community' ? `/admin/reports/${enc(item.recordId)}` : `/announcement-feed/moderation/${enc(item.recordId)}`;
-            await adminApi(path, { action: remove ? 'remove' : 'dismiss', reason: String(form.get('reason') || '').trim() });
-            showToast('Report resolved.');
-            await reload();
-          },
-        });
       }
     };
   });
@@ -331,14 +319,15 @@ function bindActions(root, find, env) {
 
 export function bindActivity(root, data, env) {
   const items = arr(data.items);
-  bindFilters(root, activity, (next) => { activity = next; }, () => { activity = emptyActivity(); }, env.firstPage);
   root.querySelectorAll('[data-activity-category]').forEach((b) => {
     b.onclick = () => { activity = { ...activity, category: b.dataset.activityCategory }; env.firstPage(); };
   });
+  if (data.commentsView) return bindComments(root, data, env);
+  bindFilters(root, activity, (next) => { activity = next; }, () => { activity = emptyActivity(); }, env.firstPage);
   bindActions(root, (key) => items.find((item) => item.id === key), env);
   env.bindModeration(root, items.map((item) => item.listing).filter(Boolean), env.reload);
   bindListExport(root, {
-    name: 'user-activity', path: '/admin/activity', params: { ...activity },
+    name: 'user-activity', path: '/admin/activity', params: { ...activity }, filter: ordinary,
     columns: [
       ['Date (UTC)', (i) => i.createdAt], ['Type', (i) => i.category], ['Action', (i) => i.kind],
       ['User', (i) => obj(i.actor).name], ['User ID', (i) => obj(i.actor).id],
@@ -348,12 +337,15 @@ export function bindActivity(root, data, env) {
   });
 }
 
-export function bindComments(root, data, env) {
+function bindComments(root, data, env) {
   const items = arr(data.items);
-  bindFilters(root, comments, (next) => { comments = next; }, () => { comments = emptyComments(); }, env.firstPage);
-  root.querySelectorAll('[data-comment-source]').forEach((b) => {
-    b.onclick = () => { comments = { ...comments, source: b.dataset.commentSource }; env.firstPage(); };
-  });
+  bindFilters(root, commentParams(), ({ kind, status, ...shared }) => {
+    activity = { ...shared, category: 'comments' };
+    comments = { kind, status };
+  }, () => {
+    activity = { ...emptyActivity(), category: 'comments' };
+    comments = emptyComments();
+  }, env.firstPage);
   bindActions(root, (key) => items.find((c) => c.key === key), env);
   const toolbar = root.querySelector('[data-comment-bulk]');
   if (toolbar) {
@@ -387,7 +379,7 @@ export function bindComments(root, data, env) {
     sync();
   }
   bindListExport(root, {
-    name: 'comments', path: '/admin/comments', params: { ...comments },
+    name: 'comments', path: '/admin/comments', params: commentParams(),
     columns: [
       ['Comment ID', (c) => c.id], ['Date (UTC)', (c) => c.createdAt], ['Author', (c) => obj(c.author).name],
       ['User ID', (c) => obj(c.author).id], ['Anonymous', (c) => c.anonymous ? 'Yes' : 'No'],

@@ -238,9 +238,23 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.waitForSelector('.admin-shell [data-admin-tab=statistics]');
     assert.equal(await owner.page.locator('.community-tabs').count(), 0);
     assert.equal(await owner.page.getAttribute('#nav-community', 'aria-current'), null);
+    assert.equal(await owner.page.locator('.topbar').isVisible(), false);
+    await owner.page.click('[data-admin-shortcut=profile]');
+    await owner.page.locator('#profile-menu [data-manage-profiles]').waitFor({ state: 'visible' });
+    await owner.page.screenshot({ path: path.join(OUTPUT, 'admin-profile-desktop.png') });
+    await owner.page.keyboard.press('Escape');
+    assert.equal(await owner.page.locator('.profile-switcher #profile-menu').count(), 1);
+    await owner.page.click('[data-admin-shortcut=settings]');
+    await owner.page.waitForSelector('#modal-root .dialog');
+    await close(owner);
+    await owner.page.click('[data-admin-shortcut=sync]');
+    await owner.page.waitForSelector('#modal-root .dialog');
+    await close(owner);
+    assert((await owner.page.locator('[data-admin-sync]').innerText()).length > 0);
     await owner.page.click('[data-admin-exit]');
     await owner.page.waitForSelector('#new-challenge');
     assert.equal(await owner.page.locator('.admin-shell').count(), 0);
+    assert.equal(await owner.page.locator('.topbar').isVisible(), true);
 
     step('publish with a chosen profile name');
     await signIn(alice);
@@ -458,7 +472,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.fill('#modal-root [name=body]', 'Welcome to the new panel.');
     await owner.page.click('#modal-root button[type=submit]');
     await until(() => sql("SELECT COUNT(*) AS n FROM community_announcements WHERE title='Created in admin'")[0].n === 1, 'announcement created');
-    await owner.page.locator('#app-announcements').getByText('Welcome to the new panel.').waitFor();
+    await owner.page.locator('#app-announcements').getByText('Welcome to the new panel.').waitFor({ state: 'attached' });
+    assert.equal(await owner.page.locator('#app-announcements').isVisible(), false);
 
     await adminTab('files');
     await owner.page.click('[data-files-page]');
@@ -477,6 +492,11 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const download = await downloadPromise;
     const csv = fs.readFileSync(await download.path(), 'utf8');
     assert(csv.includes('Alice Renamed'), csv);
+    await owner.page.waitForSelector('[data-guest-summary]');
+    await owner.page.locator('.admin-user-row').filter({ hasText: 'alice@example.com' }).locator('button.button[data-user-details]').click();
+    await owner.page.locator('[data-account-details]').getByText('alice@example.com').first().waitFor();
+    await screenshot(owner, 'admin-user-details');
+    await close(owner);
 
     step('user activity and comment moderation');
     await service('bob', `/listings/${first}/like`, { active: true });
@@ -502,10 +522,11 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.click('#modal-root button[type=submit]');
     await until(() => sql('SELECT deleted FROM announcement_comments WHERE id=?', newsComment)[0].deleted === 2, 'comment hidden from activity');
 
-    await adminTab('comments');
+    assert.equal(await owner.page.locator('[data-admin-tab=comments], [data-activity-category=reports], [data-activity-category=feedback]').count(), 0);
+    await owner.page.click('[data-activity-category=comments]');
     await owner.page.locator('[data-admin-comment]').filter({ hasText: 'A named question' }).waitFor();
     await screenshot(owner, 'admin-comments-desktop');
-    await owner.page.click('[data-comment-source=announcements]');
+    await owner.page.selectOption('[data-activity-filters] [name=source]', 'announcements');
     await owner.page.waitForFunction(() => document.querySelectorAll('[data-admin-comment]').length === 1);
     await owner.page.click('[data-activity-action=history]');
     await owner.page.locator('#modal-root').getByText('Checking spam').waitFor();
@@ -514,7 +535,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.click('#modal-root button[type=submit]');
     await until(() => sql('SELECT deleted FROM announcement_comments WHERE id=?', newsComment)[0].deleted === 0, 'comment restored');
     await owner.page.click('[data-activity-reset]');
-    await owner.page.waitForSelector('[data-comment-source=""][aria-pressed=true]');
+    await owner.page.waitForFunction(() => document.querySelector('[data-activity-filters] [name=source]')?.value === '');
     await owner.page.fill('[data-activity-filters] [name=q]', 'named question');
     await owner.page.click('[data-activity-filters] button[type=submit]');
     await owner.page.waitForFunction(() => document.querySelectorAll('[data-admin-comment]').length === 1);
@@ -529,7 +550,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.waitForSelector('.community-comments');
     assert.equal(await owner.page.locator('.community-comment').filter({ hasText: 'A named question' }).count(), 0);
     await go(owner, '#/community/admin');
-    await owner.page.waitForSelector('[data-admin-tab=comments][aria-selected=true]');
+    await owner.page.waitForSelector('[data-activity-category=comments][aria-pressed=true]');
     await owner.page.click('[data-activity-reset]');
     await owner.page.waitForFunction(() => document.querySelectorAll('[data-admin-comment]').length > 1);
     await owner.page.locator('[data-admin-comment]').filter({ hasText: 'Comment on the news' }).locator('[data-activity-action=user]').click();
@@ -544,10 +565,25 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     step('admin panel on mobile');
     await owner.page.setViewportSize({ width: 390, height: 844 });
-    for (const tab of ['overview', 'activity', 'comments', 'statistics', 'feedback', 'users', 'announcements', 'files', 'audit', 'health', 'settings']) {
+    for (const tab of ['overview', 'activity', 'statistics', 'feedback', 'users', 'announcements', 'files', 'audit', 'health', 'settings']) {
       await adminTab(tab);
       await noOverflow(owner, `admin ${tab} mobile`);
-      if (['statistics', 'feedback', 'activity', 'comments'].includes(tab)) await screenshot(owner, `admin-${tab}-mobile`);
+      if (['statistics', 'feedback', 'activity', 'users'].includes(tab)) await screenshot(owner, `admin-${tab}-mobile`);
+      if (tab === 'activity') {
+        await owner.page.click('[data-activity-category=comments]');
+        await owner.page.waitForSelector('#admin-panel [name=status]');
+        await noOverflow(owner, 'admin comments mobile');
+        await screenshot(owner, 'admin-comments-mobile');
+        await owner.page.click('[data-activity-category=""]');
+        await owner.page.waitForSelector('#admin-panel [name=status]', { state: 'detached' });
+        await owner.page.click('[data-admin-shortcut=profile]');
+        await owner.page.locator('#profile-menu [data-manage-profiles]').waitFor({ state: 'visible' });
+        const box = await owner.page.locator('#profile-menu').boundingBox();
+        assert(box.x >= 0 && box.x + box.width <= 391 && box.y >= 0 && box.y + box.height <= 845, 'Profile menu is outside the viewport.');
+        await owner.page.screenshot({ path: path.join(OUTPUT, 'admin-profile-mobile.png') });
+        await owner.page.click('[data-admin-shortcut=profile]');
+        assert.equal(await owner.page.locator('#profile-menu').isVisible(), false);
+      }
     }
     await owner.page.setViewportSize({ width: 1440, height: 1000 });
 

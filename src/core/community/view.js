@@ -111,7 +111,11 @@ export async function renderCommunity() {
   const alive = () => token === generation && root?.isConnected;
   const route = parseRoute();
   const app = host.root;
-  app.innerHTML = `<section class="home-page community-page"><div class="community-loading" role="status">Loading Community…</div></section>`;
+  // Keep the administration layout while moving between administration pages.
+  const stayInAdmin = route.page === 'admin' && Boolean(app.querySelector('.admin-shell'));
+  app.innerHTML = stayInAdmin
+    ? '<section class="home-page community-page admin-shell"><div class="community-loading" role="status">Loading administration…</div></section>'
+    : `<section class="home-page community-page"><div class="community-loading" role="status">Loading Community…</div></section>`;
   root = app.querySelector('.community-page');
   const container = root;
   try {
@@ -131,6 +135,7 @@ export async function renderCommunity() {
     }
     if (!alive()) return;
     announceUser();
+    if (stayInAdmin && !staff()) container.classList.remove('admin-shell');
     if (user?.suspended) {
       container.innerHTML = `<div class="empty-state"><h1>Community access suspended</h1><p>Your Community account is suspended. Your personal challenges and copies you added are still available.</p><button type="button" class="button button-primary" data-home>Go to My challenges</button></div>`;
       container.querySelector('[data-home]').onclick = () => host.goHome();
@@ -171,6 +176,7 @@ export async function renderCommunity() {
     }
   } catch (error) {
     if (!alive()) return;
+    container.classList.remove('admin-shell');
     container.innerHTML = `<div class="empty-state"><h1>${error.code === 'not_configured' ? 'Community is not available yet' : 'Could not open Community'}</h1>
       <p>${esc(error.code === 'not_configured' ? 'Community hasn’t been enabled yet. Your personal challenges still work.' : error.message)}</p>
       <div class="community-actions community-center"><button type="button" class="button button-primary" data-retry>Try again</button>${route.page === 'detail' ? '<a class="button button-secondary" href="#/community">Back to Community</a>' : ''}<button type="button" class="button button-quiet" data-home>Go to My challenges</button></div></div>`;
