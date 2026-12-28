@@ -307,3 +307,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `--page-top` measures everything above the page, and CSS container units size the board from its panel. The syllabus keyboard handler moved to the explorer, with the rules in a pure function. One jump runs at a time, and holding the keys does not repeat it. Option is accepted on a Mac, where Ctrl with an arrow key can switch desktops; this was not tested on a Mac.
 - **Verification:** Unit tests, frontend build, and browser checks of every chess mode at five desktop sizes with the explorer open and closed, plus phone width, the other modules, and jumps across challenges, pages, and unfinished practice.
 - **References:** Branch `cursor/universal-jump-shortcuts-e681`, pull request [#29](https://github.com/Emesteea/Learnium-2/pull/29).
+
+## 2026-12-28 — Held jump shortcuts and the explorer button on every page
+
+- **Changes:** Holding a jump shortcut keeps moving until the keys are released. Quick presses are no longer lost while a page opens. The file explorer button now appears on every page except the Admin Panel, instead of only on the homepage.
+- **Decisions and reasons:** The owner found one press per jump too slow and the disappearing button inconsistent. A held key opens each entry it passes, because entries open fast enough and the learner can see where to stop. It moves at most once every 70 ms, and only after the last step finishes, so releasing the keys stops at once. Inside a challenge the button opens all challenges, because **Contents** already opens the current one.
+- **Alternatives considered:** Moving only a highlight while the keys are held was rejected because nothing would be visible with the explorer closed.
+- **Techniques:** Presses wait in a short queue and expire after one second. Pages reserve space for the button only where their own side margin is too narrow.
+- **Verification:** Unit tests, frontend build, and browser checks of held and quick presses across levels, challenges, and coding tools, and of the button on eight kinds of page at five window sizes with the Google Drive notice shown and hidden.
+- **References:** Branch `cursor/hold-to-jump-explorer-button-e681`.

@@ -397,13 +397,53 @@ async function seed(page) {
     await jump('ArrowRight');
     await heading('Web basics');
     assert.deepEqual(await challengeNames(), ['Web basics']);
-    // Quick presses never start two jumps at once.
-    await page.evaluate(() => {
-      for (let i = 0; i < 4; i += 1) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, cancelable: true }));
-    });
-    await heading('Cube solving');
+    // Every quick press counts, one jump at a time.
+    const press = (key, count, repeat = false, shiftKey = false) => page.evaluate(async (options) => {
+      for (let i = 0; i < options.count; i += 1) {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: options.key, shiftKey: options.shiftKey, repeat: options.repeat, ctrlKey: true, bubbles: true, cancelable: true }));
+        if (options.repeat) await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+    }, { key, count, repeat, shiftKey });
+    await press('ArrowRight', 2);
+    await heading('Chess tactics');
+    // Holding the keys keeps moving, steps at a readable pace, and stops at the end.
+    await press('ArrowLeft', 4, true);
     await page.waitForTimeout(400);
-    assert.equal(await page.textContent('#app h1'), 'Cube solving');
+    const paused = await page.textContent('#app h1');
+    assert.ok(['Cube solving', 'Web basics'].includes(paused), `released early, stopped at ${paused}`);
+    await press('ArrowLeft', 40, true);
+    await heading('World history');
+    await press('ArrowRight', 40, true, true);
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.activity-page'))), true, 'holding down reaches an entry');
+    await press('ArrowLeft', 60, true, true);
+    await page.waitForSelector('.challenge-card');
+    await until('World history');
+    await press('ArrowRight', 40, true);
+    await until('Chess tactics');
+    await press('ArrowLeft', 4, true);
+    await page.waitForTimeout(200);
+    await press('ArrowRight', 40, true);
+    await until('Chess tactics');
+    await jump('ArrowLeft');
+    await until('Cube solving');
+    await jump('Shift+ArrowRight');
+    await heading('Cube solving');
+    // Holding through heavy tools leaves only the last one open.
+    await jump('ArrowLeft');
+    await heading('Web basics');
+    await action('expand');
+    const tools = ['Build a counter', 'Personal portfolio', 'Format JSON'];
+    await openEntry(tools[0]);
+    await heading(tools[0]);
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight']) await press(key, 30, true);
+    await heading(tools.at(-1));
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#app > .activity-page').count(), 1);
+    for (let i = 0; i < 3; i += 1) await jump('Shift+ArrowLeft');
+    await heading('Web basics');
+    await jump('ArrowRight');
+    await heading('Cube solving');
+    await page.keyboard.press('Shift+E');
 
     // With the explorer closed, jumps work inside a challenge and going up from the top opens the full explorer.
     await action('lock');
@@ -509,6 +549,60 @@ async function seed(page) {
       const h = await box('.home-page .eyebrow');
       assert.ok(b.x + b.width <= h.x || b.y + b.height <= h.y, `button is clear at ${width}px`);
       await shot(`14-no-banner-${width}`);
+    }
+
+    // The button is on every learner page, never covers content, and is absent from the Admin Panel.
+    const buttonIsClear = async (label) => {
+      const covered = await page.evaluate(() => {
+        const button = document.querySelector('#explorer-button').getBoundingClientRect();
+        if (!button.width) return ['no button'];
+        const probe = document.createRange();
+        return [...document.querySelectorAll('#app *, .app-announcement, .drive-warning-banner *')].filter((node) => {
+          const own = [...node.childNodes].filter((child) => child.nodeType === 3 && child.textContent.trim());
+          const areas = node.matches('button, input, select, a, img, canvas, .board-panel, .app-announcement') ? [node.getBoundingClientRect()] : own.flatMap((child) => { probe.selectNodeContents(child); return [...probe.getClientRects()]; });
+          return areas.some((r) => r.width && r.right > button.left && r.left < button.right && r.bottom > button.top && r.top < button.bottom);
+        }).map((node) => node.outerHTML.slice(0, 80));
+      });
+      assert.deepEqual(covered, [], label);
+    };
+    const sizes = [[390, 844], [900, 800], [1180, 800], [1440, 900], [1920, 1000]];
+    const checkButton = async (label) => {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await settle();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        for (const drive of [true, false]) {
+          await page.evaluate((shown) => { const node = document.querySelector('.drive-warning-banner'); if (node) node.hidden = !shown; }, drive);
+          await buttonIsClear(`${label} at ${width}px, Drive notice ${drive ? 'shown' : 'hidden'}`);
+        }
+        await shot(`15-${label}-${width}`);
+      }
+    };
+    for (const id of ['modules', 'community', 'announcements']) {
+      await page.click(`#nav-${id}`);
+      await page.waitForFunction((name) => location.hash.startsWith(`#/${name}`), id);
+      await page.waitForTimeout(500);
+      await checkButton(id);
+    }
+    await page.click('#nav-my-challenges');
+    await openChallenge('Chess tactics');
+    await heading('Chess tactics');
+    await checkButton('challenge');
+    await page.click('#explorer-button');
+    await waitOpen(true);
+    assert.equal((await challengeNames()).length, 4, 'the button shows all challenges inside a challenge');
+    await action('close');
+    await waitOpen(false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'explorer-button');
+    for (const [name, title] of [['Chess tactics', line], ['Chess tactics', 'Before every move'], ['Web basics', tools[0]], ['Cube solving', 'Timed solves']]) {
+      await page.click('#explorer-button');
+      await waitOpen(true);
+      await action('expand');
+      await page.locator(`${PANEL} li`, { hasText: name }).first().locator('.explorer-link', { hasText: title }).first().click();
+      await heading(title);
+      await action('close');
+      await waitOpen(false);
+      await checkButton(title.replaceAll(' ', '-'));
     }
     assert.deepEqual(errors, []);
     console.log('explorer browser checks passed');
