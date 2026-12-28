@@ -19,7 +19,7 @@ Create optional folders only when they help organise the module. Chess keeps its
 
 1. Copy `templates/module/` to `src/modules/<module-id>/`.
 2. Replace `example-discipline` and `Example Discipline` with the discipline's ID and name. Use a stable lowercase ID containing letters, numbers, and hyphens, starting with a letter. Do not change the ID after users have created challenges.
-3. Keep the four Common Tools from the shared syllabus: Item, Note, Lesson, and Reference. Register the discipline's own tools as Specialised Materials. Keep Add and Import at every level, with Common Tools in the left column and Specialised Materials in the right column.
+3. Register only the discipline's own Specialised Tools in `types`. Core adds Common Tools and Quiz & Practice Tools automatically and places the groups in the **Add** and **Import** menus at every level. See [Tool groups](05-design-and-modules.md#tool-groups).
 4. Add Excel import support for specialised content.
 5. Use `createSyllabusData(moduleId)` for `data`, and add validation for specialised fields.
 6. Define progress and dashboard data. Export `flush` if the module saves asynchronously or after a delay.
@@ -28,26 +28,42 @@ Create optional folders only when they help organise the module. Chess keeps its
 9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes.
 10. Run `npm test` and `npm run build`.
 
-Follow the [module rules](05-design-and-modules.md#module-rules). Core discovers modules through the registry supplied by `src/start.js`. General is the simplest reference for using the shared syllabus. Chess, Web Development, and Rubik's Cube show more extensive Specialised Materials.
+Follow the [module rules](05-design-and-modules.md#module-rules). Core discovers modules through the registry supplied by `src/start.js`. General is the simplest reference for using the shared syllabus. Chess, Web Development, and Rubik's Cube show more extensive Specialised Tools.
+
+## Consistency checklist
+
+Before registering a module, confirm that:
+
+- [ ] The module uses `createSyllabus()` and receives Common Tools and Quiz & Practice Tools from Core.
+- [ ] `types` lists only Specialised Tools, and none reuses a shared tool's identifier.
+- [ ] The module does not copy, restyle, or change the forms, views, or import templates of shared tools.
+- [ ] Entries the module creates for a shared tool, such as a saved Note, use only the shared fields.
+- [ ] **Add** and **Import** show Common Tools, Specialised Tools, and Quiz & Practice Tools in that order. General shows only Common Tools and Quiz & Practice Tools.
+- [ ] Discipline-specific features are Specialised Tools.
+- [ ] The `community` adapter lists the module's Specialised Tools.
 
 ## Shared interactive syllabus
 
-`src/core/syllabus/` contains the nested syllabus, common content forms, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
+`src/core/syllabus/` contains the nested syllabus, the shared tool forms and activities, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
+
+To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Every module then receives it. To add a Specialised Tool, add it to that module's `types`.
+
+The form, activity, preview, and import hooks below run only for the module's Specialised Tools.
 
 | Configuration | Purpose |
 | --- | --- |
 | `moduleId`, `systemId` | Stable module identifier. Set `systemId` to the same identifier. |
 | `name`, `challengeLabel` | Names displayed in the interface. |
-| `types`, `specialisedLabel` | Specialised Materials for this module. Set `specialised: true` so they appear in the right column of Add and Import. `specialisedLabel` is the right-column heading and defaults to Specialised Materials. |
-| `openForm(type, existing, parentTitle, save, api, openCommon)` | Opens the form for a specialised type and calls `save(payload)`. Return `false` to use the common form. |
-| `formExtension` | Adds fields to common forms; see [Shared utilities and components](10-shared-utilities.md#common-content-forms). |
-| `activity(entry, api)` | Returns an object with `content` to replace the entry's content, or `append` to add content to a common entry. `wide: true` gives a full-width tool. An optional `mount(root, api)` function can return a cleanup function. |
+| `types` | Specialised Tools for this module. Core rejects identifiers that belong to a shared tool and rejects any Specialised Tools for General. Use `importOnly` or `addOnly` to show a tool in only one menu. |
+| `openForm(type, existing, parentTitle, save, api, openCommon)` | Opens the form for a specialised type and calls `save(payload)`. Return `false` to fall back to the default form. |
+| `activity(entry, api)` | Returns an object with `content` for the specialised entry. `wide: true` gives a full-width tool. An optional `mount(root, api)` function can return a cleanup function. |
 | `preview(entry)` | Short description shown in the syllabus. |
 | `importHeaders`, `importPrefix`, `importRow(type, row)`, `importEntries(type, parentId, api)` | Excel columns by content type, template filename prefix, conversion of imported rows, and custom imports. `importEntries()` handles the import when it returns a truthy value. |
 | `dashboard(entries, title, sessions)` | Optional custom dashboard. |
 | `initialize(api)`, `flush()`, `close(api)` | Setup before the syllabus loads its data, saving pending changes, and cleanup. |
 | `listExtra(api, parent)`, `bindList(root, api, parent)`, `emptyText` | Additional list content, event binding for the list, and empty-state text. `bindList()` can return a cleanup function. |
 | `openAfterCreate`, `returnToEditedEntry` | Array of content types to open after creation; whether saving an edited entry returns to that entry. |
+| `retainPracticeOnDelete` | Keeps the practice history of deleted Specialised Tool entries. |
 | `isWide(entry)` | When it returns a truthy value for the current activity, toggling completion updates the completion button without re-rendering the activity. |
 | `showLegacyImport({ context, storage, onImported })` | Enables the **Import from General Learning Notebook** button at the challenge root and handles the import. |
 
@@ -87,7 +103,7 @@ The default export of each module's `index.js` contains:
 
 ### Community publishing
 
-The template includes an optional `community` adapter created with `createSyllabusCommunity(MODULE_ID)`. It publishes the common syllabus fields and attachments. Add specialised content types to its `types` option and use `extend(entry, context)` to validate and copy specialised fields. Copy only teaching content, and remap references between entries using `context.entries`. A module without this adapter continues to work but cannot publish challenges.
+The template includes an optional `community` adapter created with `createSyllabusCommunity(MODULE_ID)`. It publishes both shared tool groups and their attachments. `fields` and `extend()` apply only to Specialised Tools. Add specialised content types to its `types` option and use `extend(entry, context)` to validate and copy specialised fields. Copy only teaching content, and remap references between entries using `context.entries`. A module without this adapter continues to work but cannot publish challenges.
 
 ## Module dashboard contract
 
@@ -162,7 +178,7 @@ The global dashboard remains separate and averages progress across challenges fr
 
 Store persistent module data through Core according to the [module rules](05-design-and-modules.md#module-rules), using JSON-compatible values so they can be exported to a backup file.
 
-Core backs up every database store, including data belonging to modules that are currently unavailable. Before restoring, Core calls `data.validate(value, challengeId)` for each document saved by that module. Throw an error to reject invalid data. A module using existing Core stores can provide `data.prepareRestore(data)` to validate or sanitise those records, as Chess does for rich-text notes.
+Core backs up every database store, including data belonging to modules that are currently unavailable. Before restoring, Core calls `data.validate(value, challengeId)` for each document saved by that module. Throw an error to reject invalid data. A module using existing Core stores can provide `data.prepareRestore(data)` to validate or sanitise those records, as Chess does for rich-text notes. `data.outdatedSharedTools` declares outdated module data on shared tools; see [Compatibility rules](04-data-and-synchronisation.md#compatibility-rules).
 
 The simple document storage is suitable for modest amounts of content. If a future discipline needs many individual records, follow the [compatibility rules](04-data-and-synchronisation.md#compatibility-rules) for adding a dedicated store.
 

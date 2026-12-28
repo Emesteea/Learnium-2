@@ -257,5 +257,6 @@ The same Cloudflare D1 database also stores feedback and replies, announcements,
 - Keep existing database names, module IDs, store names, and backup format identifiers stable.
 - Continue to read older records that lack newer optional fields, using default values.
 - Preserve data for unknown or unavailable modules.
+- Shared tools no longer carry module-specific data. A module declares outdated fields in `data.outdatedSharedTools`: Web Development removes `web` from shared-tool entries and `coding` sessions linked to an Exercise, and Rubik's Cube removes `cube` from shared-tool entries. `src/core/syllabus/data/cleanup.js` applies this when Core loads local data, restores a backup, merges synchronised data, and publishes or copies a Community challenge. The cleanup keeps the entries themselves and all Specialised Tools data, and running it again changes nothing. Older backups remain readable.
 - If a new database store becomes necessary, add it to Core and include it in backup, restore, synchronisation, integrity checks, and profile cleanup. Consider the effect on compatibility with Chess Notebook before changing the database version.
 - Keep device-specific settings and credentials out of portable backups and synchronised learning data.

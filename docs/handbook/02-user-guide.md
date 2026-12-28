@@ -55,9 +55,11 @@ In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an
 
 You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
 
-### Common Tools and Specialised Materials
+### Tool groups
 
-Every challenge has **Add** and **Import** menus with two groups. **Common Tools** are the same in every discipline:
+Every challenge has **Add** and **Import** menus. They show Common Tools, then the discipline's Specialised Tools, then Quiz & Practice Tools. General shows only Common Tools and Quiz & Practice Tools.
+
+**Common Tools** are the same in every discipline:
 
 | Type | Use |
 | --- | --- |
@@ -66,7 +68,9 @@ Every challenge has **Add** and **Import** menus with two groups. **Common Tools
 | **Lesson** | Formatted learning material, with optional embedded images. |
 | **Reference** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. Existing Material entries remain available as References. |
 
-**Specialised Materials** belong to the current discipline. General, Web Development, and Rubik's Cube include:
+**Specialised Tools** belong to the current discipline and are described under [Disciplines](#disciplines).
+
+**Quiz & Practice Tools** are also the same in every discipline:
 
 | Type | Use |
 | --- | --- |
@@ -74,13 +78,11 @@ Every challenge has **Add** and **Import** menus with two groups. **Common Tools
 | **Flashcards** | A deck of cards to review, rating each card Again, Hard, or Got it. |
 | **Exercise** | A task with instructions, an optional reference answer, and criteria for assessing your own work. |
 
-Chess Specialised Materials are Puzzles, Lines, Diagrams, and Games.
-
 ## Disciplines
 
 ### Chess
 
-Chess uses the same Common Tools as the other disciplines, and adds Puzzles, Lines, Diagrams, and Games. Existing Chess notes remain available. Chess Item, Note, Lesson, and Reference imports use the shared Excel templates. Puzzle, Line, Diagram, and Game imports continue to use the Chess workbook.
+Chess uses the same Common Tools and Quiz & Practice Tools as the other disciplines, and adds Puzzles, Lines, Diagrams, and Games. Existing Chess notes remain available. Shared tools use the shared Excel templates. Puzzle, Line, Diagram, and Game imports continue to use the Chess workbook.
 
 - **Puzzles** store a starting position and a solution.
 - **Lines** store opening or other move sequences for practice.
@@ -94,7 +96,7 @@ Learnium 2 can restore backups from the earlier Chess Notebook application throu
 
 ### General
 
-General is suitable for any subject and uses the common content types. To transfer content from the earlier General Learning Notebook, open a General challenge and choose **Import from General Learning Notebook**. You can add the transferred challenges as new challenges or add one challenge's content to the current challenge. Existing challenges are kept. Importing the same file again creates additional copies.
+General is suitable for any subject and uses Common Tools and Quiz & Practice Tools. To transfer content from the earlier General Learning Notebook, open a General challenge and choose **Import from General Learning Notebook**. You can add the transferred challenges as new challenges or add one challenge's content to the current challenge. Existing challenges are kept. Importing the same file again creates additional copies.
 
 ### Web Development
 
@@ -104,7 +106,7 @@ Web Development adds:
 - **Project:** track tasks, milestones, links, and documentation for work in Learnium or on your own computer.
 - **Developer Utility:** work with JSON, URL encoding, Base64, and timestamps.
 
-Lessons and notes can include code examples that open in a Coding Workspace. Exercises can check code automatically. You can import code files directly, and an empty challenge offers starter lessons. See the [Web Development guide](../../src/modules/web-development/README.md) for details.
+You can import code files directly. See the [Web Development guide](../../src/modules/web-development/README.md) for details.
 
 ### Rubik's Cube
 
@@ -115,7 +117,7 @@ Rubik's Cube currently supports the 3×3 cube and adds:
 - **Cube Exercise:** perform moves or answer a recognition question.
 - **Solve Timer:** time solves and review history and averages.
 
-An empty challenge offers an optional beginner syllabus. See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import formats.
+See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import formats.
 
 ## Community
 

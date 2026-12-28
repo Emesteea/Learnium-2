@@ -1,6 +1,7 @@
 import { getCurrentProfileId, getProfile, profileKey } from '../profiles.js';
 import { openDatabase } from '../db.js';
 import { listModules } from '../modules.js';
+import { cleanModuleData } from '../syllabus/data/cleanup.js';
 import { deleteMeta, getMeta, setMeta, syncTransaction } from './storage.js';
 import { challengeRecordKeys } from '../challenge-data.js';
 import { getConnection } from './auth.js';
@@ -574,6 +575,7 @@ export function createEngine({ drive = createDriveClient(), connection = getConn
       validateBasicData(data);
 
       // Apply the same sanitisation and module validation used by backup restoration.
+      cleanModuleData(data, listModules());
       for (const module of listModules()) {
         await module.data?.prepareRestore?.(data);
         if (module.data?.validate) {

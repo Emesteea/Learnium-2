@@ -39,13 +39,13 @@ flowchart TD
 
 Modules depend on Core and must not import other modules. Core receives modules through the registry, so most Core code works with any registered module through the common module contract.
 
-Chess, General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Chess keeps its board, trainer, and chess imports as Specialised Materials.
+Chess, General, Web Development, and Rubik's Cube configure the shared syllabus in `src/core/syllabus/`. Core owns both shared tool groups, and each discipline module supplies only its Specialised Tools. Chess keeps its board, trainer, and chess imports as Specialised Tools. See [Tool groups](05-design-and-modules.md#tool-groups).
 
 A few existing details reflect this history:
 
 - `src/start.js` passes the registry to Core. `src/core/profile-bridge.js` also loads the registry so that background profile frames can validate and restore module data.
 - Challenges without a `moduleId`, created by Chess Notebook, are treated as Chess challenges.
-- Chess uses the shared syllabus for Common Tools and still uses Core storage for entries, sessions, and annotations. New modules should use the shared syllabus or the standard context services.
+- Chess uses the shared syllabus for Common Tools and Quiz & Practice Tools and still uses Core storage for entries, sessions, and annotations. New modules should use the shared syllabus or the standard context services.
 - The shared syllabus originally came from General, so some of its CSS classes and default identifiers still use the name `general-learning`.
 
 ## Startup and navigation
@@ -175,8 +175,8 @@ Each module has an `index.js` with a default export describing the module. Addit
 | --- | --- |
 | **Chess** | `syllabus.js` for the syllabus; `forms.js` for editors; `board.js` for the chessboard; `trainer.js` for training and analysis; `pgn.js` for chess notation; `importer.js` for Excel imports; `data.js` for content types and restore handling; `dashboard.js` for progress |
 | **General** | `features/workspace.js` configures the shared syllabus; `data/legacy.js` and `features/legacy-import.js` import General Learning Notebook backups; several small files re-export shared Core functionality |
-| **Web Development** | `features/syllabus.js` connects specialised tools to the shared syllabus; `features/studio.js` and `components/codemirror.js` provide the editor; `features/runner.js` runs code and tests in a sandbox; `features/utilities.js` provides developer utilities; `data/` contains starter content, migration, and validation |
-| **Rubik's Cube** | `index.js` defines the module and its tools; `components/` renders and plays cube moves; `puzzles/` contains puzzle-specific logic; `features/timer.js` handles timing; `features/persistence.js` coordinates saves; `data/` contains the data model, starter content, and statistics |
+| **Web Development** | `features/syllabus.js` connects specialised tools to the shared syllabus; `features/studio.js` and `components/codemirror.js` provide the editor; `features/runner.js` runs code and tests in a sandbox; `features/utilities.js` provides developer utilities; `data/` contains migration and validation |
+| **Rubik's Cube** | `index.js` defines the module and its tools; `components/` renders and plays cube moves; `puzzles/` contains puzzle-specific logic; `features/timer.js` handles timing; `features/persistence.js` coordinates saves; `data/` contains the data model and statistics |
 
 All registered modules are included through static imports in the registry. Some larger parts, such as the code editor and spreadsheet handling, are loaded dynamically when needed.
 

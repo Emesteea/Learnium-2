@@ -31,11 +31,11 @@
 | **Registry** | `src/modules/registry.js`, the list of discipline modules included in the application. |
 | **Restore** | Copying data from a backup into an existing profile, replacing its data, or into a new profile. The storage manager can also add exported challenges to existing data. |
 | **Session** | A saved record of practice or training. In account management, a **sign-in session** is the record that keeps a browser signed in to a Learnium account. |
-| **Common Tools** | Item, Note, Lesson, and Reference. These tools are shared by every discipline and use the General Learning implementation. Reference is the display name of the stored Material type. |
+| **Common Tools** | Item, Note, Lesson, and Reference. These tools are shared by every discipline and implemented in Core. Reference is the display name of the stored Material type. |
 | **Shared syllabus** | The reusable syllabus implementation in `src/core/syllabus/`, used by Chess, General, Web Development, Rubik's Cube, and the module template. |
-| **Specialised Materials** | Tools that belong to one discipline, such as a Chess Puzzle, a Coding Workspace, or a General Quiz. |
+| **Quiz & Practice Tools** | Quiz, Flashcards, and Exercise. These tools are shared by every discipline and implemented in Core. |
+| **Specialised Tools** | Tools that belong to one discipline, such as a Chess Puzzle or a Coding Workspace. |
 | **Soft deletion** | Marking a record with `deletedAt` so that it no longer appears in active lists. |
-| **Specialised tool** | See Specialised Materials. |
 | **Syllabus** | The organised hierarchy of learning content within a challenge. |
 | **Synchronisation** | Optional automatic exchange of learning data between devices through the user's Google Drive. Signed-in accounts also synchronise profile information through Cloudflare D1. |
 | **Tombstone** | A record that something was deleted, allowing synchronisation to propagate the deletion. |

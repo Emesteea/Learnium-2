@@ -8,13 +8,16 @@ import { getLearningProgress } from './dashboard.js';
 
 const MODULE_ID = 'example-discipline';
 
-// Add specialised tools here. They appear in the Add and Import menus at every level.
+// Core automatically provides Common Tools and Quiz & Practice Tools.
+// Do not re-register, copy, or override those shared tools. The hooks below
+// (openForm, activity, preview, importHeaders, importRow) run only for the
+// Specialised Tools listed in `types`.
 const syllabus = createSyllabus({
   moduleId: MODULE_ID,
   systemId: MODULE_ID,
   name: 'Example Discipline',
   challengeLabel: 'Example Discipline Challenge',
-  specialisedLabel: 'Specialised Materials',
+  // Register only this discipline's Specialised Tools here.
   types: [
     {
       id: 'interactive-practice',
@@ -22,7 +25,6 @@ const syllabus = createSyllabus({
       plural: 'Interactive Practices',
       icon: '▶',
       category: 'activity',
-      specialised: true,
     },
   ],
 

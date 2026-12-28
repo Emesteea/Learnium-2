@@ -1,6 +1,8 @@
 import { getAll, getById, openDatabase } from '../../db.js';
 import { scheduleAutomaticBackup } from '../../backup.js';
 import { cleanHtml } from '../utils/index.js';
+import { listModules } from '../../modules.js';
+import { cleanModuleData } from './cleanup.js';
 
 export const MODULE_ID = 'general-learning';
 export const ASSET_PREFIX = 'general-learning-asset:';
@@ -84,6 +86,40 @@ export async function commit(writes = {}, deletes = {}) {
       reject(error);
     }
   });
+}
+
+// Persist the shared-tool cleanup for records already stored in this profile.
+export async function cleanLocalSharedTools(data) {
+  const modules = listModules().filter((module) => module.data?.outdatedSharedTools);
+  if (!modules.length) return data;
+  const probe = cleanModuleData({ ...data }, modules);
+  const changed = probe.sessions.length !== data.sessions.length || probe.entries.some((row, i) => row !== data.entries[i]);
+  if (!changed) return data;
+  const db = await openDatabase();
+  const result = await new Promise((resolve, reject) => {
+    const tx = db.transaction(['challenges', 'entries', 'sessions'], 'readwrite');
+    const stores = Object.fromEntries(['challenges', 'entries', 'sessions'].map((name) => [name, tx.objectStore(name)]));
+    const current = {};
+    let cleaned;
+    let pending = 3;
+    tx.oncomplete = () => resolve(cleaned);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not update saved learning content.'));
+    for (const [name, store] of Object.entries(stores)) {
+      const request = store.getAll();
+      request.onsuccess = () => {
+        current[name] = request.result;
+        if (--pending) return;
+        cleaned = cleanModuleData({ ...current }, modules);
+        cleaned.entries.forEach((row, i) => {
+          if (row !== current.entries[i]) stores.entries.put(row);
+        });
+        const kept = new Set(cleaned.sessions.map((row) => row.id));
+        for (const row of current.sessions) if (!kept.has(row.id)) stores.sessions.delete(row.id);
+      };
+    }
+  });
+  scheduleAutomaticBackup();
+  return { ...data, ...result };
 }
 
 export function createSyllabusData(moduleId = MODULE_ID) {

@@ -1,28 +1,11 @@
 import { createSyllabus } from '../../../core/syllabus/features/workspace.js';
-import { PRACTICE_TYPES } from '../../../core/syllabus/utils/index.js';
-import { plainText as textContent } from '../../../core/utils.js';
-import { getAll, getById } from '../../../core/db.js';
-import { createStorage } from '../../../core/syllabus/data/storage.js';
-import {
-  bindEditors,
-  blocksEditor,
-  button,
-  codeBlock,
-  enhanceCode,
-  field,
-  fileEditor,
-  openForm,
-  readBlocks,
-  testEditor,
-} from '../components/ui.js';
-import { starterData } from '../data/starter-content.js';
-import { validateTests } from '../data/storage.js';
-import { initializeSyllabus, isCoding, newCode, paragraphs, starterFor, starterWeb } from '../data/syllabus-data.js';
+import { getById } from '../../../core/db.js';
+import { button, field, openForm } from '../components/ui.js';
+import { initializeSyllabus, newCode, paragraphs, starterFor, starterWeb } from '../data/syllabus-data.js';
 import {
   clone,
   dateNow,
   esc,
-  files,
   makeFile,
   safeUrl,
   uid,
@@ -30,7 +13,7 @@ import {
   validatePath,
   LIMITS,
 } from '../utils/index.js';
-import { resultsHtml, studio } from './studio.js';
+import { studio } from './studio.js';
 import { mountUtilities, UTILITY_OPTIONS, utilityHtml } from './utilities.js';
 import { dashboardPanel } from '../dashboard.js';
 
@@ -66,7 +49,6 @@ export const SPECIAL_TYPES = [
 let drafts = new Set();
 let queue = Promise.resolve();
 let preferences = { split: 50, codeTheme: 'dark' };
-let autoRunEntry = null;
 
 function uiFor(api) {
   const ui = api.context.ui;
@@ -94,8 +76,6 @@ function createDraft(api, entryId) {
     storage: api.storage,
     entryId,
     patch: {},
-    completion: undefined,
-    sessions: [],
     dirty: false,
     timer: null,
     status: null,
@@ -118,9 +98,8 @@ function setStatus(d, text, error = false) {
   }
 }
 
-function mark(d, patch = {}, completion = undefined) {
+function mark(d, patch = {}) {
   Object.assign(d.patch, clone(patch));
-  if (completion !== undefined) d.completion = completion;
   d.dirty = true;
   clearTimeout(d.timer);
   setStatus(d, 'Saving…');
@@ -135,11 +114,7 @@ function flushDraft(d) {
   const task = queue.then(async () => {
     if (!d.dirty) return true;
     const patch = d.patch;
-    const completion = d.completion;
-    const sessions = d.sessions;
     d.patch = {};
-    d.completion = undefined;
-    d.sessions = [];
     d.dirty = false;
     try {
       const latest = await getById('entries', d.entryId);
@@ -150,27 +125,15 @@ function flushDraft(d) {
         web: { ...(latest.web || {}), ...clone(patch) },
         updatedAt: dateNow(),
       };
-      if (completion !== undefined) next.completed = completion;
       const writes = { entries: [next] };
-      const deletes = {};
-      if (sessions.length) {
-        writes.sessions = sessions;
-        const existing = (await getAll('sessions'))
-          .filter((session) => session.entryId === d.entryId && session.kind === 'coding')
-          .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
-        const remove = existing.slice(Math.max(0, 10 - sessions.length)).map((session) => session.id);
-        if (remove.length) deletes.sessions = remove;
-      }
-      if (isCurrent(d)) await d.api.save(writes, deletes);
-      else await d.storage.save(writes, deletes);
+      if (isCurrent(d)) await d.api.save(writes);
+      else await d.storage.save(writes);
       d.error = '';
       setStatus(d, d.dirty ? 'Saving…' : 'Saved');
       if (isCurrent(d) && d.api.entryId === d.entryId) d.api.setCompletionButton(next.completed);
       return true;
     } catch (error) {
       d.patch = { ...patch, ...d.patch };
-      if (d.completion === undefined) d.completion = completion;
-      d.sessions = [...sessions, ...d.sessions];
       d.dirty = true;
       d.error = error.message || 'Could not save changes.';
       setStatus(d, 'Save failed', true);
@@ -226,32 +189,6 @@ function codeOf(ws) {
   return code;
 }
 
-function runnable(list = []) {
-  return list.some((file) => /\.(html?|css|m?js)$/i.test(file.path));
-}
-
-function blocksHtml(e) {
-  const blocks = e.web?.blocks || [];
-  return (
-    blocks
-      .map((block) => {
-        if (block.type === 'text') {
-          return `<section class="wd-lesson-block">${block.title ? `<h3>${esc(block.title)}</h3>` : ''}<div class="wd-prose">${esc(block.content || '')}</div></section>`;
-        }
-        if (block.type === 'link') {
-          return `<section class="wd-lesson-block"><a href="${esc(safeUrl(block.url))}" target="_blank" rel="noopener noreferrer">${esc(block.title || block.url)} ↗</a></section>`;
-        }
-        return `<section class="wd-lesson-block"><div class="wd-row wd-between"><h3>${esc(block.title || 'Code example')}</h3>
-      ${runnable(block.files) ? button('Try this example →', 'try-example', block.id, 'primary') : ''}</div>
-      ${block.files.map((file) => codeBlock(file, { theme: preferences.codeTheme || 'dark' })).join('')}</section>`;
-      })
-      .join('') +
-    (e.web?.prediction
-      ? `<section class="wd-callout"><h3>Predict before running</h3><p class="wd-prose">${esc(e.web.prediction)}</p></section>`
-      : '')
-  );
-}
-
 function relatedHtml(e, api) {
   const ids = new Set(e.web?.related || []);
   for (const other of api.entries) {
@@ -281,34 +218,11 @@ function bindActions(root, actions, ui) {
   });
 }
 
-async function tryExample(api, e, blockId) {
-  const block = e.web?.blocks?.find((item) => item.id === blockId);
-  if (!block) return;
-  const existing = api.entries.find(
-    (item) =>
-      item.type === 'coding-workspace' &&
-      item.web?.code?.source?.entryId === e.id &&
-      item.web.code.source.blockId === blockId,
-  );
-  if (existing) {
-    autoRunEntry = existing.id;
-    await api.openEntry(existing.id);
-    return;
-  }
-  const created = api.makeEntry('coding-workspace', e.parentId, {
-    title: block.title || e.title,
-    web: { code: newCode(block.files, { entryId: e.id, blockId }) },
-  });
-  await api.save({ entries: [created] });
-  autoRunEntry = created.id;
-  await api.openEntry(created.id);
-}
-
 function mountStudio(host, e, api) {
   const ui = uiFor(api);
   const d = createDraft(api, e.id);
   d.status = host;
-  const initial = e.web?.code || newCode(e.type === 'exercise' ? e.web.files : starterWeb());
+  const initial = e.web?.code || newCode(starterWeb());
   const ws = { ...clone(initial), id: e.id, title: e.title };
   ws.storedSource = clone(initial.source || null);
   ws.source = null;
@@ -327,37 +241,9 @@ function mountStudio(host, e, api) {
     },
   };
 
-  if (isCoding(e)) {
-    ws.source = { type: 'exercises', id: e.id };
-    data.exercises.push({
-      id: e.id,
-      title: e.title,
-      instructions: e.instructions || '',
-      hints: clone(e.web.hints || []),
-      usedHints: Number(e.web.usedHints) || 0,
-      usedSolution: Boolean(e.web.usedSolution),
-      solution: clone(e.web.solution || []),
-      tests: clone(e.web.tests || []),
-      completed: Boolean(e.completed),
-    });
-  } else if (e.type === 'project') {
+  if (e.type === 'project') {
     ws.source = { type: 'projects', id: e.id };
     data.projects.push({ id: e.id, title: e.title, description: e.description || '', tasks: clone(e.web.tasks || []) });
-  } else if (initial.source?.entryId) {
-    const source = api.entry(initial.source.entryId);
-    if (source && ['lesson', 'note'].includes(source.type)) {
-      const collection = source.type === 'lesson' ? 'lessons' : 'library';
-      ws.source = { type: collection, id: source.id, blockId: initial.source.blockId };
-      data[collection].push({
-        id: source.id,
-        title: source.title,
-        content: source.content || '',
-        blocks: source.web?.blocks || [],
-        prediction: source.web?.prediction || '',
-        description: '',
-      });
-      if (source.type === 'note') data.library[0].description = '';
-    }
   }
 
   let disposed = false;
@@ -373,29 +259,21 @@ function mountStudio(host, e, api) {
     filters: {},
     closed: false,
     autoRun:
-      autoRunEntry === e.id ||
-      (initial.autoRun == null &&
+      initial.autoRun == null &&
         !initial.files.some(
           (file) => /\.(m?js)$/i.test(file.path) || (/\.html?$/i.test(file.path) && /<script\b/i.test(file.content)),
-        )),
+        ),
     find(collection, id) {
       return this.data[collection]?.find((item) => item.id === id);
     },
   };
-  autoRunEntry = null;
 
   function snapshotPatch() {
     const current = app.data.workspaces[0];
     const code = codeOf(current);
     code.split = app.data.preferences.split;
     code.codeTheme = app.data.preferences.codeTheme;
-    const patch = { code };
-    const exercise = app.data.exercises[0];
-    if (exercise) {
-      patch.usedHints = exercise.usedHints || 0;
-      patch.usedSolution = Boolean(exercise.usedSolution);
-    }
-    return patch;
+    return { code };
   }
 
   app.edit = () => {
@@ -408,39 +286,12 @@ function mountStudio(host, e, api) {
       const next = clone(app.data);
       await mutator(next);
       validateFiles(next.workspaces[0].files);
-      const before = app.data.exercises[0];
-      const after = next.exercises[0];
       app.data = next;
       preferences = { ...preferences, ...next.preferences };
-      const completion =
-        after && before && Boolean(after.completed) !== Boolean(before.completed)
-          ? Boolean(after.completed)
-          : undefined;
-      for (const attempt of next.attempts || []) {
-        d.sessions.push({
-          id: attempt.id,
-          entryId: e.id,
-          challengeId: e.challengeId,
-          systemId: 'web-development',
-          kind: 'coding',
-          startedAt: attempt.createdAt,
-          completedAt: attempt.createdAt,
-          status: 'completed',
-          durationSeconds: 0,
-          selfCompleted: Boolean(attempt.passed),
-          files: clone(attempt.files),
-          results: clone(attempt.results),
-          manual: Boolean(attempt.manual),
-          usedHints: Number(attempt.usedHints) || 0,
-          usedSolution: Boolean(attempt.usedSolution),
-        });
-      }
-      next.attempts = [];
-      mark(d, snapshotPatch(), completion);
+      mark(d, snapshotPatch());
       const ok = await flushDraft(d);
       if (!ok) throw new Error(d.error || 'Could not save changes.');
       if (render && !disposed) renderStudio();
-      else if (!disposed) updateAttempts();
       if (message) ui.showToast(message);
       return true;
     } catch (error) {
@@ -473,13 +324,12 @@ function mountStudio(host, e, api) {
       onSubmit: async (values) => {
         if (!(await flushAll())) throw new Error('Could not save the current code.');
         const owner = api.entry(e.id) || e;
+        const code = snapshot
+          .map((file) => `<h3>${esc(file.path)}</h3><p>${esc(file.content).replace(/\r?\n/g, '<br>')}</p>`)
+          .join('');
         const note = api.makeEntry('note', owner.parentId, {
           title: values.title,
-          content: paragraphs(values.description),
-          web: {
-            blocks: [{ id: uid(), type: 'code', title: 'Saved code', files: snapshot }],
-            related: [owner.id],
-          },
+          content: paragraphs(values.description) + code,
         });
         await api.save({ entries: [note] });
         ui.showToast('Note saved in the same Item.');
@@ -515,30 +365,6 @@ function mountStudio(host, e, api) {
       else drafts.delete(d);
     },
   };
-}
-
-let updateAttempts = () => {};
-
-function attemptsHtml(e, api) {
-  const attempts = api.sessions
-    .filter((session) => session.entryId === e.id && session.kind === 'coding')
-    .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
-  return `<details class="wd-panel wd-section"><summary>Saved attempts (${attempts.length})</summary>
-    ${
-      attempts.length
-        ? `<div class="wd-list wd-section-small">${attempts
-            .map(
-              (attempt) => `<details class="wd-panel">
-      <summary>${attempt.selfCompleted ? 'Passed' : attempt.manual ? 'Completed manually' : 'Not passed'} · ${esc(new Date(attempt.completedAt).toLocaleString())}</summary>
-      <div class="wd-section-small">${attempt.results?.length ? resultsHtml(attempt.results) : ''}
-      ${(attempt.files || []).map((file) => codeBlock(file, { theme: preferences.codeTheme || 'dark' })).join('')}
-      ${attempt.files?.length ? button('Restore this attempt', 'restore-attempt', attempt.id) : ''}</div>
-    </details>`,
-            )
-            .join('')}</div>`
-        : '<p class="small-muted wd-section-small">Use Check solution to check your code and save an attempt.</p>'
-    }
-  </details>`;
 }
 
 function projectHtml(e) {
@@ -577,85 +403,9 @@ function projectHtml(e) {
   </details>`;
 }
 
-async function copyNote(api, e) {
-  const ui = uiFor(api);
-  const challenges = (await getAll('challenges')).filter(
-    (challenge) =>
-      !challenge.deletedAt && challenge.moduleId === 'web-development' && challenge.id !== api.context.challenge.id,
-  );
-  if (!challenges.length) {
-    ui.showToast('Create another Web Development challenge to copy this note.', 'info');
-    return;
-  }
-  openForm(ui, {
-    title: 'Copy to another challenge',
-    fields: [
-      {
-        name: 'target',
-        label: 'Destination challenge',
-        type: 'select',
-        full: true,
-        options: challenges.map((challenge) => [challenge.id, challenge.title]),
-      },
-    ],
-    submit: 'Copy note',
-    onSubmit: async ({ target }) => {
-      const challenge = challenges.find((item) => item.id === target);
-      const initialized = await initializeSyllabus(target);
-      const storage = createStorage({ challenge, shared: api.context.shared }, 'web-development');
-      if (initialized) storage.sync(initialized.writes);
-      const siblings = (await getAll('entries')).filter(
-        (item) => item.challengeId === target && !item.parentId && !item.deletedAt,
-      );
-      const order = siblings.reduce((max, item) => Math.max(max, Number(item.sortOrder) || 0), -1) + 1;
-      const t = dateNow();
-      const copy = {
-        ...clone(api.entry(e.id) || e),
-        id: uid(),
-        challengeId: target,
-        parentId: null,
-        completed: false,
-        sortOrder: order,
-        originalOrder: order,
-        createdAt: t,
-        updatedAt: t,
-      };
-      if (copy.web) copy.web.related = [];
-      await storage.save({ entries: [copy] });
-      ui.showToast('Note copied to the other challenge.');
-    },
-  });
-}
-
 function activity(e, api) {
   const ui = uiFor(api);
-  if (e.type === 'lesson' || e.type === 'note') {
-    const extra = blocksHtml(e);
-    const related = relatedHtml(e, api);
-    const copy =
-      e.type === 'note'
-        ? `<div class="wd-row wd-section">${button('Copy to another challenge', 'copy-note', '', 'quiet')}</div>`
-        : '';
-    if (!extra && !related && !copy) return null;
-    return {
-      append: `<div class="web-development wd-syllabus-content">${extra}${related}${copy}</div>`,
-      mount(root) {
-        const container = root.querySelector('.wd-syllabus-content');
-        bindActions(
-          container,
-          {
-            'try-example': (id) => tryExample(api, api.entry(e.id) || e, id),
-            'open-related': (id) => api.openEntry(id),
-            'copy-note': () => copyNote(api, e),
-          },
-          ui,
-        );
-        enhanceCode(container, ui);
-      },
-    };
-  }
-
-  const coding = e.type === 'coding-workspace' || isCoding(e);
+  const coding = e.type === 'coding-workspace';
   if (coding || e.type === 'project') {
     const project = e.type === 'project';
     const showCode = !project || e.web?.kind !== 'external';
@@ -664,22 +414,12 @@ function activity(e, api) {
       content: `<div class="web-development wd-syllabus-content">
         ${project ? projectHtml(e) : ''}
         ${showCode ? `<div class="${project ? 'wd-section' : ''}" data-code-host></div>` : ''}
-        ${isCoding(e) ? `<div data-attempts>${attemptsHtml(e, api)}</div>` : ''}
         ${relatedHtml(e, api)}
       </div>`,
       mount(root) {
         const container = root.querySelector('.wd-syllabus-content');
         const host = container.querySelector('[data-code-host]');
         const mounted = host ? mountStudio(host, api.entry(e.id) || e, api) : null;
-        const attempts = container.querySelector('[data-attempts]');
-        const refreshAttempts = () => {
-          if (!attempts) return;
-          const open = attempts.querySelector('details')?.open;
-          attempts.innerHTML = attemptsHtml(e, api);
-          if (open && attempts.querySelector('details')) attempts.querySelector('details').open = true;
-          enhanceCode(attempts, ui);
-        };
-        updateAttempts = refreshAttempts;
 
         const taskForm = (task = null) =>
           openForm(ui, {
@@ -755,33 +495,10 @@ function activity(e, api) {
                   await api.refresh();
                 },
               }),
-            'restore-attempt': async (id) => {
-              const attempt = api.sessions.find((session) => session.id === id);
-              if (!attempt) return;
-              if (
-                !(await ui.confirmAction({
-                  title: 'Restore this attempt?',
-                  message: 'Your current code will be replaced by the selected attempt.',
-                  confirmText: 'Restore attempt',
-                  danger: false,
-                }))
-              )
-                return;
-              await updateEntry(api, e.id, (next) => {
-                next.web.code ||= newCode(attempt.files);
-                next.web.code.files = clone(attempt.files);
-                next.web.code.activeFileId = attempt.files[0].id;
-              });
-              await api.refresh();
-            },
           },
           ui,
         );
-        enhanceCode(container, ui);
-        return () => {
-          mounted?.cleanup();
-          if (updateAttempts === refreshAttempts) updateAttempts = () => {};
-        };
+        return () => mounted?.cleanup();
       },
     };
   }
@@ -820,40 +537,6 @@ function revealInvalid(form) {
   );
 }
 
-const formExtension = {
-  html(type, e) {
-    if (type !== 'lesson' && type !== 'note') return '';
-    const blocks = e.web?.blocks || [];
-    return `<details class="wd-extra-fields full-width web-development" ${blocks.length || e.web?.prediction ? 'open' : ''}>
-      <summary>${type === 'lesson' ? 'Add code examples or resources (optional)' : 'Add code or resources (optional)'}</summary>
-      <div class="wd-section-small">
-        ${blocksEditor(blocks, 'Examples and resources')}
-        ${type === 'lesson' ? field({ name: 'webPrediction', label: 'Question to think about (optional)', type: 'textarea', rows: 2 }, e.web?.prediction || '') : ''}
-      </div>
-    </details>`;
-  },
-  mount(body, type) {
-    if (type !== 'lesson' && type !== 'note') return;
-    const form = body.querySelector('form');
-    bindEditors(form);
-    revealInvalid(form);
-  },
-  allowEmptyContent(body, type) {
-    return ['lesson', 'note'].includes(type) && Boolean(body.querySelector('[data-block-row]'));
-  },
-  read(body, type, e) {
-    if (type !== 'lesson' && type !== 'note') return {};
-    const blocks = readBlocks(body);
-    for (const block of blocks) {
-      if (block.type === 'link' && !safeUrl(block.url)) throw new Error('Resource links must use http or https.');
-    }
-    if (!blocks.length && !e.web && !body.querySelector('[name="webPrediction"]')?.value.trim()) return {};
-    const web = { ...(e.web || {}), blocks };
-    if (type === 'lesson') web.prediction = body.querySelector('[name="webPrediction"]')?.value.trim() || '';
-    return { web };
-  },
-};
-
 function lines(value) {
   return String(value || '')
     .split(/\r?\n/)
@@ -861,16 +544,14 @@ function lines(value) {
     .filter(Boolean);
 }
 
-function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
+function openSpecialForm(type, old, parentTitle, save, api) {
   const ui = uiFor(api);
   const label = {
-    exercise: 'Exercise',
     'coding-workspace': 'Coding Workspace',
     project: 'Project',
     'developer-utility': 'Developer Utility',
   }[type];
   if (!label) return false;
-  if (type === 'exercise' && old && !isCoding(old)) return false;
   const title = `${old ? 'Edit' : 'Add'} ${label}`;
   const intro = `<p class="dialog-copy full-width">${old ? 'Inside' : 'Adding inside'} <strong>${esc(parentTitle)}</strong>.</p>`;
   const web = old?.web || {};
@@ -1007,109 +688,7 @@ function openSpecialForm(type, old, parentTitle, save, api, openCommon) {
     return true;
   }
 
-  const advanced = Boolean(old && (web.hints?.length || web.tests?.length || web.solution?.length));
-  const form = openForm(ui, {
-    title,
-    wide: true,
-    values: {
-      title: old?.title || '',
-      instructions: old?.instructions || '',
-      hintsText: (web.hints || []).join('\n'),
-      kind: web.kind || 'coding',
-      difficulty: web.difficulty || 'beginner',
-    },
-    fields: [
-      { name: 'title', label: 'Exercise title', required: true, full: true },
-      { name: 'instructions', label: 'Instructions', type: 'textarea', rows: 4, required: true },
-    ],
-    extra: `${intro}
-      ${!old ? '<div class="full-width wd-row"><span class="small-muted">Write and run code to complete this exercise.</span><button type="button" class="button button-quiet button-small" data-written>Use a written exercise</button></div>' : ''}
-      ${fileEditor('starter', web.files || files('script.js', ''), { label: 'Starter code' })}
-      <details class="wd-extra-fields full-width" ${advanced ? 'open' : ''}>
-        <summary>Hints, automatic checks, and solution (optional)</summary>
-        <div class="form-grid wd-section-small">
-          ${field({ name: 'hintsText', label: 'Hints', type: 'textarea', rows: 3, hint: 'Enter one hint per line.' }, (web.hints || []).join('\n'))}
-          ${field(
-            {
-              name: 'kind',
-              label: 'Exercise type',
-              type: 'select',
-              options: [
-                ['coding', 'Coding'],
-                ['debugging', 'Debugging'],
-              ],
-            },
-            web.kind || 'coding',
-          )}
-          ${field(
-            {
-              name: 'difficulty',
-              label: 'Difficulty',
-              type: 'select',
-              options: [
-                ['beginner', 'Beginner'],
-                ['intermediate', 'Intermediate'],
-                ['advanced', 'Advanced'],
-              ],
-            },
-            web.difficulty || 'beginner',
-          )}
-          ${testEditor(web.tests || [])}
-          ${fileEditor('solution', web.solution || [], { label: 'Reference solution (optional)', allowEmpty: true })}
-        </div>
-      </details>`,
-    submit: old ? 'Save changes' : 'Create',
-    onMount(form) {
-      revealInvalid(form);
-      form.querySelector('[data-written]')?.addEventListener('click', () => {
-        openCommon();
-        const common = document.querySelector('#modal-root form');
-        if (common) {
-          common.elements.title.value = form.elements.title.value;
-          if (common.elements.instructions) common.elements.instructions.value = form.elements.instructions.value;
-        }
-      });
-    },
-    onSubmit: async (values) => {
-      const tests = values.tests || [];
-      validateTests(tests);
-      const starter = values.fileSets.starter;
-      const current = old ? clone(api.entry(old.id)?.web || web) : {};
-      let code = current.code || newCode(starter);
-      if (old) {
-        const unchanged = JSON.stringify(code.files) === JSON.stringify(current.files || []);
-        code.original = clone(starter);
-        if (unchanged) {
-          code.files = clone(starter);
-          code.activeFileId = starter[0].id;
-          code.mode = starter.length > 1 ? 'project' : 'quick';
-        }
-      }
-      await save({
-        title: values.title,
-        instructions: values.instructions,
-        completed: old?.completed || false,
-        referenceAnswer: old?.referenceAnswer || '',
-        criteria: old?.criteria || [],
-        responseEnabled: false,
-        web: {
-          ...current,
-          coding: true,
-          kind: form.elements.kind.value,
-          difficulty: form.elements.difficulty.value,
-          hints: lines(form.elements.hintsText.value),
-          files: starter,
-          solution: values.fileSets.solution || [],
-          tests,
-          usedHints: current.usedHints || 0,
-          usedSolution: Boolean(current.usedSolution),
-          code,
-        },
-      });
-    },
-  });
-  form.querySelector('.form-grid').prepend(form.querySelector('.dialog-copy'));
-  return true;
+  return false;
 }
 
 function importedFiles(row, prefix = '') {
@@ -1128,69 +707,12 @@ function importedFiles(row, prefix = '') {
 
 const baseHeaders = ['Title', 'Parent Path', 'Order'];
 const importHeaders = {
-  lesson: [...baseHeaders, 'Content', 'HTML', 'CSS', 'JavaScript'],
-  note: [...baseHeaders, 'Content', 'HTML', 'CSS', 'JavaScript'],
-  exercise: [
-    ...baseHeaders,
-    'Instructions',
-    'Reference Answer',
-    'Self-check Criteria',
-    'HTML',
-    'CSS',
-    'JavaScript',
-    'Hints',
-    'Solution HTML',
-    'Solution CSS',
-    'Solution JavaScript',
-  ],
   'coding-workspace': [...baseHeaders, 'HTML', 'CSS', 'JavaScript'],
   project: [...baseHeaders, 'Description', 'Type', 'Tasks', 'Repository', 'Deployment'],
   'developer-utility': [...baseHeaders, 'Utility', 'Input'],
 };
 
 function importRow(type, row) {
-  if (type === 'lesson' || type === 'note') {
-    const content = paragraphs(row.Content || '');
-    const code = importedFiles(row);
-    if (!content && !code.length) throw new Error(`${row.Title || type} needs content or code.`);
-    return {
-      content,
-      ...(code.length ? { web: { blocks: [{ id: uid(), type: 'code', title: 'Code example', files: code }] } } : {}),
-      detail: String(row.Content || code.map((file) => file.path).join(', ')).slice(0, 80),
-    };
-  }
-  if (type === 'exercise') {
-    const code = importedFiles(row);
-    if (!code.length) {
-      return {
-        instructions: row.Instructions || '',
-        referenceAnswer: row['Reference Answer'] || '',
-        criteria: lines(row['Self-check Criteria']),
-        responseEnabled: true,
-        detail: 'Exercise',
-      };
-    }
-    if (!String(row.Instructions || '').trim()) throw new Error(`Exercise “${row.Title}” needs instructions.`);
-    return {
-      instructions: row.Instructions,
-      referenceAnswer: row['Reference Answer'] || '',
-      criteria: lines(row['Self-check Criteria']),
-      responseEnabled: false,
-      web: {
-        coding: true,
-        kind: 'coding',
-        difficulty: 'beginner',
-        files: code,
-        solution: importedFiles(row, 'Solution '),
-        tests: [],
-        hints: lines(row.Hints),
-        usedHints: 0,
-        usedSolution: false,
-        code: newCode(code),
-      },
-      detail: 'Coding exercise',
-    };
-  }
   if (type === 'coding-workspace') {
     const code = importedFiles(row);
     const initial = code.length ? code : starterWeb();
@@ -1325,59 +847,27 @@ const syllabus = createSyllabus({
   systemId: 'web-development',
   name: 'Web Development',
   challengeLabel: 'Web Development Challenge',
-  specialisedLabel: 'Specialised Materials',
-  types: [...PRACTICE_TYPES, ...SPECIAL_TYPES],
+  types: SPECIAL_TYPES,
   dashboard: dashboardPanel,
   emptyText:
     'Use Add to create Items for your topics, then add notes, lessons, references, exercises, and coding workspaces inside them.',
   initialize,
-  formExtension,
   openForm: openSpecialForm,
   openAfterCreate: ['coding-workspace', 'project', 'developer-utility'],
   returnToEditedEntry: true,
   activity,
-  isWide: (e) => ['coding-workspace', 'project', 'developer-utility'].includes(e.type) || isCoding(e),
+  isWide: (e) => ['coding-workspace', 'project', 'developer-utility'].includes(e.type),
   preview(e) {
     if (e.type === 'coding-workspace') return (e.web?.code?.files || []).map((file) => file.path).join(' · ');
     if (e.type === 'project') return e.description || `${e.web?.tasks?.length || 0} tasks`;
     if (e.type === 'developer-utility')
       return UTILITY_OPTIONS.find(([id]) => id === e.web?.utility)?.[1] || 'Developer Utility';
-    if (isCoding(e)) return e.instructions || 'Coding exercise';
-    if (['lesson', 'note'].includes(e.type) && e.content) {
-      return textContent(e.content.replace(/<\/?(p|h2|h3|br|li|ul|ol|blockquote)\b[^>]*>/gi, ' ')).slice(0, 110);
-    }
-    if (['lesson', 'note'].includes(e.type) && !e.content) {
-      const block = e.web?.blocks?.[0];
-      return block?.title || block?.content?.slice(0, 110) || '';
-    }
     return '';
   },
   importHeaders,
   importPrefix: 'web-development',
   importRow,
   importEntries: importCodeFiles,
-  listExtra(api, parent) {
-    if (parent || api.entries.length) return '';
-    return `<section class="web-development wd-panel wd-starter"><div><h2>New to web development?</h2>
-      <p>Add starter lessons and exercises for HTML, CSS, and JavaScript, or use <strong>Add</strong> to create your own syllabus.</p></div>
-      <button type="button" class="button button-primary" data-add-starter>Add starter lessons</button></section>`;
-  },
-  bindList(root, api) {
-    const btn = root?.querySelector('[data-add-starter]');
-    if (!btn) return;
-    btn.onclick = async () => {
-      btn.disabled = true;
-      try {
-        const result = await initializeSyllabus(api.context.challenge.id, starterData());
-        if (result) api.storage.sync(result.writes);
-        await api.reload();
-        api.context.ui.showToast('Starter lessons added.');
-      } catch (error) {
-        btn.disabled = false;
-        api.context.ui.showToast(error.message || 'Could not add starter lessons.', 'error');
-      }
-    };
-  },
   flush: flushAll,
   close() {
     flushAll();

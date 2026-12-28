@@ -20,7 +20,5 @@ export function dashboardPanel(entries, title, sessions = []) {
     metric('note', 'Notes', '✎'),
   ];
   data.details.push(metric('developer-utility', 'Developer Utilities', '⚙'));
-  const coding = sessions.filter((session) => session.kind === 'coding');
-  data.insights[0].items.push({ label: 'Coding checks', value: coding.length });
   return renderModuleDashboard(data);
 }

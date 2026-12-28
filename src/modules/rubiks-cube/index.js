@@ -2,7 +2,6 @@ import { cubeCommunity } from "./data/community.js";
 import "../../core/syllabus/styles.css";
 import "./styles.css";
 import { createSyllabus } from "../../core/syllabus/features/workspace.js";
-import { PRACTICE_TYPES } from "../../core/syllabus/utils/index.js";
 import { createSyllabusData } from "../../core/syllabus/data/storage.js";
 import { dateNow, escapeHtml as esc, uid } from "../../core/utils.js";
 import { getPuzzle, puzzleId, DEFAULT_PUZZLE } from "./puzzles/index.js";
@@ -10,17 +9,15 @@ import {
   CUBE_TYPES,
   FAMILIARITY,
   MODULE_ID,
+  OUTDATED_SHARED_TOOLS,
   algorithmSetup,
   buildCube,
-  buildDemonstrations,
-  demonstrations,
   importHeaders,
   importRow,
   isCubeType,
   validateCubeEntry,
   validateCubeSession,
 } from "./data/model.js";
-import { starterEntries } from "./data/starter.js";
 import { mountPlayer, notationHelp, playerHtml } from "./components/player.js";
 import { mountTimer, timerHtml } from "./features/timer.js";
 import {
@@ -271,72 +268,6 @@ function openForm(type, existing, parentTitle, onSave, api) {
   return true;
 }
 
-function demoRow(d = {}) {
-  return `<div class="rc-demo-row" data-demo-row>
-    <div class="rc-form-columns">
-      <label class="field"><span>Demonstration title</span><input data-demo-title value="${esc(d.title || "")}" placeholder="Cube demonstration"></label>
-      <label class="field"><span>Moves</span><input data-demo-moves value="${esc(d.moves || "")}" placeholder="R U R' U'"></label>
-    </div>
-    <div class="rc-demo-row-bottom">
-      <label class="field"><span>Starting scramble (optional)</span><input data-demo-setup value="${esc(d.setup || "")}" placeholder="Leave empty for a solved cube"></label>
-      <button type="button" class="button button-quiet button-small" data-remove-demo>Remove</button>
-    </div>
-  </div>`;
-}
-
-function readDemos(body) {
-  return [...body.querySelectorAll("[data-demo-row]")].map((row) => ({
-    title: row.querySelector("[data-demo-title]").value,
-    moves: row.querySelector("[data-demo-moves]").value,
-    setup: row.querySelector("[data-demo-setup]").value,
-  }));
-}
-
-const formExtension = {
-  html(type, e) {
-    if (type !== "lesson" && type !== "note") return "";
-    const demos = demonstrations(e.cube);
-    return `<details class="full-width rc-form-more rubiks-cube" ${demos.length ? "open" : ""}>
-      <summary>Add cube demonstrations (optional)</summary>
-      <div class="rc-stack"><div class="rc-stack" data-demo-list>${demos.map(demoRow).join("")}</div>
-      <div><button type="button" class="button button-secondary button-small" data-add-demo>＋ Add cube demonstration</button></div></div>
-    </details>`;
-  },
-  mount(body, type) {
-    if (type !== "lesson" && type !== "note") return;
-    const list = body.querySelector("[data-demo-list]");
-    body.querySelector("[data-add-demo]").addEventListener("click", () => {
-      list.insertAdjacentHTML("beforeend", demoRow());
-      list.lastElementChild.querySelector("input").focus();
-    });
-    list.addEventListener("click", (event) => {
-      const remove = event.target.closest("[data-remove-demo]");
-      if (remove) remove.closest("[data-demo-row]").remove();
-    });
-  },
-  allowEmptyContent(body, type) {
-    return (
-      ["lesson", "note"].includes(type) &&
-      readDemos(body).some((d) => d.moves.trim() || d.setup.trim())
-    );
-  },
-  read(body, type, e) {
-    if (type !== "lesson" && type !== "note") return {};
-    const list = buildDemonstrations(
-      readDemos(body),
-      e.cube?.puzzle || DEFAULT_PUZZLE,
-    );
-    if (!list.length && !e.cube) return {};
-    return {
-      cube: {
-        ...(e.cube || {}),
-        puzzle: e.cube?.puzzle || DEFAULT_PUZZLE,
-        demonstrations: list,
-      },
-    };
-  },
-};
-
 let activeTimer = null;
 let leaving = false;
 
@@ -545,12 +476,7 @@ function exerciseHtml(entry) {
 }
 
 function activity(entry, api) {
-  const isReading = ["lesson", "note"].includes(entry.type);
-  if (
-    !isCubeType(entry.type) &&
-    !(isReading && demonstrations(entry.cube).length)
-  )
-    return null;
+  if (!isCubeType(entry.type)) return null;
   entry = currentEntry(api, entry.id) || entry;
   const c = entry.cube || {};
   let puzzle;
@@ -562,30 +488,6 @@ function activity(entry, api) {
     };
   }
   const message = (text) => api.context.ui.showToast(text, "info");
-
-  if (isReading) {
-    const demos = demonstrations(c);
-    return {
-      append: `<div class="rubiks-cube rc-lesson-demos">${demos
-        .map(
-          (d, i) =>
-            `<section class="rc-panel"><h2>${esc(d.title)}</h2>${d.setup ? sequenceLine("Starting scramble", d.setup) : ""}<div data-lesson-demo="${i}" class="rc-player"></div></section>`,
-        )
-        .join("")}${notationHelp()}</div>`,
-      mount(root) {
-        const players = demos.map((d, i) =>
-          mountPlayer(root.querySelector(`[data-lesson-demo="${i}"]`), {
-            puzzle: c.puzzle,
-            setup: d.setup,
-            sequence: d.moves,
-            manual: false,
-            onMessage: message,
-          }),
-        );
-        return () => players.forEach((p) => p.destroy());
-      },
-    };
-  }
 
   if (entry.type === "cube-timer") {
     return {
@@ -701,12 +603,6 @@ function activity(entry, api) {
               const note = api.makeEntry("note", entry.parentId, {
                 title: `${entry.title} — saved moves`,
                 content,
-                cube: {
-                  puzzle: puzzle.id,
-                  demonstrations: [
-                    { title: "Saved cube moves", setup, moves: history },
-                  ],
-                },
               });
               await save(api, { entries: [note] });
               api.context.ui.showToast("Note saved in the same syllabus Item.");
@@ -871,8 +767,7 @@ const syllabus = createSyllabus({
   systemId: MODULE_ID,
   name: "Rubik's Cube",
   challengeLabel: "Rubik's Cube Challenge",
-  specialisedLabel: "Specialised Materials",
-  types: [...PRACTICE_TYPES, ...CUBE_TYPES],
+  types: CUBE_TYPES,
   dashboard: dashboardPanel,
   emptyText:
     "Use Add to create Items for your topics, then add notes, lessons, references, algorithms, exercises, and timers inside them.",
@@ -880,7 +775,6 @@ const syllabus = createSyllabus({
     activeTimerContext = api.context;
   },
   openForm,
-  formExtension,
   openAfterCreate: CUBE_TYPES.map((t) => t.id),
   returnToEditedEntry: true,
   activity,
@@ -906,30 +800,6 @@ const syllabus = createSyllabus({
   importHeaders,
   importPrefix: MODULE_ID,
   importRow,
-  listExtra(api, parent) {
-    if (parent || api.entries.length) return "";
-    return `<section class="rubiks-cube rc-panel rc-starter"><div><h2>New to the Rubik's Cube?</h2>
-      <p>Add a beginner syllabus with lessons, algorithms, exercises, and a solve timer, or use <strong>Add</strong> to create your own.</p></div>
-      <button type="button" class="button button-primary" data-add-starter>Add starter lessons</button></section>`;
-  },
-  bindList(root, api) {
-    const button = root?.querySelector("[data-add-starter]");
-    if (!button) return;
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        await save(api, { entries: starterEntries(api) });
-        await api.reload();
-        api.context.ui.showToast("Starter lessons added.");
-      } catch (error) {
-        button.disabled = false;
-        api.context.ui.showToast(
-          error.message || "Could not add starter lessons.",
-          "error",
-        );
-      }
-    };
-  },
   flush: flushAll,
   close() {
     flush().catch(() => {});
@@ -978,6 +848,7 @@ export default {
     "Learn to solve the cube, practise algorithms, and track your solves.",
   data: {
     ...shared,
+    outdatedSharedTools: OUTDATED_SHARED_TOOLS,
     prepareRestore(data) {
       shared.prepareRestore(data);
       const challenges = new Set(

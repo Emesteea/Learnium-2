@@ -1,4 +1,6 @@
 import { TYPES } from './data.js';
+import { createSyllabusCommunity } from '../../core/syllabus/data/community.js';
+import { isPracticeType } from '../../core/syllabus/utils/index.js';
 import { parseLine, positionForPgn, validateFen } from './pgn.js';
 import { DEFAULT_POSITION } from 'chess.js';
 import { invalid, isObject, list, pick, text } from '../../core/community/content.js';
@@ -7,6 +9,8 @@ const square = (value) => {
   if (typeof value !== 'string' || !/^[a-h][1-8]$/.test(value)) invalid('This challenge contains an invalid chessboard mark.');
   return value;
 };
+
+const sharedCommunity = createSyllabusCommunity('chess');
 
 export const chessCommunity = {
   types: TYPES,
@@ -20,6 +24,7 @@ export const chessCommunity = {
   ],
   entry(entry, context = {}) {
     if (!TYPES.some((type) => type.id === entry.type)) invalid(`This challenge contains an unsupported chess content type: ${entry.type}.`);
+    if (isPracticeType(entry.type)) return sharedCommunity.entry(entry, context);
     const source = { ...entry };
     if (typeof source.tags === 'string') source.tags = source.tags.split(/[;,]/).map((tag) => tag.trim()).filter(Boolean);
     const result = pick(source, {

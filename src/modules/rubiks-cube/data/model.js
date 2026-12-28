@@ -4,9 +4,9 @@ import {
   importedPuzzle,
   puzzleId,
 } from "../puzzles/index.js";
-import { escapeHtml } from "../../../core/utils.js";
 
 export const MODULE_ID = "rubiks-cube";
+export const OUTDATED_SHARED_TOOLS = { fields: ["cube"] };
 
 export const CUBE_TYPES = [
   {
@@ -56,15 +56,6 @@ export const lines = (value) =>
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-
-export function paragraphs(text = "") {
-  return String(text || "")
-    .split(/\n\s*\n/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => `<p>${escapeHtml(part).replace(/\r?\n/g, "<br>")}</p>`)
-    .join("");
-}
 
 const str = (value) => String(value ?? "").trim();
 
@@ -223,26 +214,6 @@ export function algorithmSetup(cube, algorithm = cube.moves) {
   return getPuzzle(cube.puzzle).inverse(algorithm);
 }
 
-export function demonstrations(cube) {
-  return Array.isArray(cube?.demonstrations) ? cube.demonstrations : [];
-}
-
-export function buildDemonstrations(list, id = DEFAULT_PUZZLE) {
-  const puzzle = getPuzzle(id);
-  return list
-    .map((item, index) => {
-      const sequence = puzzle.normalize(str(item.moves));
-      const setup = puzzle.normalize(str(item.setup));
-      if (!sequence && !setup) return null;
-      return {
-        title: str(item.title) || `Cube demonstration ${index + 1}`,
-        setup,
-        moves: sequence,
-      };
-    })
-    .filter(Boolean);
-}
-
 const baseHeaders = ["Title", "Parent Path", "Order"];
 export const importHeaders = {
   "interactive-cube": [
@@ -280,51 +251,11 @@ export const importHeaders = {
     "Inspection",
     "Method",
   ],
-  lesson: [...baseHeaders, "Content", "Cube Demonstrations"],
-  note: [...baseHeaders, "Content", "Cube Demonstrations"],
 };
-
-// Each demonstration occupies one line: Title | moves | optional starting scramble.
-export function parseDemonstrations(value) {
-  return lines(value).map((line) => {
-    const parts = line.split("|").map((part) => part.trim());
-    if (parts.length === 1) return { title: "", moves: parts[0], setup: "" };
-    if (parts.length > 3)
-      throw new Error(
-        "Write each cube demonstration as Title | Moves | Starting Scramble.",
-      );
-    return { title: parts[0], moves: parts[1], setup: parts[2] || "" };
-  });
-}
-
-export function serializeDemonstrations(list) {
-  return list
-    .map(
-      (d) =>
-        `${d.title.replace(/\|/g, "/")} | ${d.moves}${d.setup ? ` | ${d.setup}` : ""}`,
-    )
-    .join("\n");
-}
 
 export function importRow(type, row) {
   try {
     const puzzle = importedPuzzle(row.Puzzle);
-    if (type === "lesson" || type === "note") {
-      const content = paragraphs(row.Content);
-      const demos = buildDemonstrations(
-        parseDemonstrations(row["Cube Demonstrations"]),
-        puzzle,
-      );
-      if (!content && !demos.length)
-        throw new Error("Add content or a cube demonstration.");
-      return {
-        content,
-        ...(demos.length ? { cube: { puzzle, demonstrations: demos } } : {}),
-        detail:
-          str(row.Content).slice(0, 80) ||
-          `${demos.length} cube demonstration(s)`,
-      };
-    }
     const input = {
       puzzle,
       setup: row["Starting Scramble"],
@@ -414,21 +345,6 @@ export function validateCubeEntry(entry) {
     )
       fail();
     for (const move of cube.current) puzzle.applyMove(puzzle.solved(), move);
-  }
-  if (cube.demonstrations != null) {
-    if (!Array.isArray(cube.demonstrations)) fail();
-    for (const d of cube.demonstrations) {
-      if (
-        !d ||
-        typeof d !== "object" ||
-        typeof d.title !== "string" ||
-        typeof d.moves !== "string" ||
-        typeof d.setup !== "string"
-      )
-        fail();
-      puzzle.parse(d.moves);
-      puzzle.parse(d.setup);
-    }
   }
   if (isCubeType(entry.type)) {
     if (entry.type === "cube-algorithm" && !cube.moves) fail();

@@ -18,7 +18,7 @@ Other risks include displaying missing statistics as zero, hiding useful existin
 
 - The three layers are supported sections, and each section is optional. A practice-oriented module can show activity and metrics without a completion percentage. Sections appear in a consistent order when present.
 - Progress can be reported as completed and total counts or as a percentage for weighted milestones. The existing global `getProgress` contract remains compatible, and the global dashboard continues to aggregate challenges independently.
-- Three to five main metrics is a recommendation. Core does not automatically hide additional metrics. Modules place secondary statistics in an expandable details section, which avoids adding another page or navigation route. Chess shows its Common Tools and Specialised Materials in the main dashboard.
+- Three to five main metrics is a recommendation. Core does not automatically hide additional metrics. Modules place secondary statistics in an expandable details section, which avoids adding another page or navigation route. Chess shows its Common Tools and Specialised Tools in the main dashboard.
 - Metrics support either progress bars or standalone values, such as a best solve time or the number of songs in a repertoire.
 - Unsupported sections and metrics are omitted. A supported statistic that is currently unavailable displays "Unavailable", which distinguishes it from a real value of zero.
 - Dashboards are calculated from current saved data whenever the module renders. There is no additional dashboard storage, event system, or database migration.
