@@ -315,4 +315,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Moving only a highlight while the keys are held was rejected because nothing would be visible with the explorer closed.
 - **Techniques:** Presses wait in a short queue and expire after one second. Pages reserve space for the button only where their own side margin is too narrow.
 - **Verification:** Unit tests, frontend build, and browser checks of held and quick presses across levels, challenges, and coding tools, and of the button on eight kinds of page at five window sizes with the Google Drive notice shown and hidden.
-- **References:** Branch `cursor/hold-to-jump-explorer-button-e681`.
+- **References:** Branch `cursor/hold-to-jump-explorer-button-e681`, pull request [#30](https://github.com/Emesteea/Learnium-2/pull/30).
