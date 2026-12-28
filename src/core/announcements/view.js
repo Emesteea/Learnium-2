@@ -8,6 +8,7 @@ import {
   BASE, BLOCKS, KINDS, announcementLink, adminAnnouncementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
 } from './content.js';
 import { formatOf, formatLabel, isDismissible, noteHtml, formattedHtml, announcementLabel } from './format.js';
+import { pageTitle } from '../branding.js';
 import {
   isOutdated, legacyAnnouncements, isUnread, markAnnouncementsRead, refreshAnnouncementNotifications, unreadAnnouncementCount,
 } from './notifications.js';
@@ -104,7 +105,7 @@ export async function renderAnnouncements(optionsHost = host) {
   const container = root;
   const alive = () => token === generation && container.isConnected;
   const route = parseRoute();
-  document.title = 'Announcements · Learnium 2';
+  document.title = pageTitle('Announcements');
   try {
     const connection = await getCommunityConnection().catch(() => null);
     if (!alive()) return;
@@ -440,7 +441,7 @@ function adminSummary(a) {
 function renderDetail(content, a, ctx) {
   const interactive = canInteract(a);
   const note = formatOf(a) === 'note';
-  if (!ctx.admin) document.title = `${announcementLabel(a)} · Learnium 2`;
+  if (!ctx.admin) document.title = pageTitle(announcementLabel(a));
   const manage = ctx.admin ? managementActions(a) : '';
   content.innerHTML = `<div class="announcement-detail">
     ${ctx.admin ? `<a class="community-back" href="${adminAnnouncementLink()}">← ${publisher() ? 'Manage announcements' : 'My drafts'}</a>` : '<a class="community-back" href="#/announcements">← All announcements</a>'}

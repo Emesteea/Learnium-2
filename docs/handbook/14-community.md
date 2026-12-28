@@ -75,7 +75,7 @@ If the frontend is deployed before the Worker is configured, Google sign-in and 
 
 | Role | Permissions |
 | --- | --- |
-| Owner | Manage all challenges, publish official challenges, assign roles, moderate content, view statistics and feedback, publish announcements, check service health, and change review settings |
+| Owner | Manage all challenges, publish official challenges, assign roles, moderate content, view statistics and feedback, publish announcements, check service health, change review settings, and change the website name, tagline, and logo |
 | Administrator | Publish and approve announcements, manage official challenges, and moderate Community and announcement comments |
 | Developer | Publish and manage official challenges, prepare announcement drafts for approval, and answer questions on announcements |
 | Moderator | Review and hide Community challenges, handle reports, suspend regular users, prepare announcement drafts for approval, and moderate announcement comments |
@@ -134,6 +134,8 @@ The panel also supports bulk moderation, CSV exports, and filtering the activity
 Usage statistics are collected by `src/core/analytics.js`. The browser sends general events and does not send learning content. Users can turn collection off in **Settings → Usage statistics**. Visitor and daily activity records expire after 90 days; aggregated daily counts expire after two years. The owner can clear usage statistics in **Admin → Settings** by typing **CLEAR**. This deletes the visit, visitor, and daily usage records. Users, Community challenges, comments, feedback, and account activity stay.
 
 By default, challenges appear immediately after publishing. The owner can enable **Admin → Settings → Review Community challenges before publishing**.
+
+The owner can also change the website name, tagline, and logo in **Admin → Settings**. The Worker stores that branding in D1 and serves it from the public `/community/branding` address, so every visitor sees the same identity. If the service is unavailable, Learnium keeps the default name, tagline, and logo. Deploy the updated Worker before the website so the branding form and public branding address are available.
 
 Moderators can hide a challenge from Learnium. The underlying file belongs to its creator, so only the creator can remove the file's direct Google Drive sharing.
 

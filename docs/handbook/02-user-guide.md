@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-The top bar contains the **Learnium 2** logo, which returns to the homepage, the profile menu, **Help & About**, and **Settings**.
+The top bar contains the website logo and name, which return to the homepage, the profile menu, **Help & About**, and **Settings**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
 A typical learning flow is:
 
@@ -23,7 +23,7 @@ A typical learning flow is:
 
 ## Create and manage challenges
 
-Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
+Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **Import challenge** beside it adds a challenge from an exported challenge file, a backup, or a module AI template. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
@@ -33,7 +33,7 @@ Use a challenge's actions menu to pin it, edit it, open its settings, export it,
 
 ## Build a syllabus
 
-Open a challenge to see its syllabus. Use **Items** to group content, and nest Items as deeply as you need. For example:
+Open a challenge to see its syllabus. A **Contents** panel lists the challenge hierarchy. Select an entry in the panel to open it. **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries, and **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level. Use **Items** to group content, and nest Items as deeply as you need. For example:
 
 ```text
 Learning web development
@@ -144,7 +144,7 @@ Use **Community** in the top bar to browse free official and community challenge
 
 ## Track progress
 
-Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile and progress for each discipline.
+Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile and a coloured progress circle for each discipline. The circles wrap onto the next line when the row is full.
 
 Overall progress is the average of all challenges, with each challenge carrying equal weight. A challenge that you mark complete counts as 100%. Otherwise, its progress comes from its module.
 

@@ -6,10 +6,10 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. On smaller screens, the navigation links appear on a second row. The top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
+- The persistent top bar provides the website logo and name, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. The owner can change the name, tagline, and logo in **Admin → Settings**. On smaller screens, the navigation links appear on a second row. The top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
 - **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** joined directly below it. On smaller screens, the template and import area appear below the instructions.
-- The homepage shows overall progress and the current profile's challenges.
-- Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading.
+- The homepage shows overall progress, a wrapping row of coloured discipline circles, **Import challenge**, and the current profile's challenges.
+- Opening a challenge shows its syllabus beside a contents tree. The challenge root displays the module dashboard below the workspace heading. **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries; **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
 

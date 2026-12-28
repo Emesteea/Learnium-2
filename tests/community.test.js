@@ -182,3 +182,21 @@ test('publishing, discovery, reactions, comments, and moderation work together',
   assert.equal((await call(`/listings/${second.data.listing.id}`)).status, 404);
   assert((await call('/admin/audit', { user: 'owner' })).data.items.length > 0);
 });
+
+test('the owner can change the public website branding', async () => {
+  const initial = await call('/branding');
+  assert.equal(initial.status, 200);
+  assert.equal(initial.data.branding.name, 'Learnium 2');
+  assert.equal((await send('/admin/branding', 'moderator', { name: 'Nope', tagline: 'No', logo: '' })).status, 403);
+  assert.equal((await send('/admin/branding', 'owner', { name: '', tagline: 'Study', logo: '' })).status, 400);
+  assert.equal((await send('/admin/branding', 'owner', { name: 'Study Hub', tagline: 'Learn together', logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 400);
+  const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const saved = await send('/admin/branding', 'owner', { name: 'Study Hub', tagline: 'Learn together', logo });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.deepEqual(saved.data.branding, { name: 'Study Hub', tagline: 'Learn together', logo });
+  assert.deepEqual((await call('/branding')).data.branding, saved.data.branding);
+  assert.deepEqual((await call('/admin/settings', { user: 'owner' })).data.settings.branding, saved.data.branding);
+  const cleared = await send('/admin/branding', 'owner', { name: 'Learnium 2', tagline: 'Multi-Learning Platform', logo: '' });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.branding.logo, '');
+});
