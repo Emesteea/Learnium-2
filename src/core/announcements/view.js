@@ -7,6 +7,7 @@ import { confirmAction, showToast, closeDialog } from '../dom.js';
 import {
   BASE, BLOCKS, KINDS, announcementLink, adminAnnouncementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
 } from './content.js';
+import { formatOf, formatLabel, isDismissible, noteHtml, announcementLabel } from './format.js';
 import {
   isOutdated, legacyAnnouncements, isUnread, markAnnouncementsRead, refreshAnnouncementNotifications, unreadAnnouncementCount,
 } from './notifications.js';
@@ -209,17 +210,26 @@ async function loadFeed(page) {
 }
 
 function feedCard(a) {
-  const text = a.body || a.blocks?.find((b) => b.type === 'text' || b.type === 'callout')?.text || '';
+  if (formatOf(a) === 'note') {
+    return `<article class="announcement-card announcement-note-card is-${esc(a.kind)}" data-announcement="${esc(a.id)}" data-note>
+      <div class="announcement-note">${noteHtml(a)}</div>
+      <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time><span class="community-badges">${isUnread(a.id) ? '<span class="community-badge announcement-new">New</span>' : ''}</span></div>
+    </article>`;
+  }
+  const text = a.body || a.blocks?.find((b) => b.type === 'text' || b.type === 'callout')?.text
+    || (!a.title && !a.blocks?.some((b) => b.type === 'image' && b.media)
+      ? (a.blocks || []).map((b) => b.caption || b.question || b.label || b.prompt || b.media?.name || '').find(Boolean) || ''
+      : '');
   const excerpt = text.length > 420 ? `${text.slice(0, 417).trimEnd()}…` : text;
   const image = a.blocks?.find((b) => b.type === 'image' && b.media);
   const types = [...new Set((a.blocks || []).map((b) => BLOCKS[b.type]).filter(Boolean))];
   const interactive = canInteract(a);
   return `<article class="announcement-card ${a.pinned ? 'is-pinned' : ''}" data-announcement="${esc(a.id)}">
     ${badges(a, { unread: isUnread(a.id) })}
-    <h2><a href="${announcementLink(a.id)}">${esc(a.title)}</a></h2>
+    ${a.title ? `<h2><a href="${announcementLink(a.id)}">${esc(a.title)}</a></h2>` : ''}
     <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time>${a.endsAt ? `<span>Available until ${esc(dateTime(a.endsAt))}</span>` : ''}</div>
     ${excerpt ? `<p class="community-text announcement-excerpt">${esc(excerpt)}</p>` : ''}
-    ${image ? `<a class="announcement-feed-image" href="${announcementLink(a.id)}" aria-label="Read ${esc(a.title)}"><figure class="announcement-media"><div class="announcement-media-frame" data-media="${esc(image.media.id)}" data-media-type="image"><span class="small-muted">Loading image…</span></div>${image.caption ? `<figcaption>${esc(image.caption)}</figcaption>` : ''}</figure></a>` : ''}
+    ${image ? `<a class="announcement-feed-image" href="${announcementLink(a.id)}" aria-label="Read ${esc(announcementLabel(a))}"><figure class="announcement-media"><div class="announcement-media-frame" data-media="${esc(image.media.id)}" data-media-type="image"><span class="small-muted">Loading image…</span></div>${image.caption ? `<figcaption>${esc(image.caption)}</figcaption>` : ''}</figure></a>` : ''}
     ${types.length ? `<div class="community-tags">${types.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     <div class="announcement-card-footer">
       ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}
@@ -295,6 +305,14 @@ function renderFeed(content, initial, ctx) {
       button.onclick = () => load(Number(button.dataset.page), true);
     });
     syncRead();
+    // Short notes have no detail link, so showing them in the list marks them as read.
+    const notes = data.items.filter((a) => formatOf(a) === 'note' && a.available && !a.read).map((a) => a.id);
+    if (notes.length) {
+      void ensureNotifications().then(() => {
+        const unread = notes.filter(isUnread);
+        if (ctx.alive() && unread.length) return markAnnouncementsRead(unread);
+      }).catch(() => {});
+    }
   };
   const load = async (page = 1, scroll = false) => {
     const token = ++request;
@@ -379,7 +397,7 @@ function bindManagement(container, items, ctx, done) {
       if (action === 'delete') {
         const ok = await confirmAction({
           title: 'Delete announcement',
-          message: `Delete “${a.title}” and its comments, reactions, and poll votes? This cannot be undone.`,
+          message: `Delete “${announcementLabel(a)}” and its comments, reactions, and poll votes? This cannot be undone.`,
           confirmText: 'Delete announcement',
         });
         if (!ok) return;
@@ -392,30 +410,37 @@ function bindManagement(container, items, ctx, done) {
   });
 }
 
+function adminSummary(a) {
+  const banner = a.banner ? `Banner · ${isDismissible(a) ? 'Closable' : 'Cannot be closed'}` : 'No banner';
+  return `<span>${esc(formatLabel(a))}</span><span>${esc(banner)}</span>`;
+}
+
 function renderDetail(content, a, ctx) {
   const interactive = canInteract(a);
-  if (!ctx.admin) document.title = `${a.title} · Learnium 2`;
+  const note = formatOf(a) === 'note';
+  if (!ctx.admin) document.title = `${announcementLabel(a)} · Learnium 2`;
   const manage = ctx.admin ? managementActions(a) : '';
   content.innerHTML = `<div class="announcement-detail">
     ${ctx.admin ? `<a class="community-back" href="${adminAnnouncementLink()}">← ${publisher() ? 'Manage announcements' : 'My drafts'}</a>` : '<a class="community-back" href="#/announcements">← All announcements</a>'}
     ${manage ? `<div class="community-manage">${manage}</div>` : ''}
     <article class="announcement-card announcement-article" data-announcement="${esc(a.id)}">
       ${badges(a, { manage: Boolean(a.canEdit) })}
-      <h1>${esc(a.title)}</h1>
+      ${a.title ? `<h1>${esc(a.title)}</h1>` : ctx.admin ? `<h1 class="announcement-untitled">${esc(formatLabel(a))}</h1>` : ''}
       <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time>
         ${a.endsAt ? `<span>Available until ${esc(dateTime(a.endsAt))}</span>` : ''}
         ${a.author && a.canEdit ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
       ${a.canEdit && !a.available ? `<div class="community-notice">This announcement is ${esc(a.status === 'pending' ? 'awaiting approval' : a.status)} and is not currently visible to readers.</div>` : ''}
       ${a.reviewNote ? `<div class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</div>` : ''}
-      ${a.body ? `<div class="community-text announcement-body">${esc(a.body)}</div>` : ''}
+      ${ctx.admin ? `<div class="announcement-meta">${adminSummary(a)}</div>` : ''}
+      ${note ? `<div class="announcement-note announcement-note-detail">${noteHtml(a)}</div>` : a.body ? `<div class="community-text announcement-body">${esc(a.body)}</div>` : ''}
       ${(a.blocks || []).map((b) => blockHtml(b, { interactive })).join('')}
       <div class="announcement-card-footer">
         ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}
         ${a.available ? '<button type="button" class="button button-quiet button-small" data-copy-link>Copy link</button>' : ''}
       </div>
     </article>
-    ${interactive && !user ? '<div class="community-notice announcement-signin"><span>Sign in to react, comment, vote, and ask questions.</span><button type="button" class="button button-secondary button-small" data-signin>Sign in</button></div>' : ''}
-    ${interactive ? `<section class="announcement-panel announcement-comments"><h2>Comments</h2><div data-thread="comment" data-enabled="${a.commentsEnabled ? '1' : '0'}"></div></section>` : ''}
+    ${interactive && !user && !note ? '<div class="community-notice announcement-signin"><span>Sign in to react, comment, vote, and ask questions.</span><button type="button" class="button button-secondary button-small" data-signin>Sign in</button></div>' : ''}
+    ${interactive && !note ? `<section class="announcement-panel announcement-comments"><h2>Comments</h2><div data-thread="comment" data-enabled="${a.commentsEnabled ? '1' : '0'}"></div></section>` : ''}
   </div>`;
   ctx.media.mount(content, (a.blocks || []).map((b) => b.media));
   bindReactions(content, [a], ctx);
@@ -623,8 +648,8 @@ async function renderManage(content, ctx, status = '', page = 1) {
     </section>` : ''}
     <div class="announcement-feed">${data.items.length ? data.items.map((a) => `<article class="announcement-card announcement-manage-card" data-announcement="${esc(a.id)}">
       ${badges(a, { manage: true })}
-      <h2><a href="${adminAnnouncementLink('view', a.id)}">${esc(a.title)}</a></h2>
-      <div class="announcement-meta"><span>${esc(dateTime(a.startsAt))}</span>${a.endsAt ? `<span>Expires ${esc(dateTime(a.endsAt))}</span>` : '<span>Permanent</span>'}${a.author ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
+      <h2><a href="${adminAnnouncementLink('view', a.id)}">${esc(announcementLabel(a))}</a></h2>
+      <div class="announcement-meta">${adminSummary(a)}<span>${esc(dateTime(a.startsAt))}</span>${a.endsAt ? `<span>Expires ${esc(dateTime(a.endsAt))}</span>` : '<span>Permanent</span>'}${a.author ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
       ${a.reviewNote ? `<p class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</p>` : ''}
       <div class="community-actions">${managementActions(a)}</div>
     </article>`).join('') : '<div class="empty-state"><h2>No announcements here</h2><p>Create an announcement to share news with learners.</p></div>'}</div>
@@ -651,7 +676,7 @@ async function renderManage(content, ctx, status = '', page = 1) {
   content.querySelector('[data-connect-drive]')?.addEventListener('click', async () => {
     try {
       const { getConnection, beginConnection } = await import('../sync/auth.js');
-      await beginConnection(await getConnection() ? { publishing: true } : {});
+      await beginConnection(await getConnection() ? { publishing: true } : { publishScope: true });
     } catch (error) { toastError(error); }
   });
 }

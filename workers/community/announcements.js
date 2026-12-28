@@ -1,6 +1,6 @@
 import { ADMINS } from './admins.js';
 import { communityDriveToken, initializeAccounts } from './accounts.js';
-import { inspectMedia, MEDIA_LIMITS } from './announcement-media.js';
+import { inspectMedia, attachmentName, MEDIA_LIMITS } from './announcement-media.js';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -8,16 +8,40 @@ const APP = 'learnium-2-announcements';
 const PUBLISH_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const TEAM = ['owner', 'administrator', 'developer', 'moderator'];
 const REACTIONS = ['like', 'celebrate', 'helpful'];
+const FORMATS = ['note', 'message', 'media'];
+const NOTE_LIMIT = 500;
+const ANNOUNCEMENT_BODY_LIMIT = 512 * 1024;
+
+export function formatOf(a) {
+  if (FORMATS.includes(a.format)) return a.format;
+  return a.blocks && a.blocks !== '[]' ? 'media' : 'message';
+}
+export function formattingOf(a) {
+  try {
+    const runs = JSON.parse(a.formatting || '[]');
+    return Array.isArray(runs) ? runs : [];
+  } catch { return []; }
+}
+export function dismissibleOf(a) {
+  return formatOf(a) === 'media' || a.dismissible == null ? true : Boolean(a.dismissible);
+}
+export function announcementLabel(title, body) {
+  if (title) return title;
+  const text = String(body || '').replace(/\s+/g, ' ').trim();
+  if (!text) return 'Untitled announcement';
+  return text.length > 80 ? `${text.slice(0, 77).trimEnd()}…` : text;
+}
 
 export const canPublishAnnouncements = (u) => Boolean(u && !u.suspended && ['owner', 'administrator'].includes(u.role));
 const isTeam = (u) => Boolean(u && !u.suspended && TEAM.includes(u.role));
 const canModerate = (u) => Boolean(u && !u.suspended && ['owner', 'administrator', 'moderator'].includes(u.role));
 
 const SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
+  LEFT JOIN announcement_formats f ON f.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 
 const ACTIVE = 'a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)';
@@ -47,7 +71,7 @@ function readable(u, a) {
 export function deleteAnnouncementData(target) {
   return [
     ['DELETE FROM community_authors WHERE target_type=\'announcement-comment\' AND target_id IN (SELECT id FROM announcement_comments WHERE announcement_id=?)', target],
-    ...['announcement_details', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
+    ...['announcement_details', 'announcement_formats', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
       .map((table) => [`DELETE FROM ${table} WHERE announcement_id=?`, target]),
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id=?', target],
   ];
@@ -124,6 +148,8 @@ export function createAnnouncementService(h) {
       }
       const result = {
         id: a.id, title: a.title, body: a.body, kind: a.kind, audience: a.audience,
+        format: formatOf(a), dismissible: dismissibleOf(a),
+        ...(formatOf(a) === 'note' ? { formatting: formattingOf(a) } : {}),
         startsAt: a.starts_at, endsAt: a.ends_at, createdAt: a.created_at, updatedAt: a.updated_at,
         pinned: Boolean(a.pinned), commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
         banner: a.banner == null ? true : Boolean(a.banner),
@@ -179,17 +205,22 @@ export function createAnnouncementService(h) {
     return eligible;
   }
 
+  async function driveError(response, message) {
+    const error = new Error(`${message} (${response.status}).`);
+    error.driveStatus = response.status;
+    try {
+      const data = await response.json();
+      error.driveReason = data?.error?.errors?.[0]?.reason || data?.error?.status || '';
+    } catch { /* The status is enough to report the failure. */ }
+    return error;
+  }
+
   async function driveJson(token, url, options = {}) {
     const response = await googleFetch(url, {
       ...options,
       headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      const error = new Error(`Google Drive could not complete the request (${response.status}).`);
-      error.driveStatus = response.status;
-      throw error;
-    }
+    if (!response.ok) throw await driveError(response, 'Google Drive could not complete the request');
     if (response.status === 204) return {};
     const text = await response.text();
     return text ? JSON.parse(text) : {};
@@ -237,10 +268,7 @@ export function createAnnouncementService(h) {
       },
       body: JSON.stringify(meta),
     });
-    if (!start.ok) {
-      await start.body?.cancel();
-      throw new Error(`Google Drive could not start the upload (${start.status}).`);
-    }
+    if (!start.ok) throw await driveError(start, 'Google Drive could not start the upload');
     const location = new URL(start.headers.get('Location') || 'about:blank');
     if (location.protocol !== 'https:' || location.hostname !== 'www.googleapis.com') throw new Error('Google Drive returned an unexpected upload address.');
     return driveJson(token, location.href, { method: 'PUT', headers: { 'Content-Type': metadata.mimeType }, body: bytes });
@@ -252,10 +280,16 @@ export function createAnnouncementService(h) {
     if (!token) return false;
     try {
       if (shared) {
-        await driveJson(token, `${DRIVE}/files/${encodeURIComponent(m.drive_file_id)}/permissions?fields=id`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'anyone', role: 'reader' }),
-        });
+        try {
+          await driveJson(token, `${DRIVE}/files/${encodeURIComponent(m.drive_file_id)}/permissions?fields=id`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'anyone', role: 'reader' }),
+          });
+        } catch (error) {
+          // The file may already be shared, for example after an interrupted publication.
+          const file = await driveJson(token, `${DRIVE}/files/${encodeURIComponent(m.drive_file_id)}?fields=permissions(type,role)`).catch(() => null);
+          if (!file?.permissions?.some((p) => p.type === 'anyone')) throw error;
+        }
       } else {
         const file = await driveJson(token, `${DRIVE}/files/${encodeURIComponent(m.drive_file_id)}?fields=permissions(id,type)`);
         for (const p of file.permissions || []) {
@@ -267,17 +301,22 @@ export function createAnnouncementService(h) {
       await db.run('UPDATE announcement_media SET shared=? WHERE id=?', Number(shared), m.id);
       m.shared = Number(shared);
       return true;
-    } catch {
+    } catch (error) {
+      console.error('Announcement sharing failed:', error?.message || error);
+      m.shareStatus = error?.driveStatus || 0;
       return false;
     }
+  }
+
+  function shareFailure(m) {
+    if (m.shareStatus === 404) fail(409, 'file_unavailable', `“${m.name}” is no longer in Google Drive. Replace or remove it and try again.`);
+    fail(409, 'drive_required', `Learnium could not share “${m.name}” from Google Drive. Reconnect the Google Drive that stores it and try again.`);
   }
 
   async function shareFor(env, db, announcementId, extraIds = []) {
     const rows = await db.all('SELECT * FROM announcement_media WHERE announcement_id=? OR id IN (SELECT value FROM json_each(?))', announcementId, JSON.stringify(extraIds));
     for (const m of rows) {
-      if (!await setShared(env, db, m, true)) {
-        fail(409, 'drive_required', 'Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.');
-      }
+      if (!await setShared(env, db, m, true)) shareFailure(m);
     }
   }
 
@@ -289,8 +328,21 @@ export function createAnnouncementService(h) {
   }
 
   function cleanName(value) {
-    const name = str(value, 'File name', 255, { required: true }).replace(/[\u0000-\u001f\u007f/\\]/g, '_');
+    const name = str(typeof value === 'string' ? value.trim().slice(-255) : value, 'File name', 255, { required: true }).replace(/[\u0000-\u001f\u007f/\\]/g, '_');
     return name.slice(-180);
+  }
+  async function readUpload(request, type) {
+    const limit = MEDIA_LIMITS[type];
+    const tooLarge = () => fail(413, 'too_large', `${type === 'image' ? 'Images' : type === 'video' ? 'Videos' : 'Attachments'} must be ${limit / (1024 * 1024)} MB or smaller.`);
+    const length = Number(request.headers.get('Content-Length'));
+    if (length > limit) tooLarge();
+    if (length > 0) {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length > limit) tooLarge();
+      return bytes;
+    }
+    try { return await readBytes(request.body, limit); }
+    catch (error) { if (error.code === 'too_large') tooLarge(); throw error; }
   }
   function inspect(bytes, type, name, hints) {
     try { return inspectMedia(bytes, type, name, hints); }
@@ -313,7 +365,7 @@ export function createAnnouncementService(h) {
     requireCheck(user, isTeam);
     const type = url.searchParams.get('type') || '';
     if (!Object.hasOwn(MEDIA_LIMITS, type)) bad('Choose an image, video, or attachment.');
-    const name = cleanName(url.searchParams.get('name'));
+    let name = cleanName(url.searchParams.get('name'));
     await limit(db, user, 'announcement-upload', 40);
     const contentType = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
 
@@ -340,6 +392,7 @@ export function createAnnouncementService(h) {
       const response = await googleFetch(`${DRIVE}/files/${encodeURIComponent(fileId)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) fail(400, 'file_unavailable', 'Learnium could not read the file in your Google Drive.');
       const bytes = await readBytes(response.body, MEDIA_LIMITS[type]);
+      name = attachmentName(bytes, type, name);
       const info = inspect(bytes, type, name, { duration: body.duration, orientation: body.orientation });
       const checksum = await hash(bytes);
       if (checksum !== file.appProperties.sha256) bad('The Google Drive file failed its integrity check.');
@@ -353,25 +406,32 @@ export function createAnnouncementService(h) {
     }
 
     if (contentType !== 'application/octet-stream') fail(415, 'invalid_request', 'Expected a file upload.');
-    const bytes = await readBytes(request.body, MEDIA_LIMITS[type]);
+    const bytes = await readUpload(request, type);
+    name = attachmentName(bytes, type, name);
     const info = inspect(bytes, type, name, {
       duration: url.searchParams.get('duration'), orientation: url.searchParams.get('orientation'),
     });
     const checksum = await hash(bytes);
     const candidates = await ownerStorage(env, user) || [];
+    let failure = null;
     for (const candidate of candidates) {
       const token = await tokenFor(env, candidate.id);
       if (!token) continue;
       let uploaded;
-      try {
-        uploaded = await uploadToDrive(token, bytes, {
-          name, mimeType: info.mimeType,
-          appProperties: { learniumApp: APP, kind: 'announcement', sha256: checksum },
-        });
-        if (!uploaded?.id) throw new Error('Google Drive did not confirm the upload.');
-      } catch {
-        continue;
+      for (let attempt = 0; attempt < 2 && !uploaded; attempt++) {
+        try {
+          uploaded = await uploadToDrive(token, bytes, {
+            name, mimeType: info.mimeType,
+            appProperties: { learniumApp: APP, kind: 'announcement', sha256: checksum },
+          });
+          if (!uploaded?.id) { uploaded = null; throw new Error('Google Drive did not confirm the upload.'); }
+        } catch (error) {
+          failure = error;
+          const status = error.driveStatus;
+          if (status && status < 500 && status !== 429) break;
+        }
       }
+      if (!uploaded) continue;
       try {
         const m = await saveMedia(db, user, {
           driveFileId: uploaded.id, storageAccountId: candidate.id, storage: 'owner',
@@ -382,6 +442,13 @@ export function createAnnouncementService(h) {
         await driveJson(token, `${DRIVE}/files/${encodeURIComponent(uploaded.id)}`, { method: 'DELETE' }).catch(() => {});
         throw error;
       }
+    }
+    if (failure) {
+      console.error('Announcement upload failed:', failure.message);
+      if (failure.driveReason === 'storageQuotaExceeded') {
+        fail(409, 'owner_drive_unavailable', 'The owner’s Google Drive is full. Free some space, or use your own Google Drive to upload this file.');
+      }
+      fail(409, 'owner_drive_unavailable', 'Google Drive could not save this file in the owner’s Google Drive. Try again, or use your own Google Drive to upload this file.');
     }
     fail(409, 'owner_drive_unavailable', 'The owner’s Google Drive is not available for announcement media. Use your own Google Drive to upload this file.');
   }
@@ -413,17 +480,20 @@ export function createAnnouncementService(h) {
         return await readBytes(response.body, MEDIA_LIMITS[m.type]);
       } catch { return null; }
     };
-    if (m.shared) {
-      try { bytes = await publicDownload(m.drive_file_id, env); } catch { bytes = null; }
-      if (!bytes) bytes = await authenticated();
-    } else {
-      bytes = await authenticated();
-      if (!bytes && isPublic) {
-        try { bytes = await publicDownload(m.drive_file_id, env); } catch { bytes = null; }
-      }
+    const publicly = async () => {
+      try { return await publicDownload(m.drive_file_id, env); } catch { return null; }
+    };
+    // Read through the storing account first. Public download links can return a Google page instead of the file.
+    const sources = m.shared || isPublic ? [authenticated, publicly] : [authenticated];
+    let verified = false;
+    for (const source of sources) {
+      const candidate = await source();
+      if (!candidate) continue;
+      bytes = candidate;
+      if (await hash(candidate) === m.checksum) { verified = true; break; }
     }
     if (!bytes) fail(410, 'content_unavailable', 'This file is unavailable in Google Drive.');
-    if (await hash(bytes) !== m.checksum) fail(409, 'content_changed', 'This file in Google Drive has changed or is unavailable.');
+    if (!verified) fail(409, 'content_changed', 'This file in Google Drive has changed or is unavailable.');
     if (isPublic && !m.shared) {
       // Scheduled announcements share their files when the publication time is reached.
       const sharing = setShared(env, db, m, true);
@@ -474,7 +544,8 @@ export function createAnnouncementService(h) {
         }
         blocks.push({ id: blockId, type: b.type, mediaId, caption: str(b.caption, 'Caption', 500) });
       } else if (b.type === 'link') {
-        const raw = str(b.url, 'Link', 2000, { required: true });
+        let raw = str(b.url, 'Link', 2000, { required: true });
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && /^[^\s/]+\.[^\s/]+/.test(raw)) raw = `https://${raw}`;
         let url;
         try { url = new URL(raw); } catch { bad('Enter a valid web link.'); }
         if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) bad('Links must start with https:// or http://.');
@@ -551,8 +622,13 @@ export function createAnnouncementService(h) {
         Number(values.state === 'published'), time, target, target, token,
       ]);
     }
+    const format = values.format || (values.blocks.length ? 'media' : 'message');
+    const formatStatement = [`INSERT INTO announcement_formats (announcement_id,format,dismissible,formatting)
+      SELECT ?,?,?,? WHERE /*guard*/
+      ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
+      target, format, Number(format === 'media' || values.dismissible !== false), JSON.stringify(format === 'note' ? values.formatting || [] : [])];
     // Extra statements are guarded by the same write token.
-    for (const statement of extra) {
+    for (const statement of [formatStatement, ...extra]) {
       const [sql, ...args] = statement;
       statements.push([sql.replaceAll('/*guard*/', 'EXISTS (SELECT 1 FROM announcement_details guard WHERE guard.announcement_id=? AND guard.write_token=?)'), ...insertGuard(sql, args, target, token)]);
     }
@@ -584,13 +660,41 @@ export function createAnnouncementService(h) {
       commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
       reviewNote: a.review_note || '',
       scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now(),
+      format: formatOf(a), dismissible: dismissibleOf(a), formatting: formattingOf(a),
     };
+  }
+
+  // Short note formatting is stored as styled text runs, never as HTML.
+  function cleanFormatting(input) {
+    if (!Array.isArray(input) || input.length > 200) bad('The short note formatting is invalid.');
+    const runs = [];
+    for (const run of input) {
+      if (!isObject(run) || typeof run.text !== 'string') bad('The short note formatting is invalid.');
+      const text = run.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+      if (!text) continue;
+      const style = { bold: run.bold === true, italic: run.italic === true, underline: run.underline === true };
+      const last = runs.at(-1);
+      if (last && last.bold === style.bold && last.italic === style.italic && last.underline === style.underline) last.text += text;
+      else runs.push({ text, ...style });
+    }
+    while (runs.length) {
+      runs[0].text = runs[0].text.trimStart();
+      if (runs[0].text) break;
+      runs.shift();
+    }
+    while (runs.length) {
+      const last = runs.at(-1);
+      last.text = last.text.trimEnd();
+      if (last.text) break;
+      runs.pop();
+    }
+    return runs.map((r) => ({ text: r.text, ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}) }));
   }
 
   async function save(ctx, target = null) {
     const { db, user, env, request } = ctx;
     requireCheck(user, isTeam);
-    const body = await bodyOf(request);
+    const body = await bodyOf(request, ANNOUNCEMENT_BODY_LIMIT);
     const publisher = canPublishAnnouncements(user);
     const previous = target ? await get(db, target) : null;
     if (previous && !publisher && !ownDraft(user, previous)) fail(403, 'forbidden', 'You can edit only your own drafts.');
@@ -603,13 +707,32 @@ export function createAnnouncementService(h) {
     }
     await limit(db, user, 'announcement-save', 60);
 
-    const title = str(body.title ?? old?.title, 'Title', 120, { required: true });
-    const text = str(body.body !== undefined ? body.body : old?.body, 'Message', 5000);
+    const blocks = await validateBlocks(db, body.blocks, user, previous);
+    let format = body.format;
+    if (format === undefined) {
+      // Older clients do not send a format.
+      if (blocks.length) format = 'media';
+      else if (old?.format === 'note') format = 'note';
+      else if (old?.format === 'media' && (body.blocks === undefined || !(body.title ?? old.title))) format = 'media';
+      else format = 'message';
+    } else if (!FORMATS.includes(format)) bad('Choose an announcement format.');
+    if (format !== 'media' && blocks.length) bad('Choose Media and content to add content elements.');
+    const title = format === 'note' ? '' : str(body.title ?? old?.title, 'Title', 120, { required: format === 'message' });
+    let text = str(body.body !== undefined ? body.body : old?.body, format === 'note' ? 'Short note' : 'Message', format === 'note' ? NOTE_LIMIT : 5000);
+    let formatting = [];
+    if (format === 'note') {
+      if (body.formatting !== undefined) {
+        formatting = cleanFormatting(body.formatting);
+        text = str(formatting.map((r) => r.text).join(''), 'Short note', NOTE_LIMIT);
+      } else if (old?.format === 'note' && old.body === text) formatting = old.formatting;
+      if (!text) bad('Write the short note.');
+      if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
+    }
     const kind = body.kind ?? old?.kind ?? 'info';
     const audience = body.audience ?? old?.audience ?? 'all';
     if (!['info', 'warning', 'maintenance'].includes(kind)) bad('Choose a valid announcement type.');
     if (!['all', 'signed-in', 'signed-out'].includes(audience)) bad('Choose a valid audience.');
-    const blocks = await validateBlocks(db, body.blocks, user, previous);
+    if (format === 'message' && !text) bad('Write the message.');
     if (!text && !blocks.length) bad('Add text or at least one content element.');
     const time = now();
     let state;
@@ -664,17 +787,19 @@ export function createAnnouncementService(h) {
     if (state === 'published' && startsAt <= time && (!endsAt || endsAt > time)) {
       for (const mediaId of mediaIds) {
         const m = await db.first('SELECT * FROM announcement_media WHERE id=?', mediaId);
-        if (m && !await setShared(env, db, m, true)) {
-          fail(409, 'drive_required', 'Learnium could not share the announcement media from Google Drive. Reconnect the Google Drive that stores it and try again.');
-        }
+        if (m && !await setShared(env, db, m, true)) shareFailure(m);
       }
     }
 
+    const dismissible = bool(body.dismissible, 'Closable banner', old?.dismissible ?? true);
+    const banner = bool(body.banner, 'Banner', old?.banner ?? false);
+    const commentsEnabled = bool(body.commentsEnabled, 'Comments', old?.commentsEnabled ?? true);
     const values = {
       title, body: text, kind, audience, startsAt, endsAt, state, blocks, scheduled,
-      banner: bool(body.banner, 'Banner', old?.banner ?? false),
+      format, formatting, dismissible: format === 'media' ? true : dismissible,
+      banner: format === 'note' ? true : banner,
       pinned: bool(body.pinned, 'Pinned', old?.pinned ?? false),
-      commentsEnabled: bool(body.commentsEnabled, 'Comments', old?.commentsEnabled ?? true),
+      commentsEnabled: format === 'note' ? false : commentsEnabled,
       reviewNote: action === 'submit' ? '' : old?.reviewNote || '',
     };
     const mediaJson = JSON.stringify(mediaIds);
@@ -684,7 +809,7 @@ export function createAnnouncementService(h) {
     ];
     const pollIds = blocks.filter((b) => b.type === 'poll').map((b) => b.id);
     extra.push([`DELETE FROM announcement_votes WHERE announcement_id=? AND block_id NOT IN (SELECT value FROM json_each(?)) AND /*guard*/`, announcementId, JSON.stringify(pollIds)]);
-    await commit(db, previous, announcementId, values, extra, user, previous ? 'edit' : action, title);
+    await commit(db, previous, announcementId, values, extra, user, previous ? 'edit' : action, announcementLabel(title, text));
     for (const m of removed) await setShared(env, db, m, false);
     // If an active announcement was rescheduled into the future, keep its media private.
     if (state === 'published' && startsAt > time) await hideMedia(env, db, announcementId);
@@ -712,7 +837,7 @@ export function createAnnouncementService(h) {
       await db.batch([
         ...deleteAnnouncementData(target),
         ['DELETE FROM community_announcements WHERE id=?', target],
-        audit(user, 'announcement-delete', 'announcement', target, a.title),
+        audit(user, 'announcement-delete', 'announcement', target, announcementLabel(a.title, a.body)),
       ]);
       return json({ ok: true });
     }
@@ -750,7 +875,7 @@ export function createAnnouncementService(h) {
     } else bad('Unknown announcement action.');
 
     if (values.state === 'published' && values.startsAt <= time) await shareFor(env, db, target);
-    await commit(db, a, target, values, [], user, action, values.reviewNote || a.title);
+    await commit(db, a, target, values, [], user, action, values.reviewNote || announcementLabel(a.title, a.body));
     let mediaWarning = false;
     if (values.state !== 'published') mediaWarning = (await hideMedia(env, db, target)) > 0;
     return json({ announcement: await present(db, await get(db, target), user), mediaWarning });
@@ -936,6 +1061,7 @@ export function createAnnouncementService(h) {
       return json({
         items: await presentMany(db, rows.slice(0, 20), user), page, hasMore: rows.length > 20,
         storage: { ownerDrive: Boolean(storage?.length), ownerDriveEnabled: setting?.value !== 'false' },
+        formats: FORMATS,
       });
     }
     if (parts.length === 2 && target === 'settings' && method === 'POST') {
@@ -953,13 +1079,13 @@ export function createAnnouncementService(h) {
       requireCheck(user, canModerate);
       const page = pageOf(url);
       const rows = await db.all(
-        `SELECT r.*, a.title FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id
+        `SELECT r.*, a.title, a.body FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id
          WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 21 OFFSET ?`, (page - 1) * 20);
       const items = [];
       for (const r of rows.slice(0, 20)) {
         const c = await db.first(`${commentSelect()} WHERE c.id=?`, r.comment_id);
         items.push({
-          id: r.id, announcementId: r.announcement_id, title: r.title, reason: r.reason,
+          id: r.id, announcementId: r.announcement_id, title: announcementLabel(r.title, r.body), reason: r.reason,
           details: r.details, createdAt: r.created_at, comment: c ? commentView(c, user) : null,
         });
       }

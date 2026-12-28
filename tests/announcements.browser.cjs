@@ -140,6 +140,13 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
   }
 
   const step = (message) => console.log('STEP', message);
+  const until = async (check) => {
+    for (let i = 0; i < 50; i++) {
+      if (await check()) return;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error('Condition was not met.');
+  };
   const screenshot = (d, name) => d.page.screenshot({ path: path.join(OUTPUT, `${name}.png`), fullPage: true });
   const go = async (d, hash) => {
     await d.page.evaluate((value) => { location.hash = value; }, hash);
@@ -180,6 +187,10 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const landscape = path.join(fixtures, 'landscape.mp4');
     const attachment = path.join(fixtures, 'notes.txt');
     fs.writeFileSync(attachment, 'Announcement attachment');
+    const pdf = path.join(fixtures, 'Terms & Conditions (v2).pdf');
+    const pdfBytes = Buffer.alloc(5 * 1024 * 1024, 0x20);
+    pdfBytes.write('%PDF-1.4\n');
+    fs.writeFileSync(pdf, pdfBytes);
     const ff = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
     ff(['-f', 'lavfi', '-i', 'color=c=purple:s=320x180', '-frames:v', '1', image]);
     ff(['-f', 'lavfi', '-i', 'color=c=blue:s=90x160:d=1', '-c:v', 'libvpx', vertical]);
@@ -263,6 +274,9 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     assert.equal(await owner.page.locator('a[href="#/announcements/new"]').count(), 0);
     await go(owner, '#/announcements/new');
     const p = owner.page;
+    await p.waitForSelector('[data-format=media]');
+    await screenshot(owner, 'format-choice');
+    await p.click('[data-format=media]');
     await p.waitForSelector('[data-composer]');
     await p.fill('[data-composer] [name=title]', 'Welcome to the new Learnium');
     await p.fill('[data-composer] [name=body]', 'We have added a dedicated place for news.');
@@ -311,6 +325,9 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await block.locator('[data-field=url]').fill('https://example.com/news');
     await block.locator('[data-field=label]').fill('Read more news');
 
+    block = await add('text');
+    await block.locator('[data-field=text]').fill('More details about the update.');
+
     block = await add('callout');
     await block.locator('[data-field=text]').fill('Save your work before updating.');
 
@@ -324,7 +341,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const rich = (await call(owner, `/announcement-feed/${richId}`)).announcement;
     assert.equal(rich.status, 'published');
     assert.equal(rich.endsAt, null);
-    assert.equal(rich.blocks.length, 8);
+    assert.equal(rich.blocks.length, 9);
+    assert.equal(rich.format, 'media');
     assert(rich.blocks.filter((b) => b.media).every((b) => b.media.storage === 'owner'));
     await p.waitForSelector('.announcement-article .announcement-media img');
     await screenshot(owner, 'detail-desktop');
@@ -396,6 +414,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     step('developer drafts and administrator approval');
     await go(developer, '#/announcements/new');
+    await developer.page.click('[data-format=message]');
     await developer.page.waitForSelector('[data-composer]');
     assert.equal(await developer.page.locator('[data-save=release]').count(), 0);
     await developer.page.fill('[data-composer] [name=title]', 'Developer update');
@@ -430,6 +449,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     step('schedule, edit, unpublish, and archive on mobile');
     await go(admin, '#/announcements/new');
     await admin.page.setViewportSize({ width: 390, height: 844 });
+    await admin.page.click('[data-format=message]');
     await admin.page.waitForSelector('[data-composer]');
     await admin.page.fill('[data-composer] [name=title]', 'Scheduled maintenance');
     await admin.page.fill('[data-composer] [name=body]', 'Maintenance will take place soon.');
@@ -467,6 +487,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.uncheck('[data-owner-storage]');
     await p.waitForFunction(() => document.querySelector('.announcement-storage')?.textContent.includes('Publishers store new files'));
     await go(admin, '#/announcements/new');
+    await admin.page.click('[data-format=media]');
     await admin.page.waitForSelector('[data-composer]');
     await admin.page.fill('[data-composer] [name=title]', 'Fallback media');
     await admin.page.click('[data-add=image]');
@@ -484,6 +505,84 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await admin.page.waitForSelector('.announcement-article');
     const fallbackId = (await admin.page.evaluate(() => location.hash)).split('/').pop();
     assert.equal((await call(admin, `/announcement-feed/${fallbackId}`)).announcement.blocks[0].media.storage, 'publisher');
+
+    await go(owner, '#/announcements/manage');
+    await p.check('[data-owner-storage]');
+    await p.waitForFunction(() => document.querySelector('.announcement-storage')?.textContent.includes('Your Google Drive is connected'));
+
+    step('untitled media announcement with a PDF');
+    await go(owner, '#/announcements/new');
+    await p.click('[data-format=media]');
+    await p.click('[data-add=image]');
+    await p.locator('[data-upload]').setInputFiles(pdf);
+    await p.locator('[data-upload-status]').getByText('This is a PDF', { exact: false }).waitFor();
+    await p.click('[data-remove-block]');
+    await p.click('[data-add=file]');
+    await p.locator('[data-upload]').setInputFiles(pdf);
+    await p.waitForFunction(() => document.querySelector('[data-upload-status]')?.textContent.includes('Terms & Conditions (v2).pdf'));
+    await p.fill('[data-field=caption]', 'Read the terms');
+    await p.check('[data-composer] [name=banner]');
+    assert.equal(await p.locator('[name=dismissible]').count(), 0);
+    await p.click('[data-save=release]');
+    await p.waitForSelector('.announcement-article');
+    const pdfId = (await p.evaluate(() => location.hash)).split('/').pop();
+    assert.equal((await call(owner, `/announcement-feed/${pdfId}`)).announcement.title, '');
+    const pdfDownload = p.waitForEvent('download');
+    await p.click('[data-download-media]');
+    assert.equal((await pdfDownload).suggestedFilename(), 'Terms & Conditions (v2).pdf');
+    const pdfTab = owner.context.waitForEvent('page');
+    await p.click('[data-open-media]');
+    const opened = await pdfTab;
+    await until(() => opened.url().startsWith('blob:'));
+    await opened.close();
+
+    step('short note with formatting and a fixed banner');
+    await go(owner, '#/announcements/new');
+    await p.click('[data-format=note]');
+    await p.click('[data-note-editor]');
+    await p.keyboard.type('Remember to ');
+    await p.click('[data-style=bold]');
+    await p.keyboard.type('practise');
+    await p.click('[data-style=bold]');
+    await p.keyboard.press('Enter');
+    await p.click('[data-style=italic]');
+    await p.keyboard.type('every day');
+    await p.click('[data-style=italic]');
+    await p.click('[data-style=underline]');
+    await p.keyboard.type('!');
+    await p.uncheck('[name=dismissible]');
+    await screenshot(owner, 'note-composer');
+    await p.click('[data-save=release]');
+    await p.waitForSelector('.announcement-article .announcement-note');
+    const noteId = (await p.evaluate(() => location.hash)).split('/').pop();
+    const note = (await call(owner, `/announcement-feed/${noteId}`)).announcement;
+    assert.equal(note.body, 'Remember to practise\nevery day!');
+    assert.deepEqual(note.formatting.filter((r) => r.bold).map((r) => r.text), ['practise']);
+    assert(note.formatting.some((r) => r.italic && r.text.includes('every day')));
+    assert(note.formatting.some((r) => r.underline && r.text === '!'));
+    assert.equal(note.dismissible, false);
+    await p.click(`.announcement-detail a[href="#/community/admin/announcements/edit/${noteId}"]`);
+    await p.waitForSelector('[data-note-editor] strong');
+    assert.equal(await p.isChecked('[name=dismissible]'), false);
+    await p.click('[data-save=save]');
+    await p.waitForSelector('.announcement-article .announcement-note');
+    assert.deepEqual((await call(owner, `/announcement-feed/${noteId}`)).announcement.formatting, note.formatting);
+
+    await go(alice, '#/modules');
+    await alice.page.evaluate(() => window.dispatchEvent(new Event('learnium-announcements-changed')));
+    const noteBanner = alice.page.locator('#app-announcements .app-announcement.is-note');
+    await noteBanner.waitFor();
+    assert.equal(await noteBanner.locator('a, button').count(), 0);
+    assert.equal(await noteBanner.locator('strong').innerText(), 'practise');
+    await screenshot(alice, 'note-banner-mobile');
+    await noOverflow(alice);
+    await go(alice, '#/announcements');
+    const noteCard = alice.page.locator(`[data-announcement="${noteId}"]`);
+    await noteCard.waitFor();
+    assert.equal(await noteCard.locator('a, button').count(), 0);
+    assert.equal(await alice.page.locator(`[data-announcement="${pdfId}"] h2`).count(), 0);
+    assert.match(await alice.page.locator(`[data-announcement="${pdfId}"]`).innerText(), /Read the terms/);
+    await until(async () => (await call(alice, `/announcement-feed/${noteId}`)).announcement.read);
 
     step('mark all announcements as read');
     await go(alice, '#/announcements');

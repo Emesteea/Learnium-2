@@ -64,7 +64,7 @@ export function mediaHtml(m, caption = '') {
   if (!m) return '<div class="community-notice">This file is no longer available.</div>';
   if (m.type === 'file') {
     return `<div class="announcement-attachment"><div><strong>${esc(m.name)}</strong><small>${esc(size(m.size))}</small>${caption ? `<p class="community-text">${esc(caption)}</p>` : ''}</div>
-      <button type="button" class="button button-secondary" data-download-media="${esc(m.id)}">Download</button></div>`;
+      <div class="community-actions">${m.mimeType === 'application/pdf' ? `<button type="button" class="button button-quiet" data-open-media="${esc(m.id)}">Open PDF</button>` : ''}<button type="button" class="button button-secondary" data-download-media="${esc(m.id)}">Download</button></div></div>`;
   }
   const vertical = m.type === 'video' && m.orientation === 'vertical';
   return `<figure class="announcement-media ${vertical ? 'is-vertical' : m.type === 'video' ? 'is-landscape' : ''}">
@@ -113,21 +113,21 @@ export function createMediaLoader({ anonymous = false } = {}) {
   let disposed = false;
   let observer = null;
 
-  async function get(m) {
-    if (urls.has(m.id)) return urls.get(m.id);
-    if (pending.has(m.id)) return pending.get(m.id);
+  async function get(m, type = m.type === 'file' ? 'application/octet-stream' : m.mimeType) {
+    const key = `${m.id}:${type}`;
+    if (urls.has(key)) return urls.get(key);
+    if (pending.has(key)) return pending.get(key);
     const task = (async () => {
       const response = await publicAnnouncementRequest(`${BASE}/media/${enc(m.id)}`, { raw: true, anonymous });
       const blob = await response.blob();
       if (disposed) throw new Error('The announcement was closed.');
-      const type = m.type === 'file' ? 'application/octet-stream' : m.mimeType;
       const url = URL.createObjectURL(new Blob([blob], { type }));
-      urls.set(m.id, url);
+      urls.set(key, url);
       return url;
     })();
-    pending.set(m.id, task);
+    pending.set(key, task);
     try { return await task; }
-    finally { pending.delete(m.id); }
+    finally { pending.delete(key); }
   }
 
   function mount(container, media, { autoplay = false } = {}) {
@@ -188,6 +188,7 @@ export function createMediaLoader({ anonymous = false } = {}) {
         const m = byId.get(button.dataset.downloadMedia);
         if (!m) return;
         button.disabled = true;
+        button.textContent = 'Downloading…';
         try {
           const url = await get(m);
           const a = document.createElement('a');
@@ -197,6 +198,27 @@ export function createMediaLoader({ anonymous = false } = {}) {
           a.click();
           a.remove();
         } catch (error) {
+          const { toastError } = await import('../community/shared.js');
+          toastError(error);
+        } finally {
+          if (button.isConnected) { button.disabled = false; button.textContent = 'Download'; }
+        }
+      };
+    });
+    container.querySelectorAll('[data-open-media]').forEach((button) => {
+      button.onclick = async () => {
+        const m = byId.get(button.dataset.openMedia);
+        if (!m) return;
+        // Open the tab during the click so the browser does not block it.
+        const tab = window.open('', '_blank');
+        button.disabled = true;
+        try {
+          const url = await get(m, 'application/pdf');
+          if (!tab) throw new Error('Allow pop-ups to open this PDF, or use Download.');
+          tab.opener = null;
+          tab.location.href = url;
+        } catch (error) {
+          tab?.close();
           const { toastError } = await import('../community/shared.js');
           toastError(error);
         } finally {

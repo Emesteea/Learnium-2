@@ -34,14 +34,9 @@
   --admin-side-active: #173330;
 }
 :root:has(.admin-shell) body { background: var(--bg); color: var(--ink); }
-:root:has(.admin-shell) .topbar { background: var(--admin-side); border-bottom-color: #24403c; color: #f2f7f6; }
-:root:has(.admin-shell) .topbar .brand { color: #f2f7f6; }
-:root:has(.admin-shell) .topbar .brand small { color: var(--admin-side-ink); }
-:root:has(.admin-shell) .topbar .brand-mark { background: var(--admin-accent); color: #08201d; }
-:root:has(.admin-shell) .topbar .main-navigation a { color: var(--admin-side-ink); }
-:root:has(.admin-shell) .topbar .main-navigation a:hover { background: var(--admin-side-active); color: #fff; }
-:root:has(.admin-shell) .topbar .button-quiet { background: transparent; border-color: transparent; color: var(--admin-side-ink); }
-:root:has(.admin-shell) .topbar .button-quiet:hover { background: var(--admin-side-active); color: #fff; }
+:root:has(.admin-shell) #app-shell > .topbar,
+:root:has(.admin-shell) #app-shell > .app-announcements,
+:root:has(.admin-shell) #app-shell > .drive-warning-banner { display: none !important; }
 
 :root:has(.admin-shell) .button-primary { background: var(--navy); box-shadow: none; }
 :root:has(.admin-shell) .button-primary:hover { background: color-mix(in srgb, var(--navy) 85%, #000); }
@@ -53,7 +48,6 @@
 :root:has(.admin-shell) .button-quiet:hover { background: var(--blue-light); }
 :root:has(.admin-shell) .dialog { background: var(--panel); color: var(--ink); border-color: var(--line); }
 :root:has(.admin-shell) .dialog .field { color: var(--ink); }
-:root:has(.admin-shell) .topbar .profile-button { background: var(--admin-side-active); border-color: #3a5a56; color: #f2f7f6; }
 :root:has(.admin-shell) .field input,
 :root:has(.admin-shell) .field select,
 :root:has(.admin-shell) .field textarea { border-color: var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; }
@@ -73,7 +67,7 @@
 
 .admin-shell .admin-panel-root {
   display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto 1fr;
-  min-height: calc(100vh - 72px);
+  min-height: 100vh;
 }
 .admin-header {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
@@ -90,8 +84,22 @@
 
 .admin-shell .admin-navigation { margin: 0; padding: 18px 12px; background: var(--admin-side); }
 .admin-nav-label { margin: 0 10px 10px; color: #7f9894; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.admin-shell .admin-panel-root .admin-tabs {
-  position: sticky; top: 90px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+.admin-nav-inner { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; }
+.admin-shortcuts { display: flex; flex-direction: column; gap: 2px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #24403c; }
+.admin-shortcut {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 36px; padding: 7px 12px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--admin-side-ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.admin-shortcut:hover, .admin-shortcut[aria-expanded="true"] { background: var(--admin-side-active); color: #fff; }
+.admin-shortcut small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8fa8a4; font-size: 11px; font-weight: 500; }
+.admin-shortcut small[data-status]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #8fa8a4; }
+.admin-shortcut small[data-status="synced"]::before { background: #5cc08a; }
+.admin-shortcut small:is([data-status="error"], [data-status="reconnect"], [data-status="conflict"], [data-status="disconnected"], [data-status="offline"])::before { background: #e8b04a; }
+.admin-guests { margin-bottom: 16px; }
+.admin-guests h3 { margin: 10px 0 4px; }
+.admin-guests .admin-user-meta { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.admin-user-email, .admin-facts dd { overflow-wrap: anywhere; }
+.admin-shell .admin-panel-root .admin-tabs { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px;
   padding: 0; border: 0; border-radius: 0; background: transparent;
 }
 :root:has(.admin-shell) .admin-shell .admin-panel-root .admin-tabs .challenge-tab {
@@ -154,6 +162,9 @@
   .admin-header { padding: 12px 16px; }
   .admin-shell .admin-navigation { padding: 10px 16px 12px; }
   .admin-nav-label { display: none; }
+  .admin-nav-inner { position: static; max-height: none; overflow: visible; }
+  .admin-shortcuts { flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; }
+  .admin-shortcut { flex: 1 1 0; min-width: 0; justify-content: center; padding: 6px 8px; border: 1px solid #2f4f4b; font-size: 12px; }
   .admin-shell .admin-mobile-nav { color: var(--admin-side-ink); }
   .admin-shell .admin-mobile-nav > span { color: var(--admin-side-ink); }
   .admin-shell #admin-panel { padding: 20px 16px 48px; }

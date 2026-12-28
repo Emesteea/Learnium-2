@@ -1,7 +1,7 @@
 // Learnium 2 Community service. Requires a Cloudflare D1 binding named COMMUNITY_DB.
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
-import { createAnnouncementService, deleteAnnouncementData } from './announcements.js';
+import { createAnnouncementService, deleteAnnouncementData, formatOf, formattingOf, dismissibleOf } from './announcements.js';
 import { createActivityService } from './activity.js';
 import {
   AccountError, isAccountSession, communityIdentity, communityDriveToken,
@@ -282,6 +282,12 @@ CREATE INDEX IF NOT EXISTS announcement_comments_created ON announcement_comment
 CREATE INDEX IF NOT EXISTS community_reports_target ON community_reports(target_type, target_id, status);
 CREATE INDEX IF NOT EXISTS announcement_reports_comment ON announcement_reports(comment_id, status);
 CREATE INDEX IF NOT EXISTS community_audit_target ON community_audit(target_type, target_id);
+CREATE TABLE IF NOT EXISTS announcement_formats (
+  announcement_id TEXT PRIMARY KEY,
+  format TEXT NOT NULL,
+  dismissible INTEGER NOT NULL DEFAULT 1,
+  formatting TEXT NOT NULL DEFAULT '[]'
+);
 `;
 
 class CommunityError extends Error {
@@ -346,10 +352,10 @@ async function readBytes(stream, limit, status = 413) {
   return result;
 }
 
-async function bodyOf(request) {
+async function bodyOf(request, maximum = 65536) {
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') fail(415, 'invalid_request', 'Expected a JSON request.');
-  const bytes = await readBytes(request.body, 65536);
+  const bytes = await readBytes(request.body, maximum);
   try {
     const data = JSON.parse(new TextDecoder().decode(bytes) || '{}');
     if (!isObject(data)) throw new Error();
@@ -1346,8 +1352,10 @@ async function adminRoute(ctx, parts) {
     const page = pageOf(url);
     const q = str(url.searchParams.get('q'), 'Search', 100).toLowerCase();
     const filter = url.searchParams.get('filter') || '';
-    const conditions = ["(? = '' OR instr(lower(u.display_name), ?) > 0 OR u.id=? OR EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=u.id AND instr(lower(p.name), ?) > 0))"];
-    const args = [q, q, q, q];
+    const owner = isOwner(user);
+    if (owner) await initializeAccounts(ctx.env);
+    const conditions = [`(? = '' OR instr(lower(u.display_name), ?) > 0 OR u.id=? OR EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=u.id AND instr(lower(p.name), ?) > 0)${owner ? ' OR EXISTS (SELECT 1 FROM learnium_accounts la WHERE la.community_user_id=u.id AND (instr(lower(la.email), ?) > 0 OR instr(lower(la.drive_email), ?) > 0))' : ''})`];
+    const args = owner ? [q, q, q, q, q, q] : [q, q, q, q];
     if (filter === 'suspended') conditions.push('u.suspended=1');
     else if (filter === 'team') conditions.push("u.role IN ('owner','administrator','developer','moderator')");
     else if (filter === 'active') { conditions.push('a.last_seen >= ?'); args.push(`${dayOffset(today(), -29)}T00:00:00.000Z`); }
@@ -1355,7 +1363,7 @@ async function adminRoute(ctx, parts) {
     const rows = await db.all(
       `SELECT u.*, a.last_seen, a.sign_ins,
         (SELECT group_concat(p.name, ', ') FROM community_profiles p WHERE p.user_id=u.id) AS profile_names,
-        (SELECT COUNT(*) FROM community_listings l WHERE l.owner_id=u.id AND l.status != 'deleted') AS listings
+        (SELECT COUNT(*) FROM community_listings l WHERE l.owner_id=u.id AND l.status != 'deleted') AS listings${owner ? ', (SELECT la.email FROM learnium_accounts la WHERE la.community_user_id=u.id LIMIT 1) AS email' : ''}
        FROM community_users u LEFT JOIN community_activity a ON a.user_id=u.id
        WHERE ${conditions.join(' AND ')}
        ORDER BY ${order} LIMIT 21 OFFSET ?`, ...args, (page - 1) * 20);
@@ -1365,8 +1373,10 @@ async function adminRoute(ctx, parts) {
         role: splitList(ctx.env.COMMUNITY_OWNER_IDS).includes(u.google_id.toLowerCase()) ? 'owner' : u.role,
         suspended: Boolean(u.suspended), createdAt: u.created_at, listings: Number(u.listings),
         lastSeen: u.last_seen || null, signIns: Number(u.sign_ins || 0),
+        ...(owner ? { email: u.email || '' } : {}),
       })),
       page, hasMore: rows.length > 20,
+      ...(owner ? { guests: await guestSummary(db) } : {}),
     });
   }
 
@@ -1799,6 +1809,53 @@ async function checkPublicFile(fileId) {
   return unavailable ? 'unavailable' : 'unknown';
 }
 
+// Account details for the owner. Credentials and session tokens are never selected.
+async function accountDetails(env, db, other) {
+  const accounts = await initializeAccounts(env);
+  const account = await accounts.first(
+    `SELECT id, email, name, drive_id, drive_email, drive_credential IS NOT NULL AS drive_connected, drive_connected_at, created_at
+     FROM learnium_accounts WHERE community_user_id=? OR legacy_drive_id=? OR 'learnium:' || id=?
+     ORDER BY community_user_id=? DESC LIMIT 1`, other.id, other.google_id, other.google_id, other.id);
+  const n = async (sql, ...args) => Number((await db.first(sql, ...args))?.n || 0);
+  const counts = {
+    comments: await n('SELECT COUNT(*) AS n FROM community_comments WHERE user_id=? AND deleted=0', other.id) +
+      await n('SELECT COUNT(*) AS n FROM announcement_comments WHERE user_id=? AND deleted=0', other.id),
+    feedback: await n('SELECT COUNT(*) AS n FROM community_feedback WHERE user_id=?', other.id),
+  };
+  if (!account) {
+    const legacy = await accounts.first('SELECT email FROM learnium_legacy_identities WHERE drive_id=?', other.google_id);
+    return { linked: false, email: legacy?.email || '', createdAt: other.created_at, drive: null, profiles: 0, sessions: 0, ...counts };
+  }
+  return {
+    linked: true,
+    email: account.email || '',
+    name: account.name || '',
+    createdAt: account.created_at,
+    drive: account.drive_id ? {
+      email: account.drive_email || '',
+      connected: Boolean(account.drive_connected),
+      connectedAt: account.drive_connected_at || null,
+    } : null,
+    profiles: await n('SELECT COUNT(*) AS n FROM learnium_profiles WHERE account_id=? AND deleted=0', account.id),
+    sessions: await n('SELECT COUNT(*) AS n FROM learnium_sessions WHERE account_id=? AND expires_at>?', account.id, Date.now()),
+    ...counts,
+  };
+}
+
+async function guestSummary(db) {
+  const day = today();
+  const rows = await db.all(
+    `SELECT day, dimension, SUM(count) AS n FROM app_metrics WHERE metric='visitor_type' AND day>=? AND day<=? GROUP BY day, dimension`,
+    dayOffset(day, -29), day);
+  const sum = (dimension, since) => rows.filter((r) => r.dimension === dimension && r.day >= since).reduce((t, r) => t + Number(r.n || 0), 0);
+  return {
+    today: sum('guest', day),
+    week: sum('guest', dayOffset(day, -6)),
+    month: sum('guest', dayOffset(day, -29)),
+    signedInMonth: sum('signed in', dayOffset(day, -29)),
+  };
+}
+
 async function extraAdminRoute(ctx, parts) {
   const { db, user, method, request, url, env } = ctx;
   const section = parts[1];
@@ -1866,6 +1923,7 @@ async function extraAdminRoute(ctx, parts) {
         signIns: Number(activity?.sign_ins || 0), lastSignIn: activity?.last_sign_in || null,
       },
       profiles: isOwner(user) ? await db.all('SELECT name FROM community_profiles WHERE user_id=? ORDER BY updated_at DESC', target) : [],
+      ...(isOwner(user) ? { account: await accountDetails(env, db, other) } : {}),
       listings: visibleListings.map((r) => present(r, user)),
       comments: visibleComments.map((c) => ({
         id: c.id, listingId: c.listing_id, title: c.title || 'Deleted challenge',
@@ -2056,7 +2114,7 @@ function announcementDeletionForUser(userId) {
     WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
   return [
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (' + drafts + ')', userId],
-    ...['announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
+    ...['announcement_formats', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
       [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
     [`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
     ['DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)'],
@@ -2099,16 +2157,27 @@ async function route(request, env, execution) {
   if (parts[0] === 'announcements' && parts.length === 1 && method === 'GET') {
     const time = now();
     const rows = await db.all(
-      `SELECT a.*, d.announcement_id AS extended FROM community_announcements a
+      `SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
        LEFT JOIN announcement_details d ON d.announcement_id=a.id
+       LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
        AND (d.announcement_id IS NULL OR d.banner=1)
        ORDER BY a.starts_at DESC LIMIT 100`, time, time);
     return json({ items: rows.map((a) => {
       const result = presentAnnouncement(a);
+      result.format = formatOf(a);
+      result.dismissible = dismissibleOf(a);
+      if (result.format === 'note') result.formatting = formattingOf(a);
       if (a.extended) {
         result.extended = true;
-        if (result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+        if (result.format !== 'note' && result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;
+        if (result.format === 'media' && !result.body) {
+          try {
+            const blocks = JSON.parse(a.blocks || '[]');
+            const summary = blocks.map((b) => b.caption || b.text || b.question || b.label || b.prompt || '').find(Boolean) || '';
+            result.body = summary.length > 300 ? `${summary.slice(0, 297)}…` : summary;
+          } catch { /* The banner still links to the announcement. */ }
+        }
       }
       return result;
     }) });

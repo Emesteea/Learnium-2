@@ -286,7 +286,7 @@ export async function beginConnection(options = {}) {
   return startAuthorization(options);
 }
 
-async function startAuthorization({ publishing = false, identity = false, drive = false, different = false } = {}) {
+async function startAuthorization({ publishing = false, publishScope = false, identity = false, drive = false, different = false } = {}) {
   const serviceUrl = await getAuthServiceUrl();
   if (!serviceUrl) {
     throw authError('not_configured', 'Configure the Google Drive authentication service URL before connecting.');
@@ -329,7 +329,7 @@ async function startAuthorization({ publishing = false, identity = false, drive 
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    ...(publishing || (drive && linked?.scope?.split(/\s+/).includes(PUBLISH_SCOPE)) ? { publishing: '1' } : {}),
+    ...(publishing || publishScope || (drive && linked?.scope?.split(/\s+/).includes(PUBLISH_SCOPE)) ? { publishing: '1' } : {}),
     ...(identity ? { mode: 'identity' } : drive ? { mode: 'drive' } : {}),
     ...(loginHint ? { login_hint: loginHint } : {}),
   }).toString();

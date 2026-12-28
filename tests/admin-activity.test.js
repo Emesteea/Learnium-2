@@ -68,13 +68,16 @@ test('only moderators can open activity and comment administration', async () =>
     await ok(path, 'moderator');
   }
   assert.equal((await call('/admin/comments', 'alice', { action: 'hide', items: [{ source: 'community', id: ids.comment }] })).status, 403);
-  assert.equal((await call('/admin/activity?category=feedback', 'moderator')).status, 403);
+  assert.equal((await call('/admin/activity?category=feedback', 'owner')).status, 400);
+  assert.equal((await call('/admin/activity?category=reports', 'owner')).status, 400);
 });
 
 test('activity combines users and sources and can be filtered', async () => {
   const all = (await ok('/admin/activity', 'owner')).items;
   const categories = new Set(all.map((i) => i.category));
-  for (const category of ['comments', 'reactions', 'publications', 'additions', 'polls', 'feedback']) assert(categories.has(category), category);
+  for (const category of ['comments', 'reactions', 'publications', 'additions', 'polls']) assert(categories.has(category), category);
+  assert(!categories.has('feedback'));
+  assert(!categories.has('reports'));
   assert(!categories.has('reads'));
   assert(!all.some((i) => i.kind === 'favourite'));
   assert(new Set(all.map((i) => i.actor.id)).size > 1);

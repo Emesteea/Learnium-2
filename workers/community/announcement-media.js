@@ -1,6 +1,6 @@
 // Validation and metadata reading for announcement files.
 export const MB = 1024 * 1024;
-export const MEDIA_LIMITS = { image: 5 * MB, video: 15 * MB, file: 10 * MB };
+export const MEDIA_LIMITS = { image: 5 * MB, video: 15 * MB, file: 15 * MB };
 export const MAX_VIDEO_SECONDS = 61;
 
 const ascii = (bytes, start, end) => String.fromCharCode(...bytes.subarray(start, end));
@@ -153,6 +153,17 @@ function webmInfo(bytes) {
   return { duration: Math.max(duration, lastCluster) * scale / 1e9, width, height };
 }
 
+function isPdf(bytes) {
+  return bytes.length >= 5 && ascii(bytes, 0, 5) === '%PDF-';
+}
+
+// Some devices provide PDF files without an extension.
+export function attachmentName(bytes, type, name) {
+  if (type !== 'file' || !isPdf(bytes)) return name;
+  const extension = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+  return Object.hasOwn(ATTACHMENT_TYPES, extension) ? name : `${name.slice(-176)}.pdf`;
+}
+
 export function inspectMedia(bytes, type, name, hints = {}) {
   if (!Object.hasOwn(MEDIA_LIMITS, type)) throw new Error('Choose an image, video, or attachment.');
   if (!bytes.length) throw new Error('The selected file is empty.');
@@ -160,6 +171,7 @@ export function inspectMedia(bytes, type, name, hints = {}) {
     throw new Error(`${type === 'image' ? 'Images' : type === 'video' ? 'Videos' : 'Attachments'} must be ${MEDIA_LIMITS[type] / MB} MB or smaller.`);
   }
   const detected = detectType(bytes);
+  if (type !== 'file' && isPdf(bytes)) throw new Error('This is a PDF. Add it with the Downloadable file element.');
   if (type === 'image') {
     if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(detected)) throw new Error('Choose a PNG, JPEG, GIF, or WebP image.');
     return { mimeType: detected, duration: null, orientation: '' };

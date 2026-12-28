@@ -263,3 +263,9 @@ CREATE INDEX IF NOT EXISTS announcement_comments_created ON announcement_comment
 CREATE INDEX IF NOT EXISTS community_reports_target ON community_reports(target_type, target_id, status);
 CREATE INDEX IF NOT EXISTS announcement_reports_comment ON announcement_reports(comment_id, status);
 CREATE INDEX IF NOT EXISTS community_audit_target ON community_audit(target_type, target_id);
+CREATE TABLE IF NOT EXISTS announcement_formats (
+  announcement_id TEXT PRIMARY KEY,
+  format TEXT NOT NULL,
+  dismissible INTEGER NOT NULL DEFAULT 1,
+  formatting TEXT NOT NULL DEFAULT '[]'
+);

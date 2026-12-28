@@ -324,3 +324,110 @@ test('media validation enforces size and duration limits', () => {
   assert.throws(() => inspectMedia(new Uint8Array(mp4(75)), 'video', 'a.mp4'), /60 seconds/);
   assert.throws(() => inspectMedia(new Uint8Array(5 * 1024 * 1024 + 1), 'image', 'a.png'), /5 MB/);
 });
+
+test('PDF attachments and every content element can be published together', async () => {
+  const pdf = (length) => {
+    const bytes = Buffer.alloc(length, 0x20);
+    bytes.write('%PDF-1.7\n');
+    return bytes;
+  };
+  const small = pdf(2048);
+  const large = pdf(5 * 1024 * 1024);
+  const upload = async (type, name, bytes, extra = '') =>
+    (await ok(`/announcement-feed/media?type=${type}&name=${encodeURIComponent(name)}${extra}`, 'owner', bytes, true)).media;
+  const first = await upload('file', 'Terms & Conditions (v2).PDF', small);
+  const second = await upload('file', 'large.pdf', large);
+  const unnamed = await upload('file', 'scan', small);
+  assert.equal(first.mimeType, 'application/pdf');
+  assert.equal(unnamed.name, 'scan.pdf');
+  const wrong = await call('/announcement-feed/media?type=image&name=a.pdf', 'owner', small, true);
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.data.message, /Downloadable file/);
+  const image = await upload('image', 'a.png', png());
+  const video = await upload('video', 'a.mp4', mp4(), '&duration=10');
+  const a = (await ok('/announcement-feed', 'owner', {
+    format: 'media', title: '', action: 'publish', banner: true, dismissible: false,
+    blocks: [
+      { type: 'text', text: 'x'.repeat(5000) },
+      ...Array.from({ length: 2 }, () => ({ type: 'text', text: 'é'.repeat(5000) })),
+      { type: 'image', mediaId: image.id, caption: 'Picture' },
+      { type: 'video', mediaId: video.id },
+      { type: 'file', mediaId: first.id, caption: 'Terms' },
+      { type: 'file', mediaId: second.id },
+      { type: 'poll', question: 'Ready?', options: ['Yes', 'No'] },
+      { type: 'qa', prompt: 'Questions', entries: [{ question: 'Why?', answer: 'Because.' }] },
+      { type: 'link', url: 'example.com/docs' },
+      { type: 'callout', text: 'Important' },
+    ],
+  })).announcement;
+  assert.equal(a.title, '');
+  assert.equal(a.format, 'media');
+  assert.equal(a.dismissible, true);
+  assert.equal(a.blocks.find((b) => b.type === 'link').url, 'https://example.com/docs');
+  for (const [media, bytes] of [[first, small], [second, large]]) {
+    const response = await request(`/announcement-feed/media/${media.id}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+  const banner = (await ok('/announcements')).items.find((item) => item.id === a.id);
+  assert.equal(banner.format, 'media');
+  assert(banner.body.startsWith('xxx'));
+  await ok(`/announcement-feed/${a.id}/action`, 'owner', { action: 'delete' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM announcement_formats WHERE announcement_id=?').get(a.id).n, 0);
+});
+
+test('announcement formats control titles, formatting, and closable banners', async () => {
+  const note = (await ok('/announcement-feed', 'owner', {
+    format: 'note', title: 'Ignored', action: 'publish', dismissible: false,
+    formatting: [{ text: '  Finish ' }, { text: 'your lesson', bold: true, underline: true }, { text: ' today ', italic: true }],
+  })).announcement;
+  assert.equal(note.title, '');
+  assert.equal(note.body, 'Finish your lesson today');
+  assert.equal(note.banner, true);
+  assert.equal(note.commentsEnabled, false);
+  assert.deepEqual(note.formatting, [{ text: 'Finish ' }, { text: 'your lesson', bold: true, underline: true }, { text: ' today', italic: true }]);
+  const banner = (await ok('/announcements')).items.find((item) => item.id === note.id);
+  assert.equal(banner.format, 'note');
+  assert.equal(banner.dismissible, false);
+  assert.equal(banner.formatting.length, 3);
+  const unpublished = (await ok(`/announcement-feed/${note.id}/action`, 'owner', { action: 'unpublish' })).announcement;
+  assert.equal(unpublished.format, 'note');
+  assert.equal(unpublished.dismissible, false);
+  assert.equal((await call('/announcement-feed', 'owner', { format: 'note', body: 'x'.repeat(501), action: 'publish' })).status, 400);
+  assert.equal((await call('/announcement-feed', 'owner', { format: 'note', body: '', action: 'publish' })).status, 400);
+  assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: '', body: 'Hi', action: 'publish' })).status, 400);
+  assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: '', action: 'publish' })).status, 400);
+  assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: 'Hi', action: 'publish', blocks: [{ type: 'text', text: 'No' }] })).status, 400);
+  const message = (await ok('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: 'Hello', action: 'publish', banner: true, dismissible: false })).announcement;
+  assert.equal(message.dismissible, false);
+  const edited = (await ok(`/announcement-feed/${message.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
+  assert.equal(edited.dismissible, true);
+  assert.equal(edited.format, 'message');
+  for (const a of [note, message]) await ok(`/announcement-feed/${a.id}/action`, 'owner', { action: 'delete' });
+});
+
+test('only the owner sees account details and guest visits', async () => {
+  await connectDrive('bob');
+  const time = Date.now();
+  db.prepare("INSERT INTO learnium_profiles (account_id,id,name,color,created_at,updated_at,deleted) VALUES ('account-bob','default','Bob','#000','','',0)").run();
+  db.prepare("INSERT INTO learnium_sessions (token_hash,account_id,origin,created_at,expires_at) VALUES ('secret-hash','account-bob',?,?,?)").run(origin, time, time + 60000);
+  await ok('/analytics', null, { visitor: 'guest-visitor-0000001', events: [{ type: 'visit' }] });
+  const detail = await ok(`/admin/users/${users.bob.id}`, 'owner');
+  assert.equal(detail.account.email, 'bob@example.com');
+  assert.equal(detail.account.drive.email, 'bob@example.com');
+  assert.equal(detail.account.drive.connected, true);
+  assert.equal(detail.account.profiles, 1);
+  assert.equal(detail.account.sessions, 1);
+  const serialized = JSON.stringify(detail);
+  assert(!serialized.includes('secret-hash'));
+  assert(!serialized.includes(db.prepare("SELECT drive_credential FROM learnium_accounts WHERE id='account-bob'").get().drive_credential));
+  const list = await ok('/admin/users?q=bob@example.com', 'owner');
+  assert.equal(list.items[0].email, 'bob@example.com');
+  assert.equal(list.guests.today, 1);
+  for (const role of ['admin', 'moderator']) {
+    assert.equal((await ok(`/admin/users/${users.bob.id}`, role)).account, undefined);
+    const other = await ok('/admin/users', role);
+    assert.equal(other.guests, undefined);
+    assert(other.items.every((u) => u.email === undefined));
+  }
+});

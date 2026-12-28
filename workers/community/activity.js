@@ -3,8 +3,9 @@
 
 export const HIDDEN_COMMENT = 2;
 const PAGE = 20;
-const CATEGORIES = ['comments', 'reactions', 'publications', 'additions', 'reports', 'polls', 'reads', 'feedback'];
-const SOURCES = ['community', 'official', 'announcements', 'feedback'];
+const CATEGORIES = ['comments', 'reactions', 'publications', 'additions', 'polls', 'reads'];
+const SOURCES = ['community', 'official', 'announcements'];
+const ANNOUNCEMENT_TITLE = "COALESCE(NULLIF(a.title, ''), NULLIF(substr(a.body, 1, 80), ''), 'Untitled announcement')";
 
 const COMMENT_SOURCES = {
   community: {
@@ -44,7 +45,7 @@ export function createActivityService(h) {
         LEFT JOIN community_listings l ON l.id=c.listing_id`;
     }
     return `SELECT c.id, c.user_id, c.announcement_id AS target_id, c.body, c.deleted, c.created_at, c.updated_at,
-      c.kind, c.answer, 'announcements' AS source, COALESCE(a.title, 'Deleted announcement') AS title,
+      c.kind, c.answer, 'announcements' AS source, CASE WHEN a.id IS NULL THEN 'Deleted announcement' ELSE ${ANNOUNCEMENT_TITLE} END AS title,
       CASE WHEN a.id IS NULL THEN 'deleted' WHEN a.enabled=1 THEN 'published' ELSE 'unpublished' END AS target_status,
       ${authorSql('announcement-comment', 'c')} AS shown_name, ${announcementAnonymous} AS anonymous,
       (SELECT COUNT(*) FROM announcement_reports r WHERE r.comment_id=c.id AND r.status='open') AS open_reports
@@ -161,7 +162,7 @@ export function createActivityService(h) {
     if (kind && !['comment', 'reply', 'question'].includes(kind)) bad('Choose a valid comment type.');
     const spam = spamSql(user);
     const keys = Object.keys(COMMENT_SOURCES).filter((key) => !f.source || (f.source === 'announcements') === (key === 'announcements'));
-    const queries = f.source === 'feedback' ? [] : keys.map((key) => {
+    const queries = keys.map((key) => {
       const { conditions, args } = where(f, user);
       if (status === 'visible') conditions.push('s.deleted=0');
       if (status === 'hidden') conditions.push(`s.deleted=${HIDDEN_COMMENT}`);
@@ -180,7 +181,7 @@ export function createActivityService(h) {
     return json({ items: rows.map((row) => commentView(row, user, env)), page: f.page, hasMore });
   }
 
-  function activitySources(user) {
+  function activitySources() {
     const listing = (alias) => `JOIN community_listings l ON l.id=${alias}.listing_id AND l.status!='deleted'`;
     const announcement = (alias) => `JOIN community_announcements a ON a.id=${alias}.announcement_id`;
     const sources = [
@@ -190,7 +191,7 @@ export function createActivityService(h) {
         l.source, l.title, l.status AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
         FROM community_reactions r ${listing('r')} WHERE r.kind='like'`],
       ['reactions', 'announcements', `SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id, r.reaction AS kind, '' AS body,
-        'announcements' AS source, a.title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
+        'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
         FROM announcement_reactions r ${announcement('r')}`],
       ['additions', 'community', `SELECT r.listing_id || ':' || r.user_id AS id, r.user_id, r.listing_id AS target_id, 'added' AS kind, '' AS body,
         l.source, l.title, l.status AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
@@ -198,30 +199,15 @@ export function createActivityService(h) {
       ['publications', 'community', `SELECT l.id, l.owner_id AS user_id, l.id AS target_id, 'publication' AS kind, l.description AS body,
         l.source, l.title, l.status AS target_status, l.created_at, ${authorSql('listing', 'l')} AS shown_name, ${anonymousSql('listing', 'l')} AS anonymous
         FROM community_listings l JOIN community_users u ON u.id=l.owner_id WHERE l.status!='deleted'`],
-      ['reports', 'community', `SELECT r.id, r.reporter_id AS user_id, r.listing_id AS target_id, r.target_type AS kind,
-        r.reason || CASE WHEN r.details!='' THEN ': ' || r.details ELSE '' END AS body,
-        COALESCE(l.source, 'community') AS source, COALESCE(NULLIF(l.title, ''), 'Deleted challenge') AS title, r.status AS target_status,
-        r.created_at, NULL AS shown_name, 0 AS anonymous
-        FROM community_reports r LEFT JOIN community_listings l ON l.id=r.listing_id`],
-      ['reports', 'announcements', `SELECT r.id, r.reporter_id AS user_id, r.announcement_id AS target_id, 'comment' AS kind,
-        r.reason || CASE WHEN r.details!='' THEN ': ' || r.details ELSE '' END AS body,
-        'announcements' AS source, a.title, r.status AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
-        FROM announcement_reports r ${announcement('r')}`],
       ['polls', 'announcements', `SELECT v.announcement_id || ':' || v.block_id || ':' || v.user_id AS id, v.user_id, v.announcement_id AS target_id,
-        'vote' AS kind, '' AS body, 'announcements' AS source, a.title, 'published' AS target_status, v.created_at,
+        'vote' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, v.created_at,
         NULL AS shown_name, 0 AS anonymous, v.block_id
         FROM announcement_votes v ${announcement('v')}`],
       ['reads', 'announcements', `SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id,
-        'read' AS kind, '' AS body, 'announcements' AS source, a.title, 'published' AS target_status, r.read_at AS created_at,
+        'read' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.read_at AS created_at,
         NULL AS shown_name, 0 AS anonymous
         FROM announcement_reads r ${announcement('r')}`],
     ];
-    if (isOwner(user)) {
-      sources.push(['feedback', 'feedback', `SELECT f.id, f.user_id, f.id AS target_id, 'feedback' AS kind, f.body,
-        'feedback' AS source, f.topic AS title, f.status AS target_status, f.created_at,
-        ${authorSql('feedback', 'f')} AS shown_name, ${anonymousSql('feedback', 'f')} AS anonymous
-        FROM community_feedback f JOIN community_users u ON u.id=f.user_id`]);
-    }
     return sources;
   }
 
@@ -230,9 +216,8 @@ export function createActivityService(h) {
     const f = filters(url);
     const category = url.searchParams.get('category') || '';
     if (category && !CATEGORIES.includes(category)) bad('Choose a valid activity type.');
-    if (category === 'feedback') requireRole(user, isOwner);
     const spam = spamSql(user);
-    const queries = activitySources(user)
+    const queries = activitySources()
       .filter(([name, key]) => (category ? name === category : name !== 'reads') &&
         (!f.source || (['community', 'official'].includes(f.source) ? key === 'community' : key === f.source)))
       .map(([name, key, select]) => {
