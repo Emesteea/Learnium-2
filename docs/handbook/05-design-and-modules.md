@@ -74,14 +74,23 @@ The shared syllabus provides:
 
 - Unlimited nesting through Items.
 - **Add** and **Import** at the challenge root and inside every Item.
-- Common Tools: Item, Note, Lesson, and Reference. Reference is the stored Material type, shown under the new name.
-- Add and Import menus with Common Tools on the left and the current module's Specialised Materials on the right. On smaller screens the groups stack.
+- Common Tools and Quiz & Practice Tools, described below.
 - Excel templates, import previews, sorting, completion controls, attachments, and a default dashboard.
 - Storage scoped to the current challenge.
 
-Add specialised tools as additional content types with `specialised: true`. They then appear in a separate group in the same **Add** and **Import** menus at every level. Optional starter content can help beginners, but the learner decides how to organise the challenge.
+### Tool groups
 
-Chess uses the shared syllabus for its Common Tools and keeps Puzzles, Lines, Diagrams, and Games as Specialised Materials. Use the shared syllabus for new modules.
+The **Add** and **Import** menus organise tools into groups, shown from left to right in this order:
+
+1. **Common Tools:** Item, Note, Lesson, and Reference. Reference is the stored `material` type.
+2. **Specialised Tools:** tools designed for one discipline, such as Chess Puzzles or Coding Workspaces.
+3. **Quiz & Practice Tools:** Quiz, Flashcards, and Exercise.
+
+General has no Specialised Tools, so it shows only Common Tools and Quiz & Practice Tools. On smaller screens the groups stack in the same order.
+
+General's Common Tools and Quiz & Practice Tools define the baseline functionality, appearance, and behaviour of both shared groups. Their canonical implementations live in Learnium Core under `src/core/syllabus/`, and General uses those same implementations. Every module receives both groups automatically. Modules must not copy, extend, or override a shared tool. Put any discipline-specific behaviour in a Specialised Tool. Content created with a shared tool still belongs to its own challenge and module.
+
+Chess uses the shared syllabus for both shared groups and keeps Puzzles, Lines, Diagrams, and Games as Specialised Tools. Use the shared syllabus for new modules.
 
 ### Extending the shared syllabus
 
@@ -104,6 +113,7 @@ Copy [`templates/module/`](../../templates/module/) and follow the steps in [Mod
 ## Module rules
 
 - Modules must not import other modules. Move functionality needed by several modules into Core.
+- Follow the [tool group](#tool-groups) rules and the [module consistency checklist](11-module-development.md#consistency-checklist).
 - Keep discipline-specific logic out of Core unless it is genuinely shared.
 - Store all persistent data through Core. Do not create separate databases, backup systems, or synchronisation for a module.
 - Keep each challenge's data separate from other challenges.

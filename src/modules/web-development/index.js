@@ -2,7 +2,7 @@ import '../../core/syllabus/styles.css';
 import './styles.css';
 import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 import { getLearningProgress } from '../../core/syllabus/dashboard.js';
-import { convertLegacy, validateSyllabusDocument, validateWebEntry } from './data/syllabus-data.js';
+import { convertLegacy, OUTDATED_SHARED_TOOLS, validateSyllabusDocument, validateWebEntry } from './data/syllabus-data.js';
 import { validateFiles } from './utils/index.js';
 import { webCommunity } from './data/community.js';
 import { close, flush, open, renderCurrent } from './features/syllabus.js';
@@ -29,6 +29,7 @@ export default {
   community: webCommunity,
   data: {
     stores: shared.stores,
+    outdatedSharedTools: OUTDATED_SHARED_TOOLS,
     validate: validateSyllabusDocument,
     prepareRestore(data) {
       shared.prepareRestore(data);

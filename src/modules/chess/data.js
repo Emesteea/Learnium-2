@@ -1,5 +1,5 @@
 import { sanitizeRichText } from '../../core/utils.js';
-import { COMMON_TYPES } from '../../core/syllabus/utils/index.js';
+import { syllabusTypes } from '../../core/syllabus/utils/index.js';
 import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 
 const syllabusData = createSyllabusData('chess');
@@ -11,7 +11,7 @@ export const CHESS_SPECIALISED_TYPES = [
   { id: 'game', label: 'Game', plural: 'Games', icon: '♞', specialised: true },
 ];
 
-export const TYPES = [...COMMON_TYPES, ...CHESS_SPECIALISED_TYPES];
+export const TYPES = syllabusTypes('chess', CHESS_SPECIALISED_TYPES);
 
 export const TYPE_LABELS = Object.fromEntries(
   TYPES.map((t) => [t.id, t.label]),

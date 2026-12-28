@@ -224,3 +224,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Activity is read from existing D1 records. Hidden comments use `deleted = 2`, which existing public queries already exclude. Announcement administration reuses the existing composer and management views under `#/community/admin/announcements`.
 - **Verification:** Automated tests, frontend build, Worker build, and browser tests for administration, announcements, and Community on desktop and mobile.
 - **References:** Branch `cursor/step2-admin-panel-e681`.
+
+## 2026-12-28 — Shared Quiz & Practice Tools and standardised shared tools
+
+- **Changes:** Added **Quiz & Practice Tools** as a second shared group containing Quiz, Flashcards, and Exercise in every module, including Chess. Renamed Specialised Materials to **Specialised Tools**. Add and Import menus show Common Tools, Specialised Tools, and Quiz & Practice Tools in that order; General shows only the two shared groups. Removed Web Development's coding Exercise and its code extras on Notes and Lessons, Rubik's Cube's demonstrations on Notes and Lessons, and both modules' starter lessons. Updated the module template and added a module consistency checklist.
+- **Decisions and reasons:** The project owner chose to keep both shared groups identical everywhere and to place discipline-specific behaviour only in Specialised Tools. Allowing modules to adjust quiz tools was considered and rejected. General defines the baseline, while Core holds the implementations. Because Learnium is in testing, outdated module data on shared tools is removed automatically. The backup format is unchanged so older backups still load.
+- **Techniques:** `syllabusTypes()` builds each module's tool list, and module hooks run only for Specialised Tools. A repeatable cleanup in `src/core/syllabus/data/cleanup.js` runs on local load, restore, synchronisation, and Community publishing. Chess publishes Quiz & Practice Tools through the shared Community adapter.
+- **Verification:** Automated tests, frontend build, and browser tests covering all four modules on desktop and mobile.
+- **References:** Branch `cursor/step3-tool-groups-e681`.

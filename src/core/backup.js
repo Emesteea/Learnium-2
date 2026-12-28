@@ -5,6 +5,7 @@ import {
 import { rememberBeforeRestore } from './sync/engine.js';
 import { getAll, getSetting, replaceAllData, setSetting, STORE_NAMES } from './db.js';
 import { listModules } from './modules.js';
+import { cleanModuleData } from './syllabus/data/cleanup.js';
 import { isInternalSetting } from './sync/tracking.js';
 import { safeFilename, startOfDayStamp } from './utils.js';
 
@@ -164,7 +165,7 @@ function normalizeData(input) {
 }
 
 export async function validateProfileData(input) {
-  const data = normalizeData(input);
+  const data = cleanModuleData(normalizeData(input), listModules());
   for (const module of listModules()) {
     await module.data?.prepareRestore?.(data);
     if (module.data?.validate) {

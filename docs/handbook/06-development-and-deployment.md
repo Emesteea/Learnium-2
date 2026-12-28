@@ -49,7 +49,7 @@ The project owner decides product direction and major architectural changes. Imp
 | Community | `src/core/community/`, `src/community.css`, `workers/community/` |
 | Help, privacy, or terms | `public/about.html`, `public/privacy.html`, `public/terms.html` |
 
-A change to the shared syllabus affects Chess, General, Web Development, and Rubik's Cube. Check all four, including the Common Tools and Specialised Materials menus.
+A change to the shared syllabus affects Chess, General, Web Development, and Rubik's Cube. Check all four, including the tool groups in the Add and Import menus.
 
 ## Testing
 

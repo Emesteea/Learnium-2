@@ -1,6 +1,7 @@
 import { openDatabase } from '../../../core/db.js';
 import { scheduleAutomaticBackup } from '../../../core/backup.js';
-import { clone, dateNow, esc, files, safeUrl, uid, validateFiles } from '../utils/index.js';
+import { cleanSharedTools } from '../../../core/syllabus/data/cleanup.js';
+import { clone, dateNow, esc, files, safeUrl, validateFiles } from '../utils/index.js';
 import { createWorkspace, validateData, validateTests } from './storage.js';
 
 export const MODULE_ID = 'web-development';
@@ -39,9 +40,10 @@ export function paragraphs(text = '') {
     .join('');
 }
 
-export function isCoding(entry) {
-  return entry?.type === 'exercise' && Boolean(entry.web?.coding);
-}
+export const OUTDATED_SHARED_TOOLS = {
+  fields: ['web'],
+  sessions: [{ kind: 'coding', entryType: 'exercise' }],
+};
 
 export function convertLegacy(legacy, challengeId) {
   validateData(legacy);
@@ -295,9 +297,10 @@ export function convertLegacy(legacy, challengeId) {
     });
   }
 
+  const cleaned = cleanSharedTools({ challenges: [{ id: challengeId, moduleId: MODULE_ID }], entries, sessions }, MODULE_ID, OUTDATED_SHARED_TOOLS);
   return {
-    entries,
-    sessions,
+    entries: cleaned.entries,
+    sessions: cleaned.sessions,
     document: {
       schemaVersion: 2,
       sorts: {},
@@ -309,7 +312,7 @@ export function convertLegacy(legacy, challengeId) {
 }
 
 // Read and convert in one transaction so two tabs cannot migrate the same challenge twice.
-export async function initializeSyllabus(challengeId, starter = null) {
+export async function initializeSyllabus(challengeId) {
   const db = await openDatabase();
   const key = documentKey(challengeId);
   return new Promise((resolve, reject) => {
@@ -321,14 +324,6 @@ export async function initializeSyllabus(challengeId, starter = null) {
     request.onsuccess = () => {
       try {
         const saved = request.result?.value;
-        if (starter) {
-          if (saved && saved.schemaVersion !== 2)
-            throw new Error('Reopen this challenge to convert its saved content.');
-          const converted = convertLegacy(starter, challengeId);
-          for (const entry of converted.entries) tx.objectStore('entries').add(entry);
-          result = { writes: { entries: converted.entries } };
-          return;
-        }
         if (saved?.schemaVersion === 2) return;
         if (saved && saved.schemaVersion == null && saved.version === 1) {
           const value = { schemaVersion: 2, sorts: saved.sorts || {}, preferences: { split: 50, codeTheme: 'dark' } };

@@ -67,7 +67,7 @@ function bindEditor(body) {
     reader.readAsDataURL(file);
   });
 }
-export function openEntryForm(type, existing, parentTitle, onSave, extension = null) {
+export function openEntryForm(type, existing, parentTitle, onSave) {
   const e = existing || {};
   let extra = '';
   if (type === 'item')
@@ -100,7 +100,6 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
       area('Description', 'description', e.description || '', false, 2) +
       field('Source / citation', 'source', e.source || '', false) +
       `<label class="field"><span>File ${e.id ? '(choose a replacement only if needed)' : '*'}</span><input type="file" data-material-file accept=".txt,.pdf,.docx,.xlsx,.xls,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label><small class="small-muted">Supported: TXT, PDF, DOCX, XLSX. Up to 25 MB per file.</small>`;
-  if (extension?.html) extra += extension.html(type, e);
   const body = openDialog({
     title: `${e.id ? 'Edit' : 'Add'} ${{ item: 'Item', note: 'Note', lesson: 'Lesson', material: 'Reference', quiz: 'Quiz', flashcards: 'Flashcards', exercise: 'Exercise' }[type] || type}`,
     wide: ['quiz', 'flashcards', 'lesson', 'note'].includes(type),
@@ -109,7 +108,6 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
   const form = body.querySelector('form');
   body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
   bindEditor(body);
-  extension?.mount?.(body, type, e);
   body.querySelector('[data-add-question]')?.addEventListener('click', () => {
     body.querySelector('[data-question-list]').insertAdjacentHTML('beforeend', questionMarkup({}));
   });
@@ -156,7 +154,7 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
       if (type === 'item') payload.description = text(form, 'description');
       if (type === 'lesson' || type === 'note') {
         const editor = body.querySelector('[data-rich-editor]');
-        if (!editor.textContent.trim() && !editor.querySelector('img') && !extension?.allowEmptyContent?.(body, type, e))
+        if (!editor.textContent.trim() && !editor.querySelector('img'))
           throw new Error('Add text or an image to the content.');
         payload.content = cleanHtml(editor.innerHTML);
       }
@@ -200,7 +198,6 @@ export function openEntryForm(type, existing, parentTitle, onSave, extension = n
         payload.source = text(form, 'source');
         if (file) payload.file = file;
       }
-      if (extension?.read) Object.assign(payload, extension.read(body, type, e, payload) || {});
       const submit = form.querySelector('[type="submit"]');
       if (submit.disabled) return;
       submit.disabled = true;

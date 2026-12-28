@@ -28,8 +28,8 @@ export const webCommunity = createSyllabusCommunity('web-development', {
   options: [
     {
       id: 'currentCode',
-      label: 'Publish the current code in coding exercises and projects',
-      description: 'By default, coding exercises and projects start from their original code. Standalone Coding Workspaces publish their current code.',
+      label: 'Publish the current code in projects',
+      description: 'By default, projects start from their original code. Standalone Coding Workspaces publish their current code.',
     },
   ],
   prepare(data, challenge) {
@@ -82,9 +82,7 @@ export const webCommunity = createSyllabusCommunity('web-development', {
     if (source.code != null) {
       if (!isObject(source.code)) invalid();
       let initial;
-      if (entry.type === 'exercise' && source.coding) {
-        initial = context.exporting && context.options.currentCode ? source.code.files : (source.files || source.code.original);
-      } else if (entry.type === 'project') {
+      if (entry.type === 'project') {
         initial = context.exporting && context.options.currentCode ? source.code.files : source.code.original;
       } else {
         initial = source.code.files;

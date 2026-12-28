@@ -4,6 +4,7 @@ import { getProfile } from '../profiles.js';
 import { scheduleAutomaticBackup } from '../backup.js';
 import { dateNow, nextOrder, sortEntries, uid } from '../utils.js';
 import { serializeAsset } from '../syllabus/data/storage.js';
+import { cleanSharedEntry } from '../syllabus/data/cleanup.js';
 import { checkJson, invalid, isObject, list, materialType, text } from './content.js';
 
 export const PACKAGE_FORMAT = 'learnium-community-challenge';
@@ -145,7 +146,7 @@ async function normalize(input, { exporting = false, options = {} } = {}) {
   const cleanedEntries = entries.map((entry, index) => {
     if (typeof entry.type !== 'string') invalid();
     const title = text(entry.title, 'title');
-    const content = adapter.entry(entry, context);
+    const content = adapter.entry(cleanSharedEntry(entry, module.data?.outdatedSharedTools), context);
     const result = {
       ...content,
       id: entryIds.get(entry.id),

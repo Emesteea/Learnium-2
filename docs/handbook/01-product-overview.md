@@ -42,9 +42,9 @@ Shared responsibilities belong to Core. Every discipline uses the same challenge
 
 ### Learner-controlled syllabi
 
-Learners supply and organise their own content. Learnium does not require a fixed curriculum or a fixed number of levels. Some modules offer optional starter content to help beginners.
+Learners supply and organise their own content. Learnium does not require a fixed curriculum or a fixed number of levels.
 
-Every discipline should feel like a simple, beginner-friendly interactive syllabus. The challenge root and every nested Item provide **Add** and **Import** buttons. Common content and specialised tools are available through these same menus.
+Every discipline should feel like a simple, beginner-friendly interactive syllabus. The challenge root and every nested Item provide **Add** and **Import** buttons. Common Tools, Specialised Tools, and Quiz & Practice Tools are available through these same menus.
 
 ### Separate progress and practice results
 
@@ -64,10 +64,10 @@ The interface is designed for beginners, with familiar controls, clear feedback,
 
 | Discipline | Module ID | Learning environment |
 | --- | --- | --- |
-| Chess | `chess` | Common Tools plus puzzles, opening lines, diagrams, and games, with an interactive chessboard for training and analysis |
-| General | `general-learning` | Common Tools plus quizzes, flashcards, and exercises |
-| Web Development | `web-development` | Common Tools plus quizzes, flashcards, exercises, a code editor and preview, projects, and developer utilities |
-| Rubik's Cube | `rubiks-cube` | Common Tools plus quizzes, flashcards, exercises, an interactive 3×3 cube, algorithms, cube exercises, and solve timers |
+| Chess | `chess` | Shared tools plus puzzles, opening lines, diagrams, and games, with an interactive chessboard for training and analysis |
+| General | `general-learning` | Common Tools and Quiz & Practice Tools |
+| Web Development | `web-development` | Shared tools plus a code editor and preview, projects, and developer utilities |
+| Rubik's Cube | `rubiks-cube` | Shared tools plus an interactive 3×3 cube, algorithms, cube exercises, and solve timers |
 
 Mathematics and Music appear in the discipline list as under development and cannot currently be selected for a new challenge.
 

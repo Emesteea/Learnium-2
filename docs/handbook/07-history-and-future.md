@@ -40,7 +40,7 @@ General's syllabus became the shared syllabus in Core, establishing a common des
 | Earlier idea | Current Learnium 2 |
 | --- | --- |
 | A single-user, chess-only application | Multiple disciplines and up to three profiles by default |
-| A fixed curriculum, gated progression, or an integrated AI coach | Learner-created syllabi with optional starter content |
+| A fixed curriculum, gated progression, or an integrated AI coach | Learner-created syllabi |
 | A universal exercise catalogue linking exercises across locations | Content stored directly within each challenge's syllabus |
 | The first Learnium's `createModule(platform)` SDK, manifests, and automatic module discovery | A default-exported module object with `open(context)`, registered explicitly in `src/modules/registry.js` |
 | A separate database store for each module and the `learnium-local` database | Common stores in a database per profile; the original default database is `chess-notebook-local` |

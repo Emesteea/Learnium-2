@@ -1,5 +1,6 @@
 import {
-  COMMON_TYPES,
+  isSharedType,
+  syllabusTypes,
   typeMenuMarkup,
   uid,
   esc,
@@ -28,7 +29,10 @@ import { dashboardPanel as defaultDashboard } from '../dashboard.js';
 export function createSyllabus(config = {}) {
   const moduleId = config.moduleId || 'general-learning';
   const systemId = config.systemId || 'general';
-  const TYPES = [...COMMON_TYPES, ...(config.types || [])];
+  const TYPES = syllabusTypes(moduleId, config.types || []);
+  const specialisedIds = new Set(TYPES.filter((type) => !isSharedType(type.id)).map((type) => type.id));
+  // Module extensions apply only to the module's own Specialised Tools.
+  const specialised = (type) => specialisedIds.has(type);
   const dashboard = config.dashboard || defaultDashboard;
 let context = null;
 let storage = null;
@@ -186,7 +190,7 @@ function itemPath(id) {
 }
 
 function preview(e) {
-  const custom = config.preview?.(e);
+  const custom = specialised(e.type) ? config.preview?.(e) : '';
   if (custom) return custom;
   if (['lesson', 'note'].includes(e.type)) return textContent(e.content || '').slice(0, 110);
   if (e.type === 'quiz') return `${e.questions?.length || 0} questions · train and review`;
@@ -228,7 +232,7 @@ async function renderList() {
     .map((n, i) => `<span>›</span><button class="crumb" data-path-index="${i}">${esc(n)}</button>`)
     .join('')}`;
   setAppContent(
-    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, and References.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button><div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
   );
   const select = appRoot.querySelector('#list-sort');
   select.value = state.listSort;
@@ -420,9 +424,12 @@ function showTypeMenu(action, anchor, pid) {
   document.querySelectorAll('.floating-menu').forEach((x) => x.remove());
   const menu = document.createElement('div');
   menu.className = `floating-menu type-menu type-menu-${action}`;
-  menu.innerHTML = typeMenuMarkup(TYPES, action, esc(config.specialisedLabel || 'Specialised Materials'));
+  menu.innerHTML = typeMenuMarkup(TYPES, action);
   anchor.parentElement.append(menu);
   const anchorBounds = anchor.parentElement.getBoundingClientRect();
+  const placed = menu.getBoundingClientRect();
+  const shift = placed.left < 12 ? 12 - placed.left : Math.min(0, window.innerWidth - 12 - placed.right);
+  if (shift) menu.style.transform = `translateX(${shift}px)`;
   const menuBounds = menu.getBoundingClientRect();
   const roomBelow = window.innerHeight - anchorBounds.bottom;
   const roomAbove = anchorBounds.top;
@@ -512,16 +519,12 @@ async function editEntry(id, type = null, pid = state.parentId) {
   if (id && !old) return;
   type = type || old.type;
   const parentTitle = entry(old ? old.parentId : pid)?.title || challenge()?.title || 'challenge';
+  const own = specialised(type);
+  const returnToEdited = own && Boolean(config.returnToEditedEntry);
   const saveFormPayload = (payload) => saveForm(payload);
-  const openCommon = () => openEntryForm(type, old, parentTitle, saveFormPayload, config.formExtension || null);
-  if (config.openForm?.(type, old, parentTitle, saveFormPayload, api, openCommon)) return;
-  openEntryForm(
-    type,
-    old,
-    entry(old ? old.parentId : pid)?.title || challenge()?.title || 'challenge',
-    (payload) => saveForm(payload),
-    config.formExtension || null,
-  );
+  const openCommon = () => openEntryForm(type, old, parentTitle, saveFormPayload);
+  if (own && config.openForm?.(type, old, parentTitle, saveFormPayload, api, openCommon)) return;
+  openCommon();
 
   async function saveForm(payload) {
       const file = payload.file;
@@ -572,14 +575,14 @@ async function editEntry(id, type = null, pid = state.parentId) {
       if (i >= 0) state.data.entries[i] = item;
       else state.data.entries.push(item);
       closeDialog();
-      if (old && config.returnToEditedEntry && state.view === 'activity' && state.entryId === old.id) {
+      if (old && returnToEdited && state.view === 'activity' && state.entryId === old.id) {
         state.parentId = old.parentId || null;
         renderActivity();
-      } else if (!old && config.openAfterCreate?.includes(type)) {
+      } else if (!old && own && config.openAfterCreate?.includes(type)) {
         state.parentId = pid || null;
         await openEntry(item.id);
       } else {
-        state.parentId = old && config.returnToEditedEntry ? old.parentId || null : pid || null;
+        state.parentId = old && returnToEdited ? old.parentId || null : pid || null;
         state.view = 'list';
         state.run = null;
         renderList();
@@ -630,7 +633,7 @@ async function toggleCompletion(row, store) {
   await put('entries', next);
   const index = state.data.entries.findIndex((x) => x.id === row.id);
   if (index >= 0) state.data.entries[index] = next;
-  if (state.view === 'activity' && config.isWide?.(next)) {
+  if (state.view === 'activity' && specialised(next.type) && config.isWide?.(next)) {
     api.setCompletionButton(next.completed);
     return;
   }
@@ -643,10 +646,14 @@ async function deleteEntry(id) {
   if (!e) return;
   const rows = [e, ...(e.type === 'item' ? descendants(id) : [])],
     ids = new Set(rows.map((x) => x.id));
+  const retained = config.retainPracticeOnDelete
+    ? new Set(rows.filter((x) => specialised(x.type)).map((x) => x.id))
+    : new Set();
+  const removedSessions = state.data.sessions.filter((x) => ids.has(x.entryId) && !retained.has(x.entryId)).map((x) => x.id);
   if (
     !(await confirmAction({
       title: e.type === 'item' ? 'Delete Item and its contents?' : `Delete ${meta(e.type).label}?`,
-      message: config.retainPracticeOnDelete
+      message: retained.size
         ? `This removes “${e.title}” and its nested content. Past practice history will be retained.`
         : `This removes “${e.title}” and its nested content, attachments, and practice history.`,
     }))
@@ -657,16 +664,12 @@ async function deleteEntry(id) {
     { entries: rows.map((x) => ({ ...x, deletedAt, updatedAt: deletedAt })) },
     {
       assets: state.data.assets.filter((x) => ids.has(x.entryId)).map((x) => x.id),
-      ...(config.retainPracticeOnDelete
-        ? {}
-        : { sessions: state.data.sessions.filter((x) => ids.has(x.entryId)).map((x) => x.id) }),
+      ...(removedSessions.length ? { sessions: removedSessions } : {}),
     },
   );
   state.data.entries = state.data.entries.filter((x) => !ids.has(x.id));
   state.data.assets = state.data.assets.filter((x) => !ids.has(x.entryId));
-  if (!config.retainPracticeOnDelete) {
-    state.data.sessions = state.data.sessions.filter((x) => !ids.has(x.entryId));
-  }
+  state.data.sessions = state.data.sessions.filter((x) => !ids.has(x.entryId) || retained.has(x.entryId));
   state.run = null;
   state.view = 'list';
   renderList();
@@ -740,7 +743,7 @@ function renderActivity() {
   else if (e.type === 'quiz') content = quizView(e, run);
   else if (e.type === 'flashcards') content = flashcardView(e, run);
   else if (e.type === 'exercise') content = exerciseView(e, run);
-  const custom = config.activity?.(e, api) || null;
+  const custom = (specialised(e.type) && config.activity?.(e, api)) || null;
   if (custom?.content != null) content = custom.content;
   else if (custom?.append) content += custom.append;
   const wide = Boolean(custom?.wide);
@@ -784,7 +787,6 @@ function renderActivity() {
 
 function sessionSummary(s) {
   if (!s) return '';
-  if (s.kind === 'coding') return s.selfCompleted ? 'All tests passed' : 'Some tests need more work';
   if (s.status === 'incomplete')
     return `${s.kind === 'quiz' ? `${s.answers?.length || 0}/${s.total || 0} answers` : `${s.ratings?.filter(Boolean).length || 0} items`} · incomplete · ${duration(s.durationSeconds || 0)}`;
   if (s.kind === 'quiz')
@@ -1152,7 +1154,7 @@ function tableHtml(rows) {
 }
 
 async function importEntries(type, pid) {
-  if (config.importEntries && (await config.importEntries(type, pid, api))) return;
+  if (specialised(type) && config.importEntries && (await config.importEntries(type, pid, api))) return;
   let importer;
   try {
     importer = await import('./importer.js');
@@ -1169,7 +1171,7 @@ async function importEntries(type, pid) {
   });
   let accepted = [],
     attachmentFiles = [];
-  body.querySelector('[data-template]').onclick = () => downloadTemplate(type, config.importHeaders?.[type], config.importPrefix);
+  body.querySelector('[data-template]').onclick = () => specialised(type) ? downloadTemplate(type, config.importHeaders?.[type], config.importPrefix) : downloadTemplate(type);
   body.querySelector('[data-cancel]').onclick = closeDialog;
   if (body.querySelector('[data-files]'))
     body.querySelector('[data-files]').onchange = (e) => {
@@ -1468,7 +1470,7 @@ function prepareImport(type, rows, currentParent, attachments = []) {
     const parentPath = r['Parent Path'] || '';
     const parentId = mapParent(r);
     const common = { type, title, parentId, parentPath, detail: '' };
-    if (config.importRow && config.importHeaders?.[type]) {
+    if (specialised(type) && config.importRow && config.importHeaders?.[type]) {
       return { ...common, ...config.importRow(type, r) };
     }
     if (type === 'lesson' || type === 'note') {

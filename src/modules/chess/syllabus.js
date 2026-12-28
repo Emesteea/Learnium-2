@@ -1,5 +1,6 @@
 import '../../core/syllabus/styles.css';
 import { createSyllabus } from '../../core/syllabus/features/workspace.js';
+import { isPracticeType } from '../../core/syllabus/utils/index.js';
 import { dashboardPanel } from './dashboard.js';
 import { openEntryForm } from './forms.js';
 import { openActivity } from './trainer.js';
@@ -9,7 +10,7 @@ import { dateNow, escapeHtml, nextOrder, uid } from '../../core/utils.js';
 const CHESS_TYPES = new Set(CHESS_SPECIALISED_TYPES.map((type) => type.id));
 
 function chessDashboard(entries, title, sessions) {
-  return dashboardPanel(entries, title, sessions, TYPES);
+  return dashboardPanel(entries, title, sessions, TYPES.filter((type) => !isPracticeType(type.id)));
 }
 
 function openChessForm(type, existing, parentTitle, save, api) {
@@ -107,10 +108,9 @@ const syllabus = createSyllabus({
   systemId: 'chess',
   name: 'Chess',
   challengeLabel: 'Chess Challenge',
-  specialisedLabel: 'Specialised Materials',
   types: CHESS_SPECIALISED_TYPES,
   dashboard: chessDashboard,
-  emptyText: 'This container can hold Items, Notes, Lessons, References, Puzzles, Lines, Diagrams, and Games.',
+  emptyText: 'This container can hold Items, Notes, Lessons, References, Puzzles, Lines, Diagrams, Games, Quizzes, Flashcards, and Exercises.',
   retainPracticeOnDelete: true,
   openForm: openChessForm,
   importEntries: importChessEntries,

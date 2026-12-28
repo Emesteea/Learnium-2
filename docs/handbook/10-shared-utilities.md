@@ -75,7 +75,8 @@ const time = formatDuration(125); // "2m 5s"
 
 The same file exports:
 
-- `TYPES`: the common content type definitions for `item`, `lesson`, `note`, `quiz`, `flashcards`, `exercise`, and `material`. Each has `id`, `label`, `plural`, `icon`, and `category`.
+- `COMMON_TYPES` and `PRACTICE_TYPES`: the shared Common Tools and Quiz & Practice Tools. `TYPES` combines both. Each has `id`, `label`, `plural`, `icon`, and `category`.
+- `syllabusTypes(moduleId, specialised)`: combines the shared groups with a module's Specialised Tools. `isSharedType(id)` and `isPracticeType(id)` identify shared tools.
 - `duration(seconds = 0)`: formats durations, including hours, for example `1h 5m`, `5m 3s`, or `3s`.
 
 ```js
@@ -235,34 +236,9 @@ async function addLesson(api) {
 
 ## Common content forms
 
-Import `openEntryForm(type, existing, parentTitle, onSave, extension = null)` from [`src/core/syllabus/components/forms.js`](../../src/core/syllabus/components/forms.js) to open the editor for a common content type. Pass `null` as `existing` to create an entry. The form awaits `onSave(payload)` and displays errors inside the dialog. The form does not close itself after saving; the shared syllabus closes it in its save handler.
+Import `openEntryForm(type, existing, parentTitle, onSave)` from [`src/core/syllabus/components/forms.js`](../../src/core/syllabus/components/forms.js) to open the editor for a common content type. Pass `null` as `existing` to create an entry. The form awaits `onSave(payload)` and displays errors inside the dialog. The form does not close itself after saving; the shared syllabus closes it in its save handler.
 
-Within a shared syllabus, configure `formExtension` to add fields to common forms:
-
-| Extension function | Behaviour |
-| --- | --- |
-| `html(type, entry)` | Returns additional HTML for the form. |
-| `mount(body, type, entry)` | Attaches behaviour after the dialog opens. |
-| `read(body, type, entry, payload)` | Returns additional fields to merge into the saved payload. |
-| `allowEmptyContent(body, type, entry)` | Allows a lesson or note to be saved without text or images when it returns a truthy value. |
-
-```js
-import { escapeHtml } from '../../core/utils.js';
-
-const formExtension = {
-  html(type, entry) {
-    if (type !== 'lesson') return '';
-    return `<label class="field full-width"><span>Composer</span>
-      <input name="composer" value="${escapeHtml(entry.composer || '')}"></label>`;
-  },
-  read(body, type) {
-    if (type !== 'lesson') return {};
-    return { composer: body.querySelector('[name="composer"]').value.trim() };
-  },
-};
-
-// Pass formExtension to createSyllabus({ ..., formExtension }).
-```
+The shared syllabus opens these forms for shared tools. Modules provide their own forms for Specialised Tools with `openForm`.
 
 ## Storage and backups
 
@@ -447,9 +423,9 @@ Import `createSyllabusCommunity(moduleId, options = {})` from [`src/core/syllabu
 
 | Option | Behaviour |
 | --- | --- |
-| `types` | Additional publishable content types, each with `id` and `label`. |
-| `fields` | Additional top-level entry fields to copy, using the schema format accepted by `pick()`. |
-| `extend(entry, context)` | Returns additional fields. `context.entries` and `context.assets` are maps from source identifiers to identifiers in the resulting package. The context also provides `exporting` and `options`. |
+| `types` | The module's Specialised Tools, each with `id` and `label`. Both shared groups are included automatically. |
+| `fields` | Additional top-level fields to copy from Specialised Tool entries, using the schema format accepted by `pick()`. |
+| `extend(entry, context)` | Returns additional fields for a Specialised Tool entry. `context.entries` and `context.assets` are maps from source identifiers to identifiers in the resulting package. The context also provides `exporting` and `options`. |
 | `options` | Additional publishing choices shown to the creator. |
 | `prepare(data, challenge)` | Prepares or converts challenge data before publishing. |
 | `document()` | Returns the module document to publish. |

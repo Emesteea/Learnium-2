@@ -1,4 +1,4 @@
-import { TYPES } from '../utils/index.js';
+import { isSharedType, syllabusTypes } from '../utils/index.js';
 import { invalid, isObject, list, pick } from '../../community/content.js';
 
 const common = {
@@ -14,7 +14,7 @@ const common = {
 };
 
 export function createSyllabusCommunity(moduleId, options = {}) {
-  const types = [...TYPES, ...(options.types || [])];
+  const types = syllabusTypes(moduleId, options.types || []);
   const allowed = new Set(types.map((type) => type.id));
   return {
     types,
@@ -48,8 +48,10 @@ export function createSyllabusCommunity(moduleId, options = {}) {
       } else if (entry.type === 'material') {
         invalid(`The file for “${entry.title || 'Reference'}” is missing.`);
       }
-      if (options.fields) Object.assign(result, pick(entry, options.fields));
-      if (options.extend) Object.assign(result, options.extend(entry, context));
+      if (!isSharedType(entry.type)) {
+        if (options.fields) Object.assign(result, pick(entry, options.fields));
+        if (options.extend) Object.assign(result, options.extend(entry, context));
+      }
       return result;
     },
     identify(entry) {

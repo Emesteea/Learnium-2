@@ -17,6 +17,7 @@ import {
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
 import { registerModules, listModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
 import { createModuleStorage } from './module-data.js';
+import { cleanLocalSharedTools } from './syllabus/data/storage.js';
 import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
@@ -641,7 +642,8 @@ function render() {
 }
 
 async function loadData() {
-  const [challenges, entries, sessions, annotations, settings] = await Promise.all([getAll('challenges'), getAll('entries'), getAll('sessions'), getAll('annotations'), getAll('settings')]);
+  const [storedChallenges, storedEntries, storedSessions, annotations, settings] = await Promise.all([getAll('challenges'), getAll('entries'), getAll('sessions'), getAll('annotations'), getAll('settings')]);
+  const { challenges, entries, sessions } = await cleanLocalSharedTools({ challenges: storedChallenges, entries: storedEntries, sessions: storedSessions });
   const moduleData = Object.fromEntries(settings.filter((item) => item.key.startsWith('module:')).map((item) => [item.key, item.value]));
   return { challenges, entries, sessions, annotations, moduleData };
 }

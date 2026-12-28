@@ -4,14 +4,15 @@ The Web Development module (`web-development`) is an interactive syllabus that u
 
 ## Using the module
 
-Create a challenge and select **Web Development**. The challenge opens directly into its syllabus. An empty challenge offers **Add starter lessons** for HTML, CSS, and JavaScript.
+Create a challenge and select **Web Development**. The challenge opens directly into its syllabus.
 
 Use **Items** to organise topics and subtopics. At every level, **Add** and **Import** provide:
 
 - Common Tools: Item, Note, Lesson, and Reference.
-- Specialised Materials: Quiz, Flashcards, Exercise, Coding Workspace, Project, Developer Utility, and Code files.
+- Specialised Tools: Coding Workspace, Project, Developer Utility, and Code files (Import only).
+- Quiz & Practice Tools: Quiz, Flashcards, and Exercise.
 
-Lessons and notes can contain code examples with **Try this example**, which opens a Coding Workspace in the same Item. Exercises can use code or written answers. Coding Workspaces save automatically, and **Save as note** creates a Note in the same Item.
+Coding Workspaces save automatically, and **Save as note** creates an ordinary Note containing the code as text in the same Item.
 
 **Import** supports Excel templates for each content type. **Import → Code files** creates a Coding Workspace from selected files.
 
@@ -25,4 +26,4 @@ Node.js servers, databases, and framework build tools run outside Learnium. Crea
 
 ## Data
 
-Content is stored in Learnium Core's shared entries, sessions, and settings stores and is included in central backups. Content saved by the earlier tab-based version is converted automatically when its challenge is opened. Older backups are converted in the same way after restoration.
+Content is stored in Learnium Core's shared entries, sessions, and settings stores and is included in central backups. Content saved by the earlier tab-based version is converted automatically when its challenge is opened. Older backups are converted in the same way after restoration. Code examples and coding-exercise data that earlier versions attached to shared tools are removed automatically.
