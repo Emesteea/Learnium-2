@@ -9,7 +9,7 @@ import { confirmAction, openDialog, closeDialog, showToast } from '../dom.js';
 import { api, post, downloadPackage, assertAccount, CATEGORIES, DIFFICULTIES } from './api.js';
 import { savePackage } from './package.js';
 import { startPublishing, takePublishDraft, revokeFiles } from './publish.js';
-import { renderAdmin, bindModeration, moderationActions } from './admin.js';
+import { renderAdmin, closeAdmin, bindModeration, moderationActions } from './admin.js';
 import {
   esc, enc, link, listingPath, discipline, date, size, difficulty, statusLabel, options,
   toastError, requireSignIn, mountPreview, formDialog, detailFields, readDetails, LANGUAGES,
@@ -35,7 +35,7 @@ function parseRoute() {
   const parts = location.hash.replace(/^#\/community\/?/, '').split('/');
   let id = '';
   try { id = decodeURIComponent(parts[1] || ''); } catch { /* Invalid route. */ }
-  if (parts[0] === 'challenge' && id) return { page: 'detail', id };
+  if (parts[0] === 'challenge' && id) return { page: 'detail', id, comments: parts[2] === 'comments' };
   if (parts[0] === 'publish' && id) return { page: 'publish', id };
   if (['official', 'challenges', 'favourites', 'published', 'admin'].includes(parts[0])) return { page: parts[0] };
   return { page: 'discover' };
@@ -48,6 +48,7 @@ function navigate(hash) {
 
 export function closeCommunity() {
   generation += 1;
+  closeAdmin();
   root = null;
 }
 
@@ -68,6 +69,8 @@ function announceUser() {
 
 const ctx = {
   get user() { return user; },
+  get accountId() { return accountId; },
+  goHome: () => host.goHome(),
   publish: (options = {}) => startPublishing(ctx, options),
   openListing: (id) => navigate(link(id)),
   localChanged: async () => {
@@ -89,7 +92,6 @@ function tabs(active) {
     ['challenges', '#/community/challenges', 'Community challenges'],
     ['favourites', '#/community/favourites', 'Favourites'],
     ['published', '#/community/published', 'My published'],
-    ...(staff() ? [['admin', '#/community/admin', user.role === 'developer' ? 'Developer panel' : user.role === 'moderator' ? 'Moderation panel' : 'Admin panel']] : []),
   ];
   return `<nav class="community-tabs" aria-label="Community sections">${items.map(([id, href, label]) =>
     `<a href="${href}" class="challenge-tab ${active === id ? 'is-active' : ''}" ${active === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
@@ -105,6 +107,7 @@ function bindShell(container) {
 
 export async function renderCommunity() {
   const token = ++generation;
+  closeAdmin();
   const alive = () => token === generation && root?.isConnected;
   const route = parseRoute();
   const app = host.root;
@@ -134,7 +137,11 @@ export async function renderCommunity() {
       return;
     }
     if (route.page === 'detail') {
-      await renderDetail(route.id, container, alive, authWarning);
+      await renderDetail(route.id, container, alive, authWarning, route.comments ? 'comments' : 'overview');
+    } else if (route.page === 'admin' && staff()) {
+      container.classList.add('admin-shell');
+      container.innerHTML = '<div data-community-content></div>';
+      await renderAdmin(ctx, container.querySelector('[data-community-content]'), alive);
     } else {
       container.innerHTML = `
         <div class="page-heading-row"><div><div class="eyebrow">Learn together</div><h1>Community</h1><p class="page-lede">Discover free challenges shared by Learnium and other learners.</p></div><button type="button" class="button button-primary button-large" data-publish>＋ Publish a challenge</button></div>
@@ -695,7 +702,7 @@ async function addChallenge(listing, { another = false, done } = {}) {
   await checkDuplicate();
 }
 
-async function renderDetail(id, container, alive, authWarning = '') {
+async function renderDetail(id, container, alive, authWarning = '', initialTab = 'overview') {
   let { listing } = await read(listingPath(id));
   if (!alive()) return;
   await refreshLocal();
@@ -882,7 +889,7 @@ async function renderDetail(id, container, alive, authWarning = '') {
   container.querySelectorAll('[data-detail-tab]').forEach((button) => {
     button.onclick = () => showTab(button.dataset.detailTab);
   });
-  await showTab('overview');
+  await showTab(initialTab);
 }
 
 async function renderComments(panel, listing, valid, updateCount) {

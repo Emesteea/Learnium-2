@@ -5,7 +5,7 @@ import { esc, enc, options, formDialog, askSignIn, toastError } from '../communi
 import { identityFields, bindIdentity, readIdentity, applyIdentity } from '../community/identity.js';
 import { confirmAction, showToast, closeDialog } from '../dom.js';
 import {
-  BASE, BLOCKS, KINDS, announcementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
+  BASE, BLOCKS, KINDS, announcementLink, adminAnnouncementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
 } from './content.js';
 import {
   isOutdated, legacyAnnouncements, isUnread, markAnnouncementsRead, refreshAnnouncementNotifications, unreadAnnouncementCount,
@@ -85,17 +85,8 @@ function pagination(data) {
 }
 
 function shell(container, route) {
-  const active = route.page === 'new' || route.page === 'edit' ? 'manage' : route.page === 'view' ? 'feed' : route.page;
-  const tabs = [
-    ['feed', '#/announcements', 'All announcements'],
-    ...(team() && !legacy ? [['manage', '#/announcements/manage', publisher() ? 'Manage announcements' : 'My drafts']] : []),
-    ...(moderator() && !legacy ? [['moderation', '#/announcements/moderation', 'Reported comments']] : []),
-  ];
   container.innerHTML = `
-    ${route.page === 'feed' ? `<div class="page-heading-row"><div><div class="eyebrow">From the Learnium team</div><h1>Announcements</h1><p class="page-lede">News, updates, and important information about Learnium.</p></div>
-      ${team() && !legacy ? `<a class="button button-primary button-large" href="#/announcements/new">＋ ${publisher() ? 'New announcement' : 'New draft'}</a>` : ''}</div>` : ''}
-    ${tabs.length > 1 ? `<nav class="community-tabs" aria-label="Announcement sections">${tabs.map(([id, href, label]) =>
-      `<a href="${href}" class="challenge-tab ${active === id ? 'is-active' : ''}" ${active === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : ''}
+    ${route.page === 'feed' ? `<div class="page-heading-row"><div><div class="eyebrow">From the Learnium team</div><h1>Announcements</h1><p class="page-lede">News, updates, and important information about Learnium.</p></div></div>` : ''}
     ${legacy ? '<div class="community-notice" role="status">Showing existing announcements. Media, interactions, and new publishing options will be available after the Learnium service is updated.</div>' : ''}
     <div data-announcement-content></div>
     <footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
@@ -184,14 +175,10 @@ export async function renderAnnouncements(optionsHost = host) {
       const content = shell(container, route);
       if (!team()) {
         content.innerHTML = `<div class="empty-state"><h1>Learnium team access required</h1><p>Only authorised team members can open this page.</p><a class="button button-primary" href="#/announcements">View announcements</a></div>`;
-      } else if (route.page === 'manage') {
-        await renderManage(content, ctx);
-      } else if (route.page === 'moderation') {
-        await renderModeration(content, ctx);
-      } else if (route.page === 'new' || route.page === 'edit') {
-        const existing = route.page === 'edit' ? (await api(`${BASE}/${enc(route.id)}`)).announcement : null;
-        const { renderComposer } = await import('./composer.js');
-        if (alive()) await renderComposer(content, ctx, existing);
+      } else {
+        // Announcement administration now lives in the Admin Panel.
+        location.replace(adminAnnouncementLink(route.page === 'manage' ? '' : route.page, route.id));
+        return;
       }
     }
     if (alive() && warning) {
@@ -345,7 +332,7 @@ function managementActions(a) {
   const button = (action, label, primary = false) =>
     `<button type="button" class="button ${primary ? 'button-primary' : 'button-secondary'} button-small ${action === 'delete' ? 'community-danger' : ''}" data-manage-action="${action}" data-id="${esc(a.id)}">${label}</button>`;
   const actions = [];
-  if (a.canEdit && a.status !== 'archived') actions.push(`<a class="button button-secondary button-small" href="#/announcements/edit/${enc(a.id)}">Edit</a>`);
+  if (a.canEdit && a.status !== 'archived') actions.push(`<a class="button button-secondary button-small" href="${adminAnnouncementLink('edit', a.id)}">Edit</a>`);
   if (a.canManage) {
     if (a.status === 'pending') actions.push(button('approve', a.scheduled && Date.parse(a.startsAt) > Date.now() ? 'Approve and schedule' : 'Approve and publish', true), button('reject', 'Return with feedback'));
     else if (['draft', 'unpublished'].includes(a.status)) actions.push(button('publish', 'Publish now', true));
@@ -407,10 +394,10 @@ function bindManagement(container, items, ctx, done) {
 
 function renderDetail(content, a, ctx) {
   const interactive = canInteract(a);
-  document.title = `${a.title} · Learnium 2`;
-  const manage = managementActions(a);
+  if (!ctx.admin) document.title = `${a.title} · Learnium 2`;
+  const manage = ctx.admin ? managementActions(a) : '';
   content.innerHTML = `<div class="announcement-detail">
-    <a class="community-back" href="#/announcements">← All announcements</a>
+    ${ctx.admin ? `<a class="community-back" href="${adminAnnouncementLink()}">← ${publisher() ? 'Manage announcements' : 'My drafts'}</a>` : '<a class="community-back" href="#/announcements">← All announcements</a>'}
     ${manage ? `<div class="community-manage">${manage}</div>` : ''}
     <article class="announcement-card announcement-article" data-announcement="${esc(a.id)}">
       ${badges(a, { manage: Boolean(a.canEdit) })}
@@ -432,10 +419,12 @@ function renderDetail(content, a, ctx) {
   </div>`;
   ctx.media.mount(content, (a.blocks || []).map((b) => b.media));
   bindReactions(content, [a], ctx);
-  bindManagement(content, [a], ctx, async (action) => {
-    if (action === 'delete') location.hash = '#/announcements/manage';
-    else await renderAnnouncements(host);
-  });
+  if (ctx.admin) {
+    bindManagement(content, [a], ctx, async (action) => {
+      if (action === 'delete') location.hash = adminAnnouncementLink();
+      else await ctx.reload();
+    });
+  }
   content.querySelector('[data-signin]')?.addEventListener('click', signIn);
   content.querySelector('[data-copy-link]')?.addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}${announcementLink(a.id)}`;
@@ -622,7 +611,7 @@ async function renderManage(content, ctx, status = '', page = 1) {
   content.innerHTML = `
     <div class="page-heading-row"><div><h1>${publisher() ? 'Manage announcements' : 'My drafts'}</h1>
       <p class="page-lede">${publisher() ? 'Publish announcements and review drafts from the Learnium team.' : 'Prepare announcements and submit them to the owner or an administrator for approval.'}</p></div>
-      <a class="button button-primary" href="#/announcements/new">＋ ${publisher() ? 'New announcement' : 'New draft'}</a></div>
+      <a class="button button-primary" href="${adminAnnouncementLink('new')}">＋ ${publisher() ? 'New announcement' : 'New draft'}</a></div>
     <div class="announcement-toolbar"><label class="field"><span>Status</span><select data-status>${options([
       ['', 'All'], ['pending', 'Awaiting approval'], ['draft', 'Drafts'],
       ...(publisher() ? [['published', 'Published and scheduled'], ['unpublished', 'Unpublished'], ['archived', 'Archived']] : []),
@@ -634,7 +623,7 @@ async function renderManage(content, ctx, status = '', page = 1) {
     </section>` : ''}
     <div class="announcement-feed">${data.items.length ? data.items.map((a) => `<article class="announcement-card announcement-manage-card" data-announcement="${esc(a.id)}">
       ${badges(a, { manage: true })}
-      <h2><a href="${announcementLink(a.id)}">${esc(a.title)}</a></h2>
+      <h2><a href="${adminAnnouncementLink('view', a.id)}">${esc(a.title)}</a></h2>
       <div class="announcement-meta"><span>${esc(dateTime(a.startsAt))}</span>${a.endsAt ? `<span>Expires ${esc(dateTime(a.endsAt))}</span>` : '<span>Permanent</span>'}${a.author ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
       ${a.reviewNote ? `<p class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</p>` : ''}
       <div class="community-actions">${managementActions(a)}</div>
@@ -675,7 +664,7 @@ async function renderModeration(content, ctx, page = 1) {
   content.innerHTML = `<div class="page-heading-row"><div><h1>Reported comments</h1><p class="page-lede">Review comments and questions reported by learners.</p></div></div>
     <div class="announcement-feed">${data.items.length ? data.items.map((r) => `<article class="announcement-card" data-report="${esc(r.id)}">
       <div class="announcement-meta"><span class="community-badge">${esc(reasons[r.reason] || r.reason)}</span><span>${esc(dateTime(r.createdAt))}</span></div>
-      <h2><a href="${announcementLink(r.announcementId)}">${esc(r.title)}</a></h2>
+      <h2><a href="${adminAnnouncementLink('view', r.announcementId)}">${esc(r.title)}</a></h2>
       <blockquote class="announcement-comment community-text"><strong>${esc(r.comment?.author || 'Learner')}</strong><p>${esc(r.comment?.body || 'This message is no longer available.')}</p></blockquote>
       ${r.details ? `<p class="community-text"><strong>Report details:</strong> ${esc(r.details)}</p>` : ''}
       <div class="community-actions"><button type="button" class="button button-secondary button-small community-danger" data-report-action="remove" data-id="${esc(r.id)}">Remove message</button>
@@ -699,4 +688,42 @@ async function renderModeration(content, ctx, page = 1) {
       }
     };
   });
+}
+
+// Render announcement administration inside the Admin Panel.
+export function closeAnnouncementAdmin() {
+  cleanup();
+}
+
+export async function renderAnnouncementAdmin(content, { user: admin, accountId: account, alive: parentAlive, page = 'manage', id = '', reload }) {
+  cleanup();
+  const token = generation;
+  user = admin;
+  accountId = account;
+  legacy = false;
+  const alive = () => token === generation && content.isConnected && parentAlive();
+  media = createMediaLoader({ anonymous: false });
+  const ctx = { user, accountId, alive, media, admin: true, reload, cleanup: (fn) => cleanups.push(fn) };
+  content.innerHTML = '<div class="community-loading" role="status">Loading announcements…</div>';
+  try {
+    if (page === 'moderation') await renderModeration(content, ctx);
+    else if (page === 'view') {
+      const { announcement } = await api(`${BASE}/${enc(id)}`);
+      if (alive()) renderDetail(content, announcement, ctx);
+    } else if (page === 'new' || page === 'edit') {
+      const existing = page === 'edit' ? (await api(`${BASE}/${enc(id)}`)).announcement : null;
+      const { renderComposer } = await import('./composer.js');
+      if (alive()) await renderComposer(content, ctx, existing);
+    } else await renderManage(content, ctx);
+  } catch (error) {
+    if (!alive()) return;
+    const outdated = await isOutdated(error).catch(() => false);
+    if (!alive()) return;
+    content.innerHTML = outdated
+      ? '<div class="community-notice" role="status">New announcement publishing options will be available after the Learnium service is updated.</div>'
+      : `<div class="empty-state compact-empty" role="alert"><h3>Could not open announcements</h3><p>${esc(error.message || 'Please try again.')}</p>
+        <div class="community-actions community-center"><button type="button" class="button button-secondary" data-announcement-retry>Try again</button>
+        ${page !== 'manage' ? `<a class="button button-quiet" href="${adminAnnouncementLink()}">Back to announcements</a>` : ''}</div></div>`;
+    content.querySelector('[data-announcement-retry]')?.addEventListener('click', () => reload());
+  }
 }

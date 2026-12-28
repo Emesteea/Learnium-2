@@ -259,6 +259,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     assert.equal(await owner.page.getAttribute('#nav-announcements', 'aria-current'), 'page');
 
     step('owner publishes combined content');
+    assert.equal(await owner.page.locator('.announcements-page .community-tabs').count(), 0);
+    assert.equal(await owner.page.locator('a[href="#/announcements/new"]').count(), 0);
     await go(owner, '#/announcements/new');
     const p = owner.page;
     await p.waitForSelector('[data-composer]');
@@ -380,6 +382,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     await go(owner, '#/announcements');
     await go(owner, `#/announcements/view/${richId}`);
+    await p.waitForSelector('.announcement-article');
+    assert.equal(await p.locator('[data-manage-action]').count(), 0);
     await p.locator('[data-comment-action=answer]').click();
     await p.fill('#modal-root [name=text]', 'Next week.');
     await p.click('#modal-root button[type=submit]');
@@ -399,7 +403,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await developer.page.click('[data-save=submit]');
     await developer.page.waitForSelector('.announcement-article');
     const draftId = (await developer.page.evaluate(() => location.hash)).split('/').pop();
-    await go(admin, `#/announcements/view/${draftId}`);
+    assert.equal(await developer.page.evaluate(() => location.hash), `#/community/admin/announcements/view/${draftId}`);
+    await go(admin, `#/community/admin/announcements/view/${draftId}`);
     await admin.page.click('[data-manage-action=reject]');
     await admin.page.fill('#modal-root [name=reason]', 'Please clarify the details.');
     await admin.page.click('#modal-root button[type=submit]');
@@ -440,7 +445,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     let scheduled = (await call(admin, `/announcement-feed/${scheduledId}`)).announcement;
     assert.equal(scheduled.status, 'scheduled');
     assert(scheduled.endsAt);
-    await admin.page.click(`.announcement-detail a[href="#/announcements/edit/${scheduledId}"]`);
+    await admin.page.click(`.announcement-detail a[href="#/community/admin/announcements/edit/${scheduledId}"]`);
     await admin.page.waitForSelector('[data-composer]');
     await admin.page.fill('[data-composer] [name=title]', 'Updated maintenance');
     await admin.page.selectOption('[data-composer] [name=timing]', 'now');

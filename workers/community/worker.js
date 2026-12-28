@@ -2,6 +2,7 @@
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
 import { createAnnouncementService, deleteAnnouncementData } from './announcements.js';
+import { createActivityService } from './activity.js';
 import {
   AccountError, isAccountSession, communityIdentity, communityDriveToken,
   recordPublicationDrive, rememberLegacyIdentity, initializeAccounts,
@@ -275,6 +276,12 @@ CREATE TABLE IF NOT EXISTS announcement_reports (
   created_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS announcement_reports_open ON announcement_reports(reporter_id, comment_id) WHERE status='open';
+CREATE INDEX IF NOT EXISTS community_comments_user ON community_comments(user_id, created_at);
+CREATE INDEX IF NOT EXISTS community_comments_created ON community_comments(created_at);
+CREATE INDEX IF NOT EXISTS announcement_comments_created ON announcement_comments(created_at);
+CREATE INDEX IF NOT EXISTS community_reports_target ON community_reports(target_type, target_id, status);
+CREATE INDEX IF NOT EXISTS announcement_reports_comment ON announcement_reports(comment_id, status);
+CREATE INDEX IF NOT EXISTS community_audit_target ON community_audit(target_type, target_id);
 `;
 
 class CommunityError extends Error {
@@ -1204,6 +1211,8 @@ async function createListing(ctx) {
 async function adminRoute(ctx, parts) {
   const { db, user, method, request, url } = ctx;
   requireRole(user, isStaff);
+  const activity = await activityRoute(ctx, parts);
+  if (activity) return activity;
   const extra = await extraAdminRoute(ctx, parts);
   if (extra) return extra;
   const section = parts[1];
@@ -2058,6 +2067,11 @@ function announcementDeletionForUser(userId) {
 const announcements = createAnnouncementService({
   fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch,
   limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload,
+});
+
+const activityRoute = createActivityService({
+  fail, bad, now, json, str, bodyOf, audit, pageOf, requireRole, canModerate, isOwner,
+  authorSql, anonymousSql, actualNameSql, listingSelect, present, validDay, dayOffset, splitList,
 });
 
 async function route(request, env, execution) {

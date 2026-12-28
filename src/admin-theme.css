@@ -1,0 +1,166 @@
+/* Dedicated administration environment. Applies only while the Admin Panel is open. */
+:root:has(.admin-shell) {
+  --ink: #14201f;
+  --muted: #5b6b69;
+  --line: #d3dcda;
+  --panel: #ffffff;
+  --bg: #eef2f1;
+  --navy: #0f5f5a;
+  --blue: #0d7a72;
+  --blue-light: #e0f0ed;
+  --green: #1f7a4d;
+  --red: #b23b3b;
+  --shadow: 0 8px 24px rgba(16, 36, 34, 0.08);
+  --admin-side: #10201f;
+  --admin-side-ink: #c9d8d5;
+  --admin-side-active: #1d3a37;
+  --admin-accent: #3cc6b4;
+  color: var(--ink);
+  background: var(--bg);
+}
+:root[data-theme="dark"]:has(.admin-shell) {
+  --ink: #e2ecea;
+  --muted: #9fb2ae;
+  --line: #2c3f3c;
+  --panel: #152321;
+  --bg: #0c1615;
+  --navy: #137a72;
+  --blue: #5fd3c3;
+  --blue-light: #1b3531;
+  --green: #5cc08a;
+  --red: #ef8a8a;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --admin-side: #081110;
+  --admin-side-active: #173330;
+}
+:root:has(.admin-shell) body { background: var(--bg); color: var(--ink); }
+:root:has(.admin-shell) .topbar { background: var(--admin-side); border-bottom-color: #24403c; color: #f2f7f6; }
+:root:has(.admin-shell) .topbar .brand { color: #f2f7f6; }
+:root:has(.admin-shell) .topbar .brand small { color: var(--admin-side-ink); }
+:root:has(.admin-shell) .topbar .brand-mark { background: var(--admin-accent); color: #08201d; }
+:root:has(.admin-shell) .topbar .main-navigation a { color: var(--admin-side-ink); }
+:root:has(.admin-shell) .topbar .main-navigation a:hover { background: var(--admin-side-active); color: #fff; }
+:root:has(.admin-shell) .topbar .button-quiet { background: transparent; border-color: transparent; color: var(--admin-side-ink); }
+:root:has(.admin-shell) .topbar .button-quiet:hover { background: var(--admin-side-active); color: #fff; }
+
+:root:has(.admin-shell) .button-primary { background: var(--navy); box-shadow: none; }
+:root:has(.admin-shell) .button-primary:hover { background: color-mix(in srgb, var(--navy) 85%, #000); }
+:root:has(.admin-shell) .button-secondary { border-color: var(--line); background: var(--panel); color: var(--ink); }
+:root:has(.admin-shell) .button-quiet { background: transparent; border-color: transparent; color: var(--muted); }
+:root:has(.admin-shell) .dialog-header, :root:has(.admin-shell) .dialog-actions { border-color: var(--line); }
+:root:has(.admin-shell) .dialog .dialog-copy { color: var(--muted); }
+:root:has(.admin-shell) .toast:not(.error):not(.info) { background: #173330; }
+:root:has(.admin-shell) .button-quiet:hover { background: var(--blue-light); }
+:root:has(.admin-shell) .dialog { background: var(--panel); color: var(--ink); border-color: var(--line); }
+:root:has(.admin-shell) .dialog .field { color: var(--ink); }
+:root:has(.admin-shell) .topbar .profile-button { background: var(--admin-side-active); border-color: #3a5a56; color: #f2f7f6; }
+:root:has(.admin-shell) .field input,
+:root:has(.admin-shell) .field select,
+:root:has(.admin-shell) .field textarea { border-color: var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; }
+:root:has(.admin-shell) .field input:focus,
+:root:has(.admin-shell) .field select:focus,
+:root:has(.admin-shell) .field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+:root:has(.admin-shell) .empty-state { border-color: var(--line); background: var(--panel); }
+:root:has(.admin-shell) .admin-shell h1,
+:root:has(.admin-shell) .dialog h1,
+:root:has(.admin-shell) .dialog h2,
+:root:has(.admin-shell) .dialog h3 { color: var(--ink); }
+:root:has(.admin-shell) .eyebrow { color: var(--blue); }
+
+.home-page.admin-shell { max-width: none; margin: 0; padding: 0; animation: admin-enter .22s ease-out; }
+@keyframes admin-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .home-page.admin-shell { animation: none; } }
+
+.admin-shell .admin-panel-root {
+  display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto 1fr;
+  min-height: calc(100vh - 72px);
+}
+.admin-header {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  padding: 14px 24px; background: var(--admin-side); color: #f2f7f6; border-bottom: 2px solid var(--admin-accent);
+}
+.admin-header-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.admin-header-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--admin-side-active); color: var(--admin-accent); }
+.admin-header-kicker { display: block; color: var(--admin-accent); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+:root:has(.admin-shell) .admin-shell .admin-header h1 { margin: 2px 0 0; color: #fff; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; }
+.admin-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-role { padding: 4px 10px; border: 1px solid #2f4f4b; border-radius: 999px; color: var(--admin-side-ink); font-size: 11px; font-weight: 700; }
+:root:has(.admin-shell) .admin-header .button-secondary { background: transparent; border-color: #3a5a56; color: #f2f7f6; }
+:root:has(.admin-shell) .admin-header .button-secondary:hover { background: var(--admin-side-active); }
+
+.admin-shell .admin-navigation { margin: 0; padding: 18px 12px; background: var(--admin-side); }
+.admin-nav-label { margin: 0 10px 10px; color: #7f9894; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.admin-shell .admin-panel-root .admin-tabs {
+  position: sticky; top: 90px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+:root:has(.admin-shell) .admin-shell .admin-panel-root .admin-tabs .challenge-tab {
+  justify-content: space-between; min-height: 36px; padding: 7px 12px; border-radius: 6px;
+  background: transparent; color: var(--admin-side-ink); font-size: 13px; text-align: left; white-space: normal;
+}
+:root:has(.admin-shell) .admin-shell .admin-panel-root .admin-tabs .challenge-tab:hover { background: var(--admin-side-active); color: #fff; }
+:root:has(.admin-shell) .admin-shell .admin-panel-root .admin-tabs .challenge-tab.is-active {
+  background: var(--admin-side-active); color: #fff; box-shadow: inset 3px 0 0 var(--admin-accent);
+}
+.admin-shell .admin-panel-root .admin-tabs .admin-count { background: var(--admin-accent); color: #08201d; }
+
+.admin-shell #admin-panel { min-width: 0; padding: 26px clamp(16px, 2.4vw, 32px) 56px; }
+.admin-shell .admin-panel, .admin-shell .admin-metric, .admin-shell .community-admin-row,
+.admin-shell .community-stats div, .admin-shell .admin-filters, .admin-shell .community-panel,
+.admin-shell .announcement-card, .admin-shell .announcement-panel, .admin-shell .admin-bulk { border-radius: 8px; }
+.admin-shell .community-stats div, .admin-shell .admin-metric { border-top: 3px solid var(--blue); }
+.admin-shell .community-stats strong, .admin-shell .admin-metric > strong { font-variant-numeric: tabular-nums; }
+.admin-shell .community-admin-list { gap: 8px; }
+.admin-shell .community-admin-row { padding: 14px 16px; }
+.admin-shell .community-badge { border-radius: 4px; }
+.admin-shell .admin-panel-root a.button { text-decoration: none; }
+.admin-shell .admin-panel-root a.button-primary { color: #fff; }
+.admin-shell .admin-panel-root a.button-secondary { color: var(--ink); }
+.admin-shell .admin-panel-root a.button-quiet { color: var(--muted); }
+
+.admin-categories { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.admin-panel-root .admin-category {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 5px 12px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--muted);
+  font-size: 12px; font-weight: 700; text-decoration: none;
+}
+.admin-panel-root .admin-category:hover { border-color: var(--blue); color: var(--ink); }
+.admin-panel-root .admin-category.is-active { border-color: var(--navy); background: var(--navy); color: #fff; }
+
+.admin-activity-row { align-items: flex-start; }
+.admin-activity-row > .community-admin-info { flex-basis: 420px; }
+.admin-activity-row > .community-actions { justify-content: flex-end; max-width: 420px; }
+.admin-panel-root .admin-activity-title { font-size: 14px; font-weight: 700; }
+.admin-activity-verb { color: var(--muted); font-weight: 500; }
+.admin-activity-row blockquote { font-size: 14px; }
+.admin-activity-body { font-size: 13px; }
+.admin-dialog blockquote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--line); background: var(--bg); }
+
+.admin-announcements.announcements-page { max-width: 1100px; margin: 0; }
+.admin-announcements .page-heading-row { margin-bottom: 18px; }
+.admin-announcements .page-heading-row h1 { font-size: 24px; margin: 0; }
+.admin-announcements .page-lede { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.admin-announcements .announcement-feed { gap: 10px; }
+.admin-announcements .announcement-manage-card { padding: 16px; }
+.admin-announcements .announcement-manage-card h2 { font-size: 17px; margin: 8px 0 6px; }
+.admin-announcements .announcement-manage-card .community-actions { margin-top: 12px; }
+.admin-announcements .announcement-storage { margin-bottom: 14px; padding: 14px 16px; }
+
+@media (max-width: 1100px) {
+  .admin-shell .admin-panel-root { grid-template-columns: 200px minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .admin-shell .admin-panel-root { display: block; min-height: 0; }
+  .admin-header { padding: 12px 16px; }
+  .admin-shell .admin-navigation { padding: 10px 16px 12px; }
+  .admin-nav-label { display: none; }
+  .admin-shell .admin-mobile-nav { color: var(--admin-side-ink); }
+  .admin-shell .admin-mobile-nav > span { color: var(--admin-side-ink); }
+  .admin-shell #admin-panel { padding: 20px 16px 48px; }
+}
+@media (max-width: 620px) {
+  .admin-activity-row > .community-admin-info { flex-basis: 100%; }
+  .admin-activity-row > .community-actions { justify-content: flex-start; max-width: none; }
+  .admin-announcements .page-heading-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .admin-categories { gap: 5px; }
+}

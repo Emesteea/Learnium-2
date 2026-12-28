@@ -89,8 +89,9 @@ function communityHash(hash = location.hash) {
 
 function updateMainNavigation() {
   const announcements = state.view === 'community' && announcementHash();
-  const community = state.view === 'community' && !announcements;
-  for (const [id, selected] of [['nav-my-challenges', !community && !announcements], ['nav-community', community], ['nav-announcements', announcements]]) {
+  const admin = state.view === 'community' && (location.hash === '#/community/admin' || location.hash.startsWith('#/community/admin/'));
+  const community = state.view === 'community' && !announcements && !admin;
+  for (const [id, selected] of [['nav-my-challenges', !community && !announcements && !admin], ['nav-community', community], ['nav-announcements', announcements]]) {
     const link = document.getElementById(id);
     if (!link) continue;
     link.classList.toggle('is-active', selected);

@@ -216,3 +216,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** The project owner restarted the improvement stages and limited this step to classifying existing tools. General Learning remains the reference implementation for the four Common Tools. Existing entries, including older Material records, stay readable without a migration. Challenges saved without a module identifier still open as Chess.
 - **Techniques:** The shared syllabus supplies the Common Tools. Modules register their remaining tools with `specialised: true`. Chess board training continues through the existing trainer.
 - **References:** Branch `cursor/step1-common-tools-e681`.
+
+## 2026-12-28 — Admin Panel activity monitoring, comment moderation, and announcement administration
+
+- **Changes:** Added **User activity** and **Comments** sections to the administration panel, combining activity and comments from Community and Announcements with filters and moderation actions. Comments can now be hidden and restored. The administration panel opens only from the profile menu. Announcement creation, editing, approval, publishing, and deletion moved into the panel's **Announcements** section. The panel has its own colour theme and sidebar layout.
+- **Decisions and reasons:** The project owner wanted one place to view and control each kind of user activity across sources, with filters to separate sources. Earlier versions did not contain this functionality. Existing sections and role assignment were kept. Favourites remain private, and anonymous content remains identifiable only by the owner.
+- **Techniques:** Activity is read from existing D1 records. Hidden comments use `deleted = 2`, which existing public queries already exclude. Announcement administration reuses the existing composer and management views under `#/community/admin/announcements`.
+- **Verification:** Automated tests, frontend build, Worker build, and browser tests for administration, announcements, and Community on desktop and mobile.
+- **References:** Branch `cursor/step2-admin-panel-e681`.
