@@ -212,3 +212,56 @@ export async function uploadAnnouncementFile(file, accountId, metadata = {}) {
 export async function discardAnnouncementFile(fileId, accountId) {
   await request(accountId, `${API}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }, [404]);
 }
+
+// Permanently remove the files Learnium created in this Google Drive for Community and announcements.
+export async function deletePublishedFiles(fileIds = []) {
+  const token = (force) => getAccessToken({ force });
+  const call = async (url, options = {}, allowed = []) => {
+    for (const force of [false, true]) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { Authorization: `Bearer ${await token(force)}` },
+        credentials: 'omit',
+        signal: AbortSignal.timeout(60000),
+      });
+      if (response.status === 401 && !force) continue;
+      if (response.ok || allowed.includes(response.status)) return response;
+      throw new Error(`Google Drive could not remove a published file (${response.status}). Please try again.`);
+    }
+    return null;
+  };
+  const apps = [APP, 'learnium-2-announcements'];
+  const ids = new Set();
+  const folders = new Set();
+  for (const app of apps) {
+    let pageToken = '';
+    do {
+      const params = new URLSearchParams({
+        spaces: 'drive', pageSize: '1000', fields: 'nextPageToken,files(id,mimeType,appProperties)',
+        q: `appProperties has { key='learniumApp' and value='${app}' }`,
+      });
+      if (pageToken) params.set('pageToken', pageToken);
+      const page = await (await call(`${API}/files?${params}`)).json();
+      for (const file of page.files || []) {
+        if (file.appProperties?.learniumApp !== app) continue;
+        (file.mimeType === 'application/vnd.google-apps.folder' ? folders : ids).add(file.id);
+      }
+      pageToken = page.nextPageToken || '';
+    } while (pageToken);
+  }
+  for (const id of fileIds) {
+    if (ids.has(id)) continue;
+    const response = await call(`${API}/files/${encodeURIComponent(id)}?fields=id,appProperties`, {}, [403, 404]);
+    if (!response.ok) continue;
+    const file = await response.json();
+    if (apps.includes(file.appProperties?.learniumApp)) ids.add(id);
+  }
+  const remove = (id) => call(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' }, [404]);
+  const list = [...ids];
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(remove));
+  for (const id of folders) {
+    const params = new URLSearchParams({ q: `'${id}' in parents`, pageSize: '1', fields: 'files(id)' });
+    const children = await (await call(`${API}/files?${params}`)).json();
+    if (!children.files?.length) await remove(id);
+  }
+}

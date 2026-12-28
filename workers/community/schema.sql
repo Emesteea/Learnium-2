@@ -269,3 +269,15 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS announcement_notifications (
+  announcement_id TEXT PRIMARY KEY,
+  notified_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS announcement_dismissals (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  dismissed_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);

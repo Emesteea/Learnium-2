@@ -34,6 +34,10 @@ async function collect() {
   return result.sort((a, b) => b.size - a.size);
 }
 
+export async function exportChallenge(challenge) {
+  await exportSelection([{ profile: getCurrentProfileId(), id: challenge.id, title: challenge.title || 'Untitled' }]);
+}
+
 async function exportSelection(items) {
   await prepare();
   const workspace = getWorkspaceId();

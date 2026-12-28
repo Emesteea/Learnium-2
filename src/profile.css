@@ -110,3 +110,18 @@
 @keyframes profile-switch-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #profile-switch-overlay .sync-spinner { animation: none; } }
 .profile-menu.is-floating { position: fixed; right: auto; z-index: 1000; max-height: calc(100vh - 16px); overflow-y: auto; }
+.settings-section.account-reset-section { flex-direction: column; align-items: stretch; gap: 12px; }
+.account-reset-options { display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--red, #c0392b) 30%, var(--line)); border-radius: 12px; overflow: hidden; }
+.account-reset-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
+.account-reset-option + .account-reset-option { border-top: 1px solid var(--line); }
+.account-reset-option > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.account-reset-option strong { font-size: 13px; color: var(--ink); }
+.account-reset-option span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.account-reset-button { flex: 0 0 auto; color: var(--red, #b42318); }
+.account-reset-form { display: flex; flex-direction: column; gap: 12px; }
+.account-reset-form p, .account-reset-form .field { margin: 0; }
+.account-reset-form .form-error:empty { display: none; }
+.account-reset-warning { padding: 12px 14px; border-left: 4px solid var(--red, #c0392b); border-radius: 8px; background: color-mix(in srgb, var(--red, #c0392b) 9%, var(--panel)); color: var(--ink); line-height: 1.5; }
+@media (max-width: 560px) {
+  .account-reset-option { flex-direction: column; align-items: stretch; }
+}

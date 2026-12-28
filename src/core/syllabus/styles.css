@@ -1,7 +1,7 @@
 /* General learning styles. Common layout and controls come from Learnium Core. */
 
 .activity-page.general-learning:has(.general-activity-layout) {
-  height: calc(100dvh - 72px);
+  height: calc(100dvh - 72px - var(--announcement-height, 0px));
   min-height: 0;
   overflow: hidden;
   display: grid;
@@ -34,7 +34,7 @@
 }
 .general-learning .general-sidepanel {
   position: sticky;
-  top: 90px;
+  top: calc(90px + var(--announcement-height, 0px));
 }
 .general-learning .general-sidepanel h2 {
   margin-bottom: 12px;
@@ -284,7 +284,7 @@
 @media (max-width: 860px) {
   .activity-page.general-learning:has(.general-activity-layout) {
     height: auto;
-    min-height: calc(100dvh - 72px);
+    min-height: calc(100dvh - 72px - var(--announcement-height, 0px));
     overflow: visible;
     display: block;
   }

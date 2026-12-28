@@ -30,7 +30,7 @@ Guests save their learning data and profiles only in the browser.
 
 | Store | Key | Contents |
 | --- | --- | --- |
-| `challenges` | `id` | Challenge title, discipline (`moduleId`), objective, description, dates, ordering, and completion |
+| `challenges` | `id` | Challenge title, discipline (`moduleId`), objective, description, dates, ordering, pinning, and completion |
 | `entries` | `id` | Syllabus content. Each entry has a `challengeId`, a `parentId`, a `type`, and content-specific fields |
 | `sessions` | `id` | Practice and training history |
 | `annotations` | `id` | Chess analysis comments and board markings, linked to an entry |
@@ -82,6 +82,14 @@ To access another profile without switching, `src/core/profile-bridge.js` loads 
 
 Deleting a profile records a permanent deletion marker for that profile ID and removes its local databases. For signed-in users, the marker synchronises through Cloudflare D1 so that other devices also remove the profile. Downloaded backups remain available. At least one profile must remain in a workspace. If deleted profiles still have files in Google Drive, **Manage storage** offers to remove those files.
 
+### Resetting and deleting profiles and accounts
+
+The reset and deletion actions in Settings are implemented in `src/core/account-reset.js`. Resetting a profile retires its profile ID with a permanent deletion marker and creates a new profile ID with the same name and colour. Deleting the last profile and resetting an account likewise create a new blank profile. For signed-in users, `POST /account/profiles/retire` applies this in one D1 batch and records the retired IDs in `learnium_retired_profiles`. Learnium then deletes those profiles' Google Drive files, and later synchronisations recheck them in case another device uploaded during the change. An account reset is recorded in `learnium_account_resets`; a profile created on a device that had not yet seen that reset is retired when the device reconnects.
+
+`POST /account/delete` removes the account and its Community records from D1 after the browser has deleted the account's Learnium files in Google Drive. `GET /account/deletion` checks beforehand that the account may be deleted and lists its published files. The server refuses to delete the owner account. Hashes of the deleted account's session tokens remain in `learnium_deleted_sessions` for up to 90 days, so other devices learn that the account was deleted and erase their local copy.
+
+`src/core/workspace-erase.js` removes a workspace's local databases and cached settings when an account is deleted or a guest exits guest mode. An interrupted removal finishes the next time Learnium opens.
+
 Profiles and workspaces separate data within the application. They do not provide password protection or encrypt learning data.
 
 ### Transferring guest data
@@ -118,6 +126,9 @@ The account tables are defined in [`workers/community/accounts.js`](../../worker
 | `learnium_sessions` | Hashed session tokens, their website origins, and expiry times |
 | `learnium_legacy_identities` | Email addresses and Drive identifiers recorded for migrating earlier Community users |
 | `learnium_publication_drives` | The Drive account that stores each published file |
+| `learnium_retired_profiles` | Profiles whose Google Drive files are removed after a reset or deletion |
+| `learnium_account_resets` | The time of each account's latest reset |
+| `learnium_deleted_sessions` | Hashed session tokens of deleted accounts, kept until they expire |
 
 Cloudflare D1 stores account and Community information. Personal learning content is stored in the browser and, when connected, in Google Drive.
 
@@ -250,7 +261,7 @@ The same Cloudflare D1 database also stores feedback and replies, announcements,
 
 - [Google Drive synchronisation](13-google-drive-sync.md) explains how to set up the authentication service and Google OAuth.
 - [Community](14-community.md) explains how to enable Community and administer it.
-- Run the account browser tests with `node tests/accounts.browser.cjs`, the profile browser tests with `node tests/profiles.browser.cjs`, and the synchronisation tests with `node tests/google-drive-sync.browser.cjs`. See [Testing](06-development-and-deployment.md#testing) for the required setup.
+- Run the account browser tests with `node tests/accounts.browser.cjs`, the reset and deletion tests with `node tests/account-reset.browser.cjs`, the profile browser tests with `node tests/profiles.browser.cjs`, and the synchronisation tests with `node tests/google-drive-sync.browser.cjs`. See [Testing](06-development-and-deployment.md#testing) for the required setup.
 
 ## Compatibility rules
 

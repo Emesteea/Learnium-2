@@ -161,6 +161,13 @@ export async function establishAccount(data, serviceUrl, options = {}) {
     if (main && !main.owner && !main.transferred) guestWorkspace = MAIN_WORKSPACE;
   }
 
+  // A deleted account's leftover copy must not be reused by a new account.
+  for (const stale of listWorkspaceDetails()) {
+    if (stale.id === options.workspace || !stale.owner?.learnium || stale.owner.id === user.id) continue;
+    if (stale.owner.id === user.legacyId || !sameEmail(stale.owner.email, user.email)) continue;
+    const { eraseWorkspace } = await import('./workspace-erase.js');
+    await eraseWorkspace(stale.id, { accountId: stale.owner.id }).catch(() => {});
+  }
   let workspace = options.workspace || findAccountWorkspace(user)?.id || null;
   let adopted = false;
   if (!workspace && data.created && guestWorkspace) {
@@ -325,7 +332,7 @@ export function syncCloudAccount(extra = {}) {
         ? await accountRequest('/sync', {
           method: 'POST',
           session,
-          body: { profiles, ...(activeProfile ? { activeProfile } : {}), ...bodyExtra },
+          body: { profiles, ...(activeProfile ? { activeProfile } : {}), ...(currentAccountSession()?.state?.resetAt ? { resetAt: currentAccountSession().state.resetAt } : {}), ...bodyExtra },
         })
         : await accountRequest('', { session });
       bodyExtra = {};

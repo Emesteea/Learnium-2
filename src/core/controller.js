@@ -66,8 +66,8 @@ function challengeCard(challenge) {
   const range = [challenge.startDate ? `Starts ${formatDate(challenge.startDate)}` : '', challenge.targetDate ? `Target ${formatDate(challenge.targetDate)}` : ''].filter(Boolean).join(' · ');
   const completionLabel = challenge.completed ? `<span class="challenge-completed-badge">✓ Completed</span>` : '';
   const completionDate = challenge.completed ? `<span class="challenge-completed-date">${challenge.completedAt ? `Completed ${escapeHtml(formatDateTime(challenge.completedAt))}` : 'Completion date not recorded'}</span>` : '';
-  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}" data-challenge="${challenge.id}">
-    <div class="challenge-card-top"><span class="eyebrow">${escapeHtml(cardLabel)}</span><div class="card-top-actions">${completionLabel}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
+  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}${challenge.pinned ? ' is-pinned' : ''}" data-challenge="${challenge.id}">
+    <div class="challenge-card-top"><span class="eyebrow">${escapeHtml(cardLabel)}</span><div class="card-top-actions">${challenge.pinned ? `<span class="challenge-pin-badge" title="Pinned challenge">${PIN_ICON}<span>Pinned</span></span>` : ''}${completionLabel}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
     <button type="button" class="challenge-card-open" data-open-challenge="${challenge.id}"><h2>${escapeHtml(challenge.title)}</h2><p>${escapeHtml(challenge.description || challenge.objective || cardDescription)}</p></button>
     ${challenge.community?.listingId ? `<div class="challenge-community-source">From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a></div>` : ''}
     ${challenge.category || challenge.difficulty ? `<div class="challenge-classification">${challenge.category ? `<span>${escapeHtml(challenge.category)}</span>` : ''}${challenge.difficulty ? `<span>${escapeHtml(difficultyLabel(challenge.difficulty))}</span>` : ''}</div>` : ''}
@@ -75,6 +75,8 @@ function challengeCard(challenge) {
     <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span><button type="button" class="text-button" data-open-challenge="${challenge.id}">Open challenge →</button></div>
   </article>`;
 }
+
+const PIN_ICON = '<svg class="pin-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M9.8 1.3a1 1 0 0 1 1.4 0l3.5 3.5a1 1 0 0 1 0 1.4l-1.2 1.2-1-.6-2.3 2.3.2 2.6-1.1 1.1-2.6-2.6-3.4 3.4-1-1 3.4-3.4-2.6-2.6 1.1-1.1 2.6.2 2.3-2.3-.6-1z"/></svg>';
 
 let communityModule = null;
 let announcementsModule = null;
@@ -199,6 +201,7 @@ function renderHome() {
     return createdDiff || (a.originalOrder ?? a.sortOrder ?? 0) - (b.originalOrder ?? b.sortOrder ?? 0) || naturalCompare(a.title, b.title);
   });
   else ordered.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  ordered = [...ordered.filter((item) => item.pinned), ...ordered.filter((item) => !item.pinned)];
   const modules = listModules();
   const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
   const completedChallenges = challenges.filter((item) => item.completed).length;
@@ -283,6 +286,10 @@ function bindChallengeOrdering(challenges) {
       const from = ordered.findIndex((item) => item.id === draggedId);
       const to = ordered.findIndex((item) => item.id === card.dataset.challenge);
       if (from < 0 || to < 0) return;
+      if (Boolean(ordered[from].pinned) !== Boolean(ordered[to].pinned)) {
+        showToast('Pinned challenges stay at the top. Reorder within the same group.');
+        return;
+      }
       const [moving] = ordered.splice(from, 1);
       ordered.splice(to, 0, moving);
       const now = dateNow();
@@ -326,8 +333,25 @@ function showChallengeMenu(id, anchor) {
   document.querySelectorAll('.floating-menu').forEach((node) => node.remove());
   const menu = document.createElement('div');
   menu.className = 'floating-menu';
-  menu.innerHTML = `<button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
+  menu.innerHTML = `<button type="button" data-pin>${PIN_ICON} ${getChallengeFrom(id)?.pinned ? 'Unpin challenge' : 'Pin challenge'}</button><button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-export>⤓ Export challenge</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
   anchor.parentElement.append(menu);
+  const bounds = menu.getBoundingClientRect();
+  const top = (document.querySelector('#app-announcements') || document.querySelector('#app-shell > header'))?.getBoundingClientRect().bottom || 0;
+  if (bounds.bottom > innerHeight - 8 && anchor.getBoundingClientRect().top - bounds.height - 8 > top) {
+    menu.style.top = 'auto';
+    menu.style.bottom = 'calc(100% + 6px)';
+  }
+  menu.querySelector('[data-pin]').addEventListener('click', () => { menu.remove(); toggleChallengePin(id).catch((error) => showToast(error.message, 'error')); });
+  menu.querySelector('[data-export]').addEventListener('click', async () => {
+    menu.remove();
+    const challenge = getChallengeFrom(id);
+    if (!challenge) return;
+    try {
+      const { exportChallenge } = await import('./storage-manager.js');
+      await exportChallenge(challenge);
+      showToast('Challenge exported.');
+    } catch (error) { showToast(error.message || 'Could not export this challenge.', 'error'); }
+  });
   menu.querySelector('[data-edit]').addEventListener('click', () => { menu.remove(); editChallenge(id); });
   menu.querySelector('[data-settings]').addEventListener('click', () => { menu.remove(); showChallengeSettings(id); });
   menu.querySelector('[data-complete]').addEventListener('click', () => { menu.remove(); toggleChallengeComplete(id); });
@@ -374,6 +398,19 @@ function editChallenge(id) {
     showToast('Challenge saved.');
     render();
   });
+}
+
+async function toggleChallengePin(id) {
+  const challenge = getChallengeFrom(id);
+  if (!challenge) return;
+  const next = { ...challenge, version: (challenge.version || 1) + 1 };
+  if (challenge.pinned) delete next.pinned;
+  else next.pinned = true;
+  await put('challenges', next);
+  state.appData.challenges = state.appData.challenges.map((item) => item.id === id ? next : item);
+  scheduleAutomaticBackup();
+  showToast(next.pinned ? 'Challenge pinned.' : 'Challenge unpinned.');
+  render();
 }
 
 async function toggleChallengeComplete(id) {
@@ -518,6 +555,7 @@ async function prepareToLeave({ keepOpen = false } = {}) {
 async function showSettingsDialog() {
   const theme = await getSetting('appearance-theme') || 'light';
   const user = await getSignedInUser().catch(() => null);
+  const reset = await import('./account-reset.js');
   const body = openDialog({ title: 'Settings', body: `<section class="settings-section"><div><h3>Google account</h3><p>${user ? `Signed in as ${escapeHtml(user.name || user.email || 'Google user')}${user.name && user.email ? ` (${escapeHtml(user.email)})` : ''}.` : 'Sign in or create an account with Google. Learnium also works without an account.'}</p></div><button type="button" class="button button-secondary" data-account-settings>${user ? 'Manage account' : 'Sign in with Google'}</button></section>
     <section class="settings-section"><div><h3>Profiles</h3><p>Current profile: ${escapeHtml(getCurrentProfile().name)}. Create, rename, or delete profiles.</p></div><button type="button" class="button button-secondary" data-profile-settings>Manage profiles</button></section>
     <section class="settings-section"><div><h3>Appearance</h3><p>Choose how Learnium 2 looks on this device.</p></div><label class="field"><span>Theme</span><select data-theme><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label></section>
@@ -526,7 +564,8 @@ async function showSettingsDialog() {
     <section class="settings-section"><div><h3>Usage statistics</h3><p>Share general usage statistics to help improve Learnium 2. Your challenges, notes, and personal learning content are not included. This setting applies to this browser.</p></div><label class="settings-toggle"><input type="checkbox" data-statistics-settings ${statisticsEnabled() ? 'checked' : ''}> Share usage statistics</label></section>
     <section class="settings-section"><div><h3>Help &amp; About</h3><p>Get help and read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</p></div><a class="button button-secondary help-link" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Open Help &amp; About</a></section>
     <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question, and read replies from the Learnium team.' : 'Sign in with Google to send feedback.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
-    <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>` });
+    <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>${reset.resetSettingsMarkup()}` });
+  reset.bindResetSettings(body);
   const themeSelect = body.querySelector('[data-theme]');
   themeSelect.value = theme;
   themeSelect.addEventListener('change', async () => {

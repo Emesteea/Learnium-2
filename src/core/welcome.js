@@ -155,16 +155,21 @@ function watchSession() {
   });
   window.addEventListener('pageshow', check);
   document.addEventListener('visibilitychange', check);
-  window.addEventListener('learnium-session-expired', async () => {
+  window.addEventListener('learnium-session-expired', async (event) => {
     if (leaving) return;
     leaving = true;
     hidePrivateShell();
     const session = getSession();
+    const deleted = event.detail === 'account_deleted';
     if (session?.mode === 'account') {
       await clearLocalDriveConnection(session.workspace).catch(() => {});
       saveSession({ mode: 'signed-out', id: sessionId() });
+      if (deleted) {
+        const { eraseWorkspace } = await import('./workspace-erase.js');
+        await eraseWorkspace(session.workspace, { accountId: session.user?.id || '' }).catch(() => {});
+      }
     }
-    try { sessionStorage.setItem('learnium2-welcome-message', 'Your session has expired. Sign in again to continue.'); } catch { /* Optional. */ }
+    try { sessionStorage.setItem('learnium2-welcome-message', deleted ? 'This Learnium account was deleted.' : 'Your session has expired. Sign in again to continue.'); } catch { /* Optional. */ }
     location.reload();
   });
 }
@@ -177,6 +182,10 @@ export async function openSessionGate() {
     document.documentElement.dataset.theme = 'dark';
   }
 
+  if (localStorage.getItem('learnium2-pending-erase')) {
+    const { finishPendingErasures } = await import('./workspace-erase.js');
+    await finishPendingErasures();
+  }
   let authError = null;
   setIdentityHandler(async (data, pending) => {
     const current = getSession();
@@ -261,6 +270,11 @@ export async function openSessionGate() {
           new Promise((resolve) => setTimeout(resolve, 5000)),
         ]);
       } catch (error) {
+        if (error.code === 'account_deleted') {
+          watchSession();
+          window.dispatchEvent(new CustomEvent('learnium-session-expired', { detail: error.code }));
+          return false;
+        }
         console.warn('Could not load account information:', error);
       }
     }

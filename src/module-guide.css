@@ -45,8 +45,8 @@
 .module-guide-preview h3 { margin-top: 0; }
 
 .module-guide-template {
-  grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 92px; display: flex; flex-direction: column; min-width: 0;
-  height: calc(100vh - 112px); max-height: 900px; min-height: 320px;
+  grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(92px + var(--announcement-height, 0px)); display: flex; flex-direction: column; min-width: 0;
+  height: calc(100vh - 112px - var(--announcement-height, 0px)); max-height: 900px; min-height: 320px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden;
 }
 .module-guide-template-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
