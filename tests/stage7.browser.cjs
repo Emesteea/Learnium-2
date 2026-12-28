@@ -21,9 +21,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await enterGuest(page);
 
     assert.equal(await page.locator('#import-challenge').count(), 1);
-    assert.equal(await page.locator('.dashboard-module-circles').count(), 1);
-    assert.equal(await page.locator('.dashboard-ring-module').count() > 0, true);
-    assert.equal(await page.locator('.type-stat-track').count(), 0);
+    assert.equal(await page.locator('.global-dashboard').count(), 0);
 
     const backup = {
       format: 'chess-notebook-backup',

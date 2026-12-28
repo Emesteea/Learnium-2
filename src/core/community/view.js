@@ -8,6 +8,7 @@ import { callProfile } from '../profile-bridge.js';
 import { confirmAction, openDialog, closeDialog, showToast } from '../dom.js';
 import { api, post, downloadPackage, assertAccount, CATEGORIES, DIFFICULTIES } from './api.js';
 import { savePackage } from './package.js';
+import { challengeTileAttributes, moduleIcon } from '../module-colors.js';
 import { startPublishing, takePublishDraft, revokeFiles } from './publish.js';
 import { renderAdmin, closeAdmin, bindModeration, moderationActions } from './admin.js';
 import {
@@ -206,8 +207,8 @@ function read(path) {
 function card(l) {
   const copied = copiesOf(l.id).length > 0;
   const official = l.source === 'official';
-  return `<article class="community-card ${official ? 'community-card-official' : ''}" data-card="${esc(l.id)}">
-    <div class="community-card-top"><span class="eyebrow">${esc(discipline(l.moduleId))}</span><span class="community-badges">${official ? '<span class="community-badge official">✓ Official · Learnium team</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
+  return `<article class="community-card ${official ? 'community-card-official' : ''}" data-card="${esc(l.id)}" ${challengeTileAttributes(l.moduleId, official ? 'official' : 'community')}>
+    <div class="community-card-top"><span class="eyebrow">${moduleIcon(l.moduleId)} ${esc(discipline(l.moduleId))}</span><span class="community-badges">${official ? '<span class="community-badge official">✓ Official · Learnium team</span>' : '<span class="community-badge is-community">Community</span>'}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
     <a class="community-card-open" href="${link(l.id)}"><h3>${esc(l.title)}</h3><p>${esc(l.description || 'Open this challenge to preview its content.')}</p></a>
     <p class="community-card-by">By ${esc(l.creator.name)} · ${esc(difficulty(l.difficulty))} · ${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}</p>
     ${l.tags?.length ? `<div class="community-tags">${l.tags.slice(0, 4).map((tag) => `<span>#${esc(tag)}</span>`).join('')}</div>` : ''}

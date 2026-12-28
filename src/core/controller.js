@@ -15,8 +15,9 @@ import {
   filterChallenges, groupedChallengesMarkup, hasChallengeFilters, setChallengeFiltersOpen,
 } from './challenge-filters.js';
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
+import { challengeOrigin, challengeTileAttributes, moduleIcon } from './module-colors.js';
 import { importChallengeFile } from './challenge-import.js';
-import { registerModules, listModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
+import { registerModules, listDisciplines, getModule, getChallengeModuleId, unavailableDisciplineMessage } from './modules.js';
 import { createModuleStorage } from './module-data.js';
 import { cleanLocalSharedTools } from './syllabus/data/storage.js';
 import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
@@ -35,6 +36,7 @@ const state = {
   challengeTab: 'active',
   challengeFilters: emptyChallengeFilters(),
   challengeGroup: '',
+  showAllModules: false,
   listSort: 'manual',
   expandedItems: new Set(),
   nestedListSorts: {},
@@ -67,10 +69,13 @@ function challengeCard(challenge) {
     activity: challenge.completed ? 'Completed' : 'Active',
   };
   const range = [challenge.startDate ? `Starts ${formatDate(challenge.startDate)}` : '', challenge.targetDate ? `Target ${formatDate(challenge.targetDate)}` : ''].filter(Boolean).join(' · ');
+  const moduleId = getChallengeModuleId(challenge);
+  const origin = challengeOrigin(challenge);
+  const originLabel = origin === 'official' ? '<span class="community-badge official">✓ Official</span>' : origin === 'community' ? '<span class="community-badge is-community">Community</span>' : '';
   const completionLabel = challenge.completed ? `<span class="challenge-completed-badge">✓ Completed</span>` : '';
   const completionDate = challenge.completed ? `<span class="challenge-completed-date">${challenge.completedAt ? `Completed ${escapeHtml(formatDateTime(challenge.completedAt))}` : 'Completion date not recorded'}</span>` : '';
-  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}${challenge.pinned ? ' is-pinned' : ''}" data-challenge="${challenge.id}">
-    <div class="challenge-card-top"><span class="eyebrow">${escapeHtml(cardLabel)}</span><div class="card-top-actions">${challenge.pinned ? `<span class="challenge-pin-badge" title="Pinned challenge">${PIN_ICON}<span>Pinned</span></span>` : ''}${completionLabel}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
+  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}${challenge.pinned ? ' is-pinned' : ''}" data-challenge="${challenge.id}" ${challengeTileAttributes(moduleId, origin)}>
+    <div class="challenge-card-top"><span class="eyebrow">${moduleIcon(moduleId)} ${escapeHtml(cardLabel)}</span><div class="card-top-actions"><span class="card-badges">${originLabel}${challenge.pinned ? `<span class="challenge-pin-badge" title="Pinned challenge">${PIN_ICON}<span>Pinned</span></span>` : ''}${completionLabel}</span>${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
     <button type="button" class="challenge-card-open" data-open-challenge="${challenge.id}"><h2>${escapeHtml(challenge.title)}</h2><p>${escapeHtml(challenge.description || challenge.objective || cardDescription)}</p></button>
     ${challenge.community?.listingId ? `<div class="challenge-community-source">From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a></div>` : ''}
     ${challenge.category || challenge.difficulty ? `<div class="challenge-classification">${challenge.category ? `<span>${escapeHtml(challenge.category)}</span>` : ''}${challenge.difficulty ? `<span>${escapeHtml(difficultyLabel(challenge.difficulty))}</span>` : ''}</div>` : ''}
@@ -206,14 +211,11 @@ function renderHome() {
   });
   else ordered.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   ordered = [...ordered.filter((item) => item.pinned), ...ordered.filter((item) => !item.pinned)];
-  const modules = listModules();
-  const activeModules = modules.filter((module) => challenges.some((challenge) => !challenge.completed && getChallengeModuleId(challenge) === module.id)).length;
   const completedChallenges = challenges.filter((item) => item.completed).length;
   setAppContent(`<section class="home-page">
     <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="home-heading-actions"><button type="button" class="button button-secondary button-large" id="import-challenge">Import challenge</button><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
     <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
-    <div class="overview-strip"><div title="Discipline modules available to use"><span class="overview-number">${modules.length}</span><span>Available modules</span></div><div title="Modules with active challenges"><span class="overview-number">${activeModules}</span><span>Active modules</span></div><div><span class="overview-number">${challenges.length}</span><span>Total challenges</span></div><div><span class="overview-number">${challenges.length - completedChallenges}</span><span>Active challenges</span></div><div><span class="overview-number">${completedChallenges}</span><span>Completed challenges</span></div></div>
-    ${globalDashboard(challenges, state.appData)}
+    ${globalDashboard(challenges, state.appData, { showAll: state.showAllModules })}
     <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
     ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
     <div class="list-toolbar"><div class="section-title"><h2>${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite">${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span>Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
@@ -253,6 +255,10 @@ function renderHome() {
     state.challengeGroup = event.target.value;
     refreshFilters('challenge-group');
   });
+  appRoot.querySelector('#dashboard-show-all')?.addEventListener('click', () => {
+    state.showAllModules = !state.showAllModules;
+    refreshFilters('dashboard-show-all');
+  });
   const more = appRoot.querySelector('[data-more-challenge-filters]');
   more?.addEventListener('click', () => {
     const panel = appRoot.querySelector('#challenge-advanced-filters');
@@ -288,7 +294,6 @@ function renderHome() {
   appRoot.querySelectorAll('[data-open-challenge]').forEach((button) => button.addEventListener('click', () => openChallenge(button.dataset.openChallenge)));
   appRoot.querySelectorAll('[data-challenge-menu]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showChallengeMenu(button.dataset.challengeMenu, button); }));
   if (challengeSort === 'manual' && !state.challengeGroup) bindChallengeOrdering(ordered);
-  if (!challenges.length) appRoot.querySelector('.overview-strip').classList.add('is-empty-overview');
 }
 
 function bindChallengeOrdering(challenges) {

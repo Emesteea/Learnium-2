@@ -363,6 +363,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const copied = await db(bob);
     assert.equal(copied.challenges.length, 5);
     assert(copied.challenges.every((c) => c.community?.listingId));
+    assert(copied.challenges.every((c) => ['official', 'community'].includes(c.community.source)));
     assert(copied.entries.every((e) => !e.completed));
     const general = copied.challenges.find((c) => c.moduleId === 'general-learning');
     assert(copied.settings.some((s) => s.key.startsWith('general-learning-asset:') && s.value.challengeId === general.id));

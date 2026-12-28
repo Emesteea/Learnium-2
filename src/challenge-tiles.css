@@ -1,0 +1,49 @@
+/* A tile's colour comes from its module, and its shape shows where the challenge came from. */
+:root { --official: #5b45ad; }
+:root[data-theme="dark"] { --official: #9b87ef; }
+
+/* Module colours are chosen for light backgrounds. */
+[style*="--module-color"] { --module-ink: color-mix(in srgb, var(--module-color) 82%, #000); }
+:root[data-theme="dark"] [style*="--module-color"] { --module-ink: color-mix(in srgb, var(--module-color) 58%, #fff); }
+
+.module-icon { display: inline-block; margin-right: 3px; font-size: 1.25em; line-height: 1; letter-spacing: 0; }
+:is(.challenge-card, .community-card):not(.is-completed)[style*="--module-color"] .eyebrow { color: var(--module-ink); }
+
+.challenge-card[data-origin="own"]:not(.is-completed) {
+  border-left: 5px solid var(--module-color); padding-left: 18px;
+  background: color-mix(in srgb, var(--module-color) 7%, var(--panel));
+}
+:root[data-theme="dark"] .challenge-card[data-origin="own"]:not(.is-completed) {
+  border-left-color: var(--module-color);
+  background: color-mix(in srgb, var(--module-color) 11%, var(--panel));
+}
+
+:is(.challenge-card, .community-card)[data-origin="community"]:not(.is-completed) {
+  border: 2px solid color-mix(in srgb, var(--module-color) 70%, var(--panel));
+  background: var(--panel);
+}
+.community-card[data-origin="community"]:hover { border-color: var(--module-color); }
+.community-badge.is-community { border-color: var(--line); background: transparent; }
+
+:is(.challenge-card, .community-card)[data-origin="official"]:not(.is-completed) {
+  border: 1px solid #b9adea; border-top: 5px solid var(--official);
+  background: linear-gradient(180deg, #faf8ff 0%, var(--panel) 48%);
+  box-shadow: 0 8px 24px rgba(75, 58, 155, 0.12);
+}
+:is(.challenge-card, .community-card)[data-origin="official"]:not(.is-completed):hover { border-color: #6c56c4; box-shadow: 0 12px 30px rgba(75, 58, 155, 0.2); }
+:root[data-theme="dark"] :is(.challenge-card, .community-card)[data-origin="official"]:not(.is-completed) {
+  border-color: #6d5bae; border-top-color: var(--official);
+  background: linear-gradient(180deg, #2b2545 0%, var(--panel) 55%);
+}
+.community-card[data-origin="official"] .community-card-open h3 { font-size: 20px; }
+
+.challenge-card-top { gap: 8px; }
+.card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.challenge-card .community-badge { min-height: 27px; white-space: nowrap; }
+@media (max-width: 620px) {
+  .challenge-card-top { flex-wrap: wrap; }
+  .challenge-card-top .eyebrow { flex: 1; min-width: 0; }
+  .card-top-actions { display: contents; }
+  .card-badges { order: 1; flex-basis: 100%; justify-content: flex-start; }
+  .card-badges:empty { display: none; }
+}

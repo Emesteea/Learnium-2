@@ -40,5 +40,4 @@
   border: 1px solid color-mix(in srgb, var(--blue) 35%, var(--line)); border-radius: 999px;
   background: var(--blue-light); color: var(--blue); font-size: 11px; font-weight: 700; white-space: nowrap;
 }
-.challenge-card.is-pinned { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); }
 .floating-menu .pin-icon { vertical-align: -2px; }
