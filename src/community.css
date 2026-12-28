@@ -93,6 +93,9 @@
 .community-manage { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .community-manage .small-muted { margin: 0; font-weight: 700; }
 .community-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.community-text strong, .community-text b { font-weight: 800; }
+.community-text em, .community-text i { font-style: italic; }
+.community-text u { text-decoration: underline; text-underline-offset: 2px; }
 .community-description { font-size: 15px; }
 .community-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
 .community-facts div { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

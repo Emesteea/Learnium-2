@@ -1,4 +1,5 @@
 import { esc, enc, size } from '../community/shared.js';
+import { formattedHtml } from './format.js';
 import { publicAnnouncementRequest } from './notifications.js';
 
 export const BASE = '/announcement-feed';
@@ -60,10 +61,10 @@ export function pollHtml(b, interactive = false) {
   </section>`;
 }
 
-export function mediaHtml(m, caption = '') {
+export function mediaHtml(m, caption = '', captionFormatting = null) {
   if (!m) return '<div class="community-notice">This file is no longer available.</div>';
   if (m.type === 'file') {
-    return `<div class="announcement-attachment"><div><strong>${esc(m.name)}</strong><small>${esc(size(m.size))}</small>${caption ? `<p class="community-text">${esc(caption)}</p>` : ''}</div>
+    return `<div class="announcement-attachment"><div><strong>${esc(m.name)}</strong><small>${esc(size(m.size))}</small>${caption ? `<p class="community-text">${formattedHtml(captionFormatting, caption)}</p>` : ''}</div>
       <div class="community-actions">${m.mimeType === 'application/pdf' ? `<button type="button" class="button button-quiet" data-open-media="${esc(m.id)}">Open PDF</button>` : ''}<button type="button" class="button button-secondary" data-download-media="${esc(m.id)}">Download</button></div></div>`;
   }
   const vertical = m.type === 'video' && m.orientation === 'vertical';
@@ -73,27 +74,27 @@ export function mediaHtml(m, caption = '') {
         ? `<button type="button" class="button button-secondary" data-load-media="${esc(m.id)}">▶ Load video${m.duration ? ` (${Math.round(m.duration)} s)` : ''}</button>`
         : '<span class="small-muted">Loading image…</span>'}
     </div>
-    ${caption ? `<figcaption class="community-text">${esc(caption)}</figcaption>` : ''}
+    ${caption ? `<figcaption class="community-text">${formattedHtml(captionFormatting, caption)}</figcaption>` : ''}
   </figure>`;
 }
 
 export function blockHtml(b, { interactive = false, preview = false } = {}) {
   switch (b.type) {
-    case 'text': return `<div class="announcement-block community-text">${esc(b.text)}</div>`;
-    case 'callout': return `<aside class="announcement-block announcement-callout community-text">${esc(b.text)}</aside>`;
-    case 'image': case 'video': case 'file': return `<div class="announcement-block">${mediaHtml(b.media, b.caption)}</div>`;
+    case 'text': return `<div class="announcement-block community-text">${formattedHtml(b.formatting, b.text)}</div>`;
+    case 'callout': return `<aside class="announcement-block announcement-callout community-text">${formattedHtml(b.formatting, b.text)}</aside>`;
+    case 'image': case 'video': case 'file': return `<div class="announcement-block">${mediaHtml(b.media, b.caption, b.captionFormatting)}</div>`;
     case 'link': {
       const url = safeUrl(b.url);
       if (!url) return '';
       return `<a class="announcement-block announcement-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">
         <strong>${esc(b.label || new URL(url).hostname)} ↗</strong>
-        ${b.description ? `<span>${esc(b.description)}</span>` : ''}
+        ${b.description ? `<span>${formattedHtml(b.descriptionFormatting, b.description)}</span>` : ''}
         <small>${esc(new URL(url).hostname)} · Opens in a new tab</small></a>`;
     }
     case 'poll': return pollHtml(b, interactive);
     case 'qa': return `<section class="announcement-block announcement-qa" data-qa="${esc(b.id)}">
       <div class="eyebrow">Questions and answers</div><h3>${esc(b.prompt || 'Questions and answers')}</h3>
-      ${(b.entries || []).map((e) => `<details class="announcement-answer" open><summary>${esc(e.question)}</summary><p class="community-text">${esc(e.answer)}</p></details>`).join('')}
+      ${(b.entries || []).map((e) => `<details class="announcement-answer" open><summary>${esc(e.question)}</summary><p class="community-text">${formattedHtml(e.formatting, e.answer)}</p></details>`).join('')}
       ${preview ? '' : `<div data-thread="question" data-block="${esc(b.id)}" data-enabled="${b.allowQuestions ? '1' : '0'}"></div>`}
     </section>`;
     default: return '';

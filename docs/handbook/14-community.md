@@ -146,10 +146,10 @@ All announcement administration takes place in the **Announcements** section of 
 Creating an announcement starts by choosing one of three formats:
 
 - **Short note**: up to 500 characters without a title, with bold, italic, and underline formatting. It appears as a banner and in the Announcements list exactly as written, without a **Read announcement** link or comments.
-- **Title and message**: a required title and a required message.
-- **Media and content**: an optional title and message together with content elements.
+- **Title and message**: a required title and a required message. The message uses the same bold, italic, and underline formatting as a short note.
+- **Media and content**: an optional title and message together with content elements. The message, text, important notes, captions, link descriptions, and prepared answers use the same formatting.
 
-The format, the closable banner setting, and short note formatting are stored in the `announcement_formats` table. Formatting is stored as styled text runs and is never rendered as HTML. Earlier announcements are treated as Media and content when they contain elements and as Title and message otherwise.
+The format, the closable banner setting, and message formatting are stored in the `announcement_formats` table. Formatting inside content elements is stored with those elements. Formatting is stored as styled text runs and is never rendered as HTML. Titles stay plain text. Earlier announcements are treated as Media and content when they contain elements and as Title and message otherwise.
 
 Media and content announcements hold up to 12 elements: text, important notes, images with captions, vertical or landscape videos with captions, polls, questions and answers, downloadable attachments, and external links. Images must be PNG, JPEG, GIF, or WebP and no larger than 5 MB. Videos must be MP4 or WebM, about 60 seconds or shorter (the server allows up to 61 seconds), and no larger than 15 MB. Downloadable attachments, including PDFs, can be up to 15 MB and use supported document, data, image, or ZIP formats.
 

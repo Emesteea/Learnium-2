@@ -127,6 +127,8 @@ Each tool entry has a `description`, `rules` explaining its fields, an `example`
 
 Core supplies the shared prompt and the examples for Common Tools and Quiz & Practice Tools. Reference is omitted because an AI assistant cannot attach files. The prompt asks for complete lessons, nested Items, and practice after each topic, and it ends with a **Next steps** entry that lists anything the learner should add by hand. The example challenge places lessons in a nested Item, specialised tools in their own nested Item when the module has them, and practice tools in a further nested Item, then adds a second top-level Item. The generated file uses the existing export format (`chess-notebook-backup`, version 1). `src/core/module-guide/import.js` checks the structure, assigns new identifiers, and adds the challenge to the current profile. Chess templates also ask the assistant to add comments on moves when they explain an idea.
 
+Each module's full AI template must be previewable in **Import a challenge**. The importer finds the challenge JSON even when the pasted text includes the surrounding instructions, including braces used in examples.
+
 Keep `guide.js` free of CSS imports so `tests/module-guide.test.js` can load it. That test checks that every registered module has a guide, that every tool has an example, and that the examples import.
 
 ## Module dashboard contract

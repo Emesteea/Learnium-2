@@ -7,7 +7,7 @@ import { confirmAction, showToast, closeDialog } from '../dom.js';
 import {
   BASE, BLOCKS, KINDS, announcementLink, adminAnnouncementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
 } from './content.js';
-import { formatOf, formatLabel, isDismissible, noteHtml, announcementLabel } from './format.js';
+import { formatOf, formatLabel, isDismissible, noteHtml, formattedHtml, announcementLabel } from './format.js';
 import {
   isOutdated, legacyAnnouncements, isUnread, markAnnouncementsRead, refreshAnnouncementNotifications, unreadAnnouncementCount,
 } from './notifications.js';
@@ -233,7 +233,7 @@ function feedCard(a) {
     ${a.title ? `<h2><a href="${announcementLink(a.id)}">${esc(a.title)}</a></h2>` : ''}
     <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time>${a.endsAt ? `<span>Available until ${esc(dateTime(a.endsAt))}</span>` : ''}</div>
     ${excerpt ? `<p class="community-text announcement-excerpt">${esc(excerpt)}</p>` : ''}
-    ${image ? `<a class="announcement-feed-image" href="${announcementLink(a.id)}" aria-label="Read ${esc(announcementLabel(a))}"><figure class="announcement-media"><div class="announcement-media-frame" data-media="${esc(image.media.id)}" data-media-type="image"><span class="small-muted">Loading image…</span></div>${image.caption ? `<figcaption>${esc(image.caption)}</figcaption>` : ''}</figure></a>` : ''}
+    ${image ? `<a class="announcement-feed-image" href="${announcementLink(a.id)}" aria-label="Read ${esc(announcementLabel(a))}"><figure class="announcement-media"><div class="announcement-media-frame" data-media="${esc(image.media.id)}" data-media-type="image"><span class="small-muted">Loading image…</span></div>${image.caption ? `<figcaption>${formattedHtml(image.captionFormatting, image.caption)}</figcaption>` : ''}</figure></a>` : ''}
     ${types.length ? `<div class="community-tags">${types.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     <div class="announcement-card-footer">
       ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}
@@ -454,7 +454,7 @@ function renderDetail(content, a, ctx) {
       ${a.canEdit && !a.available ? `<div class="community-notice">This announcement is ${esc(a.status === 'pending' ? 'awaiting approval' : a.status)} and is not currently visible to readers.</div>` : ''}
       ${a.reviewNote ? `<div class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</div>` : ''}
       ${ctx.admin ? `<div class="announcement-meta">${adminSummary(a)}</div>` : ''}
-      ${note ? `<div class="announcement-note announcement-note-detail">${noteHtml(a)}</div>` : a.body ? `<div class="community-text announcement-body">${esc(a.body)}</div>` : ''}
+      ${note ? `<div class="announcement-note announcement-note-detail">${noteHtml(a)}</div>` : a.body ? `<div class="community-text announcement-body">${formattedHtml(a.formatting, a.body)}</div>` : ''}
       ${(a.blocks || []).map((b) => blockHtml(b, { interactive })).join('')}
       <div class="announcement-card-footer">
         ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}

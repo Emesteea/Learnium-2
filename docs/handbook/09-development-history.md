@@ -273,3 +273,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The clear action deletes `app_metrics`, `app_visitors`, `app_daily_visitors`, and `app_daily_users`, and records the action in the activity log. Banner closing now follows the stored dismissible setting for every format. The shared example builder nests topics and places each tool group in its own Item.
 - **Verification:** Unit tests, frontend build, Worker build, and browser checks for Admin Settings, the media banner option, and the module templates.
 - **References:** Branch `cursor/stage6-admin-templates-e681`.
+
+## 2026-12-28 — Announcement formatting and module import
+
+- **Changes:** Title and message announcements, and the message, text, important notes, captions, link descriptions, and prepared answers in Media and content announcements, now support the same bold, italic, and underline formatting as short notes. On each module page, **Import a challenge** sits directly under the AI template, and the paste area has a **Clear** button. Pasting a module's full AI template, including the Chess template, now previews the example challenge.
+- **Decisions and reasons:** Learners asked for the same formatting on the other announcement text fields, a quicker way to replace a mistaken paste, and the import area next to the template instead of at the bottom of the page. Pasting the template itself is a natural way to try the importer, so every module template is accepted as preview input.
+- **Techniques:** Formatted announcement text is stored as styled text runs and rendered as escaped text. Message formatting uses the existing `announcement_formats` record; content-element formatting is stored with each element. The importer locates the challenge object that starts with `"format"` and reads a balanced JSON object, so braces in the surrounding instructions or in chess comments do not break the paste.
+- **Verification:** Unit tests, frontend build, Worker build, and browser checks for announcement formatting and the module import area.
+- **References:** Branch `cursor/announcement-formatting-import-e681`, pull request [#26](https://github.com/Emesteea/Learnium-2/pull/26).

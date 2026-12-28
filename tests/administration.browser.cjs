@@ -483,7 +483,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.click('[data-new-announcement]');
     await owner.page.click('[data-format=message]');
     await owner.page.fill('[data-composer] [name=title]', 'Created in admin');
-    await owner.page.fill('[data-composer] [name=body]', 'Welcome to the new panel.');
+    await owner.page.fill('[data-rich-editor="body"]', 'Welcome to the new panel.');
     await owner.page.check('[data-composer] [name=banner]');
     await owner.page.click('[data-save=release]');
     await owner.page.waitForSelector('.announcement-article [data-admin-user]');

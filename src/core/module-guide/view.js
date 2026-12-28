@@ -66,25 +66,30 @@ function pageMarkup(module, prompt) {
         </ol>
         <p class="module-guide-note">Learnium checks the structure of the file. AI assistants can make mistakes, so review the content yourself.</p>
       </article>
-      <aside class="module-guide-template" aria-labelledby="module-template-title">
-        <div class="module-guide-template-head">
-          <h2 id="module-template-title">AI template</h2>
-          <div class="module-guide-actions">
-            <button type="button" class="button button-secondary" data-template-copy>Copy</button>
-            <button type="button" class="button button-primary" data-template-download>Download</button>
+      <div class="module-guide-tools">
+        <aside class="module-guide-template" aria-labelledby="module-template-title">
+          <div class="module-guide-template-head">
+            <h2 id="module-template-title">AI template</h2>
+            <div class="module-guide-actions">
+              <button type="button" class="button button-secondary" data-template-copy>Copy</button>
+              <button type="button" class="button button-primary" data-template-download>Download</button>
+            </div>
           </div>
-        </div>
-        <pre tabindex="0" aria-label="${esc(module.name)} AI template"><code data-template>${esc(prompt)}</code></pre>
-      </aside>
-      <section class="module-guide-import" aria-labelledby="module-import-title">
-        <h2 id="module-import-title">Import a challenge</h2>
-        <label class="field"><span>Paste the challenge JSON</span><textarea rows="8" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
-        <label class="field"><span>Or choose a file</span><input type="file" accept=".json,.txt,application/json,text/plain" data-import-file></label>
-        <div class="form-error" data-import-error role="alert"></div>
-        <div class="module-guide-actions"><button type="button" class="button button-primary" data-import-check>Preview challenge</button></div>
-        <div data-import-preview hidden></div>
-        ${profile ? `<p class="small-muted">The challenge will be added to the ${esc(profile)} profile.</p>` : ''}
-      </section>
+          <pre tabindex="0" aria-label="${esc(module.name)} AI template"><code data-template>${esc(prompt)}</code></pre>
+        </aside>
+        <section class="module-guide-import" aria-labelledby="module-import-title">
+          <h2 id="module-import-title">Import a challenge</h2>
+          <label class="field"><span>Paste the challenge JSON</span><textarea rows="6" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
+          <label class="field"><span>Or choose a file</span><input type="file" accept=".json,.txt,application/json,text/plain" data-import-file></label>
+          <div class="form-error" data-import-error role="alert"></div>
+          <div class="module-guide-actions">
+            <button type="button" class="button button-primary" data-import-check>Preview challenge</button>
+            <button type="button" class="button button-secondary" data-import-clear>Clear</button>
+          </div>
+          <div data-import-preview hidden></div>
+          ${profile ? `<p class="small-muted">The challenge will be added to the ${esc(profile)} profile.</p>` : ''}
+        </section>
+      </div>
     </div>`;
 }
 
@@ -132,12 +137,19 @@ function bindPage(container, module, prompt, host) {
   const error = find('[data-import-error]');
   const preview = find('[data-import-preview]');
   const check = find('[data-import-check]');
+  const clear = find('[data-import-clear]');
   const reset = () => {
     error.textContent = '';
     preview.hidden = true;
     preview.innerHTML = '';
   };
   input.addEventListener('input', reset);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    file.value = '';
+    reset();
+    input.focus();
+  });
   file.addEventListener('change', async () => {
     const chosen = file.files?.[0];
     if (!chosen) return;
@@ -175,6 +187,7 @@ function bindPage(container, module, prompt, host) {
       check.disabled = true;
       input.disabled = true;
       file.disabled = true;
+      clear.disabled = true;
       try {
         const saved = await saveChallengeImport(prepared);
         await host.localChanged();
@@ -193,6 +206,7 @@ function bindPage(container, module, prompt, host) {
         check.disabled = false;
         input.disabled = false;
         file.disabled = false;
+        clear.disabled = false;
       }
     });
   });

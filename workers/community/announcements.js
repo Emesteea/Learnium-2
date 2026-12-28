@@ -150,7 +150,7 @@ export function createAnnouncementService(h) {
       const result = {
         id: a.id, title: a.title, body: a.body, kind: a.kind, audience: a.audience,
         format: formatOf(a), dismissible: dismissibleOf(a),
-        ...(formatOf(a) === 'note' ? { formatting: formattingOf(a) } : {}),
+        formatting: formattingOf(a),
         startsAt: a.starts_at, endsAt: a.ends_at, createdAt: a.created_at, updatedAt: a.updated_at,
         pinned: Boolean(a.pinned), commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
         banner: a.banner == null ? true : Boolean(a.banner),
@@ -531,9 +531,9 @@ export function createAnnouncementService(h) {
       if (seen.has(blockId)) bad('Each content element must be unique.');
       seen.add(blockId);
       if (b.type === 'text') {
-        blocks.push({ id: blockId, type: 'text', text: str(b.text, 'Text', 5000, { required: true }) });
+        blocks.push({ id: blockId, type: 'text', ...styledField(b, old.find((o) => o.id === blockId && o.type === 'text'), 'text', 'formatting', 'Text', 5000, true) });
       } else if (b.type === 'callout') {
-        blocks.push({ id: blockId, type: 'callout', text: str(b.text, 'Important note', 1000, { required: true }) });
+        blocks.push({ id: blockId, type: 'callout', ...styledField(b, old.find((o) => o.id === blockId && o.type === 'callout'), 'text', 'formatting', 'Important note', 1000, true) });
       } else if (['image', 'video', 'file'].includes(b.type)) {
         const mediaId = str(b.mediaId, 'File', 100, { required: true });
         if (mediaIds.has(mediaId)) bad('Each uploaded file can be added only once.');
@@ -544,14 +544,14 @@ export function createAnnouncementService(h) {
         if (!attached && (m.announcement_id || (m.uploader_id !== user.id))) {
           fail(403, 'forbidden', 'You cannot use this uploaded file.');
         }
-        blocks.push({ id: blockId, type: b.type, mediaId, caption: str(b.caption, 'Caption', 500) });
+        blocks.push({ id: blockId, type: b.type, mediaId, ...styledField(b, old.find((o) => o.id === blockId && o.type === b.type), 'caption', 'captionFormatting', 'Caption', 500, false) });
       } else if (b.type === 'link') {
         let raw = str(b.url, 'Link', 2000, { required: true });
         if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && /^[^\s/]+\.[^\s/]+/.test(raw)) raw = `https://${raw}`;
         let url;
         try { url = new URL(raw); } catch { bad('Enter a valid web link.'); }
         if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) bad('Links must start with https:// or http://.');
-        blocks.push({ id: blockId, type: 'link', url: url.href, label: str(b.label, 'Link title', 160) || url.hostname, description: str(b.description, 'Link description', 500) });
+        blocks.push({ id: blockId, type: 'link', url: url.href, label: str(b.label, 'Link title', 160) || url.hostname, ...styledField(b, old.find((o) => o.id === blockId && o.type === 'link'), 'description', 'descriptionFormatting', 'Link description', 500, false) });
       } else if (b.type === 'poll') {
         if (!Array.isArray(b.options) || b.options.length < 2 || b.options.length > 8) bad('A poll needs between 2 and 8 options.');
         const labels = b.options.map((o) => str(isObject(o) ? o.label : o, 'Poll option', 120, { required: true }));
@@ -574,9 +574,10 @@ export function createAnnouncementService(h) {
         blocks.push({
           id: blockId, type: 'qa',
           prompt: str(b.prompt, 'Questions and answers heading', 300) || 'Questions and answers',
-          entries: entries.map((e) => {
+          entries: entries.map((e, index) => {
             if (!isObject(e)) bad('The question and answer are invalid.');
-            return { question: str(e.question, 'Question', 500, { required: true }), answer: str(e.answer, 'Answer', 2000, { required: true }) };
+            const previousEntry = old.find((o) => o.id === blockId && o.type === 'qa')?.entries?.[index];
+            return { question: str(e.question, 'Question', 500, { required: true }), ...styledField(e, previousEntry, 'answer', 'formatting', 'Answer', 2000, true) };
           }),
           allowQuestions: bool(b.allowQuestions, 'Allow questions', true),
         });
@@ -630,7 +631,7 @@ export function createAnnouncementService(h) {
     const formatStatement = [`INSERT INTO announcement_formats (announcement_id,format,dismissible,formatting)
       SELECT ?,?,?,? WHERE /*guard*/
       ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
-      target, format, Number(values.dismissible !== false), JSON.stringify(format === 'note' ? values.formatting || [] : [])];
+      target, format, Number(values.dismissible !== false), JSON.stringify(values.formatting || [])];
     // Extra statements are guarded by the same write token.
     for (const statement of [formatStatement, ...extra]) {
       const [sql, ...args] = statement;
@@ -668,12 +669,12 @@ export function createAnnouncementService(h) {
     };
   }
 
-  // Short note formatting is stored as styled text runs, never as HTML.
+  // Formatting is stored as styled text runs, never as HTML.
   function cleanFormatting(input) {
-    if (!Array.isArray(input) || input.length > 200) bad('The short note formatting is invalid.');
+    if (!Array.isArray(input) || input.length > 2000) bad('The text formatting is invalid.');
     const runs = [];
     for (const run of input) {
-      if (!isObject(run) || typeof run.text !== 'string') bad('The short note formatting is invalid.');
+      if (!isObject(run) || typeof run.text !== 'string') bad('The text formatting is invalid.');
       const text = run.text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
       if (!text) continue;
       const style = { bold: run.bold === true, italic: run.italic === true, underline: run.underline === true };
@@ -693,6 +694,19 @@ export function createAnnouncementService(h) {
       runs.pop();
     }
     return runs.map((r) => ({ text: r.text, ...(r.bold ? { bold: true } : {}), ...(r.italic ? { italic: true } : {}), ...(r.underline ? { underline: true } : {}) }));
+  }
+
+  function styledField(source, previous, key, formatKey, name, max, required) {
+    if (source[formatKey] !== undefined) {
+      const runs = cleanFormatting(source[formatKey]);
+      const text = str(runs.map((r) => r.text).join(''), name, max, { required });
+      return { [key]: text, ...(runs.some((r) => r.bold || r.italic || r.underline) ? { [formatKey]: runs } : {}) };
+    }
+    const text = str(source[key], name, max, { required });
+    if (previous && previous[key] === text && Array.isArray(previous[formatKey]) && previous[formatKey].length) {
+      return { [key]: text, [formatKey]: previous[formatKey] };
+    }
+    return { [key]: text };
   }
 
   async function save(ctx, target = null) {
@@ -724,14 +738,12 @@ export function createAnnouncementService(h) {
     const title = format === 'note' ? '' : str(body.title ?? old?.title, 'Title', 120, { required: format === 'message' });
     let text = str(body.body !== undefined ? body.body : old?.body, format === 'note' ? 'Short note' : 'Message', format === 'note' ? NOTE_LIMIT : 5000);
     let formatting = [];
-    if (format === 'note') {
-      if (body.formatting !== undefined) {
-        formatting = cleanFormatting(body.formatting);
-        text = str(formatting.map((r) => r.text).join(''), 'Short note', NOTE_LIMIT);
-      } else if (old?.format === 'note' && old.body === text) formatting = old.formatting;
-      if (!text) bad('Write the short note.');
-      if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
-    }
+    if (body.formatting !== undefined) {
+      formatting = cleanFormatting(body.formatting);
+      text = str(formatting.map((r) => r.text).join(''), format === 'note' ? 'Short note' : 'Message', format === 'note' ? NOTE_LIMIT : 5000);
+    } else if (old && old.format === format && old.body === text) formatting = old.formatting || [];
+    if (format === 'note' && !text) bad('Write the short note.');
+    if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
     const kind = body.kind ?? old?.kind ?? 'info';
     const audience = body.audience ?? old?.audience ?? 'all';
     if (!['info', 'warning', 'maintenance'].includes(kind)) bad('Choose a valid announcement type.');

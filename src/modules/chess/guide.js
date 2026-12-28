@@ -136,7 +136,7 @@ export const chessGuide = {
   exampleCategory: 'Chess',
   promptNotes: [
     'Every FEN must be a legal position and every move must be legal in standard algebraic notation. Prefer well-known positions and games you are confident about.',
-    'Add comments on moves when necessary. Put each comment in curly braces after the move, for example: 1. e4 {Controls the centre.} e5. Comment only when the comment explains an idea, a plan, or a mistake.',
+    'Add comments on moves when necessary. Put each comment in curly braces immediately after the move, as shown in the example data. Comment only when the comment explains an idea, a plan, or a mistake.',
   ],
   examples: {
     lesson: { title: 'Opening principles', content: '<h2>Opening principles</h2><p>The opening is the first phase of the game. Bring your pieces into play, fight for the centre, and keep the king safe.</p><h3>Key points</h3><ul><li>Control the centre with pawns and pieces.</li><li>Develop knights and bishops before moving the same piece twice.</li><li>Castle early so the king leaves the centre.</li></ul><h3>Example</h3><p>After 1. e4 e5 2. Nf3, White has taken the centre and developed a knight. The next useful steps are to develop the other minor pieces and castle.</p>' },

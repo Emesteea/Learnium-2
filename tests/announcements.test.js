@@ -400,13 +400,24 @@ test('announcement formats control titles, formatting, and closable banners', as
   assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: '', body: 'Hi', action: 'publish' })).status, 400);
   assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: '', action: 'publish' })).status, 400);
   assert.equal((await call('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: 'Hi', action: 'publish', blocks: [{ type: 'text', text: 'No' }] })).status, 400);
-  const message = (await ok('/announcement-feed', 'owner', { format: 'message', title: 'Hi', body: 'Hello', action: 'publish', banner: true, dismissible: false })).announcement;
+  const message = (await ok('/announcement-feed', 'owner', {
+    format: 'message', title: 'Hi', action: 'publish', banner: true, dismissible: false,
+    formatting: [{ text: 'Hello ' }, { text: 'there', bold: true }],
+  })).announcement;
+  assert.equal(message.body, 'Hello there');
+  assert.deepEqual(message.formatting, [{ text: 'Hello ' }, { text: 'there', bold: true }]);
   assert.equal(message.dismissible, false);
+  const bannerMessage = (await ok('/announcements')).items.find((item) => item.id === message.id);
+  assert.deepEqual(bannerMessage.formatting, message.formatting);
   const edited = (await ok(`/announcement-feed/${message.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
   assert.equal(edited.dismissible, true);
   assert.equal(edited.format, 'message');
-  const mediaBanner = (await ok('/announcement-feed', 'owner', { format: 'media', title: 'Media', body: 'Picture', action: 'publish', banner: true, dismissible: false, blocks: [{ type: 'text', text: 'Stay visible' }] })).announcement;
+  const mediaBanner = (await ok('/announcement-feed', 'owner', {
+    format: 'media', title: 'Media', body: 'Picture', action: 'publish', banner: true, dismissible: false,
+    blocks: [{ type: 'text', text: 'Stay visible', formatting: [{ text: 'Stay ', italic: true }, { text: 'visible', underline: true }] }],
+  })).announcement;
   assert.equal(mediaBanner.dismissible, false);
+  assert.deepEqual(mediaBanner.blocks[0].formatting, [{ text: 'Stay ', italic: true }, { text: 'visible', underline: true }]);
   const closableMedia = (await ok(`/announcement-feed/${mediaBanner.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
   assert.equal(closableMedia.dismissible, true);
   await ok(`/announcement-feed/${mediaBanner.id}/action`, 'owner', { action: 'delete' });
