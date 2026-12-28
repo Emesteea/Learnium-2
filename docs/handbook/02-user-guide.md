@@ -43,9 +43,19 @@ Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use *
 
 Opening another entry saves your changes, or asks first if practice is in progress. On a phone, the explorer slides over the page, closes after you open an entry, and has no lock.
 
+### Jump shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+Left**, **Ctrl+Right** | Previous or next entry at the same level. At the top of a challenge, previous or next challenge. |
+| **Ctrl+Shift+Left** | Up one level. From the top of a challenge, returns to the homepage with the full explorer open and that challenge highlighted. |
+| **Ctrl+Shift+Right** | Down one level, to the entry you last opened there, or the first one. |
+
+Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. The shortcuts stop at the first and last entry and do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
+
 ## Build a syllabus
 
-Open a challenge to see its syllabus. Select **Contents** to browse it in the [file explorer](#file-explorer). **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries, and **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level. Use **Items** to group content, and nest Items as deeply as you need. For example:
+Open a challenge to see its syllabus. Select **Contents** to browse it in the [file explorer](#file-explorer). [Jump shortcuts](#jump-shortcuts) move between entries from the keyboard. Use **Items** to group content, and nest Items as deeply as you need. For example:
 
 ```text
 Learning web development

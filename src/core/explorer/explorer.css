@@ -85,15 +85,20 @@
 @media (min-width: 861px) and (max-width: 1240px) {
   #app-shell.has-explorer-button .home-page { padding-left: 62px; }
 }
-/* Wide tools keep their full size here unless the explorer is locked beside them. */
+/* Wide tools keep their full size here unless the explorer is locked beside them. A chessboard always moves aside. */
 @media (min-width: 861px) and (max-width: 1080px) {
-  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity, > #app > .activity-page[data-entry-type]) { --explorer-space: 0px; }
-  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity, > #app > .activity-page[data-entry-type]) > .file-explorer { box-shadow: 6px 0 20px rgba(16, 24, 36, .18); }
-  #app-shell.explorer-locked .activity-layout { grid-template-columns: minmax(0, 1fr) minmax(270px, .8fr); }
-  #app-shell.explorer-locked .activity-info-panel .activity-titlebar { flex-direction: column; }
-  #app-shell.explorer-locked .activity-info-panel .activity-breadcrumb { display: none; }
-  #app-shell.explorer-locked .activity-info-panel .activity-topline { grid-template-columns: minmax(0, 1fr) auto; }
-  #app-shell.explorer-locked .activity-info-panel .activity-topline button { white-space: nowrap; padding-inline: 5px; }
+  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity) { --explorer-space: 0px; }
+  #app-shell.explorer-open:not(.explorer-locked):has(> #app > .syllabus-wide-activity) > .file-explorer { box-shadow: 6px 0 20px rgba(16, 24, 36, .18); }
+  #app-shell.explorer-open .activity-page:has(> .activity-layout) { min-height: 580px; }
+  #app-shell.explorer-open .activity-layout { grid-template-columns: minmax(0, 1fr) minmax(270px, .8fr); }
+  #app-shell.explorer-open .analysis-controls-panel { flex-wrap: wrap; }
+  #app-shell.explorer-open .analysis-controls-panel .board-controls { flex-basis: 100%; }
+  #app-shell.explorer-open .analysis-nav-group { gap: 0; width: 100%; justify-content: space-between; }
+  #app-shell.explorer-open .analysis-nav-group .nav-icon-button { width: 36px; }
+  #app-shell.explorer-open .analysis-controls-panel .activity-sibling-nav { padding-left: 0; border-left: 0; }
+  #app-shell.explorer-open .activity-info-panel .activity-breadcrumb { display: none; }
+  #app-shell.explorer-open .activity-info-panel .activity-topline { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  #app-shell.explorer-open .activity-info-panel .activity-topline button { white-space: nowrap; padding-inline: 5px; }
 }
 @media (max-width: 860px) {
   .file-explorer { z-index: 30; width: min(280px, calc(100vw - 48px)); box-shadow: var(--shadow); }

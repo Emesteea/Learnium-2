@@ -167,7 +167,9 @@ Learnium-2/
 
 ### Modules section
 
-`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
+`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
+
+`src/core/page-measure.js` measures the top bar and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`.
 
 `src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

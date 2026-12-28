@@ -261,10 +261,46 @@ async function seed(page) {
     await heading(line);
     await page.waitForSelector('.board-square');
 
-    // On a narrower window an unlocked explorer covers part of a wide tool; a locked one stays beside it.
+    // The board always fits its panel and stays beside the explorer, in every mode and window size.
+    const boardFits = async (label) => {
+      const problems = await page.evaluate(() => {
+        const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+        const board = rect('.chess-board'), panel = rect('.board-panel'), toolbar = document.querySelector('.board-toolbar');
+        const layout = rect('.activity-layout'), found = [];
+        if (Math.abs(board.width - board.height) > 1) found.push('board is not square');
+        if (board.top < (toolbar.hidden ? panel.top : toolbar.getBoundingClientRect().bottom)) found.push('board covers its toolbar');
+        if (board.bottom > panel.bottom || board.right > panel.right) found.push('board is cut off');
+        if ([...document.querySelectorAll('.activity-right-column button')].some((node) => node.offsetParent && node.getBoundingClientRect().right > layout.right + 1)) found.push('a button is cut off');
+        if (document.querySelector('.activity-title-copy').offsetWidth < 150) found.push('the title is squeezed');
+        const page = rect('.activity-page');
+        if (innerWidth > 860 && page.height > 470 && innerHeight >= 800 && innerWidth > 1080 && page.bottom + scrollY > innerHeight + 1) found.push('the page is taller than the window');
+        return found;
+      });
+      assert.deepEqual(problems, [], label);
+    };
+    const game = await entryTitle('Chess tactics', 'game');
+    for (const title of [puzzle, game, line]) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openEntry(title);
+      await heading(title);
+      await page.waitForSelector('.board-square');
+      for (const mode of ['first', 'analyse']) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        if (mode === 'analyse') await page.getByRole('button', { name: 'Analyse', exact: true }).click();
+        for (const [width, height] of [[1920, 1000], [1440, 900], [1366, 650], [1000, 800], [900, 700]]) {
+          await page.setViewportSize({ width, height });
+          await settle();
+          assert.ok((await box('.board-panel')).x > 212, 'the explorer never covers the board');
+          await boardFits(`${title} ${mode} ${width}x${height} open`);
+          await page.click('[data-tree-toggle]');
+          await settle();
+          await boardFits(`${title} ${mode} ${width}x${height} closed`);
+          await page.click('[data-tree-toggle]');
+        }
+      }
+    }
     await page.setViewportSize({ width: 1000, height: 800 });
     await settle();
-    assert.equal((await box('#app')).x, 0);
     await shot('08-chess-1000-unlocked');
     await action('lock');
     await settle();
@@ -301,6 +337,131 @@ async function seed(page) {
     await page.click('#home-button');
     await page.waitForSelector('.challenge-card');
     assert.equal((await challengeNames()).length, 4);
+
+    // Jump shortcuts treat challenges as the top level. The explorer is still locked open here.
+    const jump = (keys) => page.keyboard.press(`Control+${keys}`);
+    const marked = () => page.locator(`${PANEL} .is-current .explorer-label`).allTextContents();
+    const until = (text) => page.waitForFunction(([root, value]) => document.querySelector(`${root} .is-current .explorer-label`)?.textContent === value, [PANEL, text]);
+    assert.deepEqual(await marked(), ['Cube solving'], 'the challenge you left is highlighted');
+    await page.locator('#app h1').click();
+    await jump('Shift+ArrowLeft');
+    assert.deepEqual(await marked(), ['Cube solving'], 'nothing is above the homepage');
+    await action('collapse');
+    await jump('ArrowRight');
+    await until('Chess tactics');
+    assert.equal(await page.locator(`${PANEL} .explorer-row`).count(), 4, 'passing a challenge does not expand it');
+    await jump('ArrowRight');
+    assert.deepEqual(await marked(), ['Chess tactics'], 'the last challenge is the end');
+    await page.locator('#challenge-filter-search').focus();
+    await jump('ArrowLeft');
+    assert.deepEqual(await marked(), ['Chess tactics'], 'jumps are ignored while typing');
+    await page.locator('#app h1').click();
+    await jump('ArrowLeft');
+    await jump('ArrowLeft');
+    await until('Web basics');
+    await jump('ArrowLeft');
+    await until('World history');
+    await jump('Shift+ArrowRight');
+    await heading('World history');
+    assert.equal((await challengeNames()).length, 4, 'the full explorer stays in place');
+    // Going down again returns to the entry you came from.
+    await jump('Shift+ArrowRight');
+    await heading('Unit 1: Foundations');
+    await jump('ArrowRight');
+    await heading('Unit 2: Next topic');
+    await jump('Shift+ArrowRight');
+    await heading('What this unit covers');
+    await jump('Shift+ArrowLeft');
+    await heading('Unit 2: Next topic');
+    await jump('Shift+ArrowLeft');
+    await heading('World history');
+    await jump('Shift+ArrowLeft');
+    await page.waitForSelector('.challenge-card');
+    await until('World history');
+    for (const title of ['World history', 'Unit 2: Next topic', 'What this unit covers']) {
+      await jump('Shift+ArrowRight');
+      await heading(title);
+    }
+    // Challenges are neighbours at the top level, and the explorer keeps its scope.
+    await jump('Shift+ArrowLeft');
+    await heading('Unit 2: Next topic');
+    await jump('Shift+ArrowLeft');
+    await heading('World history');
+    await page.keyboard.press('Shift+E');
+    await jump('ArrowRight');
+    await heading('Web basics');
+    assert.deepEqual(await challengeNames(), ['Web basics']);
+    // Quick presses never start two jumps at once.
+    await page.evaluate(() => {
+      for (let i = 0; i < 4; i += 1) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    await heading('Cube solving');
+    await page.waitForTimeout(400);
+    assert.equal(await page.textContent('#app h1'), 'Cube solving');
+
+    // With the explorer closed, jumps work inside a challenge and going up from the top opens the full explorer.
+    await action('lock');
+    await action('close');
+    await waitOpen(false);
+    await jump('ArrowLeft');
+    await heading('Web basics');
+    assert.equal(await isOpen(), false);
+    await jump('Shift+ArrowLeft');
+    await page.waitForSelector('.challenge-card');
+    await waitOpen(true);
+    await until('Web basics');
+    assert.equal((await challengeNames()).length, 4);
+    await page.keyboard.press('Control+Shift+E');
+    await waitOpen(false);
+    await jump('Shift+ArrowRight');
+    await jump('ArrowRight');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.challenge-card').count(), 4, 'jumps do nothing on the homepage while the explorer is closed');
+    await page.keyboard.press('Control+Shift+E');
+    await until('Web basics');
+
+    // They also work on the other learner pages, and Enter opens the highlighted challenge.
+    await page.click('#nav-modules');
+    await page.waitForFunction(() => location.hash.startsWith('#/modules'));
+    await jump('ArrowLeft');
+    await until('World history');
+    await page.keyboard.press('Enter');
+    await heading('World history');
+
+    // A completed challenge is not listed, so leaving it highlights the first challenge.
+    await page.click('#home-button');
+    await page.waitForSelector('.challenge-card');
+    await page.locator('.challenge-tab', { hasText: 'Completed' }).click();
+    await openChallenge('Finished course');
+    await heading('Finished course');
+    await jump('Shift+ArrowLeft');
+    await page.waitForFunction(() => document.querySelector('#app .home-page'));
+    await until('World history');
+
+    // Unfinished practice asks before a jump leaves it.
+    await jump('Shift+ArrowRight');
+    await heading('World history');
+    await openEntry('World history');
+    await action('expand');
+    await openEntry(quiz);
+    await heading(quiz);
+    await page.click('[data-start]');
+    if (await answer.getAttribute('type') === 'text') await answer.fill('x');
+    else await answer.check();
+    await page.click('[data-submit-answer]');
+    await page.locator('#app h1').click();
+    await jump('Shift+ArrowLeft');
+    await page.waitForSelector('#modal-root .dialog');
+    await page.click('#modal-root [data-cancel]');
+    await heading(quiz);
+    await jump('Shift+ArrowLeft');
+    await page.click('#modal-root [data-confirm]');
+    await page.waitForFunction((title) => document.querySelector('#app h1')?.textContent !== title, quiz);
+    await page.click('#home-button');
+    await page.waitForSelector('#app .home-page');
+    await page.locator('.challenge-tab', { hasText: 'Active' }).click();
+    await page.waitForSelector('.challenge-card');
+    await action('lock');
 
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await action('expand');

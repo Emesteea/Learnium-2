@@ -27,7 +27,6 @@ import { createStorage } from '../data/storage.js';
 import { dashboardPanel as defaultDashboard } from '../dashboard.js';
 import { attachExplorerWorkspace, contentsButton, refreshExplorer } from '../../explorer/index.js';
 import { registerEntryIcons } from '../../explorer/icons.js';
-import { savedSort } from '../../explorer/tree.js';
 
 export function createSyllabus(config = {}) {
   const moduleId = config.moduleId || 'general-learning';
@@ -1524,14 +1523,6 @@ function currentTreeId() {
   return state.parentId || 'root';
 }
 
-function treeSort(parentId) {
-  return savedSort(context.shared?.state?.appData?.moduleData, moduleId, state.challengeId, parentId);
-}
-
-function orderedTreeChildren(parentId) {
-  return sortRows(children(state.challengeId, parentId), treeSort(parentId));
-}
-
 function renderPage(html) {
   setAppContent(html);
   refreshExplorer();
@@ -1558,43 +1549,6 @@ async function goTree(id) {
   }
   await openEntry(id);
   return true;
-}
-
-async function moveSyllabusSibling(delta) {
-  const id = currentTreeId();
-  if (id === 'root') {
-    const rows = orderedTreeChildren(null);
-    if (rows.length) await goTree(delta > 0 ? rows[0].id : rows[rows.length - 1].id);
-    return;
-  }
-  const current = entry(id);
-  if (!current) return;
-  const rows = orderedTreeChildren(current.parentId || null);
-  const next = rows[rows.findIndex((row) => row.id === id) + delta];
-  if (next) await goTree(next.id);
-}
-
-async function moveSyllabusDepth(delta) {
-  const id = currentTreeId();
-  if (delta < 0) {
-    if (id === 'root') return;
-    await goTree(entry(id)?.parentId || 'root');
-    return;
-  }
-  if (state.view === 'activity') return;
-  if (id !== 'root' && entry(id)?.type !== 'item') return;
-  const rows = orderedTreeChildren(id === 'root' ? null : id);
-  if (rows[0]) await goTree(rows[0].id);
-}
-
-function onSyllabusKey(event) {
-  if (!active || event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-  if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-  if (document.querySelector('#modal-root .dialog')) return;
-  event.preventDefault();
-  const delta = event.key === 'ArrowRight' ? 1 : -1;
-  (event.shiftKey ? moveSyllabusDepth(delta) : moveSyllabusSibling(delta)).catch(reportError);
 }
 
 function releaseObjectUrls() {
@@ -1654,7 +1608,6 @@ async function open(nextContext) {
   document.addEventListener('change', onFileChange);
   appRoot.addEventListener('click', onFlashPrevious);
   document.addEventListener('click', onHeaderHome, true);
-  document.addEventListener('keydown', onSyllabusKey);
   setAppContent(
     '<section class="contents-page general-learning"><div class="loading-state" role="status">Loading…</div></section>',
   );
@@ -1704,7 +1657,6 @@ function close() {
   document.removeEventListener('change', onFileChange);
   appRoot.removeEventListener('click', onFlashPrevious);
   document.removeEventListener('click', onHeaderHome, true);
-  document.removeEventListener('keydown', onSyllabusKey);
   if (wasActive) {
     appRoot.querySelectorAll('.floating-menu').forEach((menu) => menu.remove());
     if (document.querySelector('#modal-root .general-learning')) closeDialog();

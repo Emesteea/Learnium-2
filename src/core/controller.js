@@ -22,6 +22,7 @@ import { cleanLocalSharedTools } from './syllabus/data/storage.js';
 import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
+import { measurePage } from './page-measure.js';
 import { finishProfileSwitch } from './profile-transition.js';
 import { refreshExplorer, startExplorer } from './explorer/index.js';
 
@@ -823,10 +824,12 @@ export async function startApp(modules = []) {
     setBackupStatusListener(({ status, message }) => {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
+    measurePage();
     startExplorer({
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),
       openChallenge,
+      goHome,
     });
     document.querySelector('#home-button').addEventListener('click', goHome);
     document.querySelector('#settings-button').addEventListener('click', showSettingsDialog);

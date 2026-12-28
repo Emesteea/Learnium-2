@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { jumpDirection, jumpTarget } from '../src/core/explorer/jump.js';
 import { registerEntryIcons } from '../src/core/explorer/icons.js';
 import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
@@ -72,4 +73,46 @@ test('entry paths stop when stored parents form a loop', () => {
   assert.deepEqual(entryPath(entries, 'puzzle'), ['unit', 'inner', 'puzzle']);
   const loop = [{ id: 'x', parentId: 'y' }, { id: 'y', parentId: 'x' }];
   assert.deepEqual(entryPath(loop, 'x'), ['y', 'x']);
+});
+
+const pressed = (key, keys = {}) => ({ key, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...keys });
+
+test('jump keys accept Ctrl everywhere and Option only on a Mac', () => {
+  assert.equal(jumpDirection(pressed('ArrowRight', { ctrlKey: true })), 'next');
+  assert.equal(jumpDirection(pressed('ArrowLeft', { ctrlKey: true, shiftKey: true })), 'up');
+  assert.equal(jumpDirection(pressed('ArrowRight', { altKey: true })), null);
+  assert.equal(jumpDirection(pressed('ArrowRight', { altKey: true, shiftKey: true }), true), 'down');
+  assert.equal(jumpDirection(pressed('ArrowRight', { altKey: true, ctrlKey: true }), true), null);
+  assert.equal(jumpDirection(pressed('ArrowRight')), null);
+  assert.equal(jumpDirection(pressed('ArrowUp', { ctrlKey: true })), null);
+});
+
+test('jumps move between challenges, levels, and neighbouring entries', () => {
+  const childrenOf = indexEntries(entries);
+  const entry = (id) => entries.find((row) => row.id === id);
+  const go = (direction, options = {}) => jumpTarget({ direction, location: null, highlighted: null, challenges, childrenOf, lastVisited: new Map(), ...options });
+  const inside = (id, challengeId = 'c1') => ({ location: { challengeId, entry: entry(id) || null } });
+
+  assert.deepEqual(go('next'), { highlight: 'c1' });
+  assert.deepEqual(go('previous'), { highlight: 'c2' });
+  assert.deepEqual(go('down'), { highlight: 'c1' });
+  assert.deepEqual(go('down', { highlighted: 'c2' }), { open: 'c2', entryId: null });
+  assert.equal(go('next', { highlighted: 'c2' }), null);
+  assert.equal(go('up', { highlighted: 'c2' }), null);
+  assert.equal(go('next', { challenges: [] }), null);
+
+  assert.deepEqual(go('next', inside(null)), { open: 'c2', entryId: null });
+  assert.deepEqual(go('up', inside(null, 'c2')), { home: true, highlight: 'c2' });
+  assert.deepEqual(go('up', inside(null, 'completed')), { home: true, highlight: 'c1' });
+  assert.deepEqual(go('down', inside(null)), { open: 'c1', entryId: 'unit' });
+  assert.equal(go('down', inside(null, 'c2')), null);
+
+  assert.deepEqual(go('down', inside('unit')), { open: 'c1', entryId: 'inner' });
+  assert.deepEqual(go('down', { ...inside('unit'), lastVisited: new Map([['unit', 'b']]) }), { open: 'c1', entryId: 'b' });
+  assert.deepEqual(go('down', { ...inside('unit'), lastVisited: new Map([['unit', 'gone']]) }), { open: 'c1', entryId: 'inner' });
+  assert.equal(go('down', inside('puzzle')), null);
+  assert.deepEqual(go('up', inside('puzzle')), { open: 'c1', entryId: 'inner' });
+  assert.deepEqual(go('up', inside('unit')), { open: 'c1', entryId: null });
+  assert.deepEqual(go('next', inside('b')), { open: 'c1', entryId: 'a' });
+  assert.equal(go('next', inside('a')), null);
 });
