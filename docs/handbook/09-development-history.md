@@ -288,4 +288,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** Branding is stored by the Community Worker so guests and signed-in learners see the same identity. Homepage import accepts exported challenges, backups, and module AI templates. The contents tree stays available while reading or practising an entry.
 - **Techniques:** Branding is saved in the existing `community_settings` table and read from a public Worker address. Logos are limited to small PNG, JPEG, or WebP images stored as data URLs. Homepage import restores a valid export when possible and otherwise uses the module challenge importer. The shared syllabus renders the tree and handles the keyboard shortcuts.
 - **Verification:** Unit tests, frontend build, Worker build, and browser checks for the homepage, import, contents tree, and branding form.
-- **References:** Branch `cursor/stage7-branding-home-tree-e681`.
+- **References:** Branch `cursor/stage7-branding-home-tree-e681`, pull request [#27](https://github.com/Emesteea/Learnium-2/pull/27).
