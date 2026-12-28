@@ -2,6 +2,8 @@ import { openDialog, closeDialog, showToast } from '../dom.js';
 import { esc, enc, link, options, formDialog, statusLabel } from './shared.js';
 import { arr, obj, num, utc, validDay, query, adminApi, adminError, hasItems, heading, empty, badge, field, selectField, exportButton, bindListExport } from './admin-utils.js';
 import { selectionBox } from './admin-bulk.js';
+import { userLink } from './admin-users.js';
+import { adminAnnouncementLink } from '../announcements/content.js';
 
 const CATEGORIES = [
   ['', 'All activity'], ['comments', 'Comments'], ['reactions', 'Likes and reactions'], ['publications', 'Publications'],
@@ -31,6 +33,11 @@ export function resetActivityFilters() {
   comments = emptyComments();
 }
 
+export function showUserActivity(userId, category = '') {
+  activity = { ...emptyActivity(), category, userId };
+  comments = emptyComments();
+}
+
 export async function loadActivity(page) {
   if (isComments()) return { ...await adminApi(`/admin/comments?${query({ ...commentParams(), page })}`, undefined, hasItems), commentsView: true };
   const data = await adminApi(`/admin/activity?${query({ ...activity, page })}`, undefined, hasItems);
@@ -39,7 +46,7 @@ export async function loadActivity(page) {
 
 function targetLink(area, target, { comment = false } = {}) {
   if (!target?.id || target.status === 'deleted') return '';
-  if (area === 'announcements') return `#/community/admin/announcements/view/${enc(target.id)}`;
+  if (area === 'announcements') return adminAnnouncementLink('view', target.id);
   if (area === 'community') return `${link(target.id)}${comment ? '/comments' : ''}`;
   return '';
 }
@@ -52,9 +59,7 @@ function targetHtml(area, target, extra) {
 
 function actorHtml(person, anonymous) {
   const p = obj(person);
-  const name = p.id
-    ? `<button type="button" class="admin-link-button" data-activity-user="${esc(p.id)}" title="Show only this user's activity">${esc(p.name || 'Unnamed user')}</button>`
-    : `<span>${esc(p.name || 'Anonymous learner')}</span>`;
+  const name = p.id ? userLink(p.id, p.name || 'Unnamed user') : `<span>${esc(p.name || 'Anonymous learner')}</span>`;
   return `${name}${anonymous ? ` <span class="small-muted">(anonymous${p.shownAs ? ` as ${esc(p.shownAs)}` : ''})</span>` : p.shownAs ? ` <span class="small-muted">(as ${esc(p.shownAs)})</span>` : ''}`;
 }
 
@@ -247,15 +252,15 @@ async function showHistory(c) {
     const reports = arr(data.reports);
     const history = arr(data.history);
     root.innerHTML = `<div class="community-badges">${commentBadges(comment)}</div>
-      <p><strong>${esc(obj(comment.author).name)}</strong> on ${targetHtml(comment.commentSource, comment.target, { comment: true })}</p>
+      <p><strong>${actorHtml(comment.author, comment.anonymous)}</strong> on ${targetHtml(comment.commentSource, comment.target, { comment: true })}</p>
       ${commentBody(comment)}
       <section class="admin-detail-section"><h3>Moderation history</h3>
         ${history.length ? `<ul class="admin-detail-list">${history.map((h) => `<li><div><strong>${esc(String(h.action).replaceAll('-', ' '))}</strong>
-          <p class="small-muted">${esc(h.actor)} · ${esc(utc(h.createdAt))}</p>${h.reason ? `<p class="community-text">${esc(h.reason)}</p>` : ''}</div></li>`).join('')}</ul>` : '<p class="small-muted">No moderation actions recorded for this comment.</p>'}
+          <p class="small-muted">${userLink(h.actorId, h.actor)} · ${esc(utc(h.createdAt))}</p>${h.reason ? `<p class="community-text">${esc(h.reason)}</p>` : ''}</div></li>`).join('')}</ul>` : '<p class="small-muted">No moderation actions recorded for this comment.</p>'}
       </section>
       <section class="admin-detail-section"><h3>Reports</h3>
         ${reports.length ? `<ul class="admin-detail-list">${reports.map((r) => `<li><div><strong>${esc(r.reason)}</strong>
-          <p class="small-muted">${esc(r.reporter)} · ${esc(utc(r.createdAt))}</p>${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}</div>${badge(r.status === 'open' ? 'Open' : 'Resolved', r.status === 'open' ? 'warning' : '')}</li>`).join('')}</ul>` : '<p class="small-muted">No reports for this comment.</p>'}
+          <p class="small-muted">${userLink(r.reporterId, r.reporter)} · ${esc(utc(r.createdAt))}</p>${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}</div>${badge(r.status === 'open' ? 'Open' : 'Resolved', r.status === 'open' ? 'warning' : '')}</li>`).join('')}</ul>` : '<p class="small-muted">No reports for this comment.</p>'}
       </section>`;
     root.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => closeDialog()));
   } catch (error) {
@@ -280,9 +285,6 @@ function bindFilters(root, current, update, reset, firstPage) {
   form.querySelectorAll('select').forEach((select) => select.addEventListener('change', () => form.requestSubmit()));
   root.querySelector('[data-activity-reset]').onclick = () => { reset(); firstPage(); };
   root.querySelector('[data-activity-clear-user]')?.addEventListener('click', () => { update({ ...current, userId: '' }); firstPage(); });
-  root.querySelectorAll('[data-activity-user]').forEach((b) => {
-    b.onclick = () => { update({ ...current, user: '', userId: b.dataset.activityUser }); firstPage(); };
-  });
 }
 
 function bindActions(root, find, env) {

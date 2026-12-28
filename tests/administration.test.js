@@ -120,6 +120,8 @@ test('feedback is private, supports replies, and is removed with Community data'
   assert.equal(inbox.items.length, 1);
   assert.equal(inbox.items[0].author.anonymous, true);
   assert(inbox.items[0].author.id);
+  assert.equal((await ok(`/admin/feedback?userId=${inbox.items[0].author.id}`, 'registered')).items.length, 1);
+  assert.equal((await ok('/admin/feedback?userId=someone-else', 'registered')).items.length, 0);
   await ok(`/admin/feedback/${sent.id}`, 'registered', { action: 'reply', body: 'We are working on it.' });
   assert.equal((await ok('/me', 'alice')).user.unreadFeedback, 1);
   assert.equal((await call(`/feedback/${sent.id}/delete`, 'bob', {})).status, 404);

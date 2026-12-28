@@ -3,7 +3,7 @@ import { publicAnnouncementRequest } from './notifications.js';
 
 export const BASE = '/announcement-feed';
 export const announcementLink = (id) => `#/announcements/view/${enc(id)}`;
-export const ADMIN_ANNOUNCEMENTS = '#/community/admin/announcements';
+export const ADMIN_ANNOUNCEMENTS = '#/admin/announcements';
 export const adminAnnouncementLink = (page = '', id = '') =>
   `${ADMIN_ANNOUNCEMENTS}${page ? `/${page}` : ''}${id ? `/${enc(id)}` : ''}`;
 export const KINDS = [['info', 'News and updates'], ['warning', 'Important'], ['maintenance', 'Maintenance']];

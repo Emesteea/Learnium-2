@@ -89,13 +89,17 @@ function modulesHash(hash = location.hash) {
   return hash === '#/modules' || hash.startsWith('#/modules/');
 }
 
+function adminHash(hash = location.hash) {
+  return hash === '#/admin' || hash.startsWith('#/admin/');
+}
+
 function communityHash(hash = location.hash) {
-  return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash) || modulesHash(hash);
+  return hash === '#/community' || hash.startsWith('#/community/') || announcementHash(hash) || modulesHash(hash) || adminHash(hash);
 }
 
 function updateMainNavigation() {
   const announcements = state.view === 'community' && announcementHash();
-  const admin = state.view === 'community' && (location.hash === '#/community/admin' || location.hash.startsWith('#/community/admin/'));
+  const admin = state.view === 'community' && adminHash();
   const modules = state.view === 'community' && modulesHash();
   const community = state.view === 'community' && !announcements && !admin && !modules;
   for (const [id, selected] of [['nav-my-challenges', !community && !announcements && !admin && !modules], ['nav-modules', modules], ['nav-community', community], ['nav-announcements', announcements]]) {
@@ -116,6 +120,9 @@ function clearCommunityHash() {
 }
 
 async function enterCommunity() {
+  if (location.hash === '#/community/admin' || location.hash.startsWith('#/community/admin/')) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}#/admin${location.hash.slice('#/community/admin'.length)}`);
+  }
   const navigation = ++communityNavigation;
   try {
     if (state.view !== 'community') {
@@ -160,11 +167,11 @@ async function enterCommunity() {
       localChanged: async () => { state.appData = await loadData(); },
     });
     updateMainNavigation();
-    const communityPage = location.hash.split('/')[2] || 'discover';
+    const communityPage = adminHash() ? 'admin' : location.hash.split('/')[2] || 'discover';
     track('page', `community-${['discover', 'challenge', 'publish', 'favourites', 'published', 'admin'].includes(communityPage) ? communityPage : 'discover'}`);
     await communityModule.renderCommunity();
   } catch (error) {
-    showToast(error.message || (announcementHash() ? 'Could not open Announcements.' : modulesHash() ? 'Could not open Modules.' : 'Could not open Community.'), 'error');
+    showToast(error.message || (announcementHash() ? 'Could not open Announcements.' : modulesHash() ? 'Could not open Modules.' : adminHash() ? 'Could not open the Admin Panel.' : 'Could not open Community.'), 'error');
     if (navigation === communityNavigation && state.view !== 'community') {
       // Keep the current challenge open if its changes could not be saved.
       clearCommunityHash();

@@ -58,7 +58,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 

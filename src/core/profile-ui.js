@@ -146,7 +146,7 @@ function renderMenu() {
   });
   menu.querySelector('[data-profile-community-admin]')?.addEventListener('click', () => {
     closeMenu();
-    location.hash = '#/community/admin';
+    location.hash = '#/admin';
   });
   menu.querySelector('[data-profile-feedback]')?.addEventListener('click', () => {
     closeMenu();

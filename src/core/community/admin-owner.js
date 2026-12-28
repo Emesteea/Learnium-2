@@ -4,20 +4,17 @@ import {
   arr, obj, num, fmt, utc, query, adminApi, hasItems, heading, empty, badge, field,
   selectField, confirmDelete, exportButton, bindListExport, announceAccountChange, collectPages,
 } from './admin-utils.js';
+import { userLink } from './admin-users.js';
 
-export const feedbackState = { q: '', status: '', topic: '' };
+export const feedbackState = { q: '', status: '', topic: '', userId: '' };
 export const filesState = { problems: false };
 
 export function resetOwnerFilters() {
-  Object.assign(feedbackState, { q: '', status: '', topic: '' });
+  Object.assign(feedbackState, { q: '', status: '', topic: '', userId: '' });
   filesState.problems = false;
 }
 const TOPICS = ['Suggestion', 'Problem', 'Question', 'Other'];
 const FEEDBACK_STATUS = { new: 'New', read: 'Read', resolved: 'Resolved' };
-const KINDS = [['info', 'Information'], ['warning', 'Warning'], ['maintenance', 'Maintenance']];
-const AUDIENCES = [['all', 'Everyone'], ['signed-in', 'Signed-in users'], ['signed-out', 'Signed-out visitors']];
-const labelOf = (list, value) => list.find(([id]) => id === value)?.[1] || value || '';
-
 let feedbackCount = null;
 let countOwner = null;
 
@@ -56,8 +53,14 @@ export async function refreshFeedbackCount(root, user, current) {
   }
 }
 
-export function loadFeedback(page) {
-  return adminApi(`/admin/feedback?${query({ ...feedbackState, page })}`, undefined, hasItems);
+export function showUserFeedback(userId) {
+  Object.assign(feedbackState, { q: '', status: '', topic: '', userId });
+}
+
+export async function loadFeedback(page) {
+  const data = await adminApi(`/admin/feedback?${query({ ...feedbackState, page })}`, undefined, hasItems);
+  if (!feedbackState.userId) return data;
+  return { ...data, items: data.items.filter((f) => obj(f.author).id === feedbackState.userId) };
 }
 
 function feedbackAuthor(f) {
@@ -81,6 +84,7 @@ export function renderFeedback(data) {
       <button type="submit" class="button button-secondary">Apply</button>
       <button type="button" class="button button-quiet" data-feedback-reset>Clear</button>
     </form>
+    ${feedbackState.userId ? '<p class="admin-result-count small-muted">Showing feedback from one user. <button type="button" class="text-button" data-feedback-clear-user>Show all users</button></p>' : ''}
     ${items.length ? `<div class="community-admin-list">${items.map((f) => {
       const a = obj(f.author);
       const replies = arr(f.replies);
@@ -89,7 +93,7 @@ export function renderFeedback(data) {
           <div class="community-badges">${badge(FEEDBACK_STATUS[f.status] || f.status || 'Unknown', f.status === 'new' ? 'info' : f.status === 'resolved' ? 'success' : '')}${badge(f.topic || 'Other')}${a.anonymous ? badge('Anonymous') : ''}</div>
           <span class="small-muted">${esc(utc(f.createdAt))}</span>
         </div>
-        <h3>${esc(feedbackAuthor(f))}</h3>
+        <h3>${userLink(a.id, feedbackAuthor(f))}</h3>
         <p class="small-muted community-id">${a.anonymous ? `Actual account · shown publicly as ${esc(a.name || 'Anonymous')}` : 'Account'}${a.id ? ` · ID: ${esc(a.id)}` : ''}</p>
         <p class="community-text admin-message">${esc(f.body)}</p>
         ${replies.length ? `<div class="admin-replies">${replies.map((r) => `<div class="admin-reply"><div class="small-muted"><strong>Reply from Learnium</strong> · ${esc(utc(r.createdAt))} · ${r.read ? 'Read by learner' : 'Unread by learner'}</div><p class="community-text">${esc(r.body)}</p></div>`).join('')}</div>` : ''}
@@ -102,7 +106,7 @@ export function renderFeedback(data) {
           <button type="button" class="button button-quiet button-small community-danger" data-feedback-action="delete" data-id="${esc(f.id)}">Delete</button>
         </div>
       </article>`;
-    }).join('')}</div>` : empty('No feedback found', feedbackState.q || feedbackState.status || feedbackState.topic ? 'Try changing or clearing the filters.' : 'Messages sent by learners will appear here.')}
+    }).join('')}</div>` : empty('No feedback found', feedbackState.q || feedbackState.status || feedbackState.topic || feedbackState.userId ? 'Try changing or clearing the filters.' : 'Messages sent by learners will appear here.')}
   </div>`;
 }
 
@@ -121,8 +125,9 @@ export function bindFeedback(root, data, env) {
     env.firstPage();
   };
   form.querySelectorAll('select').forEach((select) => select.addEventListener('change', () => form.requestSubmit()));
+  root.querySelector('[data-feedback-clear-user]')?.addEventListener('click', () => { feedbackState.userId = ''; env.firstPage(); });
   root.querySelector('[data-feedback-reset]').onclick = () => {
-    Object.assign(feedbackState, { q: '', status: '', topic: '' });
+    Object.assign(feedbackState, { q: '', status: '', topic: '', userId: '' });
     env.firstPage();
   };
   root.querySelectorAll('[data-feedback-filter]').forEach((b) => {
@@ -195,132 +200,6 @@ export function bindFeedback(root, data, env) {
       ['User ID', (f) => obj(f.author).id], ['Message', (f) => f.body],
       ['Replies', (f) => arr(f.replies).map((r) => `${r.createdAt || ''}: ${r.body || ''}`).join('\n')],
     ],
-  });
-}
-
-export function loadAnnouncements() {
-  return adminApi('/admin/announcements', undefined, hasItems);
-}
-
-function announcementStatus(a) {
-  const now = Date.now();
-  if (!a.enabled) return ['Disabled', ''];
-  if (a.endsAt && Date.parse(a.endsAt) <= now) return ['Ended', ''];
-  if (Date.parse(a.startsAt) > now) return ['Scheduled', 'info'];
-  return ['Active', 'success'];
-}
-
-function localInputUTC(value) {
-  if (!value) return '';
-  const d = new Date(value);
-  return Number.isNaN(d.valueOf()) ? '' : d.toISOString().slice(0, 16);
-}
-
-function announcementPayload(a) {
-  return {
-    title: a.title, body: a.body, kind: a.kind, audience: a.audience,
-    startsAt: a.startsAt, endsAt: a.endsAt || null, enabled: Boolean(a.enabled),
-  };
-}
-
-export function renderAnnouncements(data) {
-  const items = arr(data.items);
-  return `<div class="admin-stack">
-    ${heading('Banner announcements', 'Schedule information and maintenance messages for learners. All times are in UTC.',
-      `<button type="button" class="button button-primary" data-announcement-new ${items.length >= 100 ? 'disabled' : ''}>＋ New banner announcement</button>`)}
-    <div class="community-notice">This view manages existing and simple banner announcements. Use <a href="#/community/admin/announcements">Manage announcements</a> to create announcements with images, videos, polls, and other content.</div>
-    ${items.length >= 100 ? '<div class="community-notice">You have reached the limit of 100 announcements. Delete an older announcement to add another.</div>' : ''}
-    ${items.length ? `<div class="community-admin-list">${items.map((a) => {
-      const [status, tone] = announcementStatus(a);
-      return `<article class="admin-panel admin-announcement ${a.kind === 'maintenance' ? 'is-maintenance' : ''}">
-        <div class="community-badges">${badge(labelOf(KINDS, a.kind), a.kind === 'maintenance' || a.kind === 'warning' ? 'warning' : 'info')}${badge(status, tone)}${badge(labelOf(AUDIENCES, a.audience))}</div>
-        <h3>${esc(a.title)}</h3>
-        <p class="community-text admin-message">${esc(a.body)}</p>
-        <p class="small-muted">Starts ${esc(utc(a.startsAt))} · ${a.endsAt ? `Ends ${esc(utc(a.endsAt))}` : 'No end date'}</p>
-        <div class="community-actions admin-item-actions">
-          <button type="button" class="button button-secondary button-small" data-announcement-action="edit" data-id="${esc(a.id)}">Edit</button>
-          <button type="button" class="button button-quiet button-small" data-announcement-action="toggle" data-id="${esc(a.id)}">${a.enabled ? 'Disable' : 'Enable'}</button>
-          <button type="button" class="button button-quiet button-small community-danger" data-announcement-action="delete" data-id="${esc(a.id)}">Delete</button>
-        </div>
-      </article>`;
-    }).join('')}</div>` : empty('No announcements yet', 'Create an announcement to share news or notify learners about planned maintenance.')}
-  </div>`;
-}
-
-function editAnnouncement(a, reload) {
-  const initialStart = a ? localInputUTC(a.startsAt) : '';
-  const initialEnd = a ? localInputUTC(a.endsAt) : '';
-  formDialog({
-    title: a ? 'Edit announcement' : 'New announcement',
-    wide: true,
-    content: `
-      <label class="field"><span>Title *</span><input name="title" maxlength="120" required value="${esc(a?.title || '')}"></label>
-      <label class="field"><span>Message *</span><textarea name="body" rows="4" maxlength="1000" required>${esc(a?.body || '')}</textarea></label>
-      <div class="community-form-grid">
-        ${selectField('Type', 'kind', KINDS, a?.kind || 'info')}
-        ${selectField('Audience', 'audience', AUDIENCES, a?.audience || 'all')}
-        <label class="field"><span>Starts (UTC)</span><input type="datetime-local" name="startsAt" value="${esc(initialStart)}"><small>${a ? 'Clear to start now.' : 'Leave empty to start now.'}</small></label>
-        <label class="field"><span>Ends (UTC)</span><input type="datetime-local" name="endsAt" value="${esc(initialEnd)}"><small>Leave empty to show until disabled.</small></label>
-      </div>
-      <label class="community-check"><input type="checkbox" name="enabled" ${!a || a.enabled ? 'checked' : ''}><span><strong>Enabled</strong><small>Enabled messages appear during their scheduled period.</small></span></label>`,
-    submit: a ? 'Save announcement' : 'Create announcement',
-    onSubmit: async (form) => {
-      const title = String(form.get('title') || '').trim();
-      const body = String(form.get('body') || '').trim();
-      if (!title || !body) throw new Error('Enter a title and a message.');
-      const convert = (name, initial, original) => {
-        const value = String(form.get(name) || '');
-        if (!value) return null;
-        if (original && value === initial) return original;
-        const d = new Date(`${value.length === 16 ? `${value}:00` : value}Z`);
-        if (Number.isNaN(d.valueOf())) throw new Error('Enter a valid date and time.');
-        return d.toISOString();
-      };
-      const startsAt = convert('startsAt', initialStart, a?.startsAt);
-      const endsAt = convert('endsAt', initialEnd, a?.endsAt);
-      if (endsAt && endsAt <= (startsAt || new Date().toISOString())) throw new Error('The end date must be after the start date.');
-      const payload = {
-        title, body, kind: form.get('kind'), audience: form.get('audience'),
-        startsAt, endsAt, enabled: form.get('enabled') === 'on',
-      };
-      await adminApi(a ? `/admin/announcements/${enc(a.id)}` : '/admin/announcements', payload);
-      showToast(a ? 'Announcement saved.' : 'Announcement created.');
-      await reload();
-    },
-  });
-}
-
-export function bindAnnouncements(root, data, { reload }) {
-  root.querySelector('[data-announcement-new]').onclick = () => editAnnouncement(null, reload);
-  root.querySelectorAll('[data-announcement-action]').forEach((b) => {
-    b.onclick = async () => {
-      const a = arr(data.items).find((item) => String(item.id) === b.dataset.id);
-      if (!a) return;
-      const action = b.dataset.announcementAction;
-      const path = `/admin/announcements/${enc(a.id)}`;
-      if (action === 'edit') editAnnouncement(a, reload);
-      else if (action === 'delete') {
-        confirmDelete({
-          title: 'Delete announcement',
-          message: `Delete “${a.title}”? This cannot be undone.`,
-          onConfirm: async () => {
-            await adminApi(path, { action: 'delete' });
-            showToast('Announcement deleted.');
-            await reload();
-          },
-        });
-      } else {
-        b.disabled = true;
-        try {
-          await adminApi(path, { ...announcementPayload(a), enabled: !a.enabled });
-          showToast(a.enabled ? 'Announcement disabled.' : 'Announcement enabled.');
-          await reload();
-        } catch (error) {
-          toastError(error);
-          b.disabled = false;
-        }
-      }
-    };
   });
 }
 

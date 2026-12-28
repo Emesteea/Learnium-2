@@ -105,7 +105,9 @@ Signed-in users send feedback directly to the Community database, whether or not
 
 ## Administration tools
 
-The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel keeps the `#/community/admin` route and the existing sign-in and permission checks.
+The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel has its own top-level `#/admin` route and uses the existing sign-in and permission checks. Earlier `#/community/admin` addresses redirect there.
+
+**Overview** includes a **＋ Announcement** shortcut that opens the new announcement form.
 
 The owner, administrators, and moderators share these tools:
 
@@ -121,9 +123,11 @@ The owner has these additional sections:
 - **Published files**: check whether published Google Drive files are publicly available.
 - **Service health**: check the database, authentication configuration, and stored records.
 
-**Announcements** is available to every team role. The owner and administrators manage announcements there, and **Banner announcements** keeps the existing and simple banner announcements for everyone, signed-in users, or visitors who are not signed in. Developers and moderators prepare their drafts there. The owner, administrators, and moderators review **Reported comments** from announcements in the same section.
+**Announcements** is available to every team role. The owner and administrators manage every announcement there, including earlier banner announcements. Developers and moderators prepare their drafts there. The owner, administrators, and moderators review **Reported comments** from announcements in the same section.
 
 **Users and team** lists signed-in accounts. The owner also sees each account's email address, can search by email, and sees a summary of anonymous guest visits. Guests have no individual accounts. In a user's details, only the owner sees the account email, account creation date, Google Drive connection and email, number of learning profiles, active sign-in sessions, and counts of comments and feedback. The service never returns session tokens or Drive credentials.
+
+Usernames throughout the panel open the user details dialog for the owner, administrators, and moderators (`src/core/community/admin-users.js`). Anonymous names are linked only for the owner. The dialog offers **View activity**, **View comments**, and **Copy user ID**, plus **View feedback** and **Copy email** for the owner. Depending on permissions, it also offers **Change role**, **Suspend** or **Restore access**, **Hide all comments**, and **Remove all comments**.
 
 The panel also supports bulk moderation, CSV exports, and filtering the activity log.
 
@@ -135,7 +139,7 @@ Moderators can hide a challenge from Learnium. The underlying file belongs to it
 
 ## Announcements
 
-**Announcements** is immediately beside **Community** in the main navigation. Its badge shows the number of unread announcements. Opening an announcement, or viewing a short note in the list, marks it as read, and **Mark all as read** clears the badge. Signed-in users' read states are stored in Cloudflare D1; guests' read states are stored in their browser. Guests can read public announcements, and a direct link to an announcement opens Learnium as a guest when the visitor has no session. Signed-in users can react, comment, vote in polls, and ask questions.
+**Announcements** is immediately beside **Community** in the main navigation. Its badge shows the number of unread announcements, excluding short notes. Opening an announcement, or viewing a short note in the list, marks it as read, and **Mark all as read** clears the badge. Signed-in users' read states are stored in Cloudflare D1; guests' read states are stored in their browser. Guests can read public announcements, and a direct link to an announcement opens Learnium as a guest when the visitor has no session. Signed-in users can react, comment, vote in polls, and ask questions.
 
 All announcement administration takes place in the **Announcements** section of the administration panel. The owner and administrators publish announcements directly. Developers and moderators save drafts and submit them for approval. The owner or an administrator can approve a draft or return it with feedback. The server checks every permission.
 

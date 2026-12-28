@@ -2477,6 +2477,7 @@ function createAnnouncementService(h) {
 			body: c.body,
 			author: c.author_name,
 			anonymous: Boolean(c.anonymous),
+			...canModerate$1(user) && (!c.anonymous || user.role === "owner") ? { authorId: c.user_id } : {},
 			answer: c.answer,
 			answeredAt: c.answered_at,
 			createdAt: c.created_at,
@@ -2625,9 +2626,9 @@ function createAnnouncementService(h) {
 		if (parts.length === 1 && method === "POST") return save(ctx);
 		if (parts.length === 2 && target === "summary" && method === "GET") {
 			const audience = user ? "signed-in" : "signed-out";
-			const rows = await db.all(`SELECT a.id, a.starts_at, a.ends_at,
+			const rows = await db.all(`SELECT a.id, a.starts_at, a.ends_at, f.format,
           EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read
-         FROM community_announcements a WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
          ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || "", time, time, audience);
 			return json({
 				version: 1,
@@ -2635,7 +2636,8 @@ function createAnnouncementService(h) {
 					id: r.id,
 					startsAt: r.starts_at,
 					endsAt: r.ends_at,
-					read: Boolean(r.is_read)
+					read: Boolean(r.is_read),
+					...r.format === "note" ? { format: "note" } : {}
 				})),
 				unread: rows.filter((r) => !r.is_read).length
 			});
@@ -3123,10 +3125,10 @@ function createActivityService(h) {
 		const row = await db.first(`SELECT s.*, ${userColumns}, ${spam.repeated} AS repeated, ${spam.burst} AS burst
       FROM (${commentSelect(key)}) s JOIN community_users u ON u.id=s.user_id WHERE s.id=?`, commentId);
 		if (!row) fail(404, "not_found", "This comment no longer exists.");
-		const reports = await db.all(`SELECT r.id, r.reason, r.details, r.status, r.created_at, ${actualNameSql("u")} AS reporter
+		const reports = await db.all(`SELECT r.id, r.reason, r.details, r.status, r.created_at, u.id AS reporter_user, ${actualNameSql("u")} AS reporter
       FROM ${key === "community" ? "community_reports r LEFT JOIN community_users u ON u.id=r.reporter_id WHERE r.target_type='comment' AND r.target_id=?" : "announcement_reports r LEFT JOIN community_users u ON u.id=r.reporter_id WHERE r.comment_id=?"}
       ORDER BY r.created_at DESC LIMIT 50`, commentId);
-		const history = await db.all(`SELECT a.*, ${actualNameSql("u")} AS actor FROM community_audit a
+		const history = await db.all(`SELECT a.*, u.id AS actor_user, ${actualNameSql("u")} AS actor FROM community_audit a
       LEFT JOIN community_users u ON u.id=a.actor_id WHERE a.target_type='comment' AND a.target_id=?
       ORDER BY a.created_at DESC LIMIT 50`, commentId);
 		return json({
@@ -3140,12 +3142,14 @@ function createActivityService(h) {
 				details: r.details,
 				status: r.status,
 				createdAt: r.created_at,
-				reporter: r.reporter || "Deleted user"
+				reporter: r.reporter || "Deleted user",
+				reporterId: r.reporter_user || ""
 			})),
 			history: history.map((a) => ({
 				id: a.id,
 				action: a.action,
 				actor: a.actor || "Deleted user",
+				actorId: a.actor_user || "",
 				reason: a.reason,
 				createdAt: a.created_at
 			}))
@@ -4019,6 +4023,10 @@ function present(row, user) {
 		result.authorProfileId = row.author_profile_id || "";
 	}
 	if (row.anonymous && isOwner(user)) result.actualAuthor = {
+		id: row.owner_id,
+		name: row.account_name
+	};
+	if (row.source === "official" && !row.anonymous && canModerate(user) && !user.suspended && row.account_name) result.publisher = {
 		id: row.owner_id,
 		name: row.account_name
 	};
@@ -5502,7 +5510,7 @@ async function extraAdminRoute(ctx, parts) {
 			user: {
 				id: other.id,
 				displayName: other.display_name,
-				role: other.role,
+				role: splitList(env.COMMUNITY_OWNER_IDS).includes(other.google_id.toLowerCase()) ? "owner" : other.role,
 				suspended: Boolean(other.suspended),
 				createdAt: other.created_at,
 				lastSeen: activity?.last_seen || null,
@@ -5551,6 +5559,11 @@ async function extraAdminRoute(ctx, parts) {
 			if (topic) {
 				where.push("f.topic=?");
 				args.push(topic);
+			}
+			const sender = str(url.searchParams.get("userId"), "User", 100);
+			if (sender) {
+				where.push("f.user_id=?");
+				args.push(sender);
 			}
 			if (q) {
 				where.push(`instr(lower(f.body || ' ' || ${authorSql("feedback", "f")} || ' ' || COALESCE(u.display_name,'')), ?) > 0`);

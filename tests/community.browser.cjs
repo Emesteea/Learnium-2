@@ -269,7 +269,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
         entries: [{ id: 'official-entry', challengeId: 'official', parentId: null, type: 'item', title: 'The chessboard', moduleId: 'chess' }],
       });
     });
-    await go(owner, '#/community/admin');
+    await go(owner, '#/admin');
     await owner.page.click('[data-official]');
     await owner.page.click('#modal-root form button[type=submit]');
     await publishThroughUI(owner, { official: true, grant: true });
@@ -394,7 +394,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await bob.page.fill('#modal-root [name=details]', 'Please check this challenge.');
     await bob.page.click('#modal-root button[type=submit]');
     await bob.page.waitForSelector('#modal-root .dialog', { state: 'detached' });
-    await go(owner, '#/community/admin');
+    await go(owner, '#/admin');
     await owner.page.click('[data-admin-tab=reports]');
     await owner.page.getByText('Please check this challenge.').waitFor();
     await screenshot(owner, 'admin-reports');

@@ -390,6 +390,7 @@ test('announcement formats control titles, formatting, and closable banners', as
   assert.equal(banner.format, 'note');
   assert.equal(banner.dismissible, false);
   assert.equal(banner.formatting.length, 3);
+  assert.equal((await ok('/announcement-feed/summary', 'alice')).items.find((item) => item.id === note.id).format, 'note');
   const unpublished = (await ok(`/announcement-feed/${note.id}/action`, 'owner', { action: 'unpublish' })).announcement;
   assert.equal(unpublished.format, 'note');
   assert.equal(unpublished.dismissible, false);
@@ -403,6 +404,13 @@ test('announcement formats control titles, formatting, and closable banners', as
   const edited = (await ok(`/announcement-feed/${message.id}/edit`, 'owner', { action: 'save', dismissible: true })).announcement;
   assert.equal(edited.dismissible, true);
   assert.equal(edited.format, 'message');
+  await ok(`/announcement-feed/${message.id}/comments`, 'alice', { body: 'Named' });
+  await ok(`/announcement-feed/${message.id}/comments`, 'alice', { body: 'Hidden name', identity: { anonymous: true } });
+  const ids = async (who) => Object.fromEntries((await ok(`/announcement-feed/${message.id}/comments`, who)).items.map((c) => [c.body, c.authorId]));
+  const alice = (await ok('/me', 'alice')).user.id;
+  assert.deepEqual(await ids('owner'), { Named: alice, 'Hidden name': alice });
+  assert.deepEqual(await ids('moderator'), { Named: alice, 'Hidden name': undefined });
+  assert.deepEqual(await ids('bob'), { Named: undefined, 'Hidden name': undefined });
   for (const a of [note, message]) await ok(`/announcement-feed/${a.id}/action`, 'owner', { action: 'delete' });
 });
 
