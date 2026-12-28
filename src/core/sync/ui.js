@@ -10,7 +10,7 @@ import { pendingCount } from './local.js';
 import { onLocalChange } from './tracking.js';
 import { getCurrentProfileId, getProfile, listProfiles, markAllProfilesDirty, onProfilesChanged, setWorkspaceOwner, DEFAULT_PROFILE_ID } from '../profiles.js';
 import { callProfile } from '../profile-bridge.js';
-import { syncProfileList, withAccountSyncLock } from './profiles.js';
+import { purgeRetiredProfiles, syncProfileList, withAccountSyncLock } from './profiles.js';
 import { currentAccountSession, getSession } from '../session.js';
 import { getAll } from '../db.js';
 import { profileSwitchTarget } from '../profile-transition.js';
@@ -174,8 +174,14 @@ export async function runSync(options = {}) {
           await syncProfileList();
         } catch (error) {
           if (error.code === 'reconnect_required') throw error;
+          // Do not upload profile data before confirming that the profile still exists.
+          if (currentAccountSession()) {
+            const { syncCloudAccount } = await import('../cloud-account.js');
+            await syncCloudAccount();
+          }
           firstError = error;
         }
+        await purgeRetiredProfiles().catch((error) => console.warn('Could not remove retired profile files:', error));
 
         let combined = { connected: true, changed: false, concurrent: false, uploaded: 0, downloaded: 0, conflicts: 0, snapshotError: null };
         const currentId = getCurrentProfileId();

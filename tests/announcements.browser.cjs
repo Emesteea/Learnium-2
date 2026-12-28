@@ -582,10 +582,18 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(alice, '#/announcements');
     const noteCard = alice.page.locator(`[data-announcement="${noteId}"]`);
     await noteCard.waitFor();
-    assert.equal(await noteCard.locator('a, button').count(), 0);
+    assert.equal(await noteCard.locator('a').count(), 0);
+    await noteCard.locator('[data-mark-read]:not([hidden])').waitFor();
+    await noteCard.locator('.announcement-new').waitFor();
     assert.equal(await alice.page.locator(`[data-announcement="${pdfId}"] h2`).count(), 0);
     assert.match(await alice.page.locator(`[data-announcement="${pdfId}"]`).innerText(), /Read the terms/);
+    assert.equal((await call(alice, `/announcement-feed/${noteId}`)).announcement.read, false);
+    await noteCard.scrollIntoViewIfNeeded();
+    await alice.page.screenshot({ path: path.join(OUTPUT, 'note-mark-read-mobile.png') });
+    await noteCard.locator('[data-mark-read]').click();
     await until(async () => (await call(alice, `/announcement-feed/${noteId}`)).announcement.read);
+    await noteCard.locator('[data-mark-read]').waitFor({ state: 'hidden' });
+    await badge(alice, summary.items.filter((a) => !a.read && a.format !== 'note').length);
 
     step('mark all announcements as read');
     await go(alice, '#/announcements');
@@ -597,6 +605,62 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await alice.page.reload();
     await alice.page.waitForSelector('.announcement-feed [data-announcement]');
     await badge(alice, 0);
+
+    step('sticky banners, closing, and notify again');
+    const reminder = (await call(owner, '/announcement-feed', { format: 'message', title: 'Reminder', body: 'Finish your task', action: 'publish', banner: true })).announcement;
+    const refresh = (d) => d.page.evaluate(() => window.dispatchEvent(new Event('learnium-announcements-changed')));
+    const closeButton = (d) => d.page.locator(`[data-dismiss-announcement="${reminder.id}"]`);
+    await go(alice, '#/modules');
+    await refresh(alice);
+    await closeButton(alice).waitFor();
+    await badge(alice, 1);
+    await alice.page.evaluate(() => window.scrollTo(0, 800));
+    const sticky = await alice.page.evaluate(() => {
+      const header = document.querySelector('#app-shell > header').getBoundingClientRect();
+      const box = document.querySelector('#app-announcements').getBoundingClientRect();
+      return { scrolled: scrollY, header: header.bottom, top: box.top, height: box.height, viewport: innerHeight };
+    });
+    assert(sticky.scrolled > 0);
+    assert(Math.abs(sticky.top - sticky.header) < 2, JSON.stringify(sticky));
+    assert(sticky.height <= sticky.viewport * 0.3 + 2);
+    await alice.page.screenshot({ path: path.join(OUTPUT, 'sticky-banners-mobile.png') });
+    await closeButton(alice).click();
+    await closeButton(alice).waitFor({ state: 'detached' });
+    await until(async () => (await call(alice, '/announcement-feed/summary')).items.find((a) => a.id === reminder.id).dismissed === reminder.updatedAt);
+    await badge(alice, 1);
+    await alice.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('learnium2-dismissed-announcements')).forEach((k) => localStorage.removeItem(k)));
+    await alice.page.reload();
+    await badge(alice, 1);
+    await alice.page.waitForSelector('#app-announcements');
+    assert.equal(await closeButton(alice).count(), 0);
+
+    const edited = (await call(owner, `/announcement-feed/${reminder.id}/edit`, { format: 'message', title: 'Reminder', body: 'Finish your task today', action: 'save', revision: reminder.revision, banner: true })).announcement;
+    await refresh(alice);
+    await closeButton(alice).waitFor();
+    assert.equal(await closeButton(alice).count(), 1);
+    await closeButton(alice).click();
+    await until(async () => (await call(alice, '/announcement-feed/summary')).items.find((a) => a.id === reminder.id).dismissed === edited.updatedAt);
+    await go(alice, '#/announcements');
+    await alice.page.click(`[data-mark-read="${reminder.id}"]`);
+    await badge(alice, 0);
+    await go(guest, '#/announcements');
+    await guest.page.reload();
+    await guest.page.click(`[data-mark-read="${reminder.id}"]`);
+    await guest.page.locator(`[data-mark-read="${reminder.id}"]`).waitFor({ state: 'hidden' });
+
+    await go(owner, `#/admin/announcements/view/${noteId}`);
+    await owner.page.waitForSelector('[data-manage-action=unpublish]');
+    assert.equal(await owner.page.locator('[data-manage-action=notify]').count(), 0);
+    await go(owner, `#/admin/announcements/view/${reminder.id}`);
+    await owner.page.click('[data-manage-action=notify]');
+    await owner.page.click('#modal-root [data-confirm]');
+    await until(async () => Boolean((await call(owner, `/announcement-feed/${reminder.id}`)).announcement.notifiedAt));
+    await refresh(alice);
+    await closeButton(alice).waitFor();
+    await badge(alice, 1);
+    await refresh(guest);
+    await guest.page.locator(`[data-mark-read="${reminder.id}"]`).waitFor();
+    await call(owner, `/announcement-feed/${reminder.id}/action`, { action: 'delete' });
 
     step('older Worker compatibility');
     oldWorker = true;

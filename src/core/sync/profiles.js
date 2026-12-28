@@ -1,4 +1,4 @@
-import { createDriveClient, PROFILE_REGISTRY_APP } from './drive.js';
+import { createDriveClient, profileDriveApp, PROFILE_REGISTRY_APP } from './drive.js';
 import { currentAccountSession } from '../session.js';
 import { syncCloudAccount } from '../cloud-account.js';
 import { getConnection } from './auth.js';
@@ -101,6 +101,27 @@ async function synchronize() {
       try { await drive.removeProfileMetadata(old); }
       catch { /* Extra profile metadata is harmless and will be cleaned up later. */ }
     }
+  }
+}
+
+const PURGED_KEY = 'learnium2-purged-profiles';
+
+// Remove Google Drive files left by profiles that were reset or deleted.
+export async function purgeRetiredProfiles({ force = false } = {}) {
+  const session = currentAccountSession();
+  const retired = session?.state?.retiredProfiles || [];
+  if (!retired.length || !await getConnection()) return;
+  const key = workspaceKey(PURGED_KEY);
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { done = {}; }
+  const now = Date.now();
+  for (const id of retired) {
+    if (!validProfileId(id) || listProfiles().some((p) => p.id === id)) continue;
+    // Recheck occasionally in case another device uploaded while the profile was being removed.
+    if (!force && done[id] && now - done[id] < 6 * 60 * 60 * 1000) continue;
+    await createDriveClient({ app: profileDriveApp(id) }).purge();
+    done[id] = now;
+    try { localStorage.setItem(key, JSON.stringify(done)); } catch { /* Cleanup can run again. */ }
   }
 }
 

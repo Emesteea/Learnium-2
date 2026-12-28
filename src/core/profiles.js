@@ -262,6 +262,33 @@ export async function deleteProfile(id) {
   });
 }
 
+export function newProfile(source = null) {
+  const now = new Date().toISOString();
+  return {
+    id: uuid(), name: source?.name || 'My profile', color: source?.color || COLORS[0],
+    createdAt: now, updatedAt: now,
+  };
+}
+
+// Retire profiles and optionally add a replacement in one change.
+export async function replaceProfiles(ids, replacement = null) {
+  return withProfileLock(() => {
+    const registry = readRegistry();
+    const ws = registry.workspaces[context.workspace];
+    for (const profile of ws.profiles) {
+      if (profile.deleted || !ids.includes(profile.id)) continue;
+      profile.deleted = true;
+      profile.updatedAt = nextTimestamp(profile.updatedAt);
+      profile.dirty = true;
+    }
+    if (replacement) ws.profiles.push({ ...replacement, dirty: true });
+    if (!ws.profiles.some((p) => !p.deleted)) ws.profiles.push({ ...newProfile(), dirty: true });
+    ws.activeId = replacement?.id || ws.profiles.find((p) => !p.deleted).id;
+    saveRegistry(registry);
+    return ws.activeId;
+  });
+}
+
 export function selectProfile(id) {
   const profile = getProfile(id);
   if (!profile || profile.deleted) throw new Error('This profile no longer exists.');

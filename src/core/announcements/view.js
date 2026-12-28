@@ -209,11 +209,15 @@ async function loadFeed(page) {
   return data;
 }
 
+function markReadButton(a) {
+  return `<button type="button" class="button button-quiet button-small" data-mark-read="${esc(a.id)}" aria-label="Mark as read: ${esc(announcementLabel(a))}" ${isUnread(a.id) ? '' : 'hidden'}>Mark as read</button>`;
+}
+
 function feedCard(a) {
   if (formatOf(a) === 'note') {
     return `<article class="announcement-card announcement-note-card is-${esc(a.kind)}" data-announcement="${esc(a.id)}" data-note>
       <div class="announcement-note">${noteHtml(a)}</div>
-      <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time><span class="community-badges">${isUnread(a.id) ? '<span class="community-badge announcement-new">New</span>' : ''}</span></div>
+      <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time><span class="community-badges">${isUnread(a.id) ? '<span class="community-badge announcement-new">New</span>' : ''}</span>${markReadButton(a)}</div>
     </article>`;
   }
   const text = a.body || a.blocks?.find((b) => b.type === 'text' || b.type === 'callout')?.text
@@ -235,6 +239,7 @@ function feedCard(a) {
       ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}
       <div class="community-actions">
         ${interactive && a.commentsEnabled ? `<a href="${announcementLink(a.id)}">${Number(a.comments || 0)} ${a.comments === 1 ? 'comment' : 'comments'}</a>` : ''}
+        ${markReadButton(a)}
         <a class="button button-secondary button-small" href="${announcementLink(a.id)}">Read announcement</a>
       </div>
     </div>
@@ -288,6 +293,8 @@ function renderFeed(content, initial, ctx) {
     feed.querySelectorAll('[data-announcement]').forEach((card) => {
       const existing = card.querySelector('.announcement-new');
       const unread = isUnread(card.dataset.announcement);
+      const mark = card.querySelector('[data-mark-read]');
+      if (mark) mark.hidden = !unread;
       if (!unread) existing?.remove();
       else if (!existing) card.querySelector('.community-badges')?.insertAdjacentHTML('beforeend', '<span class="community-badge announcement-new">New</span>');
     });
@@ -304,15 +311,15 @@ function renderFeed(content, initial, ctx) {
     pages.querySelectorAll('[data-page]').forEach((button) => {
       button.onclick = () => load(Number(button.dataset.page), true);
     });
+    feed.querySelectorAll('[data-mark-read]').forEach((button) => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await markAnnouncementsRead([button.dataset.markRead], { source: data.items }); }
+        catch (error) { toastError(error); }
+        finally { if (button.isConnected) button.disabled = false; }
+      };
+    });
     syncRead();
-    // Short notes have no detail link, so showing them in the list marks them as read.
-    const notes = data.items.filter((a) => formatOf(a) === 'note' && a.available && !a.read).map((a) => a.id);
-    if (notes.length) {
-      void ensureNotifications().then(() => {
-        const unread = notes.filter(isUnread);
-        if (ctx.alive() && unread.length) return markAnnouncementsRead(unread);
-      }).catch(() => {});
-    }
   };
   const load = async (page = 1, scroll = false) => {
     const token = ++request;
@@ -354,6 +361,7 @@ function managementActions(a) {
   if (a.canManage) {
     if (a.status === 'pending') actions.push(button('approve', a.scheduled && Date.parse(a.startsAt) > Date.now() ? 'Approve and schedule' : 'Approve and publish', true), button('reject', 'Return with feedback'));
     else if (['draft', 'unpublished'].includes(a.status)) actions.push(button('publish', 'Publish now', true));
+    if (a.status === 'published' && a.available && a.banner !== false && isDismissible(a)) actions.push(button('notify', 'Notify again'));
     if (['published', 'scheduled', 'expired'].includes(a.status)) actions.push(button('unpublish', 'Unpublish'));
     if (a.status === 'archived') actions.push(button('restore', 'Restore as draft'));
     else actions.push(button('archive', 'Archive'));
@@ -380,6 +388,7 @@ function bindManagement(container, items, ctx, done) {
         const messages = {
           approve: 'Announcement approved.', reject: 'Announcement returned to its author.', publish: 'Announcement published.',
           unpublish: 'Announcement unpublished.', archive: 'Announcement archived.', restore: 'Announcement restored as a draft.',
+          notify: 'Everyone will be notified about this announcement again.',
           delete: 'Announcement deleted.', submit: 'Announcement submitted for approval.', withdraw: 'Submission withdrawn.',
         };
         showToast(result.mediaWarning ? `${messages[action]} Some Google Drive files could not be made private.` : messages[action], result.mediaWarning ? 'error' : 'success');
@@ -393,6 +402,15 @@ function bindManagement(container, items, ctx, done) {
           onSubmit: (data) => run(String(data.get('reason') || '').trim()),
         });
         return;
+      }
+      if (action === 'notify') {
+        const ok = await confirmAction({
+          title: 'Notify again',
+          message: `Show the banner for “${announcementLabel(a)}” again to everyone who closed it and mark the announcement as unread for everyone?`,
+          confirmText: 'Notify again',
+          danger: false,
+        });
+        if (!ok) return;
       }
       if (action === 'delete') {
         const ok = await confirmAction({

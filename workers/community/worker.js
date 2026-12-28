@@ -288,6 +288,18 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS announcement_notifications (
+  announcement_id TEXT PRIMARY KEY,
+  notified_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS announcement_dismissals (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  dismissed_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);
 `;
 
 class CommunityError extends Error {
@@ -2121,7 +2133,7 @@ function announcementDeletionForUser(userId) {
     WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
   return [
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (' + drafts + ')', userId],
-    ...['announcement_formats', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
+    ...['announcement_formats', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
       [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
     [`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
     ['DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)'],
@@ -2169,7 +2181,7 @@ async function route(request, env, execution) {
        LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
        AND (d.announcement_id IS NULL OR d.banner=1)
-       ORDER BY a.starts_at DESC LIMIT 100`, time, time);
+       ORDER BY MAX(a.starts_at, a.updated_at) DESC LIMIT 100`, time, time);
     return json({ items: rows.map((a) => {
       const result = presentAnnouncement(a);
       result.format = formatOf(a);
@@ -2281,6 +2293,7 @@ async function route(request, env, execution) {
         ['DELETE FROM community_comments WHERE user_id=?', user.id],
         ['DELETE FROM community_reactions WHERE user_id=?', user.id],
         ['DELETE FROM announcement_reads WHERE user_id=?', user.id],
+        ['DELETE FROM announcement_dismissals WHERE user_id=?', user.id],
         ['DELETE FROM announcement_reactions WHERE user_id=?', user.id],
         ['DELETE FROM announcement_votes WHERE user_id=?', user.id],
         ['DELETE FROM announcement_reports WHERE reporter_id=?', user.id],
@@ -2384,6 +2397,55 @@ function allowedOrigins(env) {
     } catch { /* Ignore invalid configuration entries. */ }
   }
   return origins;
+}
+
+// Account deletion removes every Community record linked to the account.
+export async function accountDeletionPlan(env, account) {
+  const db = database(env.COMMUNITY_DB);
+  const identities = [account.legacy_drive_id, `learnium:${account.id}`].filter(Boolean);
+  const users = await db.all(
+    'SELECT * FROM community_users WHERE id=? OR google_id IN (SELECT value FROM json_each(?))',
+    account.community_user_id || '', JSON.stringify(identities));
+  const candidates = users.length ? users : identities.map((google_id) => ({ google_id }));
+  if (candidates.some((user) => isConfiguredOwner({ ...user, email: account.email }, env))) {
+    fail(403, 'forbidden', 'The Learnium owner account cannot be deleted.');
+  }
+  const statements = [];
+  const files = [];
+  for (const user of users) {
+    const u = user.id;
+    files.push(...(await db.all('SELECT file_id FROM community_files WHERE owner_id=?', u)).map((r) => r.file_id));
+    const listings = 'SELECT id FROM community_listings WHERE owner_id=?';
+    const comments = `SELECT id FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`;
+    statements.push(
+      [`DELETE FROM community_authors WHERE target_type='comment' AND target_id IN (${comments})`, u, u],
+      [`DELETE FROM community_reports WHERE reporter_id=? OR listing_id IN (${listings}) OR (target_type='comment' AND target_id IN (${comments}))`, u, u, u, u],
+      [`DELETE FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`, u, u],
+      [`DELETE FROM community_reactions WHERE user_id=? OR listing_id IN (${listings})`, u, u],
+      [`DELETE FROM community_file_checks WHERE listing_id IN (${listings})`, u],
+      ['DELETE FROM community_files WHERE owner_id=?', u],
+      ['DELETE FROM community_listings WHERE owner_id=?', u],
+      ['DELETE FROM announcement_reads WHERE user_id=?', u],
+      ['DELETE FROM announcement_dismissals WHERE user_id=?', u],
+      ['DELETE FROM announcement_reactions WHERE user_id=?', u],
+      ['DELETE FROM announcement_votes WHERE user_id=?', u],
+      ['DELETE FROM announcement_reports WHERE reporter_id=? OR comment_id IN (SELECT id FROM announcement_comments WHERE user_id=?)', u, u],
+      ['DELETE FROM announcement_comments WHERE user_id=?', u],
+      ...announcementDeletionForUser(u),
+      ['DELETE FROM announcement_media WHERE storage_account_id=?', account.id],
+      ["UPDATE announcement_media SET uploader_id='' WHERE uploader_id=?", u],
+      ['DELETE FROM community_feedback_replies WHERE user_id=? OR feedback_id IN (SELECT id FROM community_feedback WHERE user_id=?)', u, u],
+      ['DELETE FROM community_feedback WHERE user_id=?', u],
+      ['DELETE FROM community_authors WHERE user_id=?', u],
+      ['DELETE FROM community_profiles WHERE user_id=?', u],
+      ['DELETE FROM community_activity WHERE user_id=?', u],
+      ['DELETE FROM app_daily_users WHERE user_id=?', u],
+      ['DELETE FROM community_audit WHERE actor_id=? OR target_id=?', u, u],
+      ['DELETE FROM community_limits WHERE substr(key, 1, ?) = ?', u.length + 1, `${u}:`],
+      ['DELETE FROM community_users WHERE id=?', u],
+    );
+  }
+  return { statements, files };
 }
 
 export async function initializeCommunityDatabase(db) {

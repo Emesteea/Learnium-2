@@ -37,11 +37,12 @@ const isTeam = (u) => Boolean(u && !u.suspended && TEAM.includes(u.role));
 const canModerate = (u) => Boolean(u && !u.suspended && ['owner', 'administrator', 'moderator'].includes(u.role));
 
 const SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, n.notified_at,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
   LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+  LEFT JOIN announcement_notifications n ON n.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 
 const ACTIVE = 'a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)';
@@ -71,7 +72,7 @@ function readable(u, a) {
 export function deleteAnnouncementData(target) {
   return [
     ['DELETE FROM community_authors WHERE target_type=\'announcement-comment\' AND target_id IN (SELECT id FROM announcement_comments WHERE announcement_id=?)', target],
-    ...['announcement_details', 'announcement_formats', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
+    ...['announcement_details', 'announcement_formats', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
       .map((table) => [`DELETE FROM ${table} WHERE announcement_id=?`, target]),
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id=?', target],
   ];
@@ -154,6 +155,7 @@ export function createAnnouncementService(h) {
         pinned: Boolean(a.pinned), commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
         banner: a.banner == null ? true : Boolean(a.banner),
         status, available: active(a, time),
+        ...(a.notified_at ? { notifiedAt: a.notified_at } : {}),
         read: user ? readSet.has(a.id) : false,
         reactions: reactionCounts, myReaction,
         comments: Number(comments.find((c) => c.announcement_id === a.id)?.n || 0),
@@ -592,7 +594,9 @@ export function createAnnouncementService(h) {
 
   // Apply a change only if the announcement still has the revision that was read.
   async function commit(db, previous, target, values, extra = [], user, action, reason = '') {
-    const time = now();
+    let time = now();
+    // Browsers identify a closed banner by this timestamp, so every change needs a new one.
+    if (previous?.updated_at && time <= previous.updated_at) time = new Date(Date.parse(previous.updated_at) + 1).toISOString();
     const token = id();
     const statements = [];
     if (!previous) {
@@ -841,6 +845,18 @@ export function createAnnouncementService(h) {
       ]);
       return json({ ok: true });
     }
+    if (action === 'notify') {
+      if (!active(a, time) || !values.banner || !values.dismissible) {
+        fail(409, 'invalid_status', 'Only published announcements with a closable banner can be notified again.');
+      }
+      await commit(db, a, target, values, [
+        [`INSERT INTO announcement_notifications (announcement_id,notified_at) SELECT ?,? WHERE /*guard*/
+          ON CONFLICT(announcement_id) DO UPDATE SET notified_at=excluded.notified_at`, target, time],
+        ['DELETE FROM announcement_reads WHERE announcement_id=? AND /*guard*/', target],
+        ['DELETE FROM announcement_dismissals WHERE announcement_id=? AND /*guard*/', target],
+      ], user, action, announcementLabel(a.title, a.body));
+      return json({ announcement: await present(db, await get(db, target), user), mediaWarning: false });
+    }
     if (action === 'submit') {
       if (!['draft', 'pending'].includes(values.state)) fail(409, 'invalid_status', 'Only drafts can be submitted for approval.');
       values.state = 'pending';
@@ -1012,15 +1028,34 @@ export function createAnnouncementService(h) {
     if (parts.length === 2 && target === 'summary' && method === 'GET') {
       const audience = user ? 'signed-in' : 'signed-out';
       const rows = await db.all(
-        `SELECT a.id, a.starts_at, a.ends_at, f.format,
-          EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read
-         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
-         ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || '', time, time, audience);
+        `SELECT a.id, a.starts_at, a.ends_at, f.format, n.notified_at,
+          EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read,
+          (SELECT x.version FROM announcement_dismissals x WHERE x.announcement_id=a.id AND x.user_id=?) AS dismissed
+         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+         LEFT JOIN announcement_notifications n ON n.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || '', user?.id || '', time, time, audience);
       return json({
         version: 1,
-        items: rows.map((r) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, read: Boolean(r.is_read), ...(r.format === 'note' ? { format: 'note' } : {}) })),
+        items: rows.map((r) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, read: Boolean(r.is_read), ...(r.format === 'note' ? { format: 'note' } : {}),
+          ...(r.notified_at ? { notifiedAt: r.notified_at } : {}), ...(r.dismissed ? { dismissed: r.dismissed } : {}) })),
         unread: rows.filter((r) => !r.is_read).length,
       });
+    }
+    if (parts.length === 2 && target === 'dismiss' && method === 'POST') {
+      requireUser(user);
+      const body = await bodyOf(request);
+      await limit(db, user, 'announcement-dismiss', 300);
+      const announcementId = str(body.id, 'Announcement', 100, { required: true });
+      const version = str(body.version, 'Announcement version', 40, { required: true });
+      const a = await get(db, announcementId);
+      if (!a || !active(a, time) || !audienceMatches(a, user)) fail(404, 'not_found', 'This announcement is no longer available.');
+      if (!dismissibleOf(a)) bad('This banner cannot be closed.');
+      if (a.updated_at === version) {
+        await db.run(`INSERT INTO announcement_dismissals (announcement_id,user_id,version,dismissed_at) VALUES (?,?,?,?)
+          ON CONFLICT(announcement_id,user_id) DO UPDATE SET version=excluded.version, dismissed_at=excluded.dismissed_at`,
+          announcementId, user.id, version, time);
+      }
+      return json({ ok: true });
     }
     if (parts.length === 2 && target === 'read' && method === 'POST') {
       requireUser(user);

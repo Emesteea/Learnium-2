@@ -1,6 +1,45 @@
-import { getCommunityConnection } from '../session.js';
+import { currentAccountSession, getCommunityConnection } from '../session.js';
 
 const GUEST_KEY = 'learnium2-read-announcements';
+const DISMISSED_KEY = 'learnium2-dismissed-announcements';
+const memoryDismissals = new Set();
+const readKey = (a) => a.notifiedAt ? `${a.id}:${a.notifiedAt}` : a.id;
+const dismissedKey = () => {
+  const account = currentAccountSession()?.user?.id;
+  return account ? `${DISMISSED_KEY}:${account}` : DISMISSED_KEY;
+};
+const dismissalOf = (a) => `${a.id}:${a.updatedAt}`;
+
+function localDismissals() {
+  try {
+    const value = JSON.parse(localStorage.getItem(dismissedKey()) || '[]');
+    return new Set(Array.isArray(value) ? value : []);
+  } catch { return new Set(); }
+}
+
+export function isBannerDismissed(a) {
+  const key = dismissalOf(a);
+  if (memoryDismissals.has(`${dismissedKey()}|${key}`) || localDismissals().has(key)) return true;
+  const account = currentAccountSession()?.user?.id;
+  return Boolean(account && account === accountId && items.some((item) => item.id === a.id && item.dismissed === a.updatedAt));
+}
+
+export async function dismissBanner(a) {
+  const key = dismissalOf(a);
+  memoryDismissals.add(`${dismissedKey()}|${key}`);
+  try {
+    const next = [...localDismissals(), key].slice(-200);
+    localStorage.setItem(dismissedKey(), JSON.stringify(next));
+  } catch { /* The banner stays closed for this visit. */ }
+  const account = currentAccountSession()?.user?.id;
+  if (!account || legacy) return;
+  if (account === accountId) items = items.map((item) => item.id === a.id ? { ...item, dismissed: a.updatedAt } : item);
+  try {
+    const { post } = await import('../community/api.js');
+    await post('/announcement-feed/dismiss', { id: a.id, version: a.updatedAt });
+  } catch { /* This browser keeps the banner closed. */ }
+}
+
 let items = [];
 let accountId = null;
 let legacy = false;
@@ -98,7 +137,7 @@ export async function refreshAnnouncementNotifications() {
     legacy = old;
     if (!current || old) {
       const read = guestRead();
-      next = next.map((a) => ({ ...a, read: read.has(a.id) || Boolean(a.read) }));
+      next = next.map((a) => ({ ...a, read: read.has(readKey(a)) || Boolean(a.read) }));
     }
     items = next;
     loaded = true;
@@ -108,7 +147,7 @@ export async function refreshAnnouncementNotifications() {
   }
 }
 
-export async function markAnnouncementsRead(ids, { all = false } = {}) {
+export async function markAnnouncementsRead(ids, { all = false, source = [] } = {}) {
   const connection = await getCommunityConnection().catch(() => null);
   const current = connection?.account?.id || null;
   if (current !== accountId && loaded) {
@@ -134,7 +173,7 @@ export async function markAnnouncementsRead(ids, { all = false } = {}) {
   } else {
     try {
       const read = guestRead();
-      pending.forEach((id) => read.add(id));
+      pending.forEach((id) => read.add(readKey(items.find((a) => a.id === id) || source.find((a) => a.id === id) || { id })));
       localStorage.setItem(GUEST_KEY, JSON.stringify([...read].slice(-1000)));
     } catch { /* Keep the read state in memory for this visit. */ }
   }
@@ -162,9 +201,10 @@ export function startAnnouncementNotifications() {
     void refreshAnnouncementNotifications();
   });
   window.addEventListener('storage', (event) => {
+    if (event.key === dismissedKey()) window.dispatchEvent(new CustomEvent('learnium-announcement-reads'));
     if (event.key === GUEST_KEY && (!accountId || legacy)) {
       const read = guestRead();
-      items = items.map((a) => ({ ...a, read: a.read || read.has(a.id) }));
+      items = items.map((a) => ({ ...a, read: a.read || read.has(readKey(a)) }));
       draw();
     }
   });

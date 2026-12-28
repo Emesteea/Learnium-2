@@ -27,7 +27,7 @@ Select **New Challenge** on the homepage. Choose a discipline and enter a challe
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
-Use a challenge's actions menu to edit it, open its settings, mark it complete or reopen it, or delete it. Deleting a challenge removes it and its contents from active lists and retains past training history.
+Use a challenge's actions menu to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
@@ -187,6 +187,21 @@ Choose **Sign out** from the profile menu or the account dialog. Learnium tries 
 Signing out hides your account's profiles and learning data in this browser and returns to the welcome page. Sign in again to open them. Your other devices remain signed in, and your Google Drive connection remains saved for the account. To use a different Learnium account, sign out and sign in with the other Google account; that account opens its own separate set of profiles.
 
 If you used Learnium before sign-in and Google Drive were separated, Learnium updates your existing connection automatically when this browser still has it saved. Otherwise, sign in with the Google account you used before. Your existing profiles, learning data, and Community activity are preserved.
+
+### Exiting guest mode
+
+Guests can choose **Exit guest mode** from the profile menu. The dialog warns that guest data is not backed up and offers **Sign in with Google** or **Download a backup**. Confirming erases all guest data in this browser and returns to the welcome page.
+
+### Resetting or deleting a profile or account
+
+**Settings → Reset or delete** contains actions that permanently erase learning content. Each action explains what it removes, offers a backup download, and requires you to type **RESET** or **DELETE**.
+
+- **Reset current profile** erases the content, progress, and settings of the current profile and keeps its name.
+- **Delete current profile** permanently removes the current profile and its content. If it is the only profile, a new blank profile replaces it.
+- **Reset account** erases every profile and its content and leaves one blank profile. Your account, Google Drive connection, and Community activity remain.
+- **Delete account** permanently removes your Learnium account, all profiles and their content, your Community activity, your feedback, and every sign-in session, then returns to the welcome page. The Learnium owner account cannot be deleted.
+
+Resetting or deleting a profile and resetting an account keep your Community publications and comments. When Google Drive is connected, the matching Learnium files in Drive are removed too. Your other devices apply the change the next time they connect. Guests see only the two profile actions.
 
 ### Freeing up Google Drive storage
 

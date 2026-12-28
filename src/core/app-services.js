@@ -4,7 +4,7 @@ import { getCommunityConnection as getConnection } from './session.js';
 import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from './profiles.js';
 import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';
-import { startAnnouncementNotifications, refreshAnnouncementNotifications } from './announcements/notifications.js';
+import { startAnnouncementNotifications, refreshAnnouncementNotifications, isBannerDismissed, dismissBanner } from './announcements/notifications.js';
 import { formatOf, isDismissible, noteHtml, announcementLabel } from './announcements/format.js';
 
 let started = false;
@@ -135,26 +135,45 @@ function syncProfiles() {
   return syncingProfiles;
 }
 
-function dismissed() {
-  try { return JSON.parse(localStorage.getItem('learnium2-dismissed-announcements') || '[]'); }
-  catch { return []; }
+let bannerObserver = null;
+let bannerHtml = '';
+
+function measureBanners() {
+  const root = document.documentElement.style;
+  const header = document.querySelector('#app-shell > header');
+  const box = document.querySelector('#app-announcements');
+  root.setProperty('--topbar-height', `${header?.offsetHeight || 0}px`);
+  root.setProperty('--announcement-height', `${box?.offsetHeight || 0}px`);
+}
+
+function watchBanners(box) {
+  if (typeof ResizeObserver === 'undefined') return measureBanners();
+  bannerObserver?.disconnect();
+  bannerObserver = new ResizeObserver(measureBanners);
+  const header = document.querySelector('#app-shell > header');
+  if (header) bannerObserver.observe(header);
+  bannerObserver.observe(box);
+  measureBanners();
 }
 
 function renderAnnouncements() {
   let box = document.querySelector('#app-announcements');
-  const hidden = new Set(dismissed());
   const time = Date.now();
   const current = announcements.filter((a) => {
     if (Date.parse(a.startsAt) > time || (a.endsAt && Date.parse(a.endsAt) <= time)) return false;
     if (a.audience === 'signed-in' && !state.accountId) return false;
     if (a.audience === 'signed-out' && state.accountId) return false;
-    return !isDismissible(a) || !hidden.has(`${a.id}:${a.updatedAt}`);
+    return !isDismissible(a) || !isBannerDismissed(a);
   });
   // Banners that cannot be closed are always shown.
   let room = 5 - current.filter((a) => !isDismissible(a)).length;
   const visible = current.filter((a) => !isDismissible(a) || room-- > 0);
   if (!visible.length) {
-    box?.remove();
+    if (box) {
+      bannerObserver?.disconnect();
+      box.remove();
+      measureBanners();
+    }
     return;
   }
   if (!box) {
@@ -163,6 +182,8 @@ function renderAnnouncements() {
     box.className = 'app-announcements';
     box.setAttribute('aria-label', 'Announcements');
     document.querySelector('#app-shell > header')?.after(box);
+    bannerHtml = '';
+    watchBanners(box);
   }
   const html = visible.map((a) => {
     const note = formatOf(a) === 'note';
@@ -174,14 +195,14 @@ function renderAnnouncements() {
     ${isDismissible(a) ? `<button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(announcementLabel(a))}">×</button>` : ''}
   </div>`;
   }).join('');
-  if (box.innerHTML !== html) box.innerHTML = html;
+  if (bannerHtml === html) return;
+  bannerHtml = html;
+  box.innerHTML = html;
   box.querySelectorAll('[data-dismiss-announcement]').forEach((button) => {
     button.onclick = () => {
       const item = announcements.find((a) => a.id === button.dataset.dismissAnnouncement);
       if (!item || !isDismissible(item)) return;
-      try {
-        localStorage.setItem('learnium2-dismissed-announcements', JSON.stringify([...dismissed(), `${item.id}:${item.updatedAt}`].slice(-50)));
-      } catch { announcements = announcements.filter((a) => a.id !== item.id); }
+      void dismissBanner(item);
       renderAnnouncements();
     };
   });
@@ -218,6 +239,7 @@ export function startAppServices() {
   });
   window.addEventListener('learnium:account-state', () => { void refreshAccountServices(); });
   window.addEventListener('learnium-announcements-changed', () => { void refreshAnnouncements(); });
+  window.addEventListener('learnium-announcement-reads', renderAnnouncements);
   window.addEventListener('learnium-community-user', (event) => {
     if (event.detail?.accountId && event.detail.user) {
       rememberCommunityUser(event.detail.accountId, event.detail.user);

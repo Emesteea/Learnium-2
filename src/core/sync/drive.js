@@ -231,5 +231,17 @@ export function createDriveClient({ token = getAccessToken, fetchImpl = (...args
     await request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404]);
   }
 
-  return { list, startToken, changes, download, prepare, upload, remove, removeProfileMetadata, removeCompacted };
+  async function purge() {
+    if (app !== APP && app !== PROFILE_REGISTRY_APP && !app.startsWith('learnium-2-profile-')) {
+      throw new SyncError('Only Learnium 2 synchronisation files can be removed.');
+    }
+    const files = await list();
+    for (let i = 0; i < files.length; i += 6) {
+      await Promise.all(files.slice(i, i + 6).map((file) =>
+        request(`${API}/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }, [404])));
+    }
+    return files.length;
+  }
+
+  return { list, startToken, changes, download, prepare, upload, remove, removeProfileMetadata, removeCompacted, purge };
 }

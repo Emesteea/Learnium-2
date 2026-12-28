@@ -71,7 +71,7 @@ function banner(id) {
     element.id = id;
     element.className = 'drive-warning-banner';
     element.setAttribute('aria-label', id === 'drive-warning' ? 'Google Drive connection' : 'Google Drive storage');
-    const header = document.querySelector('#app-shell > header');
+    const header = document.querySelector('#app-announcements') || document.querySelector('#app-shell > header');
     if (id === 'drive-storage-warning') {
       (document.getElementById('drive-warning') || header)?.after(element);
     } else {

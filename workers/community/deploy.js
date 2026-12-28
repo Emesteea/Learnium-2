@@ -595,6 +595,20 @@ CREATE TABLE IF NOT EXISTS learnium_publication_drives (
   account_id TEXT NOT NULL,
   drive_id TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS learnium_retired_profiles (
+  account_id TEXT NOT NULL,
+  profile_id TEXT NOT NULL,
+  retired_at TEXT NOT NULL,
+  PRIMARY KEY (account_id, profile_id)
+);
+CREATE TABLE IF NOT EXISTS learnium_account_resets (
+  account_id TEXT PRIMARY KEY,
+  reset_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS learnium_deleted_sessions (
+  token_hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
 `;
 var AccountError = class extends Error {
 	constructor(status, code, message) {
@@ -658,6 +672,10 @@ async function readSession(request, env) {
 	const db = await initializeAccounts(env);
 	const tokenHash = await hash$1(token);
 	const session = await db.first("SELECT * FROM learnium_sessions WHERE token_hash = ?", tokenHash);
+	if (!session) {
+		const deleted = await db.first("SELECT expires_at FROM learnium_deleted_sessions WHERE token_hash = ?", tokenHash);
+		if (deleted && deleted.expires_at > Date.now()) fail$1(401, "account_deleted", "This Learnium account was deleted.");
+	}
 	if (!session || session.expires_at <= Date.now()) fail$1(401, "session_expired", "Your Learnium session has expired. Please sign in again.");
 	const origin = request.headers.get("Origin");
 	if (origin && origin !== session.origin) fail$1(403, "invalid_origin", "This session belongs to a different website.");
@@ -700,6 +718,8 @@ function profileValue(row) {
 async function stateOf$1(db, accountId) {
 	const account = await db.first("SELECT * FROM learnium_accounts WHERE id = ?", accountId);
 	const profiles = (await db.all("SELECT * FROM learnium_profiles WHERE account_id = ? ORDER BY created_at, id", accountId)).map(profileValue);
+	const retired = await db.all("SELECT profile_id FROM learnium_retired_profiles WHERE account_id = ?", accountId);
+	const reset = await db.first("SELECT reset_at FROM learnium_account_resets WHERE account_id = ?", accountId);
 	const active = profiles.filter((p) => !p.deleted);
 	const activeProfile = active.some((p) => p.id === account.active_profile) ? account.active_profile : active[0]?.id || "default";
 	return {
@@ -712,6 +732,8 @@ async function stateOf$1(db, accountId) {
 			createdAt: account.created_at
 		},
 		profiles,
+		retiredProfiles: retired.map((r) => r.profile_id),
+		...reset ? { resetAt: reset.reset_at } : {},
 		activeProfile,
 		activeProfileUpdatedAt: account.active_profile_updated_at,
 		profileConfirmed: Boolean(account.profile_confirmed),
@@ -782,6 +804,7 @@ async function attachLegacyIdentity(db, account, driveId) {
 				["announcement_details", "author_id"],
 				["announcement_media", "uploader_id"],
 				["announcement_reads", "user_id"],
+				["announcement_dismissals", "user_id"],
 				["announcement_reactions", "user_id"],
 				["announcement_votes", "user_id"],
 				["announcement_comments", "user_id"],
@@ -976,9 +999,19 @@ function cleanProfiles(input) {
 async function syncProfiles(db, account, body) {
 	const incoming = body.profiles === void 0 ? [] : cleanProfiles(body.profiles);
 	const existing = new Map((await db.all("SELECT * FROM learnium_profiles WHERE account_id = ?", account.id)).map((p) => [p.id, p]));
+	const reset = await db.first("SELECT reset_at FROM learnium_account_resets WHERE account_id = ?", account.id);
 	const statements = [];
 	for (const p of incoming) {
 		const old = existing.get(p.id);
+		if (!old && reset && body.resetAt !== reset.reset_at) {
+			p.deleted = true;
+			statements.push([
+				"INSERT OR IGNORE INTO learnium_retired_profiles (account_id, profile_id, retired_at) VALUES (?, ?, ?)",
+				account.id,
+				p.id,
+				reset.reset_at
+			]);
+		}
 		if (old) {
 			if (old.deleted) continue;
 			if (!p.deleted && time(p.updatedAt) <= time(old.updated_at)) continue;
@@ -1021,6 +1054,107 @@ async function syncProfiles(db, account, body) {
       VALUES (?, ?, 'My profile', '#1d3558', ?, ?, 0)`, account.id, crypto.randomUUID(), timestamp, timestamp);
 	}
 	return stateOf$1(db, account.id);
+}
+async function retireProfiles(db, account, body) {
+	const all = body.all === true;
+	const ids = all ? [] : body.ids;
+	if (!Array.isArray(ids) || ids.length > 100 || !all && !ids.length || ids.some((id) => !validId(id))) fail$1(400, "invalid_request", "Choose the profiles to remove.");
+	const replacement = body.replacement ? cleanProfiles([body.replacement])[0] : null;
+	if (replacement && (replacement.deleted || replacement.id === "default")) fail$1(400, "invalid_request", "The new profile is invalid.");
+	const rows = await db.all("SELECT * FROM learnium_profiles WHERE account_id = ?", account.id);
+	if (replacement && rows.some((p) => p.id === replacement.id)) fail$1(409, "conflict", "This change was already applied.");
+	const timestamp = now$1();
+	const targets = all ? rows.filter((p) => !p.deleted).map((p) => p.id) : ids;
+	if (!all && targets.some((id) => !rows.some((p) => p.id === id && !p.deleted))) fail$1(409, "conflict", "This profile was already removed. Reload Learnium and try again.");
+	const remaining = rows.filter((p) => !p.deleted && !targets.includes(p.id));
+	const next = replacement || (!remaining.length ? {
+		id: crypto.randomUUID(),
+		name: "My profile",
+		color: "#1d3558"
+	} : null);
+	const statements = [];
+	for (const id of targets) {
+		const row = rows.find((p) => p.id === id);
+		const updatedAt = new Date(Math.max(Date.now(), time(row.updated_at) + 1)).toISOString();
+		statements.push([
+			"UPDATE learnium_profiles SET deleted = 1, updated_at = ? WHERE account_id = ? AND id = ?",
+			updatedAt,
+			account.id,
+			id
+		]);
+		statements.push([
+			"INSERT OR IGNORE INTO learnium_retired_profiles (account_id, profile_id, retired_at) VALUES (?, ?, ?)",
+			account.id,
+			id,
+			timestamp
+		]);
+	}
+	if (next) statements.push([
+		`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
+      VALUES (?, ?, ?, ?, ?, ?, 0)`,
+		account.id,
+		next.id,
+		next.name,
+		next.color,
+		timestamp,
+		timestamp
+	]);
+	if (all) {
+		statements.push([
+			`INSERT INTO learnium_account_resets (account_id, reset_at) VALUES (?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET reset_at = excluded.reset_at`,
+			account.id,
+			timestamp
+		]);
+		statements.push(["UPDATE learnium_accounts SET legacy_profiles_imported = 1 WHERE id = ?", account.id]);
+	}
+	const active = next?.id || (validId(body.activeId) && remaining.some((p) => p.id === body.activeId) ? body.activeId : remaining[0].id);
+	const activeAt = new Date(Math.max(Date.now(), time(account.active_profile_updated_at) + 1)).toISOString();
+	statements.push([
+		"UPDATE learnium_accounts SET active_profile = ?, active_profile_updated_at = ?, updated_at = ? WHERE id = ?",
+		active,
+		activeAt,
+		timestamp,
+		account.id
+	]);
+	await db.batch(statements);
+	return stateOf$1(db, account.id);
+}
+async function deletionPlan(env, account, plan) {
+	if (!plan) fail$1(503, "not_configured", "Account deletion is not available.");
+	try {
+		return await plan(env, account);
+	} catch (error) {
+		if (error?.status && error.code) fail$1(error.status, error.code, error.message);
+		throw error;
+	}
+}
+async function deleteAccount(db, account, env, plan) {
+	const { statements } = await deletionPlan(env, account, plan);
+	const expires = Date.now() + SESSION_TTL;
+	await db.batch([
+		...statements,
+		["DELETE FROM learnium_deleted_sessions WHERE expires_at <= ?", Date.now()],
+		[
+			`INSERT OR REPLACE INTO learnium_deleted_sessions (token_hash, expires_at)
+      SELECT token_hash, ? FROM learnium_sessions WHERE account_id = ? AND expires_at > ?`,
+			expires,
+			account.id,
+			Date.now()
+		],
+		["DELETE FROM learnium_sessions WHERE account_id = ?", account.id],
+		["DELETE FROM learnium_profiles WHERE account_id = ?", account.id],
+		["DELETE FROM learnium_retired_profiles WHERE account_id = ?", account.id],
+		["DELETE FROM learnium_account_resets WHERE account_id = ?", account.id],
+		["DELETE FROM learnium_publication_drives WHERE account_id = ?", account.id],
+		[
+			"DELETE FROM learnium_legacy_identities WHERE email = ? OR drive_id = ?",
+			account.email,
+			account.legacy_drive_id || ""
+		],
+		["DELETE FROM learnium_accounts WHERE id = ?", account.id]
+	]);
+	for (const key of driveTokens.keys()) if (key.startsWith(`${account.id}:`)) driveTokens.delete(key);
 }
 async function rememberLegacyIdentity(env, identity) {
 	if (!identity.email) return;
@@ -1116,7 +1250,7 @@ async function completeIdentity(request, env, identityValue, initializeCommunity
 		return finish(errorResponse(error), request, env);
 	}
 }
-async function accountFetch(request, env, initializeCommunity) {
+async function accountFetch(request, env, initializeCommunity, plan) {
 	let response;
 	try {
 		const origin = request.headers.get("Origin");
@@ -1154,7 +1288,19 @@ async function accountFetch(request, env, initializeCommunity) {
 			const { account, tokenHash } = await readSession(request, env);
 			if (path === "/account" && request.method === "GET") response = json$1(await stateOf$1(db, account.id));
 			else if (path === "/account/sync" && request.method === "POST") response = json$1(await syncProfiles(db, account, await bodyOf$1(request)));
-			else if (path === "/account/signout" && request.method === "POST") {
+			else if (path === "/account/profiles/retire" && request.method === "POST") response = json$1(await retireProfiles(db, account, await bodyOf$1(request)));
+			else if (path === "/account/deletion" && request.method === "GET") {
+				const { files } = await deletionPlan(env, account, plan);
+				const published = await db.all("SELECT file_id FROM learnium_publication_drives WHERE account_id = ?", account.id);
+				response = json$1({
+					ok: true,
+					driveFileIds: [.../* @__PURE__ */ new Set([...files, ...published.map((r) => r.file_id)])]
+				});
+			} else if (path === "/account/delete" && request.method === "POST") {
+				if ((await bodyOf$1(request)).confirm !== "DELETE") fail$1(400, "invalid_request", "Type DELETE to confirm.");
+				await deleteAccount(db, account, env, plan);
+				response = json$1({ ok: true });
+			} else if (path === "/account/signout" && request.method === "POST") {
 				await db.run("DELETE FROM learnium_sessions WHERE token_hash = ?", tokenHash);
 				response = json$1({ ok: true });
 			} else if (path === "/account/drive/link" && request.method === "POST") {
@@ -1461,11 +1607,12 @@ var canModerate$1 = (u) => Boolean(u && !u.suspended && [
 	"moderator"
 ].includes(u.role));
 var SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, n.notified_at,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
   LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+  LEFT JOIN announcement_notifications n ON n.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 var ACTIVE = "a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)";
 function stateOf(a) {
@@ -1494,6 +1641,8 @@ function deleteAnnouncementData(target) {
 		...[
 			"announcement_details",
 			"announcement_formats",
+			"announcement_notifications",
+			"announcement_dismissals",
 			"announcement_reads",
 			"announcement_reactions",
 			"announcement_votes",
@@ -1593,6 +1742,7 @@ function createAnnouncementService(h) {
 				banner: a.banner == null ? true : Boolean(a.banner),
 				status,
 				available: active(a, time),
+				...a.notified_at ? { notifiedAt: a.notified_at } : {},
 				read: user ? readSet.has(a.id) : false,
 				reactions: reactionCounts,
 				myReaction,
@@ -2091,7 +2241,8 @@ function createAnnouncementService(h) {
 		if (body.revision !== void 0 && Number(body.revision) !== Number(previous.revision || 0)) fail(409, "conflict", "This announcement was changed by another team member. Reopen it and try again.");
 	}
 	async function commit(db, previous, target, values, extra = [], user, action, reason = "") {
-		const time = now();
+		let time = now();
+		if (previous?.updated_at && time <= previous.updated_at) time = new Date(Date.parse(previous.updated_at) + 1).toISOString();
 		const token = id();
 		const statements = [];
 		if (!previous) statements.push([
@@ -2423,6 +2574,23 @@ function createAnnouncementService(h) {
 			]);
 			return json({ ok: true });
 		}
+		if (action === "notify") {
+			if (!active(a, time) || !values.banner || !values.dismissible) fail(409, "invalid_status", "Only published announcements with a closable banner can be notified again.");
+			await commit(db, a, target, values, [
+				[
+					`INSERT INTO announcement_notifications (announcement_id,notified_at) SELECT ?,? WHERE /*guard*/
+          ON CONFLICT(announcement_id) DO UPDATE SET notified_at=excluded.notified_at`,
+					target,
+					time
+				],
+				["DELETE FROM announcement_reads WHERE announcement_id=? AND /*guard*/", target],
+				["DELETE FROM announcement_dismissals WHERE announcement_id=? AND /*guard*/", target]
+			], user, action, announcementLabel(a.title, a.body));
+			return json({
+				announcement: await present(db, await get(db, target), user),
+				mediaWarning: false
+			});
+		}
 		if (action === "submit") {
 			if (!["draft", "pending"].includes(values.state)) fail(409, "invalid_status", "Only drafts can be submitted for approval.");
 			values.state = "pending";
@@ -2626,10 +2794,12 @@ function createAnnouncementService(h) {
 		if (parts.length === 1 && method === "POST") return save(ctx);
 		if (parts.length === 2 && target === "summary" && method === "GET") {
 			const audience = user ? "signed-in" : "signed-out";
-			const rows = await db.all(`SELECT a.id, a.starts_at, a.ends_at, f.format,
-          EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read
-         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
-         ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || "", time, time, audience);
+			const rows = await db.all(`SELECT a.id, a.starts_at, a.ends_at, f.format, n.notified_at,
+          EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read,
+          (SELECT x.version FROM announcement_dismissals x WHERE x.announcement_id=a.id AND x.user_id=?) AS dismissed
+         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+         LEFT JOIN announcement_notifications n ON n.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || "", user?.id || "", time, time, audience);
 			return json({
 				version: 1,
 				items: rows.map((r) => ({
@@ -2637,10 +2807,25 @@ function createAnnouncementService(h) {
 					startsAt: r.starts_at,
 					endsAt: r.ends_at,
 					read: Boolean(r.is_read),
-					...r.format === "note" ? { format: "note" } : {}
+					...r.format === "note" ? { format: "note" } : {},
+					...r.notified_at ? { notifiedAt: r.notified_at } : {},
+					...r.dismissed ? { dismissed: r.dismissed } : {}
 				})),
 				unread: rows.filter((r) => !r.is_read).length
 			});
+		}
+		if (parts.length === 2 && target === "dismiss" && method === "POST") {
+			requireUser(user);
+			const body = await bodyOf(request);
+			await limit(db, user, "announcement-dismiss", 300);
+			const announcementId = str(body.id, "Announcement", 100, { required: true });
+			const version = str(body.version, "Announcement version", 40, { required: true });
+			const a = await get(db, announcementId);
+			if (!a || !active(a, time) || !audienceMatches(a, user)) fail(404, "not_found", "This announcement is no longer available.");
+			if (!dismissibleOf(a)) bad("This banner cannot be closed.");
+			if (a.updated_at === version) await db.run(`INSERT INTO announcement_dismissals (announcement_id,user_id,version,dismissed_at) VALUES (?,?,?,?)
+          ON CONFLICT(announcement_id,user_id) DO UPDATE SET version=excluded.version, dismissed_at=excluded.dismissed_at`, announcementId, user.id, version, time);
+			return json({ ok: true });
 		}
 		if (parts.length === 2 && target === "read" && method === "POST") {
 			requireUser(user);
@@ -3585,6 +3770,18 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS announcement_notifications (
+  announcement_id TEXT PRIMARY KEY,
+  notified_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS announcement_dismissals (
+  announcement_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  dismissed_at TEXT NOT NULL,
+  PRIMARY KEY (announcement_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);
 `;
 var CommunityError = class extends Error {
 	constructor(status, code, message) {
@@ -5792,6 +5989,8 @@ function announcementDeletionForUser(userId) {
 		["UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (" + drafts + ")", userId],
 		...[
 			"announcement_formats",
+			"announcement_notifications",
+			"announcement_dismissals",
 			"announcement_reads",
 			"announcement_reactions",
 			"announcement_votes",
@@ -5879,7 +6078,7 @@ async function route(request, env, execution) {
        LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
        AND (d.announcement_id IS NULL OR d.banner=1)
-       ORDER BY a.starts_at DESC LIMIT 100`, time, time)).map((a) => {
+       ORDER BY MAX(a.starts_at, a.updated_at) DESC LIMIT 100`, time, time)).map((a) => {
 			const result = presentAnnouncement(a);
 			result.format = formatOf(a);
 			result.dismissible = dismissibleOf(a);
@@ -6010,6 +6209,7 @@ async function route(request, env, execution) {
 				["DELETE FROM community_comments WHERE user_id=?", user.id],
 				["DELETE FROM community_reactions WHERE user_id=?", user.id],
 				["DELETE FROM announcement_reads WHERE user_id=?", user.id],
+				["DELETE FROM announcement_dismissals WHERE user_id=?", user.id],
 				["DELETE FROM announcement_reactions WHERE user_id=?", user.id],
 				["DELETE FROM announcement_votes WHERE user_id=?", user.id],
 				["DELETE FROM announcement_reports WHERE reporter_id=?", user.id],
@@ -6116,6 +6316,62 @@ function allowedOrigins(env) {
 	} catch {}
 	return origins;
 }
+async function accountDeletionPlan(env, account) {
+	const db = database(env.COMMUNITY_DB);
+	const identities = [account.legacy_drive_id, `learnium:${account.id}`].filter(Boolean);
+	const users = await db.all("SELECT * FROM community_users WHERE id=? OR google_id IN (SELECT value FROM json_each(?))", account.community_user_id || "", JSON.stringify(identities));
+	if ((users.length ? users : identities.map((google_id) => ({ google_id }))).some((user) => isConfiguredOwner({
+		...user,
+		email: account.email
+	}, env))) fail(403, "forbidden", "The Learnium owner account cannot be deleted.");
+	const statements = [];
+	const files = [];
+	for (const user of users) {
+		const u = user.id;
+		files.push(...(await db.all("SELECT file_id FROM community_files WHERE owner_id=?", u)).map((r) => r.file_id));
+		const listings = "SELECT id FROM community_listings WHERE owner_id=?";
+		const comments = `SELECT id FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`;
+		statements.push([
+			`DELETE FROM community_authors WHERE target_type='comment' AND target_id IN (${comments})`,
+			u,
+			u
+		], [
+			`DELETE FROM community_reports WHERE reporter_id=? OR listing_id IN (${listings}) OR (target_type='comment' AND target_id IN (${comments}))`,
+			u,
+			u,
+			u,
+			u
+		], [
+			`DELETE FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`,
+			u,
+			u
+		], [
+			`DELETE FROM community_reactions WHERE user_id=? OR listing_id IN (${listings})`,
+			u,
+			u
+		], [`DELETE FROM community_file_checks WHERE listing_id IN (${listings})`, u], ["DELETE FROM community_files WHERE owner_id=?", u], ["DELETE FROM community_listings WHERE owner_id=?", u], ["DELETE FROM announcement_reads WHERE user_id=?", u], ["DELETE FROM announcement_dismissals WHERE user_id=?", u], ["DELETE FROM announcement_reactions WHERE user_id=?", u], ["DELETE FROM announcement_votes WHERE user_id=?", u], [
+			"DELETE FROM announcement_reports WHERE reporter_id=? OR comment_id IN (SELECT id FROM announcement_comments WHERE user_id=?)",
+			u,
+			u
+		], ["DELETE FROM announcement_comments WHERE user_id=?", u], ...announcementDeletionForUser(u), ["DELETE FROM announcement_media WHERE storage_account_id=?", account.id], ["UPDATE announcement_media SET uploader_id='' WHERE uploader_id=?", u], [
+			"DELETE FROM community_feedback_replies WHERE user_id=? OR feedback_id IN (SELECT id FROM community_feedback WHERE user_id=?)",
+			u,
+			u
+		], ["DELETE FROM community_feedback WHERE user_id=?", u], ["DELETE FROM community_authors WHERE user_id=?", u], ["DELETE FROM community_profiles WHERE user_id=?", u], ["DELETE FROM community_activity WHERE user_id=?", u], ["DELETE FROM app_daily_users WHERE user_id=?", u], [
+			"DELETE FROM community_audit WHERE actor_id=? OR target_id=?",
+			u,
+			u
+		], [
+			"DELETE FROM community_limits WHERE substr(key, 1, ?) = ?",
+			u.length + 1,
+			`${u}:`
+		], ["DELETE FROM community_users WHERE id=?", u]);
+	}
+	return {
+		statements,
+		files
+	};
+}
 async function initializeCommunityDatabase(db) {
 	if (!db) fail(503, "not_configured", "Learnium accounts are not available yet.");
 	await initialize(db);
@@ -6169,7 +6425,7 @@ var combined_default = { async fetch(request, env = {}, ctx) {
 	env = env || {};
 	const path = new URL(request.url).pathname;
 	if (path === "/community" || path.startsWith("/community/")) return worker_default.fetch(request, env, ctx);
-	if (path === "/account" || path.startsWith("/account/")) return accountFetch(request, env, initializeCommunityDatabase);
+	if (path === "/account" || path.startsWith("/account/")) return accountFetch(request, env, initializeCommunityDatabase, accountDeletionPlan);
 	const response = await worker_default$1.fetch(request, env, ctx);
 	if (path === "/auth/complete" && request.method === "POST" && response.ok) {
 		const data = await response.clone().json();

@@ -11,8 +11,17 @@ import { downloadBackupPayload, scheduleAutomaticBackup, flushPendingAutomaticBa
 import { cleanupDeletedProfiles } from './profile-cleanup.js';
 import { accountServices, panelLabel } from './app-services.js';
 import { finishProfileSwitch, rememberProfileSwitch, showProfileSwitch } from './profile-transition.js';
+import { getSession } from './session.js';
 
 let prepareToLeave = async () => {};
+let held = false;
+let recheck = () => {};
+
+// Keep this page in place while a reset or deletion finishes.
+export function holdProfileChanges(value) {
+  held = value;
+  if (!value) recheck();
+}
 let switching = false;
 let wrapper;
 let button;
@@ -129,7 +138,7 @@ function renderMenu() {
            ${services.role ? `<button type="button" class="profile-menu-item" data-profile-community-admin>${panelLabel(services.role)}${services.newFeedback ? ` <span class="profile-menu-count">${services.newFeedback}</span>` : ''}</button>` : ''}
            <button type="button" class="profile-menu-item" data-profile-feedback>Feedback${services.unreadFeedback ? ` <span class="profile-menu-count">${services.unreadFeedback} new ${services.unreadFeedback === 1 ? 'reply' : 'replies'}</span>` : ''}</button>
            <button type="button" class="profile-menu-item" data-profile-signout>Sign out</button>`
-        : '<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>'}
+        : `<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>${getSession()?.mode === 'guest' ? '<button type="button" class="profile-menu-item" data-exit-guest>Exit guest mode</button>' : ''}`}
     </div>`;
   menu.querySelectorAll('[data-switch-profile]').forEach((item) => {
     item.addEventListener('click', () => switchProfile(item.dataset.switchProfile));
@@ -139,6 +148,10 @@ function renderMenu() {
   menu.querySelector('[data-profile-account]').addEventListener('click', () => {
     closeMenu();
     showAccountDialog().catch((error) => showToast(error.message, 'error'));
+  });
+  menu.querySelector('[data-exit-guest]')?.addEventListener('click', () => {
+    closeMenu();
+    import('./account-reset.js').then(({ showExitGuestDialog }) => showExitGuestDialog()).catch((error) => showToast(error.message, 'error'));
   });
   menu.querySelector('[data-profile-signout]')?.addEventListener('click', () => {
     closeMenu();
@@ -308,6 +321,7 @@ export async function startProfileUI(options = {}) {
   window.addEventListener('hashchange', () => { if (anchor) closeMenu(); });
 
   const handleChange = async () => {
+    if (held) return;
     if (getProfile(getCurrentProfileId())?.deleted) {
       if (switching) return;
       switching = true;
@@ -315,7 +329,7 @@ export async function startProfileUI(options = {}) {
       if (shell) shell.inert = true;
       await cleanupDeletedProfiles();
       const next = listProfiles()[0];
-      reloadIntoProfile(next.id, 'The previous profile was deleted.');
+      reloadIntoProfile(next.id, 'The previous profile was reset or deleted.');
       return;
     }
     renderMenu();
@@ -323,7 +337,8 @@ export async function startProfileUI(options = {}) {
       cleanupDeletedProfiles().catch(() => {});
     }
   };
-  onProfilesChanged(() => { handleChange().catch((error) => showToast(error.message, 'error')); });
+  recheck = () => { handleChange().catch((error) => showToast(error.message, 'error')); };
+  onProfilesChanged(() => recheck());
   window.addEventListener('learnium-account-changed', refreshUser);
   window.addEventListener('focus', refreshUser);
   renderMenu();

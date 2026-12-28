@@ -98,7 +98,7 @@ button:disabled {
   align-items: center;
 }
 #app {
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - 72px - var(--announcement-height, 0px));
   outline: none;
 }
 .home-page,
@@ -2474,7 +2474,7 @@ h3 {
   }
   .activity-page {
     height: auto;
-    min-height: calc(100dvh - 72px);
+    min-height: calc(100dvh - 72px - var(--announcement-height, 0px));
     overflow: visible;
     padding: 18px clamp(14px, 3vw, 28px) 32px;
     display: block;
@@ -2545,7 +2545,7 @@ h3 {
 }
 @media (min-width: 861px) {
   .activity-page {
-    height: calc(100dvh - 72px);
+    height: calc(100dvh - 72px - var(--announcement-height, 0px));
     min-height: 0;
     padding: 12px clamp(18px, 3vw, 42px);
     overflow: hidden;
@@ -2804,7 +2804,7 @@ h3 {
 
 .activity-page.chess-note-viewer {
   max-width: 1760px;
-  height: calc(100dvh - 72px);
+  height: calc(100dvh - 72px - var(--announcement-height, 0px));
   min-height: 0;
   padding: 12px clamp(18px, 3vw, 42px);
   overflow: hidden;
@@ -2836,7 +2836,7 @@ h3 {
 }
 .chess-note-viewer .general-sidepanel {
   position: sticky;
-  top: 90px;
+  top: calc(90px + var(--announcement-height, 0px));
 }
 .chess-note-viewer .general-sidepanel h2 {
   margin-bottom: 12px;
@@ -2895,7 +2895,7 @@ h3 {
 @media (max-width: 860px) {
   .activity-page.chess-note-viewer {
     height: auto;
-    min-height: calc(100dvh - 72px);
+    min-height: calc(100dvh - 72px - var(--announcement-height, 0px));
     padding: 18px clamp(14px, 3vw, 28px) 32px;
     overflow: visible;
     display: block;

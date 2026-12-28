@@ -63,9 +63,9 @@ export async function accountRequest(path = '', { method = 'GET', body, session 
       code: data?.error || 'service_error',
       status: response.status,
     });
-    if (error.code === 'session_expired' && typeof window !== 'undefined') {
+    if ((error.code === 'session_expired' || error.code === 'account_deleted') && typeof window !== 'undefined') {
       const current = getSession();
-      if (current?.id === session.id) window.dispatchEvent(new Event('learnium-session-expired'));
+      if (current?.id === session.id) window.dispatchEvent(new CustomEvent('learnium-session-expired', { detail: error.code }));
     }
     throw error;
   }

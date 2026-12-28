@@ -439,3 +439,40 @@ test('only the owner sees account details and guest visits', async () => {
     assert(other.items.every((u) => u.email === undefined));
   }
 });
+
+test('closed banners are remembered and notify again resets them', async () => {
+  const a = (await ok('/announcement-feed', 'owner', { format: 'message', title: 'Reminder', body: 'Do this', action: 'publish', banner: true })).announcement;
+  const summary = async (user) => (await ok('/announcement-feed/summary', user)).items.find((item) => item.id === a.id);
+  await ok('/announcement-feed/dismiss', 'alice', { id: a.id, version: a.updatedAt });
+  let item = await summary('alice');
+  assert.equal(item.dismissed, a.updatedAt);
+  assert.equal(item.read, false);
+  assert.equal((await summary('bob')).dismissed, undefined);
+
+  await ok('/announcement-feed/read', 'alice', { ids: [a.id] });
+  const edited = (await ok(`/announcement-feed/${a.id}/edit`, 'owner', {
+    format: 'message', title: 'Reminder', body: 'Do this now', action: 'save', revision: a.revision, banner: true,
+  })).announcement;
+  assert.notEqual(edited.updatedAt, a.updatedAt);
+  assert.equal((await summary('alice')).read, true);
+  await ok('/announcement-feed/dismiss', 'alice', { id: a.id, version: edited.updatedAt });
+
+  assert.equal((await call(`/announcement-feed/${a.id}/action`, 'developer', { action: 'notify' })).status, 403);
+  const notified = (await ok(`/announcement-feed/${a.id}/action`, 'owner', { action: 'notify', revision: edited.revision })).announcement;
+  assert.equal(notified.id, a.id);
+  assert(notified.notifiedAt);
+  assert.notEqual(notified.updatedAt, edited.updatedAt);
+  item = await summary('alice');
+  assert.equal(item.read, false);
+  assert.equal(item.dismissed, undefined);
+  assert.equal((await summary()).notifiedAt, notified.notifiedAt);
+  assert.equal((await ok('/announcements')).items.filter((x) => x.id === a.id).length, 1);
+
+  const fixed = (await ok('/announcement-feed', 'owner', { format: 'message', title: 'Fixed', body: 'Stay', action: 'publish', banner: true, dismissible: false })).announcement;
+  const hidden = (await ok('/announcement-feed', 'owner', { format: 'message', title: 'Hidden', body: 'No banner', action: 'publish', banner: false })).announcement;
+  assert.equal((await call(`/announcement-feed/${fixed.id}/action`, 'owner', { action: 'notify' })).status, 409);
+  assert.equal((await call(`/announcement-feed/${hidden.id}/action`, 'owner', { action: 'notify' })).status, 409);
+  assert.equal((await call('/announcement-feed/dismiss', 'alice', { id: fixed.id, version: fixed.updatedAt })).status, 400);
+  for (const x of [a, fixed, hidden]) await ok(`/announcement-feed/${x.id}/action`, 'owner', { action: 'delete' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM announcement_notifications').get().n, 0);
+});

@@ -58,6 +58,20 @@ CREATE TABLE IF NOT EXISTS learnium_publication_drives (
   account_id TEXT NOT NULL,
   drive_id TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS learnium_retired_profiles (
+  account_id TEXT NOT NULL,
+  profile_id TEXT NOT NULL,
+  retired_at TEXT NOT NULL,
+  PRIMARY KEY (account_id, profile_id)
+);
+CREATE TABLE IF NOT EXISTS learnium_account_resets (
+  account_id TEXT PRIMARY KEY,
+  reset_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS learnium_deleted_sessions (
+  token_hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
 `;
 
 export class AccountError extends Error {
@@ -118,6 +132,10 @@ export async function readSession(request, env) {
   const db = await initializeAccounts(env);
   const tokenHash = await hash(token);
   const session = await db.first('SELECT * FROM learnium_sessions WHERE token_hash = ?', tokenHash);
+  if (!session) {
+    const deleted = await db.first('SELECT expires_at FROM learnium_deleted_sessions WHERE token_hash = ?', tokenHash);
+    if (deleted && deleted.expires_at > Date.now()) fail(401, 'account_deleted', 'This Learnium account was deleted.');
+  }
   if (!session || session.expires_at <= Date.now()) {
     fail(401, 'session_expired', 'Your Learnium session has expired. Please sign in again.');
   }
@@ -152,6 +170,8 @@ function profileValue(row) {
 async function stateOf(db, accountId) {
   const account = await db.first('SELECT * FROM learnium_accounts WHERE id = ?', accountId);
   const profiles = (await db.all('SELECT * FROM learnium_profiles WHERE account_id = ? ORDER BY created_at, id', accountId)).map(profileValue);
+  const retired = await db.all('SELECT profile_id FROM learnium_retired_profiles WHERE account_id = ?', accountId);
+  const reset = await db.first('SELECT reset_at FROM learnium_account_resets WHERE account_id = ?', accountId);
   const active = profiles.filter((p) => !p.deleted);
   const activeProfile = active.some((p) => p.id === account.active_profile) ? account.active_profile : active[0]?.id || 'default';
   return {
@@ -164,6 +184,8 @@ async function stateOf(db, accountId) {
       createdAt: account.created_at,
     },
     profiles,
+    retiredProfiles: retired.map((r) => r.profile_id),
+    ...(reset ? { resetAt: reset.reset_at } : {}),
     activeProfile,
     activeProfileUpdatedAt: account.active_profile_updated_at,
     profileConfirmed: Boolean(account.profile_confirmed),
@@ -222,7 +244,7 @@ async function attachLegacyIdentity(db, account, driveId) {
         ['community_feedback', 'user_id'], ['community_feedback_replies', 'user_id'],
         ['community_activity', 'user_id'], ['app_daily_users', 'user_id'],
         ['announcement_details', 'author_id'], ['announcement_media', 'uploader_id'],
-        ['announcement_reads', 'user_id'], ['announcement_reactions', 'user_id'],
+        ['announcement_reads', 'user_id'], ['announcement_dismissals', 'user_id'], ['announcement_reactions', 'user_id'],
         ['announcement_votes', 'user_id'], ['announcement_comments', 'user_id'],
         ['announcement_reports', 'reporter_id'],
       ];
@@ -426,9 +448,15 @@ function cleanProfiles(input) {
 async function syncProfiles(db, account, body) {
   const incoming = body.profiles === undefined ? [] : cleanProfiles(body.profiles);
   const existing = new Map((await db.all('SELECT * FROM learnium_profiles WHERE account_id = ?', account.id)).map((p) => [p.id, p]));
+  const reset = await db.first('SELECT reset_at FROM learnium_account_resets WHERE account_id = ?', account.id);
   const statements = [];
   for (const p of incoming) {
     const old = existing.get(p.id);
+    if (!old && reset && body.resetAt !== reset.reset_at) {
+      // A profile created on a device that has not seen the latest account reset is retired too.
+      p.deleted = true;
+      statements.push(['INSERT OR IGNORE INTO learnium_retired_profiles (account_id, profile_id, retired_at) VALUES (?, ?, ?)', account.id, p.id, reset.reset_at]);
+    }
     if (old) {
       if (old.deleted) continue;
       if (!p.deleted && time(p.updatedAt) <= time(old.updated_at)) continue;
@@ -471,6 +499,74 @@ async function syncProfiles(db, account, body) {
       VALUES (?, ?, 'My profile', '#1d3558', ?, ?, 0)`, account.id, crypto.randomUUID(), timestamp, timestamp);
   }
   return stateOf(db, account.id);
+}
+
+async function retireProfiles(db, account, body) {
+  const all = body.all === true;
+  const ids = all ? [] : body.ids;
+  if (!Array.isArray(ids) || ids.length > 100 || (!all && !ids.length) || ids.some((id) => !validId(id))) {
+    fail(400, 'invalid_request', 'Choose the profiles to remove.');
+  }
+  const replacement = body.replacement ? cleanProfiles([body.replacement])[0] : null;
+  if (replacement && (replacement.deleted || replacement.id === 'default')) fail(400, 'invalid_request', 'The new profile is invalid.');
+  const rows = await db.all('SELECT * FROM learnium_profiles WHERE account_id = ?', account.id);
+  if (replacement && rows.some((p) => p.id === replacement.id)) fail(409, 'conflict', 'This change was already applied.');
+  const timestamp = now();
+  const targets = all ? rows.filter((p) => !p.deleted).map((p) => p.id) : ids;
+  if (!all && targets.some((id) => !rows.some((p) => p.id === id && !p.deleted))) {
+    fail(409, 'conflict', 'This profile was already removed. Reload Learnium and try again.');
+  }
+  const remaining = rows.filter((p) => !p.deleted && !targets.includes(p.id));
+  const next = replacement || (!remaining.length ? { id: crypto.randomUUID(), name: 'My profile', color: '#1d3558' } : null);
+  const statements = [];
+  for (const id of targets) {
+    const row = rows.find((p) => p.id === id);
+    const updatedAt = new Date(Math.max(Date.now(), time(row.updated_at) + 1)).toISOString();
+    statements.push(['UPDATE learnium_profiles SET deleted = 1, updated_at = ? WHERE account_id = ? AND id = ?', updatedAt, account.id, id]);
+    statements.push(['INSERT OR IGNORE INTO learnium_retired_profiles (account_id, profile_id, retired_at) VALUES (?, ?, ?)', account.id, id, timestamp]);
+  }
+  if (next) {
+    statements.push([`INSERT INTO learnium_profiles (account_id, id, name, color, created_at, updated_at, deleted)
+      VALUES (?, ?, ?, ?, ?, ?, 0)`, account.id, next.id, next.name, next.color, timestamp, timestamp]);
+  }
+  if (all) {
+    statements.push([`INSERT INTO learnium_account_resets (account_id, reset_at) VALUES (?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET reset_at = excluded.reset_at`, account.id, timestamp]);
+    statements.push(['UPDATE learnium_accounts SET legacy_profiles_imported = 1 WHERE id = ?', account.id]);
+  }
+  const active = next?.id || (validId(body.activeId) && remaining.some((p) => p.id === body.activeId) ? body.activeId : remaining[0].id);
+  const activeAt = new Date(Math.max(Date.now(), time(account.active_profile_updated_at) + 1)).toISOString();
+  statements.push(['UPDATE learnium_accounts SET active_profile = ?, active_profile_updated_at = ?, updated_at = ? WHERE id = ?', active, activeAt, timestamp, account.id]);
+  await db.batch(statements);
+  return stateOf(db, account.id);
+}
+
+async function deletionPlan(env, account, plan) {
+  if (!plan) fail(503, 'not_configured', 'Account deletion is not available.');
+  try { return await plan(env, account); }
+  catch (error) {
+    if (error?.status && error.code) fail(error.status, error.code, error.message);
+    throw error;
+  }
+}
+
+async function deleteAccount(db, account, env, plan) {
+  const { statements } = await deletionPlan(env, account, plan);
+  const expires = Date.now() + SESSION_TTL;
+  await db.batch([
+    ...statements,
+    ['DELETE FROM learnium_deleted_sessions WHERE expires_at <= ?', Date.now()],
+    [`INSERT OR REPLACE INTO learnium_deleted_sessions (token_hash, expires_at)
+      SELECT token_hash, ? FROM learnium_sessions WHERE account_id = ? AND expires_at > ?`, expires, account.id, Date.now()],
+    ['DELETE FROM learnium_sessions WHERE account_id = ?', account.id],
+    ['DELETE FROM learnium_profiles WHERE account_id = ?', account.id],
+    ['DELETE FROM learnium_retired_profiles WHERE account_id = ?', account.id],
+    ['DELETE FROM learnium_account_resets WHERE account_id = ?', account.id],
+    ['DELETE FROM learnium_publication_drives WHERE account_id = ?', account.id],
+    ['DELETE FROM learnium_legacy_identities WHERE email = ? OR drive_id = ?', account.email, account.legacy_drive_id || ''],
+    ['DELETE FROM learnium_accounts WHERE id = ?', account.id],
+  ]);
+  for (const key of driveTokens.keys()) if (key.startsWith(`${account.id}:`)) driveTokens.delete(key);
 }
 
 export async function rememberLegacyIdentity(env, identity) {
@@ -565,7 +661,7 @@ export async function completeIdentity(request, env, identityValue, initializeCo
   }
 }
 
-export async function accountFetch(request, env, initializeCommunity) {
+export async function accountFetch(request, env, initializeCommunity, plan) {
   let response;
   try {
     const origin = request.headers.get('Origin');
@@ -605,6 +701,17 @@ export async function accountFetch(request, env, initializeCommunity) {
         response = json(await stateOf(db, account.id));
       } else if (path === '/account/sync' && request.method === 'POST') {
         response = json(await syncProfiles(db, account, await bodyOf(request)));
+      } else if (path === '/account/profiles/retire' && request.method === 'POST') {
+        response = json(await retireProfiles(db, account, await bodyOf(request)));
+      } else if (path === '/account/deletion' && request.method === 'GET') {
+        const { files } = await deletionPlan(env, account, plan);
+        const published = await db.all('SELECT file_id FROM learnium_publication_drives WHERE account_id = ?', account.id);
+        response = json({ ok: true, driveFileIds: [...new Set([...files, ...published.map((r) => r.file_id)])] });
+      } else if (path === '/account/delete' && request.method === 'POST') {
+        const body = await bodyOf(request);
+        if (body.confirm !== 'DELETE') fail(400, 'invalid_request', 'Type DELETE to confirm.');
+        await deleteAccount(db, account, env, plan);
+        response = json({ ok: true });
       } else if (path === '/account/signout' && request.method === 'POST') {
         await db.run('DELETE FROM learnium_sessions WHERE token_hash = ?', tokenHash);
         response = json({ ok: true });
