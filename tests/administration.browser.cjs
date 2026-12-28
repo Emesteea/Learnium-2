@@ -582,7 +582,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
         assert(box.x >= 0 && box.x + box.width <= 391 && box.y >= 0 && box.y + box.height <= 845, 'Profile menu is outside the viewport.');
         await owner.page.screenshot({ path: path.join(OUTPUT, 'admin-profile-mobile.png') });
         await owner.page.click('[data-admin-shortcut=profile]');
-        assert.equal(await owner.page.locator('#profile-menu').isVisible(), false);
+        await owner.page.locator('#profile-menu').waitFor({ state: 'hidden' });
       }
     }
     await owner.page.setViewportSize({ width: 1440, height: 1000 });
