@@ -9,8 +9,8 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 - The persistent top bar provides the website logo and name, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. The owner can change the name, tagline, and logo in **Admin → Settings**. On smaller screens, the navigation links appear on a second row. The top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
 - **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** joined directly below it. On smaller screens, the template and import area appear below the instructions.
 - The homepage shows overall progress, a wrapping row of coloured discipline circles, **Import challenge**, and the current profile's challenges.
-- The file explorer slides in from the left, 212 px wide with 22 px rows. The page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. At 860 px and below, it always slides over the page. It is unavailable in the administration panel.
-- Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading. **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries; **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level.
+- The file explorer slides in from the left, 212 px wide with 22 px rows. The page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel.
+- Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading. The [jump shortcuts](02-user-guide.md#jump-shortcuts) are handled by Core, so modules must not use Ctrl or Option with the arrow keys.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
 
@@ -18,7 +18,7 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 Start a workspace with `section.contents-page`, which provides the standard centred width and responsive padding. Use one `h1` for the page title, `h2` for sections, and `h3` for smaller groups.
 
-Place the back link and breadcrumbs in `contents-navigation`; the first breadcrumb returns to Challenges. Use `page-heading-row` with the title on the left and `heading-actions` on the right. Give the main task one primary action. Keep specialised tools, such as a chessboard or code editor, within this overall structure; a tool that needs more space can use a wide activity layout.
+Place the back link and breadcrumbs in `contents-navigation`; the first breadcrumb returns to Challenges. Use `page-heading-row` with the title on the left and `heading-actions` on the right. Give the main task one primary action. Keep specialised tools, such as a chessboard or code editor, within this overall structure; a tool that needs more space can use a wide activity layout. Size a full-height tool with `calc(100dvh - var(--page-top, 72px))` so that it fits below any banners, and size its contents from their container instead of the window.
 
 Use `eyebrow` for a short label above a title, `page-lede` for introductory text, and `small-muted` for secondary information.
 

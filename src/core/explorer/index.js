@@ -1,5 +1,5 @@
 import './explorer.css';
-import { escapeHtml as esc } from '../utils.js';
+import { escapeHtml as esc, sortEntries } from '../utils.js';
 import { showToast } from '../dom.js';
 import { getChallengeModuleId, getModule } from '../modules.js';
 import { moduleColor } from '../dashboard.js';
@@ -10,6 +10,7 @@ import { UI_ICONS } from './icons.js';
 import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
 } from './tree.js';
+import { jumpDirection, jumpTarget } from './jump.js';
 
 const PREFERENCES_KEY = 'learnium2-explorer';
 const SORTS = [
@@ -20,7 +21,9 @@ const SORTS = [
   ['modified-newest', 'Recently modified'],
   ['modified-oldest', 'Oldest modified'],
 ];
-const SHORTCUTS = 'Ctrl+Shift+E: all challenges\nShift+E: this challenge\nCtrl+Left / Right: neighbouring entries\nCtrl+Shift+Left / Right: up or down a level';
+const IS_MAC = /Mac/.test(navigator.platform);
+const JUMP_KEY = IS_MAC ? 'Option' : 'Ctrl';
+const SHORTCUTS = `Ctrl+Shift+E: all challenges\nShift+E: this challenge\n${JUMP_KEY}+Left / Right: previous or next\n${JUMP_KEY}+Shift+Left / Right: up or down a level`;
 
 const phone = window.matchMedia('(max-width: 860px)');
 const expanded = new Set();
@@ -41,6 +44,11 @@ let headMarkup = '';
 let lastChallengeId = null;
 let lastCurrent = '';
 let openingEntry = false;
+// The challenge marked in the explorer while no challenge is open.
+let highlighted = null;
+// The last child opened in each container, so that moving up and down again returns to it.
+const lastVisited = new Map();
+let lastTracked = '';
 
 function readPreferences() {
   try {
@@ -103,11 +111,27 @@ function toggleExplorer(scope) {
   refreshExplorer();
 }
 
+const locationKey = (current) => (current ? `${current.challengeId}|${current.entryId || ''}` : '');
+
+function trackLocation(current) {
+  const key = locationKey(current);
+  if (key === lastTracked) return;
+  lastTracked = key;
+  if (!current?.entryId) return;
+  let parent = current.challengeId;
+  for (const id of entryPath(host.getData().entries, current.entryId)) {
+    lastVisited.set(parent, id);
+    parent = id;
+  }
+}
+
 function revealCurrent(current) {
-  const key = current ? `${current.challengeId}|${current.entryId || ''}` : '';
+  const key = locationKey(current);
   if (key === lastCurrent) return false;
   lastCurrent = key;
   if (!current) return false;
+  // Moving the highlight past a challenge does not expand it.
+  if (current.highlight) return true;
   expanded.add(challengeKey(current.challengeId));
   for (const id of entryPath(host.getData().entries, current.entryId)) expanded.add(id);
   return true;
@@ -158,12 +182,16 @@ function renderHead(inChallenge) {
   }
 }
 
+function listedChallenges() {
+  return orderChallenges(filterChallenges(activeChallenges(), state.filters), state.sort);
+}
+
 function visibleChallenges() {
   if (state.scope === 'challenge') {
     const { challengeId } = host.getView();
     return host.getData().challenges.filter((row) => row.id === challengeId && !row.deletedAt);
   }
-  return orderChallenges(filterChallenges(activeChallenges(), state.filters), state.sort);
+  return listedChallenges();
 }
 
 function renderBody(current) {
@@ -198,10 +226,14 @@ export function refreshExplorer() {
   const { view, challengeId } = host.getView();
   if (challengeId !== lastChallengeId) {
     // A challenge opened from the full explorer keeps the full explorer in place.
-    if (!challengeId) state.scope = 'full';
-    else if (!openingEntry) state.scope = 'challenge';
+    if (!challengeId) {
+      state.scope = 'full';
+      highlighted = lastChallengeId;
+    } else if (!openingEntry) state.scope = 'challenge';
     lastChallengeId = challengeId;
   }
+  const current = currentLocation();
+  trackLocation(current);
   const visible = isVisible();
   shell.classList.toggle('explorer-open', visible);
   shell.classList.toggle('explorer-locked', isLocked());
@@ -212,7 +244,7 @@ export function refreshExplorer() {
   updateContentsButtons();
   if (!visible) return;
   renderHead(Boolean(challengeId));
-  renderBody(currentLocation());
+  renderBody(current || (highlighted ? { challengeId: highlighted, entryId: null, highlight: true } : null));
 }
 
 function toggleExpanded(key) {
@@ -297,6 +329,63 @@ function onPanelInput(event) {
   refreshExplorer();
 }
 
+async function goHomeFromJump(challengeId) {
+  if (workspace && !(await workspace.leave())) return;
+  state.open = true;
+  await host.goHome();
+  highlighted = challengeId;
+  window.scrollTo(0, 0);
+}
+
+function highlightChallenge(id) {
+  highlighted = id;
+  refreshExplorer();
+  // Focus lets Enter open the challenge and lets screen readers announce it.
+  panel.querySelector('.explorer-row.is-current .explorer-link')?.focus({ preventScroll: true });
+}
+
+async function jump(direction) {
+  if (openingEntry) return;
+  const data = host.getData();
+  const current = currentLocation();
+  const childrenOf = indexEntries(data.entries);
+  const target = jumpTarget({
+    direction,
+    location: current && { challengeId: current.challengeId, entry: data.entries.find((row) => row.id === current.entryId) || null },
+    highlighted,
+    challenges: listedChallenges(),
+    childrenOf(challengeId, parentId) {
+      const moduleId = getChallengeModuleId(data.challenges.find((row) => row.id === challengeId));
+      return sortEntries(childrenOf(challengeId, parentId), savedSort(data.moduleData, moduleId, challengeId, parentId));
+    },
+    lastVisited,
+  });
+  if (!target) return;
+  if (target.open) await openFromExplorer(target.open, target.entryId);
+  else if (target.home) {
+    openingEntry = true;
+    try {
+      await goHomeFromJump(target.highlight);
+    } catch (error) {
+      showToast(error.message || 'Could not return to the homepage.', 'error');
+    } finally {
+      openingEntry = false;
+      refreshExplorer();
+    }
+  } else highlightChallenge(target.highlight);
+}
+
+function onJumpKey(event) {
+  const direction = jumpDirection(event, IS_MAC);
+  if (!direction || event.defaultPrevented || shell.hidden || shell.inert || !isAvailable()) return;
+  // Outside a challenge the keys move the explorer's highlight, so it must be visible.
+  if (!host.getView().challengeId && !isVisible()) return;
+  if (event.target?.isContentEditable || event.target?.closest?.('input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable="true"]')) return;
+  if (document.querySelector('#modal-root .dialog')) return;
+  event.preventDefault();
+  if (!event.repeat) void jump(direction);
+}
+
 export function isExplorerShortcut(event) {
   if (event.defaultPrevented || event.repeat || !event.shiftKey || event.altKey || event.metaKey) return false;
   // Keyboards for other scripts report their own letter for the E key.
@@ -348,13 +437,9 @@ export function startExplorer(options) {
     if (event.target.closest?.('[data-tree-toggle]')) toggleExplorer('challenge');
   });
   document.addEventListener('keydown', onShortcut);
+  document.addEventListener('keydown', onJumpKey);
   phone.addEventListener('change', () => {
     if (phone.matches) state.open = false;
     refreshExplorer();
   });
-
-  const header = shell.querySelector(':scope > header');
-  const measure = () => document.documentElement.style.setProperty('--topbar-height', `${header.offsetHeight}px`);
-  measure();
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(header);
 }

@@ -51,7 +51,7 @@ export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challe
   const row = ({ depth, key, open, title, icon, target, active, className = '' }) => `
     <div class="explorer-row ${className} ${active ? 'is-current' : ''}" style="--depth:${depth}">
       ${key ? `<button type="button" class="explorer-twisty ${open ? 'is-open' : ''}" data-explorer-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Expand'} ${esc(title)}">${UI_ICONS.chevron}</button>` : '<span class="explorer-twisty"></span>'}
-      <button type="button" class="explorer-link" ${target} title="${esc(title)}" ${active ? 'aria-current="page"' : ''}>${icon}<span class="explorer-label">${esc(title)}</span></button>
+      <button type="button" class="explorer-link" ${target} title="${esc(title)}" ${active ? `aria-current="${current.highlight ? 'true' : 'page'}"` : ''}>${icon}<span class="explorer-label">${esc(title)}</span></button>
     </div>`;
 
   const level = (challenge, parentId, depth) => {

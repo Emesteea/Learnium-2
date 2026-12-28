@@ -135,26 +135,7 @@ function syncProfiles() {
   return syncingProfiles;
 }
 
-let bannerObserver = null;
 let bannerHtml = '';
-
-function measureBanners() {
-  const root = document.documentElement.style;
-  const header = document.querySelector('#app-shell > header');
-  const box = document.querySelector('#app-announcements');
-  root.setProperty('--topbar-height', `${header?.offsetHeight || 0}px`);
-  root.setProperty('--announcement-height', `${box?.offsetHeight || 0}px`);
-}
-
-function watchBanners(box) {
-  if (typeof ResizeObserver === 'undefined') return measureBanners();
-  bannerObserver?.disconnect();
-  bannerObserver = new ResizeObserver(measureBanners);
-  const header = document.querySelector('#app-shell > header');
-  if (header) bannerObserver.observe(header);
-  bannerObserver.observe(box);
-  measureBanners();
-}
 
 function renderAnnouncements() {
   let box = document.querySelector('#app-announcements');
@@ -169,11 +150,7 @@ function renderAnnouncements() {
   let room = 5 - current.filter((a) => !isDismissible(a)).length;
   const visible = current.filter((a) => !isDismissible(a) || room-- > 0);
   if (!visible.length) {
-    if (box) {
-      bannerObserver?.disconnect();
-      box.remove();
-      measureBanners();
-    }
+    box?.remove();
     return;
   }
   if (!box) {
@@ -183,7 +160,6 @@ function renderAnnouncements() {
     box.setAttribute('aria-label', 'Announcements');
     document.querySelector('#app-shell > header')?.after(box);
     bannerHtml = '';
-    watchBanners(box);
   }
   const html = visible.map((a) => {
     const note = formatOf(a) === 'note';

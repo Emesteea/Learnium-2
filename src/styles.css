@@ -98,7 +98,7 @@ button:disabled {
   align-items: center;
 }
 #app {
-  min-height: calc(100vh - 72px - var(--announcement-height, 0px));
+  min-height: calc(100vh - var(--page-top, 72px));
   outline: none;
 }
 .home-page,
@@ -1189,6 +1189,7 @@ h3 {
   display: grid;
   min-width: 0;
   min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 11px;
 }
@@ -1288,7 +1289,7 @@ h3 {
   padding: 4px;
 }
 .board-host {
-  width: min(100%, 720px, calc(100dvh - 170px));
+  width: min(100%, 720px);
 }
 .chess-board {
   position: relative;
@@ -2475,7 +2476,7 @@ h3 {
   }
   .activity-page {
     height: auto;
-    min-height: calc(100dvh - 72px - var(--announcement-height, 0px));
+    min-height: calc(100dvh - var(--page-top, 72px));
     overflow: visible;
     padding: 18px clamp(14px, 3vw, 28px) 32px;
     display: block;
@@ -2546,7 +2547,7 @@ h3 {
 }
 @media (min-width: 861px) {
   .activity-page {
-    height: calc(100dvh - 72px - var(--announcement-height, 0px));
+    height: calc(100dvh - var(--page-top, 72px));
     min-height: 0;
     padding: 12px clamp(18px, 3vw, 42px);
     overflow: hidden;
@@ -2554,8 +2555,29 @@ h3 {
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 0;
   }
+  /* Very short windows scroll instead of shrinking the board further. */
+  .activity-page:has(> .activity-layout) {
+    min-height: 460px;
+  }
   .activity-layout {
     height: 100%;
+  }
+  /* The board takes the largest square that fits below its toolbar. */
+  .board-stage {
+    container-type: size;
+  }
+  .board-host {
+    width: min(100%, 720px, 100cqh);
+  }
+  .board-host:has(.promotion-picker) {
+    width: min(100%, 720px, calc(100cqh - 62px));
+  }
+  /* The mode buttons move below a title that would otherwise be squeezed. */
+  .activity-info-panel .activity-titlebar {
+    flex-wrap: wrap;
+  }
+  .activity-info-panel .activity-title-copy {
+    flex: 1 1 200px;
   }
   .activity-info-panel {
     overflow: hidden;
@@ -2805,7 +2827,7 @@ h3 {
 
 .activity-page.chess-note-viewer {
   max-width: 1760px;
-  height: calc(100dvh - 72px - var(--announcement-height, 0px));
+  height: calc(100dvh - var(--page-top, 72px));
   min-height: 0;
   padding: 12px clamp(18px, 3vw, 42px);
   overflow: hidden;
@@ -2896,7 +2918,7 @@ h3 {
 @media (max-width: 860px) {
   .activity-page.chess-note-viewer {
     height: auto;
-    min-height: calc(100dvh - 72px - var(--announcement-height, 0px));
+    min-height: calc(100dvh - var(--page-top, 72px));
     padding: 18px clamp(14px, 3vw, 28px) 32px;
     overflow: visible;
     display: block;
