@@ -221,16 +221,6 @@ async function showUserDetails(user, listed, reload, active, open) {
           ${detail.displayName && detail.displayName !== target.displayName ? `<p class="small-muted">Account name: ${esc(detail.displayName)}</p>` : ''}</div>
         <div class="community-badges">${badge('Signed-in user', 'info')}${badge(roleLabel(target.role), 'info')}${badge(target.suspended ? 'Suspended' : 'Active account', target.suspended ? 'danger' : 'success')}</div>
       </div>
-      ${user.role === 'owner' && data.account ? accountFacts(data.account) : ''}
-      ${user.role === 'owner' && !data.account ? '<p class="community-notice" role="status">Account email and Google Drive details will be available after the Learnium service is updated.</p>' : ''}
-      <dl class="admin-facts">
-        <div><dt>Joined</dt><dd>${esc(utc(target.createdAt))}</dd></div>
-        <div><dt>Last activity</dt><dd>${esc(utc(target.lastSeen, 'No activity recorded'))}</dd></div>
-        <div><dt>Last sign-in</dt><dd>${esc(utc(target.lastSignIn, 'No sign-in recorded'))}</dd></div>
-        <div><dt>Sign-ins</dt><dd>${esc(fmt(target.signIns))}</dd></div>
-        ${listed.listings !== undefined ? `<div><dt>Publications</dt><dd>${esc(fmt(listed.listings))}</dd></div>` : ''}
-      </dl>
-      ${profiles.length ? `<p class="small-muted"><strong>Profiles:</strong> ${profiles.map((p) => esc(p.name)).join(', ')}</p>` : ''}
       <div class="community-actions admin-detail-actions">
         <button type="button" class="button button-secondary button-small" data-detail-action="activity">View activity</button>
         <button type="button" class="button button-secondary button-small" data-detail-action="comments">View comments</button>
@@ -241,6 +231,16 @@ async function showUserDetails(user, listed, reload, active, open) {
       ${userPermissions(user, target).suspend ? `<div class="community-actions admin-detail-actions">${userButtons(user, target)}
         <button type="button" class="button button-quiet button-small" data-detail-action="hide">Hide all comments</button>
         <button type="button" class="button button-quiet button-small community-danger" data-detail-action="remove">Remove all comments</button></div>` : ''}
+      ${user.role === 'owner' && data.account ? accountFacts(data.account) : ''}
+      ${user.role === 'owner' && !data.account ? '<p class="community-notice" role="status">Account email and Google Drive details will be available after the Learnium service is updated.</p>' : ''}
+      <dl class="admin-facts">
+        <div><dt>Joined</dt><dd>${esc(utc(target.createdAt))}</dd></div>
+        <div><dt>Last activity</dt><dd>${esc(utc(target.lastSeen, 'No activity recorded'))}</dd></div>
+        <div><dt>Last sign-in</dt><dd>${esc(utc(target.lastSignIn, 'No sign-in recorded'))}</dd></div>
+        <div><dt>Sign-ins</dt><dd>${esc(fmt(target.signIns))}</dd></div>
+        ${listed.listings !== undefined ? `<div><dt>Publications</dt><dd>${esc(fmt(listed.listings))}</dd></div>` : ''}
+      </dl>
+      ${profiles.length ? `<p class="small-muted"><strong>Profiles:</strong> ${profiles.map((p) => esc(p.name)).join(', ')}</p>` : ''}
       <section class="admin-detail-section"><h3>Recent publications</h3>
         ${listings.length ? `<ul class="admin-detail-list">${listings.map((l) => `<li>
           <div><a href="${link(l.id)}" data-detail-link>${esc(l.title)}</a>

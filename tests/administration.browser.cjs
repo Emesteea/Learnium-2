@@ -592,6 +592,13 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       await adminTab(tab);
       await noOverflow(owner, `admin ${tab} mobile`);
       if (['statistics', 'feedback', 'activity', 'users'].includes(tab)) await screenshot(owner, `admin-${tab}-mobile`);
+      if (tab === 'overview') {
+        await owner.page.locator('#admin-panel [data-admin-user]').first().click();
+        await owner.page.waitForSelector('[data-detail-action=activity]');
+        await noOverflow(owner, 'user details mobile');
+        await owner.page.screenshot({ path: path.join(OUTPUT, 'admin-user-details-mobile.png') });
+        await close(owner);
+      }
       if (tab === 'activity') {
         await owner.page.click('[data-activity-category=comments]');
         await owner.page.waitForSelector('#admin-panel [name=status]');
