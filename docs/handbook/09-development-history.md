@@ -248,3 +248,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** A new `announcement_formats` table stores the format, banner setting, and styled text runs without altering existing tables. Uploads retry temporary Google Drive failures and report clearer errors, downloads prefer the storing account and fall back when a file fails its integrity check, and announcement saves accept larger requests. The composer validates each content element before saving.
 - **Verification:** Automated tests, frontend build, Worker build, and browser tests for administration and announcements, including a PDF attachment and every content element, on desktop and mobile.
 - **References:** Branch `cursor/admin-announcements-e681`.
+
+## 2026-12-28 — Top-level administration and linked user details
+
+- **Changes:** The administration panel moved to `#/admin`. The separate Banner announcements tab was removed, and Overview gained a **＋ Announcement** shortcut. Short notes are no longer counted in the Announcements badge. Usernames in the panel open user details, which now include activity, comment, feedback, copy, and comment moderation actions.
+- **Decisions and reasons:** The project owner wanted one place for announcements, quicker access to creating them, and user details available wherever a username appears. Short notes are already visible as banners, so they do not add to the badge. Earlier banner announcements remain manageable in Manage announcements.
+- **Techniques:** Earlier `#/community/admin` addresses redirect to `#/admin`. A shared username link opens the details dialog. The Worker marks short notes in the unread summary, filters feedback by user, and supplies user identifiers to moderators while keeping anonymous authors hidden from everyone except the owner.
+- **Verification:** Automated tests, frontend build, Worker build, and browser tests for administration and announcements on desktop and mobile.
+- **References:** Branch `cursor/admin-refinements-e681`.

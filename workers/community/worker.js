@@ -723,6 +723,9 @@ function present(row, user) {
     result.authorProfileId = row.author_profile_id || '';
   }
   if (row.anonymous && isOwner(user)) result.actualAuthor = { id: row.owner_id, name: row.account_name };
+  if (row.source === 'official' && !row.anonymous && canModerate(user) && !user.suspended && row.account_name) {
+    result.publisher = { id: row.owner_id, name: row.account_name };
+  }
   return result;
 }
 
@@ -1918,7 +1921,9 @@ async function extraAdminRoute(ctx, parts) {
     const visibleListings = isOwner(user) ? listings : listings.filter((l) => !l.anonymous || l.owner_id === user.id);
     return json({
       user: {
-        id: other.id, displayName: other.display_name, role: other.role, suspended: Boolean(other.suspended),
+        id: other.id, displayName: other.display_name,
+        role: splitList(env.COMMUNITY_OWNER_IDS).includes(other.google_id.toLowerCase()) ? 'owner' : other.role,
+        suspended: Boolean(other.suspended),
         createdAt: other.created_at, lastSeen: activity?.last_seen || null,
         signIns: Number(activity?.sign_ins || 0), lastSignIn: activity?.last_sign_in || null,
       },
@@ -1950,6 +1955,8 @@ async function extraAdminRoute(ctx, parts) {
         where.push('f.status=?'); args.push(status);
       }
       if (topic) { where.push('f.topic=?'); args.push(topic); }
+      const sender = str(url.searchParams.get('userId'), 'User', 100);
+      if (sender) { where.push('f.user_id=?'); args.push(sender); }
       if (q) {
         where.push(`instr(lower(f.body || ' ' || ${authorSql('feedback', 'f')} || ' ' || COALESCE(u.display_name,'')), ?) > 0`);
         args.push(q);

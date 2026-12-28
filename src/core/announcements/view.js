@@ -410,6 +410,10 @@ function bindManagement(container, items, ctx, done) {
   });
 }
 
+function personName(ctx, id, name) {
+  return ctx.userLink && id ? ctx.userLink(id, name) : esc(name);
+}
+
 function adminSummary(a) {
   const banner = a.banner ? `Banner · ${isDismissible(a) ? 'Closable' : 'Cannot be closed'}` : 'No banner';
   return `<span>${esc(formatLabel(a))}</span><span>${esc(banner)}</span>`;
@@ -428,7 +432,7 @@ function renderDetail(content, a, ctx) {
       ${a.title ? `<h1>${esc(a.title)}</h1>` : ctx.admin ? `<h1 class="announcement-untitled">${esc(formatLabel(a))}</h1>` : ''}
       <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time>
         ${a.endsAt ? `<span>Available until ${esc(dateTime(a.endsAt))}</span>` : ''}
-        ${a.author && a.canEdit ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
+        ${a.author && a.canEdit ? `<span>By ${personName(ctx, a.author.id, a.author.name)}</span>` : ''}</div>
       ${a.canEdit && !a.available ? `<div class="community-notice">This announcement is ${esc(a.status === 'pending' ? 'awaiting approval' : a.status)} and is not currently visible to readers.</div>` : ''}
       ${a.reviewNote ? `<div class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</div>` : ''}
       ${ctx.admin ? `<div class="announcement-meta">${adminSummary(a)}</div>` : ''}
@@ -567,7 +571,7 @@ async function renderThread(node, a, ctx) {
         return load();
       }
       list.innerHTML = (data.items.length ? data.items.map((c) => `<article class="announcement-comment" data-comment="${esc(c.id)}">
-        <div class="announcement-meta"><strong>${esc(c.author || 'Learner')}</strong><time datetime="${esc(c.createdAt)}">${esc(dateTime(c.createdAt))}</time></div>
+        <div class="announcement-meta"><strong>${personName(ctx, c.authorId, c.author || 'Learner')}</strong><time datetime="${esc(c.createdAt)}">${esc(dateTime(c.createdAt))}</time></div>
         <p class="community-text">${esc(c.body)}</p>
         ${c.answer ? `<div class="announcement-team-answer"><strong>✓ Learnium team</strong><p class="community-text">${esc(c.answer)}</p></div>` : ''}
         <div class="community-actions">
@@ -649,7 +653,7 @@ async function renderManage(content, ctx, status = '', page = 1) {
     <div class="announcement-feed">${data.items.length ? data.items.map((a) => `<article class="announcement-card announcement-manage-card" data-announcement="${esc(a.id)}">
       ${badges(a, { manage: true })}
       <h2><a href="${adminAnnouncementLink('view', a.id)}">${esc(announcementLabel(a))}</a></h2>
-      <div class="announcement-meta">${adminSummary(a)}<span>${esc(dateTime(a.startsAt))}</span>${a.endsAt ? `<span>Expires ${esc(dateTime(a.endsAt))}</span>` : '<span>Permanent</span>'}${a.author ? `<span>By ${esc(a.author.name)}</span>` : ''}</div>
+      <div class="announcement-meta">${adminSummary(a)}<span>${esc(dateTime(a.startsAt))}</span>${a.endsAt ? `<span>Expires ${esc(dateTime(a.endsAt))}</span>` : '<span>Permanent</span>'}${a.author ? `<span>By ${personName(ctx, a.author.id, a.author.name)}</span>` : ''}</div>
       ${a.reviewNote ? `<p class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</p>` : ''}
       <div class="community-actions">${managementActions(a)}</div>
     </article>`).join('') : '<div class="empty-state"><h2>No announcements here</h2><p>Create an announcement to share news with learners.</p></div>'}</div>
@@ -690,7 +694,7 @@ async function renderModeration(content, ctx, page = 1) {
     <div class="announcement-feed">${data.items.length ? data.items.map((r) => `<article class="announcement-card" data-report="${esc(r.id)}">
       <div class="announcement-meta"><span class="community-badge">${esc(reasons[r.reason] || r.reason)}</span><span>${esc(dateTime(r.createdAt))}</span></div>
       <h2><a href="${adminAnnouncementLink('view', r.announcementId)}">${esc(r.title)}</a></h2>
-      <blockquote class="announcement-comment community-text"><strong>${esc(r.comment?.author || 'Learner')}</strong><p>${esc(r.comment?.body || 'This message is no longer available.')}</p></blockquote>
+      <blockquote class="announcement-comment community-text"><strong>${personName(ctx, r.comment?.authorId, r.comment?.author || 'Learner')}</strong><p>${esc(r.comment?.body || 'This message is no longer available.')}</p></blockquote>
       ${r.details ? `<p class="community-text"><strong>Report details:</strong> ${esc(r.details)}</p>` : ''}
       <div class="community-actions"><button type="button" class="button button-secondary button-small community-danger" data-report-action="remove" data-id="${esc(r.id)}">Remove message</button>
       <button type="button" class="button button-quiet button-small" data-report-action="dismiss" data-id="${esc(r.id)}">Dismiss report</button></div>
@@ -720,7 +724,7 @@ export function closeAnnouncementAdmin() {
   cleanup();
 }
 
-export async function renderAnnouncementAdmin(content, { user: admin, accountId: account, alive: parentAlive, page = 'manage', id = '', reload }) {
+export async function renderAnnouncementAdmin(content, { user: admin, accountId: account, alive: parentAlive, page = 'manage', id = '', reload, userLink }) {
   cleanup();
   const token = generation;
   user = admin;
@@ -728,7 +732,7 @@ export async function renderAnnouncementAdmin(content, { user: admin, accountId:
   legacy = false;
   const alive = () => token === generation && content.isConnected && parentAlive();
   media = createMediaLoader({ anonymous: false });
-  const ctx = { user, accountId, alive, media, admin: true, reload, cleanup: (fn) => cleanups.push(fn) };
+  const ctx = { user, accountId, alive, media, admin: true, reload, userLink, cleanup: (fn) => cleanups.push(fn) };
   content.innerHTML = '<div class="community-loading" role="status">Loading announcements…</div>';
   try {
     if (page === 'moderation') await renderModeration(content, ctx);

@@ -210,14 +210,14 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await call(owner, `/admin/users/${developer.user.id}`, { action: 'role', role: 'developer' });
     await call(owner, `/admin/users/${moderator.user.id}`, { action: 'role', role: 'moderator' });
 
-    await go(owner, '#/community/admin');
+    await go(owner, '#/admin');
     await owner.page.getByRole('button', { name: 'Users and team' }).or(owner.page.getByRole('tab', { name: 'Users and team' })).first().click();
     await owner.page.locator(`[data-user-action="role"][data-id="${admin.user.id}"]`).first().click();
     await owner.page.selectOption('#modal-root [name=role]', 'administrator');
     await owner.page.click('#modal-root button[type=submit]');
     await owner.page.waitForSelector('#modal-root form', { state: 'detached' });
     assert.equal((await call(admin, '/me')).user.role, 'administrator');
-    await go(admin, '#/community/admin');
+    await go(admin, '#/admin');
     await admin.page.getByText('Official challenges', { exact: true }).first().waitFor();
 
     step('Community discovery, official and community tabs');
@@ -422,8 +422,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await developer.page.click('[data-save=submit]');
     await developer.page.waitForSelector('.announcement-article');
     const draftId = (await developer.page.evaluate(() => location.hash)).split('/').pop();
-    assert.equal(await developer.page.evaluate(() => location.hash), `#/community/admin/announcements/view/${draftId}`);
-    await go(admin, `#/community/admin/announcements/view/${draftId}`);
+    assert.equal(await developer.page.evaluate(() => location.hash), `#/admin/announcements/view/${draftId}`);
+    await go(admin, `#/admin/announcements/view/${draftId}`);
     await admin.page.click('[data-manage-action=reject]');
     await admin.page.fill('#modal-root [name=reason]', 'Please clarify the details.');
     await admin.page.click('#modal-root button[type=submit]');
@@ -465,7 +465,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     let scheduled = (await call(admin, `/announcement-feed/${scheduledId}`)).announcement;
     assert.equal(scheduled.status, 'scheduled');
     assert(scheduled.endsAt);
-    await admin.page.click(`.announcement-detail a[href="#/community/admin/announcements/edit/${scheduledId}"]`);
+    await admin.page.click(`.announcement-detail a[href="#/admin/announcements/edit/${scheduledId}"]`);
     await admin.page.waitForSelector('[data-composer]');
     await admin.page.fill('[data-composer] [name=title]', 'Updated maintenance');
     await admin.page.selectOption('[data-composer] [name=timing]', 'now');
@@ -561,7 +561,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     assert(note.formatting.some((r) => r.italic && r.text.includes('every day')));
     assert(note.formatting.some((r) => r.underline && r.text === '!'));
     assert.equal(note.dismissible, false);
-    await p.click(`.announcement-detail a[href="#/community/admin/announcements/edit/${noteId}"]`);
+    await p.click(`.announcement-detail a[href="#/admin/announcements/edit/${noteId}"]`);
     await p.waitForSelector('[data-note-editor] strong');
     assert.equal(await p.isChecked('[name=dismissible]'), false);
     await p.click('[data-save=save]');
@@ -574,6 +574,9 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await noteBanner.waitFor();
     assert.equal(await noteBanner.locator('a, button').count(), 0);
     assert.equal(await noteBanner.locator('strong').innerText(), 'practise');
+    const summary = await call(alice, '/announcement-feed/summary');
+    assert(summary.items.some((a) => a.id === noteId && !a.read));
+    await badge(alice, summary.items.filter((a) => !a.read && a.format !== 'note').length);
     await screenshot(alice, 'note-banner-mobile');
     await noOverflow(alice);
     await go(alice, '#/announcements');

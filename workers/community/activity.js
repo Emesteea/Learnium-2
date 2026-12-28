@@ -267,17 +267,17 @@ export function createActivityService(h) {
     const row = await db.first(`SELECT s.*, ${userColumns}, ${spam.repeated} AS repeated, ${spam.burst} AS burst
       FROM (${commentSelect(key)}) s JOIN community_users u ON u.id=s.user_id WHERE s.id=?`, commentId);
     if (!row) fail(404, 'not_found', 'This comment no longer exists.');
-    const reports = await db.all(`SELECT r.id, r.reason, r.details, r.status, r.created_at, ${actualNameSql('u')} AS reporter
+    const reports = await db.all(`SELECT r.id, r.reason, r.details, r.status, r.created_at, u.id AS reporter_user, ${actualNameSql('u')} AS reporter
       FROM ${key === 'community' ? 'community_reports r LEFT JOIN community_users u ON u.id=r.reporter_id WHERE r.target_type=\'comment\' AND r.target_id=?'
         : 'announcement_reports r LEFT JOIN community_users u ON u.id=r.reporter_id WHERE r.comment_id=?'}
       ORDER BY r.created_at DESC LIMIT 50`, commentId);
-    const history = await db.all(`SELECT a.*, ${actualNameSql('u')} AS actor FROM community_audit a
+    const history = await db.all(`SELECT a.*, u.id AS actor_user, ${actualNameSql('u')} AS actor FROM community_audit a
       LEFT JOIN community_users u ON u.id=a.actor_id WHERE a.target_type='comment' AND a.target_id=?
       ORDER BY a.created_at DESC LIMIT 50`, commentId);
     return json({
       comment: commentView({ ...row, tag: key }, user, env),
-      reports: reports.map((r) => ({ id: r.id, reason: r.reason, details: r.details, status: r.status, createdAt: r.created_at, reporter: r.reporter || 'Deleted user' })),
-      history: history.map((a) => ({ id: a.id, action: a.action, actor: a.actor || 'Deleted user', reason: a.reason, createdAt: a.created_at })),
+      reports: reports.map((r) => ({ id: r.id, reason: r.reason, details: r.details, status: r.status, createdAt: r.created_at, reporter: r.reporter || 'Deleted user', reporterId: r.reporter_user || '' })),
+      history: history.map((a) => ({ id: a.id, action: a.action, actor: a.actor || 'Deleted user', actorId: a.actor_user || '', reason: a.reason, createdAt: a.created_at })),
     });
   }
 

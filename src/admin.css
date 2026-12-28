@@ -181,13 +181,12 @@
 .admin-selected-filter { background: var(--blue-light) !important; border-color: var(--blue) !important; }
 .admin-item-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .admin-feedback.is-unread { border-left: 4px solid var(--blue); }
-.admin-feedback > p, .admin-announcement > p { margin: 5px 0 0; }
+.admin-feedback > p { margin: 5px 0 0; }
 .admin-panel .admin-message { margin: 14px 0; font-size: 14px; }
 .admin-replies { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
 .admin-reply { padding: 12px 14px; border-left: 3px solid var(--blue); border-radius: 0 10px 10px 0; background: var(--bg); }
 .admin-reply p { margin: 6px 0 0; font-size: 13px; }
 .admin-item-actions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.admin-announcement.is-maintenance { border-left: 4px solid #d9a441; }
 .admin-progress {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--blue-light); font-size: 13px;

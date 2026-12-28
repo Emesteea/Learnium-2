@@ -32,12 +32,13 @@ export function isCommunityHash(hash = location.hash) {
 }
 
 function parseRoute() {
+  if (location.hash === '#/admin' || location.hash.startsWith('#/admin/')) return { page: 'admin' };
   const parts = location.hash.replace(/^#\/community\/?/, '').split('/');
   let id = '';
   try { id = decodeURIComponent(parts[1] || ''); } catch { /* Invalid route. */ }
   if (parts[0] === 'challenge' && id) return { page: 'detail', id, comments: parts[2] === 'comments' };
   if (parts[0] === 'publish' && id) return { page: 'publish', id };
-  if (['official', 'challenges', 'favourites', 'published', 'admin'].includes(parts[0])) return { page: parts[0] };
+  if (['official', 'challenges', 'favourites', 'published'].includes(parts[0])) return { page: parts[0] };
   return { page: 'discover' };
 }
 
@@ -115,7 +116,7 @@ export async function renderCommunity() {
   const stayInAdmin = route.page === 'admin' && Boolean(app.querySelector('.admin-shell'));
   app.innerHTML = stayInAdmin
     ? '<section class="home-page community-page admin-shell"><div class="community-loading" role="status">Loading administration…</div></section>'
-    : `<section class="home-page community-page"><div class="community-loading" role="status">Loading Community…</div></section>`;
+    : `<section class="home-page community-page"><div class="community-loading" role="status">${route.page === 'admin' ? 'Loading administration…' : 'Loading Community…'}</div></section>`;
   root = app.querySelector('.community-page');
   const container = root;
   try {
@@ -147,6 +148,12 @@ export async function renderCommunity() {
       container.classList.add('admin-shell');
       container.innerHTML = '<div data-community-content></div>';
       await renderAdmin(ctx, container.querySelector('[data-community-content]'), alive);
+    } else if (route.page === 'admin') {
+      container.innerHTML = `<div class="empty-state"><h1>Administration is unavailable</h1>
+        <p>${esc(authWarning || (user ? 'Your account does not have access to administration.' : 'Sign in with an authorised account to open administration.'))}</p>
+        <div class="community-actions community-center">${user ? '' : '<button type="button" class="button button-primary" data-admin-signin>Sign in</button>'}<button type="button" class="button button-secondary" data-home>Go to My challenges</button></div></div>`;
+      container.querySelector('[data-admin-signin]')?.addEventListener('click', reconnect);
+      container.querySelector('[data-home]').onclick = () => host.goHome();
     } else {
       container.innerHTML = `
         <div class="page-heading-row"><div><div class="eyebrow">Learn together</div><h1>Community</h1><p class="page-lede">Discover free challenges shared by Learnium and other learners.</p></div><button type="button" class="button button-primary button-large" data-publish>＋ Publish a challenge</button></div>
@@ -158,7 +165,6 @@ export async function renderCommunity() {
       const content = container.querySelector('[data-community-content]');
       if (route.page === 'favourites') await renderFavourites(content, alive);
       else if (route.page === 'published' || route.page === 'publish') await renderPublished(content, alive);
-      else if (route.page === 'admin') await renderAdmin(ctx, content, alive);
       else {
         lastBrowse = route.page;
         const fixed = route.page === 'official' ? 'official' : route.page === 'challenges' ? 'community' : '';

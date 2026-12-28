@@ -62,7 +62,8 @@ function draw() {
   const link = document.getElementById('nav-announcements');
   if (!link) return;
   const time = Date.now();
-  const count = items.filter((a) => !a.read && (!a.endsAt || Date.parse(a.endsAt) > time) && (!a.startsAt || Date.parse(a.startsAt) <= time)).length;
+  // Short notes are already visible as banners, so they are left out of the badge.
+  const count = items.filter((a) => !a.read && a.format !== 'note' && (!a.endsAt || Date.parse(a.endsAt) > time) && (!a.startsAt || Date.parse(a.startsAt) <= time)).length;
   const badge = link.querySelector('[data-announcement-count]');
   if (badge) {
     badge.hidden = count === 0;

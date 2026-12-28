@@ -1,7 +1,7 @@
 import '../../admin.css';
 import '../../admin-theme.css';
 import { post, downloadPackage } from './api.js';
-import { openDialog, showToast } from '../dom.js';
+import { openDialog, closeDialog, showToast } from '../dom.js';
 import { esc, enc, link, date, discipline, options, statusLabel, mountPreview, formDialog, toastError } from './shared.js';
 import {
   arr, obj, num, fmt, utc, validDay, adminApi, adminError, hasItems, heading, empty, badge,
@@ -9,11 +9,12 @@ import {
 } from './admin-utils.js';
 import { statsState, loadStatistics, renderStatistics, bindStatistics, loadHealthPage, renderHealth, bindHealth } from './admin-stats.js';
 import {
-  loadFeedback, renderFeedback, bindFeedback, loadAnnouncements, renderAnnouncements, bindAnnouncements,
+  loadFeedback, renderFeedback, bindFeedback, showUserFeedback,
   loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
 } from './admin-owner.js';
 import { selectionBox, bulkToolbar, bindBulk } from './admin-bulk.js';
-import { loadActivity, renderActivity, bindActivity, resetActivityFilters } from './admin-activity.js';
+import { loadActivity, renderActivity, bindActivity, resetActivityFilters, showUserActivity } from './admin-activity.js';
+import { setUserLinks, clearUserLinks, userLink } from './admin-users.js';
 import { shortcutsHtml, bindShortcuts } from './admin-shortcuts.js';
 import { ADMIN_ANNOUNCEMENTS, adminAnnouncementLink } from '../announcements/content.js';
 
@@ -28,6 +29,7 @@ let renderSequence = 0;
 let announcementAdmin = null;
 
 export function closeAdmin() {
+  clearUserLinks();
   announcementAdmin?.closeAnnouncementAdmin();
 }
 
@@ -37,7 +39,7 @@ function announcementRoute() {
   let target = '';
   try { target = decodeURIComponent(id); } catch { /* Invalid route. */ }
   if (['view', 'edit'].includes(page) && target) return { page, id: target };
-  if (['new', 'moderation', 'banners'].includes(page)) return { page, id: '' };
+  if (['new', 'moderation'].includes(page)) return { page, id: '' };
   return { page: 'manage', id: '' };
 }
 
@@ -109,7 +111,7 @@ function actualAuthor(user, listing) {
   if (user?.role !== 'owner' || !listing?.actualAuthor) return '';
   const author = listing.actualAuthor;
   if (typeof author !== 'object') return esc(author);
-  return `${esc(author.name || 'Deleted user')}${author.id ? ` <span class="community-id">(ID: ${esc(author.id)})</span>` : ''}`;
+  return `${userLink(author.id, author.name)}${author.id ? ` <span class="community-id">(ID: ${esc(author.id)})</span>` : ''}`;
 }
 
 function userPermissions(user, target) {
@@ -163,7 +165,35 @@ function accountFacts(account) {
   </section>`;
 }
 
-async function showUserDetails(user, listed, reload, active) {
+function userCommentsAction(target, action, done) {
+  const hide = action === 'hide';
+  formDialog({
+    title: hide ? 'Hide all comments' : 'Remove all comments',
+    content: `<p class="dialog-copy"><strong>${esc(target.displayName)}</strong></p>
+      <p class="small-muted">${hide ? 'Hides this user’s comments across Community and Announcements. Hidden comments can be restored.' : 'Removes this user’s comments across Community and Announcements. This cannot be undone.'}</p>
+      <label class="field"><span>Reason *</span><textarea name="reason" rows="3" maxlength="1000" required></textarea></label>`,
+    submit: hide ? 'Hide all comments' : 'Remove all comments',
+    danger: true,
+    onSubmit: async (form) => {
+      const reason = String(form.get('reason') || '').trim();
+      if (!reason) throw new Error('Enter a reason for this action.');
+      const result = await adminApi('/admin/comments/user', { userId: target.id, action, reason });
+      showToast(`${result.count} ${result.count === 1 ? 'comment' : 'comments'} updated.`);
+      await done();
+    },
+  });
+}
+
+async function copyText(value, label) {
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(`${label} copied.`);
+  } catch {
+    toastError(new Error(`Could not copy the ${label.toLowerCase()}.`));
+  }
+}
+
+async function showUserDetails(user, listed, reload, active, open) {
   const body = openDialog({
     title: 'User details',
     wide: true,
@@ -201,12 +231,21 @@ async function showUserDetails(user, listed, reload, active) {
         ${listed.listings !== undefined ? `<div><dt>Publications</dt><dd>${esc(fmt(listed.listings))}</dd></div>` : ''}
       </dl>
       ${profiles.length ? `<p class="small-muted"><strong>Profiles:</strong> ${profiles.map((p) => esc(p.name)).join(', ')}</p>` : ''}
-      <div class="community-actions admin-detail-actions">${userButtons(user, target)}</div>
+      <div class="community-actions admin-detail-actions">
+        <button type="button" class="button button-secondary button-small" data-detail-action="activity">View activity</button>
+        <button type="button" class="button button-secondary button-small" data-detail-action="comments">View comments</button>
+        ${user.role === 'owner' ? '<button type="button" class="button button-secondary button-small" data-detail-action="feedback">View feedback</button>' : ''}
+        <button type="button" class="button button-quiet button-small" data-detail-action="copy-id">Copy user ID</button>
+        ${user.role === 'owner' && data.account?.email ? '<button type="button" class="button button-quiet button-small" data-detail-action="copy-email">Copy email</button>' : ''}
+      </div>
+      ${userPermissions(user, target).suspend ? `<div class="community-actions admin-detail-actions">${userButtons(user, target)}
+        <button type="button" class="button button-quiet button-small" data-detail-action="hide">Hide all comments</button>
+        <button type="button" class="button button-quiet button-small community-danger" data-detail-action="remove">Remove all comments</button></div>` : ''}
       <section class="admin-detail-section"><h3>Recent publications</h3>
         ${listings.length ? `<ul class="admin-detail-list">${listings.map((l) => `<li>
           <div><a href="${link(l.id)}" data-detail-link>${esc(l.title)}</a>
             <p class="small-muted">${esc(discipline(l.moduleId))} · ${esc(utc(l.createdAt))} · ${esc(fmt(l.likes))} likes · ${esc(fmt(l.additions))} added</p>
-            ${l.anonymous ? `<p class="small-muted">Published anonymously${actualAuthor(user, l) ? ` · Actual author: ${actualAuthor(user, l)}` : ''}</p>` : ''}</div>
+            ${l.anonymous ? '<p class="small-muted">Published anonymously</p>' : ''}</div>
           ${badge(statusLabel(l.status))}</li>`).join('')}</ul>` : '<p class="small-muted">No publications to show.</p>'}
       </section>
       <section class="admin-detail-section"><h3>Recent comments</h3>
@@ -220,6 +259,21 @@ async function showUserDetails(user, listed, reload, active) {
     root.querySelectorAll('[data-user-action]').forEach((b) => {
       b.onclick = () => userAction(target, b.dataset.userAction, reload);
     });
+    root.querySelectorAll('[data-detail-action]').forEach((b) => {
+      b.onclick = () => {
+        const action = b.dataset.detailAction;
+        if (action === 'copy-id') return copyText(target.id, 'User ID');
+        if (action === 'copy-email') return copyText(data.account.email, 'Email');
+        if (action === 'hide' || action === 'remove') return userCommentsAction(target, action, reload);
+        closeDialog();
+        if (action === 'feedback') {
+          showUserFeedback(target.id);
+          return open('feedback');
+        }
+        showUserActivity(target.id, action === 'comments' ? 'comments' : '');
+        return open('activity');
+      };
+    });
     root.querySelectorAll('[data-detail-link]').forEach((a) => {
       a.addEventListener('click', () => {
         body.closest('.dialog-backdrop')?.remove();
@@ -229,7 +283,7 @@ async function showUserDetails(user, listed, reload, active) {
     if (!body.isConnected || !active()) return;
     root.innerHTML = `<div class="empty-state" role="alert"><h3>Could not load user details</h3><p>${esc(adminError(error).message)}</p>
       <button type="button" class="button button-secondary" data-detail-retry>Try again</button></div>`;
-    root.querySelector('[data-detail-retry]').onclick = () => showUserDetails(user, listed, reload, active);
+    root.querySelector('[data-detail-retry]').onclick = () => showUserDetails(user, listed, reload, active, open);
   }
 }
 
@@ -282,7 +336,7 @@ export async function renderAdmin(ctx, container, alive) {
   const page = state.page;
   const publisher = ['owner', 'administrator'].includes(user.role);
   let announcementView = announcementPage?.page || 'manage';
-  if ((announcementView === 'banners' && !publisher) || (announcementView === 'moderation' && developer)) announcementView = 'manage';
+  if (announcementView === 'moderation' && developer) announcementView = 'manage';
 
   const listingParams = () => {
     const params = { source: tab === 'official' ? 'official' : 'community' };
@@ -313,7 +367,7 @@ export async function renderAdmin(ctx, container, alive) {
     else if (tab === 'settings') data = await adminApi('/admin/settings', undefined, (d) => Boolean(d && d.settings && typeof d.settings === 'object'));
     else if (tab === 'statistics') data = await loadStatistics();
     else if (tab === 'feedback') data = await loadFeedback(page);
-    else if (tab === 'announcements') data = announcementView === 'banners' ? await loadAnnouncements() : {};
+    else if (tab === 'announcements') data = {};
     else if (tab === 'activity') data = await loadActivity(page);
     else if (tab === 'files') data = await loadFiles(page);
     else if (tab === 'health') data = await loadHealthPage();
@@ -328,12 +382,14 @@ export async function renderAdmin(ctx, container, alive) {
 
   const go = (next, status = '') => {
     if (!tabs.some(([id]) => id === next)) return;
-    if (announcementPage) history.replaceState(history.state, '', `${location.pathname}${location.search}#/community/admin`);
+    if (announcementPage) history.replaceState(history.state, '', `${location.pathname}${location.search}#/admin`);
     state.tab = next; state.page = 1; state.q = ''; state.status = status;
     state.userFilter = ''; state.userRole = ''; state.userSort = 'newest';
     return reload();
   };
   const firstPage = () => { state.page = 1; return reload(); };
+  const showUser = (target) => showUserDetails(user, target, reload, () => Boolean(alive()), go);
+  setUserLinks(user, showUser);
 
   const navigation = () => {
     const count = getFeedbackCount(user);
@@ -412,7 +468,7 @@ export async function renderAdmin(ctx, container, alive) {
           ${selectable && bulkListings.includes(l) ? selectionBox(l.id, l.title) : ''}
           <div class="community-badges"><span class="community-badge">${esc(discipline(l.moduleId))}</span><span class="community-badge status-${esc(l.status)}">${esc(statusLabel(l.status))}</span>${l.pendingUpdate ? '<span class="community-badge status-pending">Update awaiting review</span>' : ''}${l.featured ? '<span class="community-badge">Featured</span>' : ''}${l.source === 'official' ? '<span class="community-badge official">Official</span>' : ''}${l.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}</div>
           <h3><a href="${link(l.id)}">${esc(l.title)}</a></h3>
-          <p class="small-muted">By ${esc(obj(l.creator).name || 'Deleted user')} · ${esc(l.likes ?? 0)} likes · ${esc(l.additions ?? 0)} added · ${esc(date(l.updatedAt))}</p>
+          <p class="small-muted">By ${l.anonymous || l.source === 'official' ? esc(obj(l.creator).name || 'Deleted user') : userLink(obj(l.creator).id, obj(l.creator).name)}${l.publisher?.id ? ` (${userLink(l.publisher.id, l.publisher.name)})` : ''} · ${esc(l.likes ?? 0)} likes · ${esc(l.additions ?? 0)} added · ${esc(date(l.updatedAt))}</p>
           ${actualAuthor(user, l) ? `<p class="small-muted admin-actual-author">Actual author: ${actualAuthor(user, l)}</p>` : ''}
           ${l.moderationReason ? `<p class="small-muted">Reason: ${esc(l.moderationReason)}</p>` : ''}</div>
           <div class="community-actions">
@@ -438,6 +494,7 @@ export async function renderAdmin(ctx, container, alive) {
           ${!developer ? '<button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>' : ''}
           ${owner ? '<button type="button" class="button button-secondary" data-go="statistics">View statistics</button><button type="button" class="button button-secondary" data-go="feedback">Read feedback</button>' : ''}
           ${['owner', 'administrator', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
+          <a class="button ${developer || publisher ? 'button-secondary' : 'button-primary'}" href="${adminAnnouncementLink('new')}" data-new-announcement>＋ Announcement</a>
         </div>
         <h2>Recent publications</h2>${listingRows(data.recent)}`;
     } else if (tab === 'official' || tab === 'listings') {
@@ -463,7 +520,7 @@ export async function renderAdmin(ctx, container, alive) {
             <h3><a href="${link(r.listingId)}">${esc(target.title || 'Deleted challenge')}</a></h3>
             ${target.body ? `<blockquote class="community-text">${esc(target.body)}</blockquote>` : ''}
             ${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}
-            <p class="small-muted">Reported by ${esc(obj(r.reporter).name || 'Deleted user')} · ${esc(date(r.createdAt))}</p></div>
+            <p class="small-muted">Reported by ${userLink(obj(r.reporter).id, obj(r.reporter).name)} · ${esc(date(r.createdAt))}</p></div>
             ${r.status === 'open' ? `<div class="community-actions"><button type="button" class="button button-secondary button-small" data-report-action="dismiss" data-id="${esc(r.id)}">Dismiss</button><button type="button" class="button button-danger button-small" data-report-action="remove" data-id="${esc(r.id)}">${r.targetType === 'comment' ? 'Delete comment' : 'Hide challenge'}</button></div>` : ''}
           </article>`;
         }).join('')}</div>` : '<div class="empty-state compact-empty"><h3>No reports here</h3></div>'}`;
@@ -538,9 +595,10 @@ export async function renderAdmin(ctx, container, alive) {
         ${mismatch ? '<div class="community-notice" role="alert">The Community service returned activity outside the selected filters. It may be running an older version. Update the Cloudflare Worker to use activity filters.</div>' : ''}
         ${data.items.length ? `<div class="community-admin-list">${data.items.map((entry) => `<article class="community-admin-row"><div class="community-admin-info">
           <h3>${esc(String(entry.action || 'Activity').replaceAll('-', ' '))}</h3>
-          <p class="small-muted">${esc(obj(entry.actor).name || 'Deleted user')} · ${esc(utc(entry.createdAt))} · ${esc(entry.targetType)}</p>
+          <p class="small-muted">${userLink(obj(entry.actor).id, obj(entry.actor).name)} · ${esc(utc(entry.createdAt))} · ${esc(entry.targetType)}</p>
           ${entry.reason ? `<p class="community-text">${esc(entry.reason)}</p>` : ''}</div>
-          ${entry.targetType === 'listing' ? `<a class="button button-quiet button-small" href="${link(entry.targetId)}">View challenge</a>` : ''}</article>`).join('')}</div>`
+          ${entry.targetType === 'listing' ? `<a class="button button-quiet button-small" href="${link(entry.targetId)}">View challenge</a>` : ''}
+          ${entry.targetType === 'user' && entry.targetId ? `<button type="button" class="button button-quiet button-small" data-admin-user="${esc(entry.targetId)}">View user</button>` : ''}</article>`).join('')}</div>`
           : empty(filtered ? 'No matching activity' : 'No activity yet', filtered ? 'Try changing or clearing the filters.' : 'Administrative actions will appear here.')}`;
     } else if (tab === 'settings') {
       content = `${heading('Settings', 'Control how Community challenges are published.')}
@@ -551,12 +609,11 @@ export async function renderAdmin(ctx, container, alive) {
     else if (tab === 'feedback') content = renderFeedback(data);
     else if (tab === 'announcements') {
       const sections = [['manage', publisher ? 'Manage announcements' : 'My drafts'],
-        ...(publisher ? [['banners', 'Banner announcements']] : []),
         ...(developer ? [] : [['moderation', 'Reported comments']])];
       const current = ['new', 'edit', 'view'].includes(announcementView) ? 'manage' : announcementView;
       content = `${sections.length > 1 ? `<nav class="admin-categories" aria-label="Announcement administration">${sections.map(([id, label]) =>
         `<a class="admin-category ${current === id ? 'is-active' : ''}" href="${adminAnnouncementLink(id === 'manage' ? '' : id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>` : ''}
-        ${announcementView === 'banners' ? renderAnnouncements(data) : '<div class="announcements-page admin-announcements" data-announcement-admin></div>'}`;
+        <div class="announcements-page admin-announcements" data-announcement-admin></div>`;
     }
     else if (tab === 'activity') content = renderActivity(data, { user, moderationActions });
     else if (tab === 'files') content = renderFiles(data);
@@ -622,7 +679,6 @@ export async function renderAdmin(ctx, container, alive) {
       };
     });
 
-    const showUser = (target) => showUserDetails(user, target, reload, () => Boolean(alive()));
     if (tab === 'users') {
       const form = root.querySelector('[data-user-filters]');
       form.onsubmit = (event) => {
@@ -733,15 +789,12 @@ export async function renderAdmin(ctx, container, alive) {
     const activityEnv = { ...env, bindModeration, deleteListing: ctx.deleteListing };
     if (tab === 'activity') bindActivity(root, data, activityEnv);
     else if (tab === 'announcements') {
-      if (announcementView === 'banners') bindAnnouncements(root, data, env);
-      else {
-        const host = root.querySelector('[data-announcement-admin]');
-        announcementAdmin ||= await import('../announcements/view.js');
-        if (active() && host.isConnected) {
-          await announcementAdmin.renderAnnouncementAdmin(host, {
-            user, accountId: ctx.accountId, alive: active, page: announcementView, id: announcementPage?.id || '', reload,
-          });
-        }
+      const host = root.querySelector('[data-announcement-admin]');
+      announcementAdmin ||= await import('../announcements/view.js');
+      if (active() && host.isConnected) {
+        await announcementAdmin.renderAnnouncementAdmin(host, {
+          user, accountId: ctx.accountId, alive: active, page: announcementView, id: announcementPage?.id || '', reload, userLink,
+        });
       }
     }
     if (owner) {

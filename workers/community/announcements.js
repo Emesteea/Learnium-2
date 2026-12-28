@@ -891,6 +891,7 @@ export function createAnnouncementService(h) {
     return {
       id: c.id, announcementId: c.announcement_id, kind: c.kind, blockId: c.block_id,
       body: c.body, author: c.author_name, anonymous: Boolean(c.anonymous),
+      ...(canModerate(user) && (!c.anonymous || user.role === 'owner') ? { authorId: c.user_id } : {}),
       answer: c.answer, answeredAt: c.answered_at,
       createdAt: c.created_at, updatedAt: c.updated_at, isMine: mine,
       canDelete: Boolean(user && !user.suspended && (mine || canModerate(user))),
@@ -1011,13 +1012,13 @@ export function createAnnouncementService(h) {
     if (parts.length === 2 && target === 'summary' && method === 'GET') {
       const audience = user ? 'signed-in' : 'signed-out';
       const rows = await db.all(
-        `SELECT a.id, a.starts_at, a.ends_at,
+        `SELECT a.id, a.starts_at, a.ends_at, f.format,
           EXISTS(SELECT 1 FROM announcement_reads r WHERE r.announcement_id=a.id AND r.user_id=?) AS is_read
-         FROM community_announcements a WHERE ${ACTIVE} AND a.audience IN ('all',?)
+         FROM community_announcements a LEFT JOIN announcement_formats f ON f.announcement_id=a.id WHERE ${ACTIVE} AND a.audience IN ('all',?)
          ORDER BY a.starts_at DESC LIMIT 1000`, user?.id || '', time, time, audience);
       return json({
         version: 1,
-        items: rows.map((r) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, read: Boolean(r.is_read) })),
+        items: rows.map((r) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, read: Boolean(r.is_read), ...(r.format === 'note' ? { format: 'note' } : {}) })),
         unread: rows.filter((r) => !r.is_read).length,
       });
     }
