@@ -2202,7 +2202,8 @@ async function route(request, env, execution) {
       const result = presentAnnouncement(a);
       result.format = formatOf(a);
       result.dismissible = dismissibleOf(a);
-      if (result.format === 'note') result.formatting = formattingOf(a);
+      result.formatting = formattingOf(a);
+      if (result.format !== 'note' && result.body.length > 300) result.formatting = [];
       if (a.extended) {
         result.extended = true;
         if (result.format !== 'note' && result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;

@@ -138,9 +138,9 @@
 }
 
 .announcement-note { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; line-height: 1.55; color: var(--ink); }
-.announcement-note strong, .announcement-note b { font-weight: 800; }
-.announcement-note em, .announcement-note i { font-style: italic; }
-.announcement-note u { text-decoration: underline; text-underline-offset: 2px; }
+.announcement-note strong, .announcement-note b, .community-text strong, .community-text b, .app-announcement p strong, .app-announcement p b { font-weight: 800; }
+.announcement-note em, .announcement-note i, .community-text em, .community-text i, .app-announcement p em, .app-announcement p i { font-style: italic; }
+.announcement-note u, .community-text u, .app-announcement p u { text-decoration: underline; text-underline-offset: 2px; }
 .app-announcement.is-note { background: color-mix(in srgb, var(--blue-light) 55%, var(--panel)); }
 .app-announcement.is-note .announcement-note { flex: 1; font-size: 15px; }
 .announcement-card.announcement-note-card {
@@ -174,6 +174,8 @@
 }
 .announcement-note-toolbar button:hover, .announcement-note-toolbar button[aria-pressed="true"] { border-color: var(--line); background: var(--blue-light); }
 .announcement-note.announcement-note-input { min-height: 110px; padding: 12px 14px; font-size: 15px; font-weight: 400; outline: none; }
+.announcement-note-editor.is-compact .announcement-note-input { min-height: 72px; }
+.announcement-note-editor.is-single .announcement-note-input { min-height: 44px; }
 .announcement-note-input:empty::before { content: attr(data-placeholder); color: var(--muted); }
 [data-note-count].form-error { color: var(--red); }
 .announcement-note-card [data-mark-read] { margin-left: auto; }

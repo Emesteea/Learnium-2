@@ -1,4 +1,4 @@
-// Announcement formats and the limited formatting available for short notes.
+// Announcement formats and the limited bold, italic, and underline formatting.
 import { escapeHtml as esc } from '../utils.js';
 
 export const FORMATS = [
@@ -20,8 +20,8 @@ export function noteText(runs) {
   return (runs || []).map((r) => r.text).join('');
 }
 
-export function noteHtml(a) {
-  const runs = Array.isArray(a?.formatting) && a.formatting.length ? a.formatting : [{ text: a?.body || '' }];
+export function formattedHtml(formatting, text = '') {
+  const runs = Array.isArray(formatting) && formatting.length ? formatting : [{ text: text || '' }];
   return runs.map((run) => {
     let html = esc(run.text || '');
     if (run.underline) html = `<u>${html}</u>`;
@@ -29,6 +29,14 @@ export function noteHtml(a) {
     if (run.bold) html = `<strong>${html}</strong>`;
     return html;
   }).join('');
+}
+
+export function noteHtml(a) {
+  return formattedHtml(a?.formatting, a?.body || '');
+}
+
+export function styledText(text, formatting) {
+  return `<span class="announcement-formatted">${formattedHtml(formatting, text || '')}</span>`;
 }
 
 // A label for places that need a name, such as administration lists.

@@ -279,7 +279,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.click('[data-format=media]');
     await p.waitForSelector('[data-composer]');
     await p.fill('[data-composer] [name=title]', 'Welcome to the new Learnium');
-    await p.fill('[data-composer] [name=body]', 'We have added a dedicated place for news.');
+    await p.fill('[data-rich-editor="body"]', 'We have added a dedicated place for news.');
     const add = async (type) => {
       await p.click(`[data-add="${type}"]`);
       return p.locator('[data-editor-block]').last();
@@ -294,12 +294,12 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     let block = await add('image');
     await block.locator('[data-upload]').setInputFiles(image);
     await p.waitForFunction(() => document.querySelector('[data-editor-block] [data-upload-status]')?.textContent.includes('image.png'));
-    await p.locator('[data-editor-block]').nth(0).locator('[data-field=caption]').fill('A picture of the update');
+    await p.locator('[data-editor-block]').nth(0).locator('[data-rich-editor="caption"]').fill('A picture of the update');
 
     block = await add('video');
     await block.locator('[data-upload]').setInputFiles(vertical);
     await p.waitForFunction(() => [...document.querySelectorAll('[data-upload-status]')].some((n) => n.textContent.includes('vertical.webm')));
-    await p.locator('[data-editor-block]').nth(1).locator('[data-field=caption]').fill('Vertical video caption');
+    await p.locator('[data-editor-block]').nth(1).locator('[data-rich-editor="caption"]').fill('Vertical video caption');
 
     block = await add('video');
     await block.locator('[data-upload]').setInputFiles(landscape);
@@ -314,22 +314,22 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await block.locator('[data-add-entry]').click();
     block = p.locator('[data-editor-block]').last();
     await block.locator('[data-entry-field=question]').fill('Is Learnium free?');
-    await block.locator('[data-entry-field=answer]').fill('Yes, Learnium is free.');
+    await block.locator('[data-rich-editor="answer-0"]').fill('Yes, Learnium is free.');
 
     block = await add('file');
     await block.locator('[data-upload]').setInputFiles(attachment);
     await p.waitForFunction(() => [...document.querySelectorAll('[data-upload-status]')].some((n) => n.textContent.includes('notes.txt')));
-    await p.locator('[data-editor-block]').last().locator('[data-field=caption]').fill('Downloadable notes');
+    await p.locator('[data-editor-block]').last().locator('[data-rich-editor="caption"]').fill('Downloadable notes');
 
     block = await add('link');
     await block.locator('[data-field=url]').fill('https://example.com/news');
     await block.locator('[data-field=label]').fill('Read more news');
 
     block = await add('text');
-    await block.locator('[data-field=text]').fill('More details about the update.');
+    await block.locator('[data-rich-editor="text"]').fill('More details about the update.');
 
     block = await add('callout');
-    await block.locator('[data-field=text]').fill('Save your work before updating.');
+    await block.locator('[data-rich-editor="text"]').fill('Save your work before updating.');
 
     await p.click('[data-preview]');
     await p.locator('#modal-root').getByRole('heading', { name: 'Welcome to the new Learnium' }).waitFor();
@@ -418,7 +418,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await developer.page.waitForSelector('[data-composer]');
     assert.equal(await developer.page.locator('[data-save=release]').count(), 0);
     await developer.page.fill('[data-composer] [name=title]', 'Developer update');
-    await developer.page.fill('[data-composer] [name=body]', 'A draft from a developer.');
+    await developer.page.fill('[data-rich-editor="body"]', 'A draft from a developer.');
     await developer.page.click('[data-save=submit]');
     await developer.page.waitForSelector('.announcement-article');
     const draftId = (await developer.page.evaluate(() => location.hash)).split('/').pop();
@@ -452,7 +452,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await admin.page.click('[data-format=message]');
     await admin.page.waitForSelector('[data-composer]');
     await admin.page.fill('[data-composer] [name=title]', 'Scheduled maintenance');
-    await admin.page.fill('[data-composer] [name=body]', 'Maintenance will take place soon.');
+    await admin.page.fill('[data-rich-editor="body"]', 'Maintenance will take place soon.');
     await admin.page.selectOption('[data-composer] [name=timing]', 'schedule');
     await admin.page.fill('[data-composer] [name=startsAt]', localFuture(2));
     await admin.page.selectOption('[data-composer] [name=expiration]', 'expire');
@@ -520,7 +520,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.click('[data-add=file]');
     await p.locator('[data-upload]').setInputFiles(pdf);
     await p.waitForFunction(() => document.querySelector('[data-upload-status]')?.textContent.includes('Terms & Conditions (v2).pdf'));
-    await p.fill('[data-field=caption]', 'Read the terms');
+    await p.fill('[data-rich-editor="caption"]', 'Read the terms');
     await p.check('[data-composer] [name=banner]');
     await p.waitForSelector('[name=dismissible]');
     await p.uncheck('[name=dismissible]');

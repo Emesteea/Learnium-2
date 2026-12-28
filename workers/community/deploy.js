@@ -1732,7 +1732,7 @@ function createAnnouncementService(h) {
 				audience: a.audience,
 				format: formatOf(a),
 				dismissible: dismissibleOf(a),
-				...formatOf(a) === "note" ? { formatting: formattingOf(a) } : {},
+				formatting: formattingOf(a),
 				startsAt: a.starts_at,
 				endsAt: a.ends_at,
 				createdAt: a.created_at,
@@ -2155,12 +2155,12 @@ function createAnnouncementService(h) {
 			if (b.type === "text") blocks.push({
 				id: blockId,
 				type: "text",
-				text: str(b.text, "Text", 5e3, { required: true })
+				...styledField(b, old.find((o) => o.id === blockId && o.type === "text"), "text", "formatting", "Text", 5e3, true)
 			});
 			else if (b.type === "callout") blocks.push({
 				id: blockId,
 				type: "callout",
-				text: str(b.text, "Important note", 1e3, { required: true })
+				...styledField(b, old.find((o) => o.id === blockId && o.type === "callout"), "text", "formatting", "Important note", 1e3, true)
 			});
 			else if ([
 				"image",
@@ -2177,7 +2177,7 @@ function createAnnouncementService(h) {
 					id: blockId,
 					type: b.type,
 					mediaId,
-					caption: str(b.caption, "Caption", 500)
+					...styledField(b, old.find((o) => o.id === blockId && o.type === b.type), "caption", "captionFormatting", "Caption", 500, false)
 				});
 			} else if (b.type === "link") {
 				let raw = str(b.url, "Link", 2e3, { required: true });
@@ -2194,7 +2194,7 @@ function createAnnouncementService(h) {
 					type: "link",
 					url: url.href,
 					label: str(b.label, "Link title", 160) || url.hostname,
-					description: str(b.description, "Link description", 500)
+					...styledField(b, old.find((o) => o.id === blockId && o.type === "link"), "description", "descriptionFormatting", "Link description", 500, false)
 				});
 			} else if (b.type === "poll") {
 				if (!Array.isArray(b.options) || b.options.length < 2 || b.options.length > 8) bad("A poll needs between 2 and 8 options.");
@@ -2223,11 +2223,12 @@ function createAnnouncementService(h) {
 					id: blockId,
 					type: "qa",
 					prompt: str(b.prompt, "Questions and answers heading", 300) || "Questions and answers",
-					entries: entries.map((e) => {
+					entries: entries.map((e, index) => {
 						if (!isObject(e)) bad("The question and answer are invalid.");
+						const previousEntry = old.find((o) => o.id === blockId && o.type === "qa")?.entries?.[index];
 						return {
 							question: str(e.question, "Question", 500, { required: true }),
-							answer: str(e.answer, "Answer", 2e3, { required: true })
+							...styledField(e, previousEntry, "answer", "formatting", "Answer", 2e3, true)
 						};
 					}),
 					allowQuestions: bool(b.allowQuestions, "Allow questions", true)
@@ -2308,15 +2309,14 @@ function createAnnouncementService(h) {
 				token
 			]);
 		}
-		const format = values.format || (values.blocks.length ? "media" : "message");
 		const formatStatement = [
 			`INSERT INTO announcement_formats (announcement_id,format,dismissible,formatting)
       SELECT ?,?,?,? WHERE /*guard*/
       ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
 			target,
-			format,
+			values.format || (values.blocks.length ? "media" : "message"),
 			Number(values.dismissible !== false),
-			JSON.stringify(format === "note" ? values.formatting || [] : [])
+			JSON.stringify(values.formatting || [])
 		];
 		for (const statement of [formatStatement, ...extra]) {
 			const [sql, ...args] = statement;
@@ -2370,10 +2370,10 @@ function createAnnouncementService(h) {
 		};
 	}
 	function cleanFormatting(input) {
-		if (!Array.isArray(input) || input.length > 200) bad("The short note formatting is invalid.");
+		if (!Array.isArray(input) || input.length > 2e3) bad("The text formatting is invalid.");
 		const runs = [];
 		for (const run of input) {
-			if (!isObject(run) || typeof run.text !== "string") bad("The short note formatting is invalid.");
+			if (!isObject(run) || typeof run.text !== "string") bad("The text formatting is invalid.");
 			const text = run.text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
 			if (!text) continue;
 			const style = {
@@ -2406,6 +2406,22 @@ function createAnnouncementService(h) {
 			...r.underline ? { underline: true } : {}
 		}));
 	}
+	function styledField(source, previous, key, formatKey, name, max, required) {
+		if (source[formatKey] !== void 0) {
+			const runs = cleanFormatting(source[formatKey]);
+			const text = str(runs.map((r) => r.text).join(""), name, max, { required });
+			return {
+				[key]: text,
+				...runs.some((r) => r.bold || r.italic || r.underline) ? { [formatKey]: runs } : {}
+			};
+		}
+		const text = str(source[key], name, max, { required });
+		if (previous && previous[key] === text && Array.isArray(previous[formatKey]) && previous[formatKey].length) return {
+			[key]: text,
+			[formatKey]: previous[formatKey]
+		};
+		return { [key]: text };
+	}
 	async function save(ctx, target = null) {
 		const { db, user, env, request } = ctx;
 		requireCheck(user, isTeam);
@@ -2437,14 +2453,12 @@ function createAnnouncementService(h) {
 		const title = format === "note" ? "" : str(body.title ?? old?.title, "Title", 120, { required: format === "message" });
 		let text = str(body.body !== void 0 ? body.body : old?.body, format === "note" ? "Short note" : "Message", format === "note" ? NOTE_LIMIT : 5e3);
 		let formatting = [];
-		if (format === "note") {
-			if (body.formatting !== void 0) {
-				formatting = cleanFormatting(body.formatting);
-				text = str(formatting.map((r) => r.text).join(""), "Short note", NOTE_LIMIT);
-			} else if (old?.format === "note" && old.body === text) formatting = old.formatting;
-			if (!text) bad("Write the short note.");
-			if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
-		}
+		if (body.formatting !== void 0) {
+			formatting = cleanFormatting(body.formatting);
+			text = str(formatting.map((r) => r.text).join(""), format === "note" ? "Short note" : "Message", format === "note" ? NOTE_LIMIT : 5e3);
+		} else if (old && old.format === format && old.body === text) formatting = old.formatting || [];
+		if (format === "note" && !text) bad("Write the short note.");
+		if (!formatting.some((r) => r.bold || r.italic || r.underline)) formatting = [];
 		const kind = body.kind ?? old?.kind ?? "info";
 		const audience = body.audience ?? old?.audience ?? "all";
 		if (![
@@ -6097,7 +6111,8 @@ async function route(request, env, execution) {
 			const result = presentAnnouncement(a);
 			result.format = formatOf(a);
 			result.dismissible = dismissibleOf(a);
-			if (result.format === "note") result.formatting = formattingOf(a);
+			result.formatting = formattingOf(a);
+			if (result.format !== "note" && result.body.length > 300) result.formatting = [];
 			if (a.extended) {
 				result.extended = true;
 				if (result.format !== "note" && result.body.length > 300) result.body = `${result.body.slice(0, 297)}…`;

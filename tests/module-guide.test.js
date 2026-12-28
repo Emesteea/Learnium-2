@@ -65,8 +65,11 @@ for (const module of modules) {
     assert.ok(example.data.entries.some((entry) => entry.type === 'item' && entry.parentId));
     if (module.id === 'chess') {
       assert.match(prompt, /Add comments on moves when necessary/);
-      assert.match(prompt, /\{Controls the centre\.\}|\{White takes the centre\.\}/);
+      assert.match(prompt, /\{White takes the centre\.\}/);
     }
+    const pasted = prepareChallengeImport(prompt, module);
+    assert.equal(pasted.data.challenges[0].moduleId, module.id);
+    assert.equal(pasted.data.entries.length, example.data.entries.length);
     const { data } = prepareChallengeImport(`Here you go:\n\`\`\`json\n${JSON.stringify(example)}\n\`\`\``, module);
     assert.equal(data.challenges[0].moduleId, module.id);
     assert.notEqual(data.challenges[0].id, 'challenge-1');

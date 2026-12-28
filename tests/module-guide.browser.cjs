@@ -44,11 +44,16 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       assert.equal(example.data.challenges[0].moduleId, id);
 
       const left = await page.locator('.module-guide-content').boundingBox();
-      const right = await page.locator('.module-guide-template').boundingBox();
+      const right = await page.locator('.module-guide-tools').boundingBox();
+      const importBox = await page.locator('.module-guide-import').boundingBox();
+      const templateBox = await page.locator('.module-guide-template').boundingBox();
       assert(right.x > left.x + left.width - 1);
+      assert(Math.abs(importBox.y - (templateBox.y + templateBox.height)) <= 2, JSON.stringify({ importBox, templateBox }));
+      const paste = await page.locator('[data-import-text]').boundingBox();
+      assert(paste.y >= 0 && paste.y + paste.height <= 1000, JSON.stringify(paste));
       await page.screenshot({ path: `${SHOTS}/${id}.png` });
       await page.evaluate(() => window.scrollTo(0, 600));
-      const stuck = await page.locator('.module-guide-template').boundingBox();
+      const stuck = await page.locator('.module-guide-tools').boundingBox();
       assert(stuck.y >= 72 && stuck.y < 120, JSON.stringify(stuck));
       await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -61,12 +66,15 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       await page.fill('[data-import-text]', 'not json');
       await page.click('[data-import-check]');
       assert.match(await page.textContent('[data-import-error]'), /not valid JSON/);
+      await page.click('[data-import-clear]');
+      assert.equal(await page.inputValue('[data-import-text]'), '');
+      assert.equal(await page.textContent('[data-import-error]'), '');
 
       const body = JSON.stringify(example, null, 2);
       if (index % 2) {
         await page.setInputFiles('[data-import-file]', { name: 'challenge.json', mimeType: 'application/json', buffer: Buffer.from(body) });
       } else {
-        await page.fill('[data-import-text]', `\`\`\`json\n${body}\n\`\`\``);
+        await page.fill('[data-import-text]', id === 'chess' ? template : `\`\`\`json\n${body}\n\`\`\``);
         await page.click('[data-import-check]');
       }
       await page.waitForSelector('[data-import-save]');
@@ -145,8 +153,11 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width} page overflows`);
       if (width <= 900) {
         const left = await page.locator('.module-guide-content').boundingBox();
-        const right = await page.locator('.module-guide-template').boundingBox();
+        const right = await page.locator('.module-guide-tools').boundingBox();
+        const templateBox = await page.locator('.module-guide-template').boundingBox();
+        const importBox = await page.locator('.module-guide-import').boundingBox();
         assert(right.y >= left.y + left.height - 1);
+        assert(importBox.y >= templateBox.y + templateBox.height - 2);
       }
       await page.screenshot({ path: `${SHOTS}/page-${width}.png`, fullPage: true });
     }

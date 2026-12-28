@@ -3,7 +3,7 @@ import { esc, enc, options, size } from '../community/shared.js';
 import { openDialog, showToast } from '../dom.js';
 import { currentAccountSession } from '../session.js';
 import { BASE, BLOCKS, KINDS, adminAnnouncementLink, blockHtml } from './content.js';
-import { FORMATS, NOTE_LIMIT, formatOf, noteHtml, noteText, readNote } from './format.js';
+import { FORMATS, NOTE_LIMIT, formatOf, formattedHtml, noteHtml, noteText, readNote } from './format.js';
 
 const DRAFT_KEY = 'learnium2-announcement-composer';
 const LIMITS = { image: 5, video: 15, file: 15 };
@@ -31,12 +31,37 @@ function isoDate(value, original) {
 
 function newBlock(type) {
   const b = { id: crypto.randomUUID(), type };
-  if (type === 'text' || type === 'callout') b.text = '';
-  if (['image', 'video', 'file'].includes(type)) Object.assign(b, { mediaId: '', media: null, caption: '' });
-  if (type === 'link') Object.assign(b, { url: '', label: '', description: '' });
+  if (type === 'text' || type === 'callout') Object.assign(b, { text: '', formatting: [] });
+  if (['image', 'video', 'file'].includes(type)) Object.assign(b, { mediaId: '', media: null, caption: '', captionFormatting: [] });
+  if (type === 'link') Object.assign(b, { url: '', label: '', description: '', descriptionFormatting: [] });
   if (type === 'poll') Object.assign(b, { question: '', options: ['', ''], closed: false });
   if (type === 'qa') Object.assign(b, { prompt: 'Questions and answers', entries: [], allowQuestions: true });
   return b;
+}
+
+function runsOf(text, formatting) {
+  return Array.isArray(formatting) && formatting.length ? formatting : text ? [{ text }] : [];
+}
+
+function styledPayload(text, formatting) {
+  const runs = runsOf(text, formatting);
+  return runs.some((run) => run.bold || run.italic || run.underline) ? runs : undefined;
+}
+
+const FORMAT_TOOLBAR = `<div class="announcement-note-toolbar" role="toolbar" aria-label="Text formatting">
+  <button type="button" data-style="bold" aria-label="Bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
+  <button type="button" data-style="italic" aria-label="Italic" title="Italic (Ctrl+I)"><em>I</em></button>
+  <button type="button" data-style="underline" aria-label="Underline" title="Underline (Ctrl+U)"><u>U</u></button>
+  <button type="button" data-style="removeFormat" aria-label="Clear formatting" title="Clear formatting">Clear</button>
+</div>`;
+
+function richField(label, key, text, formatting, { placeholder = '', rows = 'compact', required = false } = {}) {
+  const id = `rich-${key}`;
+  return `<div class="field"><span id="${esc(id)}">${label}${required ? ' *' : ''}</span>
+    <div class="announcement-note-editor ${rows === 'single' ? 'is-single' : 'is-compact'}">
+      ${FORMAT_TOOLBAR}
+      <div class="announcement-note announcement-note-input" contenteditable="true" role="textbox" aria-multiline="${rows === 'single' ? 'false' : 'true'}" aria-labelledby="${esc(id)}" data-rich-editor="${esc(key)}" data-placeholder="${esc(placeholder)}">${formattedHtml(runsOf(text, formatting), text || '')}</div>
+    </div></div>`;
 }
 
 function videoMetadata(file) {
@@ -67,11 +92,11 @@ function videoMetadata(file) {
 function serializeBlock(b) {
   const base = { id: b.id, type: b.type };
   switch (b.type) {
-    case 'text': case 'callout': return { ...base, text: b.text };
-    case 'image': case 'video': case 'file': return { ...base, mediaId: b.mediaId, caption: b.caption || '' };
-    case 'link': return { ...base, url: normalizeLink(b.url), label: b.label || '', description: b.description || '' };
+    case 'text': case 'callout': return { ...base, text: b.text, ...(styledPayload(b.text, b.formatting) ? { formatting: b.formatting } : {}) };
+    case 'image': case 'video': case 'file': return { ...base, mediaId: b.mediaId, caption: b.caption || '', ...(styledPayload(b.caption, b.captionFormatting) ? { captionFormatting: b.captionFormatting } : {}) };
+    case 'link': return { ...base, url: normalizeLink(b.url), label: b.label || '', description: b.description || '', ...(styledPayload(b.description, b.descriptionFormatting) ? { descriptionFormatting: b.descriptionFormatting } : {}) };
     case 'poll': return { ...base, question: b.question, options: b.options, closed: Boolean(b.closed) };
-    case 'qa': return { ...base, prompt: b.prompt, entries: b.entries || [], allowQuestions: Boolean(b.allowQuestions) };
+    case 'qa': return { ...base, prompt: b.prompt, entries: (b.entries || []).map((e) => ({ question: e.question, answer: e.answer, ...(styledPayload(e.answer, e.formatting) ? { formatting: e.formatting } : {}) })), allowQuestions: Boolean(b.allowQuestions) };
     default: return base;
   }
 }
@@ -215,17 +240,12 @@ export async function renderComposer(content, ctx, existing = null) {
           ${formatsAvailable ? `<label class="field"><span>Format</span><select data-format-select>${options(FORMATS.map((f) => [f.id, f.label]), format)}</select><small>${esc(current.description)}</small></label>` : ''}
           ${note ? `<div class="field"><span id="note-label">Short note *</span>
             <div class="announcement-note-editor">
-              <div class="announcement-note-toolbar" role="toolbar" aria-label="Text formatting">
-                <button type="button" data-style="bold" aria-label="Bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
-                <button type="button" data-style="italic" aria-label="Italic" title="Italic (Ctrl+I)"><em>I</em></button>
-                <button type="button" data-style="underline" aria-label="Underline" title="Underline (Ctrl+U)"><u>U</u></button>
-                <button type="button" data-style="removeFormat" aria-label="Clear formatting" title="Clear formatting">Clear</button>
-              </div>
-              <div class="announcement-note announcement-note-input" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="note-label" data-note-editor data-placeholder="Write a short reminder or greeting…">${noteHtml({ formatting: state.formatting })}</div>
+              ${FORMAT_TOOLBAR}
+              <div class="announcement-note announcement-note-input" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="note-label" data-note-editor data-rich-editor="note" data-placeholder="Write a short reminder or greeting…">${noteHtml({ formatting: state.formatting })}</div>
             </div>
             <small data-note-count></small></div>`
           : `<label class="field"><span>Title ${titleRequired ? '*' : '(optional)'}</span><input name="title" ${titleRequired ? 'required' : ''} maxlength="120" value="${esc(state.title)}" placeholder="What would you like to announce?"></label>
-          <label class="field"><span>Message ${format === 'message' ? '*' : '(optional)'}</span><textarea name="body" rows="${rich ? 4 : 6}" maxlength="5000" placeholder="Write your announcement…">${esc(state.body)}</textarea></label>`}
+          ${richField(format === 'message' ? 'Message' : 'Message (optional)', 'body', state.body, state.formatting, { placeholder: 'Write your announcement…', required: format === 'message' })}`}
         </section>
         ${rich ? `<section class="announcement-panel community-form">
           <div><h2>Content</h2><p class="small-muted">Add only the elements you need, up to 12.</p></div>
@@ -292,6 +312,7 @@ export async function renderComposer(content, ctx, existing = null) {
         return;
       }
       const next = formatSelect.value;
+      syncEditors();
       if (next === 'note') state.formatting = noteText(state.formatting) === state.body ? state.formatting : state.body ? [{ text: state.body }] : [];
       if (note) state.body = noteText(state.formatting);
       if (note && next !== 'note' && !existing) state.banner = false;
@@ -301,17 +322,48 @@ export async function renderComposer(content, ctx, existing = null) {
       content.querySelector('[data-format-select]')?.focus();
     };
 
-    const editor = form.querySelector('[data-note-editor]');
-    if (editor) {
-      const count = form.querySelector('[data-note-count]');
-      const styles = [...form.querySelectorAll('[data-style]')];
-      const syncNote = () => {
-        state.formatting = readNote(editor);
-        state.body = noteText(state.formatting);
-        const length = state.body.length;
-        count.textContent = `${length} of ${NOTE_LIMIT} characters`;
-        count.classList.toggle('form-error', length > NOTE_LIMIT);
-      };
+    function syncEditors() {
+      for (const editor of form.querySelectorAll('[data-rich-editor]')) applyEditor(editor);
+    }
+
+    function applyEditor(editor) {
+      const runs = readNote(editor);
+      const text = noteText(runs);
+      const key = editor.dataset.richEditor;
+      if (key === 'note' || key === 'body') {
+        state.formatting = runs;
+        state.body = text;
+        const count = form.querySelector('[data-note-count]');
+        if (count) {
+          count.textContent = `${text.length} of ${NOTE_LIMIT} characters`;
+          count.classList.toggle('form-error', text.length > NOTE_LIMIT);
+        }
+        return;
+      }
+      const blockNode = editor.closest('[data-editor-block]');
+      const block = state.blocks.find((item) => item.id === blockNode?.dataset.editorBlock);
+      if (!block) return;
+      if (key === 'text') {
+        block.text = text;
+        block.formatting = runs;
+      } else if (key === 'caption') {
+        block.caption = text;
+        block.captionFormatting = runs;
+      } else if (key === 'description') {
+        block.description = text;
+        block.descriptionFormatting = runs;
+      } else if (key.startsWith('answer-')) {
+        const entry = block.entries[Number(key.slice(7))];
+        if (entry) {
+          entry.answer = text;
+          entry.formatting = runs;
+        }
+      }
+    }
+
+    function bindEditor(editor) {
+      const root = editor.closest('.announcement-note-editor');
+      const styles = [...root.querySelectorAll('[data-style]')];
       const syncStyles = () => {
         const selection = getSelection();
         if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
@@ -326,16 +378,17 @@ export async function renderComposer(content, ctx, existing = null) {
           document.execCommand('styleWithCSS', false, false);
           document.execCommand(b.dataset.style, false, null);
           dirty = true;
-          syncNote();
+          applyEditor(editor);
           syncStyles();
         };
       }
-      editor.addEventListener('input', () => { dirty = true; syncNote(); syncStyles(); });
+      editor.addEventListener('input', () => { dirty = true; applyEditor(editor); syncStyles(); });
       editor.addEventListener('keyup', syncStyles);
       editor.addEventListener('mouseup', syncStyles);
       editor.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.isComposing) {
           event.preventDefault();
+          if (editor.closest('.is-single')) return;
           document.execCommand('insertLineBreak');
         }
       });
@@ -344,23 +397,25 @@ export async function renderComposer(content, ctx, existing = null) {
         document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') || '');
       });
       editor.addEventListener('drop', (event) => event.preventDefault());
-      syncNote();
+      applyEditor(editor);
     }
+
+    form.querySelectorAll('[data-rich-editor="note"], [data-rich-editor="body"]').forEach(bindEditor);
 
     function blockEditor(b, index) {
       let inner = '';
-      if (b.type === 'text') inner = field('Text', 'text', b.text, { area: true, max: 5000, rows: 4 });
-      if (b.type === 'callout') inner = field('Important note', 'text', b.text, { area: true, max: 1000 });
+      if (b.type === 'text') inner = richField('Text', 'text', b.text, b.formatting, { placeholder: 'Write the text…' });
+      if (b.type === 'callout') inner = richField('Important note', 'text', b.text, b.formatting, { placeholder: 'Write the important note…' });
       if (['image', 'video', 'file'].includes(b.type)) {
         inner = `<label class="field"><span>${b.media ? 'Replace file' : `Choose ${b.type === 'file' ? 'attachment' : b.type}`}</span>
           <input type="file" data-upload accept="${ACCEPT[b.type]}"></label>
           <div data-upload-status role="status">${b.media ? `<p class="small-muted">${esc(b.media.name)} · ${esc(size(b.media.size))}${b.media.duration ? ` · ${Math.round(b.media.duration)} seconds` : ''}${b.media.storage ? ` · ${b.media.storage === 'owner' ? 'Owner’s Google Drive' : 'Publisher’s Google Drive'}` : ''}</p>` : ''}</div>
-          ${field(b.type === 'file' ? 'Description (optional)' : 'Caption (optional)', 'caption', b.caption, { max: 500 })}`;
+          ${richField(b.type === 'file' ? 'Description (optional)' : 'Caption (optional)', 'caption', b.caption, b.captionFormatting, { rows: 'single', placeholder: b.type === 'file' ? 'Describe the file…' : 'Add a caption…' })}`;
       }
       if (b.type === 'link') {
         inner = field('Web address', 'url', b.url, { type: 'url', max: 2000, placeholder: 'https://' })
           + field('Link title (optional)', 'label', b.label, { max: 160 })
-          + field('Description (optional)', 'description', b.description, { max: 500 });
+          + richField('Description (optional)', 'description', b.description, b.descriptionFormatting, { rows: 'single', placeholder: 'Describe the link…' });
       }
       if (b.type === 'poll') {
         inner = field('Poll question', 'question', b.question, { max: 300 })
@@ -373,7 +428,7 @@ export async function renderComposer(content, ctx, existing = null) {
         inner = field('Heading', 'prompt', b.prompt, { max: 300 })
           + b.entries.map((e, i) => `<div class="announcement-subblock community-form">
             <label class="field"><span>Question ${i + 1}</span><input data-entry="${i}" data-entry-field="question" maxlength="500" value="${esc(e.question)}"></label>
-            <label class="field"><span>Answer</span><textarea data-entry="${i}" data-entry-field="answer" rows="2" maxlength="2000">${esc(e.answer)}</textarea></label>
+            ${richField('Answer', `answer-${i}`, e.answer, e.formatting, { placeholder: 'Write the answer…' })}
             <div><button type="button" class="button button-quiet button-small" data-remove-entry="${i}">Remove question</button></div></div>`).join('')
           + (b.entries.length < 10 ? '<div><button type="button" class="button button-secondary button-small" data-add-entry>＋ Add prepared question and answer</button></div>' : '')
           + `<label class="community-check"><input type="checkbox" data-toggle="allowQuestions" ${b.allowQuestions ? 'checked' : ''}><span>Allow learners to ask questions</span></label>`;
@@ -390,6 +445,7 @@ export async function renderComposer(content, ctx, existing = null) {
 
     async function connectDrive() {
       try {
+        syncEditors();
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), accountId, hash: location.hash, state }));
       } catch {
         throw new Error('Your browser could not save this draft. Allow browser storage and try again.');
@@ -518,9 +574,11 @@ export async function renderComposer(content, ctx, existing = null) {
     }
 
     function drawBlocks() {
+      syncEditors();
       blocksRoot.innerHTML = state.blocks.map(blockEditor).join('');
       blocksRoot.querySelectorAll('[data-editor-block]').forEach((node) => {
         const b = state.blocks.find((item) => item.id === node.dataset.editorBlock);
+        node.querySelectorAll('[data-rich-editor]').forEach(bindEditor);
         node.addEventListener('input', (event) => {
           const t = event.target;
           if (t.dataset.field) b[t.dataset.field] = t.value;
@@ -588,12 +646,13 @@ export async function renderComposer(content, ctx, existing = null) {
         dirty = true;
         drawBlocks();
         const node = blocksRoot.lastElementChild;
-        node?.querySelector('input, textarea')?.focus();
+        node?.querySelector('input, textarea, [data-rich-editor]')?.focus();
       };
     });
     form.querySelector('[data-connect-owner]')?.addEventListener('click', () => connectDrive().catch(showError));
 
     form.querySelector('[data-preview]').onclick = () => {
+      syncEditors();
       const blocks = rich ? state.blocks.map((b) => b.type === 'poll'
         ? { ...b, options: b.options.map((label, i) => ({ id: String(i), label, votes: 0 })), totalVotes: 0 }
         : b.type === 'link' ? { ...b, url: normalizeLink(b.url) } : b) : [];
@@ -603,7 +662,7 @@ export async function renderComposer(content, ctx, existing = null) {
         body: `<div class="community-page announcements-page announcement-preview">${note
           ? `<article class="announcement-card announcement-note-card is-${esc(state.kind)}"><div class="announcement-note">${noteHtml({ formatting: state.formatting, body: 'Write your short note to preview it.' })}</div></article>`
           : `${title ? `<h1>${esc(title)}</h1>` : ''}
-          ${state.body ? `<div class="community-text">${esc(state.body)}</div>` : ''}
+          ${state.body ? `<div class="community-text">${formattedHtml(state.formatting, state.body)}</div>` : ''}
           ${blocks.map((b) => blockHtml(b, { preview: true })).join('')}`}</div>`,
       });
       media.mount(body, blocks.map((b) => b.media));
@@ -614,10 +673,10 @@ export async function renderComposer(content, ctx, existing = null) {
         if (saving || uploading) return;
         errorBox.textContent = '';
         try {
+          syncEditors();
           const blocks = rich ? state.blocks : [];
           if (note) {
-            state.formatting = readNote(editor);
-            state.body = noteText(state.formatting);
+            const editor = form.querySelector('[data-note-editor]');
             if (!state.body) { editor.focus(); throw new Error('Write the short note.'); }
             if (state.body.length > NOTE_LIMIT) { editor.focus(); throw new Error(`Short notes must be ${NOTE_LIMIT} characters or fewer.`); }
           } else {
@@ -626,15 +685,19 @@ export async function renderComposer(content, ctx, existing = null) {
               throw new Error('Enter a title.');
             }
             if (!rich && !state.body.trim()) {
-              form.elements.body.focus();
+              form.querySelector('[data-rich-editor="body"]')?.focus();
               throw new Error('Write the message.');
+            }
+            if (state.body.length > 5000) {
+              form.querySelector('[data-rich-editor="body"]')?.focus();
+              throw new Error('The message must be 5000 characters or fewer.');
             }
             if (rich && !state.body.trim() && !blocks.length) throw new Error('Add a message or at least one content element.');
           }
           for (const b of blocks) {
             const problem = blockProblem(b);
             if (problem) {
-              [...blocksRoot.children].find((n) => n.dataset.editorBlock === b.id)?.querySelector('input, textarea')?.focus();
+              [...blocksRoot.children].find((n) => n.dataset.editorBlock === b.id)?.querySelector('input, textarea, [data-rich-editor]')?.focus();
               throw new Error(problem);
             }
           }
@@ -652,8 +715,7 @@ export async function renderComposer(content, ctx, existing = null) {
             title: note ? '' : state.title, body: state.body, kind: state.kind, audience: state.audience,
             banner: note || state.banner, pinned: state.pinned, commentsEnabled: note ? false : state.commentsEnabled,
             blocks: blocks.map(serializeBlock), action, startsAt, endsAt,
-            ...(formatsAvailable ? { format, dismissible: state.dismissible } : {}),
-            ...(note ? { formatting: state.formatting } : {}),
+            ...(formatsAvailable ? { format, dismissible: state.dismissible, formatting: state.formatting } : {}),
             ...(existing ? { revision: state.revision } : {}),
           };
           saving = true;

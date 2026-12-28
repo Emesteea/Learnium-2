@@ -86,8 +86,8 @@ Open **Modules** in the top bar to read about each available module and how to u
 
 1. Open a module on the **Modules** page and copy or download its **AI template**.
 2. Give the template to an AI assistant of your choice and describe the subject and lessons you want. The template asks for complete lessons, nested Items, and practice for each topic.
-3. Paste the assistant's response into **Import a challenge**, or upload it as a file.
-4. Choose **Preview challenge**, then **Add challenge**. The challenge is added to the current profile.
+3. Paste the assistant's response into **Import a challenge**, which sits directly under the AI template, or upload it as a file. Use **Clear** to empty the paste area.
+4. Choose **Preview challenge**, then **Add challenge**. The challenge is added to the current profile. Pasting a module's own AI template also previews its example challenge.
 5. Open the challenge and follow its **Next steps** entry to add any images or Reference files yourself.
 
 Learnium does not contact an AI service. It checks the structure of the file and reports which entry has a problem. Review the content for accuracy yourself.

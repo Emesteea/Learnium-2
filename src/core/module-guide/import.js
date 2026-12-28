@@ -7,17 +7,49 @@ const MAX_ENTRIES = 2000;
 const MAX_LENGTH = 5 * 1024 * 1024;
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced'];
 
+function jsonObjectAt(text, start) {
+  if (text[start] !== '{') return null;
+  let depth = 0;
+  let quote = false;
+  let escape = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (escape) escape = false;
+      else if (ch === '\\') escape = true;
+      else if (ch === '"') quote = false;
+      continue;
+    }
+    if (ch === '"') { quote = true; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function challengeJson(text) {
+  const marker = /\{\s*"format"\s*:/.exec(text);
+  if (marker) {
+    const object = jsonObjectAt(text, marker.index);
+    if (object) return object;
+  }
+  if (text.startsWith('{')) return text;
+  const start = text.indexOf('{');
+  const object = start === -1 ? null : jsonObjectAt(text, start);
+  if (object) return object;
+  const end = text.lastIndexOf('}');
+  return start !== -1 && end > start ? text.slice(start, end + 1) : text;
+}
+
 export function parseChallengeText(input) {
   const text = String(input || '').trim();
   if (!text) fail('Paste the challenge JSON or choose a file first.');
   if (text.length > MAX_LENGTH) fail('This challenge is too large to import.');
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  let body = fenced ? fenced[1].trim() : text;
-  if (!body.startsWith('{')) {
-    const start = body.indexOf('{');
-    const end = body.lastIndexOf('}');
-    if (start !== -1 && end > start) body = body.slice(start, end + 1);
-  }
+  const body = challengeJson(fenced ? fenced[1].trim() : text);
   try {
     return JSON.parse(body);
   } catch (error) {
