@@ -70,6 +70,7 @@ node tests/google-drive-sync.browser.cjs
 node tests/profiles.browser.cjs
 node tests/community.browser.cjs
 node tests/administration.browser.cjs
+node tests/explorer.browser.cjs
 ```
 
 `tests/accounts.browser.cjs` covers the welcome page, guest transfer, separate sign-in and Drive connections, multiple devices, storage cleanup and restore, disconnection, sign-out, and migration of existing users.

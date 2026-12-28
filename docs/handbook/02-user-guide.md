@@ -31,9 +31,21 @@ Use a challenge's actions menu to pin it, edit it, open its settings, export it,
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
+### File explorer
+
+The file explorer lists challenges with all their nested contents. Open it with the button below the logo on the homepage, or press **Ctrl+Shift+E** anywhere. It shows every active challenge and has these controls:
+
+- **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
+- **Expand all** and **Collapse all** open or close every listed level.
+- **Lock** keeps the explorer open on that device, even after Learnium is closed and reopened. It cannot be closed until it is unlocked. An unlocked explorer stays open between pages and starts closed the next time Learnium loads.
+
+Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use **This challenge** and **All challenges** to switch. Press the same shortcut again to close an unlocked explorer. Shortcuts do nothing while you are typing.
+
+Opening another entry saves your changes, or asks first if practice is in progress. On a phone, the explorer slides over the page, closes after you open an entry, and has no lock.
+
 ## Build a syllabus
 
-Open a challenge to see its syllabus. A **Contents** panel lists the challenge hierarchy. Select an entry in the panel to open it. **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries, and **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level. Use **Items** to group content, and nest Items as deeply as you need. For example:
+Open a challenge to see its syllabus. Select **Contents** to browse it in the [file explorer](#file-explorer). **Ctrl+Left** and **Ctrl+Right** move between neighbouring entries, and **Ctrl+Shift+Left** and **Ctrl+Shift+Right** move up or down a level. Use **Items** to group content, and nest Items as deeply as you need. For example:
 
 ```text
 Learning web development
