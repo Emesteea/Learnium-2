@@ -134,6 +134,7 @@ export const chessGuide = {
   ],
   exampleTitle: 'Chess fundamentals',
   exampleCategory: 'Chess',
+  sources: 'established chess databases, recognised opening references, and material from titled players and chess federations',
   promptNotes: [
     'Every FEN must be a legal position and every move must be legal in standard algebraic notation. Prefer well-known positions and games you are confident about.',
     'Add comments on moves when necessary. Put each comment in curly braces immediately after the move, as shown in the example data. Comment only when the comment explains an idea, a plan, or a mistake.',

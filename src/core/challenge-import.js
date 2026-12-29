@@ -1,6 +1,7 @@
 import { restoreExportedFile } from './storage-manager.js';
 import { getModule, unavailableDisciplineMessage } from './modules.js';
-import { prepareChallengeImport, saveChallengeImport } from './module-guide/import.js';
+import { prepareChallengeImport } from './module-guide/import.js';
+import { ITEM_ELSEWHERE, ITEM_FORMAT } from './module-guide/template.js';
 
 const MAX_FILE = 15 * 1024 * 1024;
 
@@ -15,7 +16,12 @@ export async function importChallengeFile(file) {
   let parsed = null;
   try { parsed = JSON.parse(text); } catch { parsed = null; }
 
-  const backup = parsed && ['chess-notebook-backup', 'learnium-2-profiles-backup'].includes(parsed.format);
+  if (parsed?.format === ITEM_FORMAT) throw new Error(ITEM_ELSEWHERE);
+  // Files written from the AI template carry none of the marks Learnium adds to its own exports.
+  const rows = parsed?.data?.challenges;
+  const generated = parsed?.format === 'chess-notebook-backup' && !parsed.appVersion && !parsed.createdAt && !parsed.profile
+    && Array.isArray(rows) && rows.length === 1 && rows[0]?.moduleId && !rows[0].createdAt && !parsed.data.sessions;
+  const backup = parsed && !generated && ['chess-notebook-backup', 'learnium-2-profiles-backup'].includes(parsed.format);
   if (backup) {
     try {
       const result = await restoreExportedFile(new File([text], file.name || 'challenge.json', { type: 'application/json' }));
@@ -30,8 +36,6 @@ export async function importChallengeFile(file) {
   const moduleId = parsed?.data?.challenges?.[0]?.moduleId || 'chess';
   const module = getModule(moduleId);
   if (!module) throw new Error(unavailableDisciplineMessage(moduleId));
-  const prepared = prepareChallengeImport(text, module);
-  const challenge = await saveChallengeImport(prepared);
-  refresh();
-  return { kind: 'import', challenge, restored: 1, copied: 0, skipped: 0 };
+  // The caller confirms the details before anything is saved.
+  return { kind: 'review', prepared: prepareChallengeImport(text, module, { lenient: true }) };
 }

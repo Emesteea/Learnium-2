@@ -442,3 +442,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Annotated Git tags point to the last commit of each step. The combined branch keeps all of those commits for a merge commit. `tests/account-reset.browser.cjs` now expects the Select item in the challenge menu.
 - **Verification:** Unit tests, the frontend and Worker builds, and the full set of browser tests.
 - **References:** Branch `cursor/045-combined-redesign-e681`, built from `cursor/044-navigation-modules-and-open-buttons-e681`.
+
+## 2026-12-29 — Customisable AI templates, topic import, and Item export
+
+- **Changes:** AI templates ask for research and offer Guided and Quick workflows, presets, and six ordered settings. Importing a generated challenge opens a pre-filled creation form. **Import item** adds one generated topic or exported Item anywhere in a challenge, and **Export item** saves an Item to a file. Failed imports offer a fix request for the AI.
+- **Decisions and reasons:** The owner wanted better researched, more detailed material and a way to build challenges one topic at a time. One main Item per import and a single entry point on the challenge page keep the flow simple.
+- **Alternatives considered:** A separate stored template for every combination of settings, and an import option inside every Item.
+- **Techniques:** `preferences.js` defines each option once and `buildPrompt()` assembles the prompt. Item files use the distinct `learnium-2-item` format, and exports reuse the Community content adapters to validate untrusted files and drop progress.
+- **Verification:** Unit tests, the frontend build, and browser checks with `tests/item-transfer.browser.cjs` and related tests.
+- **References:** Branch `cursor/046-ai-templates-and-item-transfer-e681`.

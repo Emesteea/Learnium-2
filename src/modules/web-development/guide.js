@@ -107,6 +107,7 @@ export const webGuide = {
   ],
   exampleTitle: 'Web development basics',
   exampleCategory: 'Web Development',
+  sources: 'MDN Web Docs, web standards, and official documentation',
   promptNotes: [
     'Use plain HTML, CSS, and JavaScript that runs directly in a browser without a build step.',
     'Escape quotes and line breaks correctly inside JSON strings.',
