@@ -17,7 +17,7 @@ const SHOTS = process.env.ITEM_SHOTS;
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    const shot = async (name) => { if (SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+    const shot = async (name) => { if (SHOTS) { await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove())); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
     const db = (fn, arg) => page.evaluate(async ([body, value, base]) => {
       const load = (path) => import(/* @vite-ignore */ `${base}src/${path}`);
       return new Function('load', 'arg', `return (async () => { ${body} })()`)(load, value);

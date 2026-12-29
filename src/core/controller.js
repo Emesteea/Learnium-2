@@ -634,7 +634,7 @@ async function reviewChallengeImport(prepared, done) {
   }, currentCategories(), {
     values,
     notice: prepared.warnings?.length ? `<p class="import-warning">Check these details, which were missing or invalid: ${escapeHtml(prepared.warnings.join(', '))}.</p>` : '',
-    contents: `<div class="import-contents"><strong>Contents</strong><span class="small-muted">${prepared.counts.map((item) => `${escapeHtml(item.label)}: ${item.count}`).join(' · ')}</span>${outlineMarkup(prepared.data.entries, (type) => labels.get(type) || type)}</div>`,
+    contents: `<details class="import-contents"><summary><strong>Contents</strong> <span class="small-muted">${prepared.counts.map((item) => `${escapeHtml(item.label)}: ${item.count}`).join(' · ')}</span></summary>${outlineMarkup(prepared.data.entries, (type) => labels.get(type) || type)}</details>`,
   });
 }
 

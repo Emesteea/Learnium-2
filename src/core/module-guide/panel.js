@@ -132,7 +132,7 @@ export function templatePanel(module, { scope = 'challenge', context = null, det
       select.disabled = !active;
       const rows = optionsFor(id, scope).map((row) => {
         const reason = blockedReason(id, row.id, draft, scope);
-        const note = reason ? ` (${reason.toLowerCase()})` : active && row.id === suggested[id] ? ' (default)' : '';
+        const note = reason ? ` (${reason.toLowerCase()})` : active && !draft[id] && row.id === suggested[id] ? ' (default)' : '';
         return `<option value="${row.id}" ${reason ? `disabled title="${esc(reason)}"` : ''} ${draft[id] === row.id ? 'selected' : ''}>${esc(row.label + note)}</option>`;
       }).join('');
       const empty = skipped ? 'Not needed' : active ? 'Choose…' : (optionsFor(id, scope).find((row) => row.id === suggested[id])?.label || '');

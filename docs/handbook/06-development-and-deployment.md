@@ -79,6 +79,7 @@ node tests/views.browser.cjs
 node tests/selection.browser.cjs
 node tests/clipboard-link.browser.cjs
 node tests/navigation.browser.cjs
+node tests/item-transfer.browser.cjs
 node tests/admin-headers.browser.cjs
 ```
 

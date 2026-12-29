@@ -86,7 +86,8 @@ export function showItemImport(challenge, existing, done) {
     const root = entries.find((entry) => !entry.parentId);
     const counts = new Map();
     for (const entry of entries) counts.set(entry.type, (counts.get(entry.type) || 0) + 1);
-    const extras = [prepared.settings.length && `${prepared.settings.length} attached file(s)`, prepared.annotations.length && `${prepared.annotations.length} annotation(s)`].filter(Boolean);
+    const plural = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
+    const extras = [plural(prepared.settings.length, 'attached file'), plural(prepared.annotations.length, 'annotation')].filter(Boolean);
     preview.innerHTML = `${prepared.needsWrap ? '<p class="import-warning">This content does not have a single main Item. Importing will put all of it inside one new Item.</p>' : ''}
       <label class="field"><span>Item name</span><input data-item-title value="${esc(root.title)}" required></label>
       <div class="import-contents" style="margin:0"><span class="small-muted">${esc([...[...counts].map(([type, n]) => `${label(type)}: ${n}`), ...extras].join(' · '))}</span>${outlineMarkup(entries, label)}</div>

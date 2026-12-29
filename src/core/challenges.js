@@ -12,6 +12,7 @@ export function showCreateChallengeForm(onSave, categories = [], imported = null
   const startId = values.moduleId || defaultId;
   const body = openDialog({
     title: "Create a challenge",
+    wide: Boolean(imported),
     body: `<form class="challenge-form">${imported?.notice || ""}
     <div class="form-grid">
       ${selectField("Discipline", "moduleId", startId, disciplines.map((discipline) => [discipline.id, discipline.available ? discipline.name : `${discipline.name} (under development)`]))}
@@ -20,7 +21,7 @@ export function showCreateChallengeForm(onSave, categories = [], imported = null
       ${inputField("Start date", "startDate", values.startDate || "", { type: "date" })}
       ${inputField("Target date", "targetDate", values.targetDate || "", { type: "date" })}
       ${challengeClassificationFields(values, categories)}
-      <div class="full-width">${textArea("Description", "description", values.description || "", { rows: 3 })}</div>
+      <div class="full-width">${textArea("Description", "description", values.description || "", { rows: imported ? 2 : 3 })}</div>
     </div>${imported?.contents || ""}<div class="form-error" data-form-error role="alert"></div>
     <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary"${imported ? " data-import-save" : ""}>Create challenge</button></div>
   </form>`,

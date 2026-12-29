@@ -150,13 +150,21 @@ Open **Modules** in the main navigation to read about each available module and 
 
 ### Build a challenge with an AI assistant
 
-1. Open a module on the **Modules** page and copy or download its **AI template**.
-2. Give the template to an AI assistant of your choice and describe the subject and lessons you want. The template asks for complete lessons, nested Items, and practice for each topic.
+1. Open a module on the **Modules** page. Keep the **Standard** template, pick another ready-made one, or choose **Customise manually…** to set purpose, approach, depth, size, practice, and tone in order and then choose **Generate**. Options that conflict with earlier choices are unavailable. **Outline only** asks for the course structure alone. **Details** adds your topic, level, goal, and language. Copy or download the template.
+2. Give the template to an AI assistant of your choice. It is asked to research reliable sources. In **Guided** mode it proposes an outline and waits for your approval; in **Quick** mode it replies with the JSON at once.
 3. Paste the assistant's response into **Import a challenge**, which sits directly under the AI template, or upload it as a file. Use **Clear** to empty the paste area.
-4. Choose **Preview challenge**, then **Add challenge**. The challenge is added to the current profile. Pasting a module's own AI template also previews its example challenge.
+4. Choose **Preview challenge**. The creation form opens with the details filled in, so you can adjust them before choosing **Create challenge**. The challenge is added to the current profile. Pasting a module's own AI template also previews its example challenge.
 5. Open the challenge and follow its **Next steps** entry to add any images or Reference files yourself.
 
-Learnium does not contact an AI service. It checks the structure of the file and reports which entry has a problem. Review the content for accuracy yourself.
+Learnium does not contact an AI service. It checks the structure of the file and reports which entry has a problem. **Copy fix request for AI** gives you a message to send back to the assistant. Review the content for accuracy yourself.
+
+### Build a challenge topic by topic
+
+On the main page of a challenge, choose **Import → Import item**. The dialog holds a single-topic template for that module, with the same choices as the full template and the challenge's details filled in. The assistant returns one main Item containing everything for the topic. Paste the response or choose a file, preview it, and pick where in the current challenge to put it.
+
+### Export an Item
+
+Right-click any Item, in the syllabus or the explorer, and choose **Export item**. The file keeps the Item's contents, Reference files, and Chess annotations, and leaves out progress and practice history. Import it with **Import item**; each import creates a new copy. Items containing only shared tools can go into any discipline, while specialised tools need the same discipline.
 
 ### Chess
 
