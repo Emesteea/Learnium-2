@@ -314,8 +314,10 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.fill('#modal-root [name=identityName]', 'Olivia');
     await p.click('#modal-root button[type=submit]');
     await p.getByText('Start with the Italian Game.').waitFor();
+    await p.setViewportSize({ width: 1280, height: 500 });
     await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await p.click('.compact-bar .compact-back');
+    await p.setViewportSize({ width: 1440, height: 1000 });
     await p.waitForSelector('[data-admin-tab=announcements][aria-selected=true]');
     await p.click('[data-admin-tab=listings]');
     await p.locator('.community-admin-row h3 a', { hasText: 'Chess openings' }).click();
