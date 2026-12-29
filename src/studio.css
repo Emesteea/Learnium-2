@@ -540,8 +540,13 @@ html .compact-progress .dashboard-panel { margin: 8px 0 0; }
   html #app-shell > .topbar .main-navigation a.is-active { box-shadow: inset 3px 0 #d7c4a3; }
 }
 
+
 @media (min-width: 861px) and (max-width: 980px) {
-  html .topbar .main-navigation a { padding-inline: 8px; }
+  html #app-shell > .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding-block: 8px 6px; }
+  html #app-shell > .topbar > .brand { grid-area: 1 / 1; }
+  html #app-shell > .topbar > .topbar-actions { grid-area: 1 / 2; }
+  html #app-shell > .topbar .main-navigation { grid-area: 2 / 1 / 3 / -1; margin: 0; }
+  html #app-shell > .topbar .main-navigation a { flex: 1; min-height: 34px; }
 }
 
 /* Narrow screens: the five main pages move to a bottom bar. */
@@ -610,10 +615,21 @@ html .compact-progress .dashboard-panel { margin: 8px 0 0; }
   html .challenge-controls :is(.challenge-filter-option, .sort-control, .challenge-advanced-filters) { grid-column: 1 / -1; }
   html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: 100%; max-width: none; }
   html .challenge-controls .challenge-advanced-filters { grid-template-columns: minmax(0, 1fr); }
+  html .challenge-controls.is-open .challenge-more-filters { display: none; }
+  html .challenge-controls.is-open .challenge-advanced-filters[hidden] { display: grid; }
+  html .challenge-controls.is-open .challenge-advanced-filters { gap: 6px; padding: 0; border: 0; background: none; }
+  html .challenge-controls [data-clear-challenge-filters] { grid-column: 1 / -1; order: 11; justify-content: center; }
+  html .challenge-controls .section-title span:not(.visually-hidden) { grid-column: 1 / -1; }
   html .challenge-controls:not(.is-open):has(.challenge-search) :is(.challenge-filter-option, .sort-control, .challenge-more-filters, .challenge-advanced-filters) { display: none; }
   html .challenge-controls.is-open { max-height: calc(100dvh - var(--topbar-height, 60px) - var(--announcement-height, 0px) - var(--bottom-nav, 0px) - 80px); overflow-y: auto; }
   html .challenge-card-top { padding-right: 92px; }
 }
 @media (max-width: 360px) {
   html #app-shell > .topbar .main-navigation a { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+@media (min-width: 761px) {
+  html .challenge-controls .challenge-tabs, html .challenge-controls .challenge-more-filters { flex: none; white-space: nowrap; }
+  html .challenge-controls .challenge-search { flex: 2 1 120px; min-width: 110px; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control) { flex: 1 1 110px; min-width: 100px; max-width: 160px; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: 100%; max-width: none; }
 }

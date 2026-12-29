@@ -84,7 +84,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.click('#challenge-controls-toggle');
-    await page.locator('[data-more-challenge-filters]').click();
+    assert.equal(await page.locator('#challenge-filter-category').isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.selectOption('#challenge-filter-module', 'chess');
     assert.equal((await titles()).length, 2);

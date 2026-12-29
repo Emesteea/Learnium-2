@@ -349,7 +349,8 @@ function addFile(metadata, content) {
     await a.page.waitForSelector('#drive-warning:not([hidden])');
     assert((await a.page.locator('#drive-warning').innerText()).includes('Connect now'));
     const bannerBox = await a.page.locator('#drive-warning').boundingBox();
-    assert(Math.abs(bannerBox.width - 1440) < 2, `Banner width ${bannerBox.width}`);
+    const railBox = await a.page.locator('.topbar').boundingBox();
+    assert(Math.abs(bannerBox.width - (1440 - railBox.width)) < 2, `Banner width ${bannerBox.width}`);
     await shot(a, 'accounts-warning-desktop.png');
 
     step('community without Drive');
