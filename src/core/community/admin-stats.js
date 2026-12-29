@@ -1,5 +1,5 @@
 import { showToast } from '../dom.js';
-import { esc, link, discipline, size, statusLabel } from './shared.js';
+import { esc, adminLink as link, discipline, size, statusLabel } from './shared.js';
 import {
   arr, obj, num, fmt, utcToday, offsetDay, validDay, utc, query, adminApi,
   heading, badge, field, cards, table, downloadCSV, exportButton, runExport, collectPages,

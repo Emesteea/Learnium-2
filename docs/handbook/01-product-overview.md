@@ -75,7 +75,7 @@ Mathematics and Music appear in the discipline list as under development and can
 
 The current application includes:
 
-- A homepage with platform-wide progress and challenge management.
+- A dashboard with platform-wide progress and a homepage for challenge management.
 - The four discipline modules listed above.
 - One default profile, with the option to create two more.
 - Optional Learnium accounts through Google sign-in, guest use with automatic transfer of guest data on sign-in, and synchronisation of all profiles through one separately connected Google Drive.
@@ -83,7 +83,7 @@ The current application includes:
 - A free Community section for discovering, copying, and publishing official and community challenges, with favourites, likes, comments, and moderation.
 - Manual and automatic backups, with selective export and restore across profiles.
 - Light, dark, and device-based themes.
-- Public Help & About, Privacy Policy, and Terms of Service pages, and in-app feedback with replies.
+- Public Help & About, Privacy Policy, and Terms of Service pages, in-app feedback with replies, and personal notifications for signed-in users.
 - An administration panel with user activity monitoring, comment moderation, usage statistics, feedback management, announcements, and other moderation tools.
 
 Learnium is a personal learning application. It does not currently include real-time collaboration, payments, or a built-in AI tutor. See [History and future](07-history-and-future.md) for possible extensions.

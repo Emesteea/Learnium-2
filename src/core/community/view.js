@@ -1,5 +1,7 @@
 import { getAll } from '../db.js';
+import { bindDetails, bindViewSwitcher, detailsButton, detailsPanel, isExpanded, viewOf, viewSwitcher, viewTableHead } from '../views.js';
 import { getModule, listModules } from '../modules.js';
+import { bindSelection, countBy, fillSide, quickOpen, selectButton, sideFacts, sideHead, withSide } from '../selection.js';
 import { getCommunityConnection as getConnection } from '../session.js';
 import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
 import { identityFields, bindIdentity, readIdentity, applyIdentity, defaultProfileName } from './identity.js';
@@ -12,7 +14,7 @@ import { challengeTileAttributes, moduleIcon } from '../module-colors.js';
 import { startPublishing, takePublishDraft, revokeFiles } from './publish.js';
 import { renderAdmin, closeAdmin, bindModeration, moderationActions } from './admin.js';
 import {
-  esc, enc, link, listingPath, discipline, date, size, difficulty, statusLabel, options,
+  esc, enc, link, adminLink, listingPath, discipline, date, size, difficulty, statusLabel, options,
   toastError, requireSignIn, mountPreview, formDialog, detailFields, readDetails, LANGUAGES,
 } from './shared.js';
 
@@ -82,6 +84,28 @@ const ctx = {
   editDetails: (listing, done) => editDetails(listing, done),
   deleteListing: (listing, done) => deleteListing(listing, done),
 };
+// Team controls appear only inside the Admin Panel.
+const adminCtx = Object.create(ctx, Object.getOwnPropertyDescriptors({
+  admin: true,
+  publish: (options = {}) => startPublishing(adminCtx, options),
+  openListing: (id) => navigate(adminLink(id)),
+  renderDetail: (container, listing, alive, admin) => renderDetail(listing.id, container, alive, '', admin.tab, { ...admin, listing }),
+}));
+
+// Outside the Admin Panel, team members see a challenge as any other learner would.
+function publicListing(listing) {
+  if (!listing) return listing;
+  const { actualAuthor, publisher, ...rest } = listing;
+  if (!rest.isMine) {
+    delete rest.moderationReason;
+    delete rest.pendingUpdate;
+  }
+  return rest;
+}
+function publicComment(comment, listing) {
+  const { actualAuthor, ...rest } = comment;
+  return { ...rest, canDelete: Boolean(rest.canDelete && (rest.isMine || listing.isMine)) };
+}
 
 function footer() {
   return `<footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
@@ -102,6 +126,10 @@ function tabs(active) {
 }
 
 function bindShell(container) {
+  // On phones the tabs scroll sideways, so bring the current one into view.
+  const strip = container.querySelector('.community-tabs');
+  const current = strip?.querySelector('.is-active');
+  if (current && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = current.getBoundingClientRect().left - strip.getBoundingClientRect().left - 40;
   container.querySelector('[data-profile]')?.addEventListener('click', showCommunityProfile);
   container.querySelector('[data-signin]')?.addEventListener('click', () => requireSignIn());
   container.querySelectorAll('[data-publish]').forEach((button) => { button.onclick = () => ctx.publish(); });
@@ -148,7 +176,7 @@ export async function renderCommunity() {
     } else if (route.page === 'admin' && staff()) {
       container.classList.add('admin-shell');
       container.innerHTML = '<div data-community-content></div>';
-      await renderAdmin(ctx, container.querySelector('[data-community-content]'), alive);
+      await renderAdmin(adminCtx, container.querySelector('[data-community-content]'), alive);
     } else if (route.page === 'admin') {
       container.innerHTML = `<div class="empty-state"><h1>Administration is unavailable</h1>
         <p>${esc(authWarning || (user ? 'Your account does not have access to administration.' : 'Sign in with an authorised account to open administration.'))}</p>
@@ -157,9 +185,10 @@ export async function renderCommunity() {
       container.querySelector('[data-home]').onclick = () => host.goHome();
     } else {
       container.innerHTML = `
-        <div class="page-heading-row"><div><div class="eyebrow">Learn together</div><h1>Community</h1><p class="page-lede">Discover free challenges shared by Learnium and other learners.</p></div><button type="button" class="button button-primary button-large" data-publish>＋ Publish a challenge</button></div>
+        <div class="page-sticky community-sticky">
+        <div class="page-heading-row"><h1>Community</h1>${tabs(route.page === 'publish' ? 'published' : route.page)}<button type="button" class="button button-primary" data-publish>＋ Publish a challenge</button></div>
+        </div>
         ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)} <button type="button" class="text-button" data-reconnect>Sign in again</button></div>` : ''}
-        ${tabs(route.page === 'publish' ? 'published' : route.page)}
         <div data-community-content></div>${footer()}`;
       bindShell(container);
       container.querySelector('[data-reconnect]')?.addEventListener('click', reconnect);
@@ -176,7 +205,8 @@ export async function renderCommunity() {
     if (!alive()) return;
     const draft = user ? takePublishDraft() : null;
     if (draft) {
-      await startPublishing(ctx, { challengeId: draft.challengeId, listingId: draft.listingId, official: draft.official, draft });
+      const fromAdmin = staff() && (draft.fromAdmin ?? draft.official);
+      await startPublishing(fromAdmin ? adminCtx : ctx, { challengeId: draft.challengeId, listingId: draft.listingId, official: draft.official, draft });
     } else if (route.page === 'publish') {
       history.replaceState(history.state, '', `${location.pathname}${location.search}#/community/published`);
       await startPublishing(ctx, { challengeId: route.id });
@@ -204,22 +234,47 @@ function read(path) {
   return api(path, { anonymous: !user });
 }
 
+const tableHead = () => viewTableHead(['Challenge', 'Creator and level', 'Category', 'Activity']);
+
+function addViewSwitcher(content, place) {
+  content.dataset.view = viewOf('community');
+  if (!place) return;
+  place.querySelector(':scope > .view-switcher')?.remove();
+  place.insertAdjacentHTML('beforeend', viewSwitcher('community'));
+  bindViewSwitcher(place.lastElementChild, 'community', (view) => { content.dataset.view = view; });
+}
+
 function card(l) {
+  const key = `community:${l.id}`;
+  const entries = `${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}`;
+  const more = detailsPanel(key, esc(l.description || 'Open this challenge to preview its content.'), [
+    ['Creator', esc(l.creator.name)],
+    ['Category', esc(l.category || '')],
+    ['Level', esc(difficulty(l.difficulty))],
+    ['Language', esc(l.language || '')],
+    ['Contents', esc(entries)],
+    ['Updated', l.updatedAt ? esc(date(l.updatedAt)) : ''],
+    ['Activity', esc(`${l.likes} likes · Added by ${l.additions}${l.comments === undefined ? '' : ` · ${l.comments} comments`}`)],
+    ['Tags', (l.tags || []).map((tag) => `#${esc(tag)}`).join(' ')],
+  ], `<a class="button button-primary button-small" href="${link(l.id)}">Open challenge →</a>`);
   const copied = copiesOf(l.id).length > 0;
   const official = l.source === 'official';
-  return `<article class="community-card ${official ? 'community-card-official' : ''}" data-card="${esc(l.id)}" ${challengeTileAttributes(l.moduleId, official ? 'official' : 'community')}>
+  return `<article class="community-card ${official ? 'community-card-official' : ''}${isExpanded(key) ? ' is-expanded' : ''}" data-card="${esc(l.id)}" ${challengeTileAttributes(l.moduleId, official ? 'official' : 'community')}>
     <div class="community-card-top"><span class="eyebrow">${moduleIcon(l.moduleId)} ${esc(discipline(l.moduleId))}</span><span class="community-badges">${official ? '<span class="community-badge official">✓ Official · Learnium team</span>' : '<span class="community-badge is-community">Community</span>'}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
     <a class="community-card-open" href="${link(l.id)}"><h3>${esc(l.title)}</h3><p>${esc(l.description || 'Open this challenge to preview its content.')}</p></a>
     <p class="community-card-by">By ${esc(l.creator.name)} · ${esc(difficulty(l.difficulty))} · ${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}</p>
+    <span class="view-cell">${esc(l.category || '—')}</span>
     ${l.tags?.length ? `<div class="community-tags">${l.tags.slice(0, 4).map((tag) => `<span>#${esc(tag)}</span>`).join('')}</div>` : ''}
     <div class="community-card-footer"><span>♡ ${l.likes} · Added by ${l.additions}</span>
-      <button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>
+      <span class="community-card-tools">${quickOpen(l.title, link(l.id))}<button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>${detailsButton(key, l.title)}</span>
     </div>
     ${copied ? '<div class="community-copied">✓ In this profile</div>' : ''}
+    ${more}
   </article>`;
 }
 
 function bindCards(container, items, changed) {
+  bindDetails(container, '.community-card');
   container.querySelectorAll('[data-favourite]').forEach((button) => {
     button.onclick = async () => {
       const listing = items.find((item) => item.id === button.dataset.favourite);
@@ -241,6 +296,59 @@ function bindCards(container, items, changed) {
   });
 }
 
+function bindCardSelection(container, items, { key, title, removeMany }) {
+  const main = container.querySelector('.page-main');
+  if (!main) return null;
+  const side = container.querySelector('.syllabus-side');
+  const find = (id) => items.find((item) => item.id === id);
+  const cardOf = (id) => [...main.querySelectorAll('[data-card]')].find((node) => node.dataset.card === id);
+  const favourite = (id) => cardOf(id)?.querySelector('[data-favourite]')?.click();
+  const groups = (rows) => `<h3>Disciplines</h3>${sideFacts(countBy(rows, (l) => discipline(l.moduleId)).map(([name, n]) => [name, String(n)]))}
+    <h3>Levels</h3>${sideFacts(countBy(rows, (l) => difficulty(l.difficulty)).map(([name, n]) => [name, String(n)]))}`;
+  const selection = bindSelection({
+    key: `community:${key}`, root: main, toolbar: container, item: '[data-card]', id: (el) => el.dataset.card, handle: '.community-card-open',
+    title: (el) => find(el.dataset.card)?.title,
+   
+    grid: () => viewOf('community') === 'grid',
+    open: (id) => navigate(link(id)),
+    menu: (id) => {
+      const l = find(id);
+      return [
+        { label: 'Open', key: 'Enter', run: () => selection.open(id) },
+        { label: 'Open in new tab', run: () => { window.open(link(id), '_blank', 'noopener'); } },
+        { label: 'Copy link', run: async () => { await navigator.clipboard.writeText(new URL(link(id), location.href).href); showToast('Link copied.'); } },
+        '-',
+        { label: l.favourited ? 'Remove from favourites' : 'Add to favourites', run: () => favourite(id) },
+      ];
+    },
+    bulk: removeMany && ((ids) => [{ id: 'remove', label: 'Remove from favourites', key: 'Delete', danger: true, run: () => removeMany(ids) }]),
+    remove: removeMany,
+    changed(ids) {
+      const chosen = ids.map(find).filter(Boolean);
+      if (chosen.length === 1) {
+        const l = chosen[0];
+        fillSide(side, `${sideHead(`${moduleIcon(l.moduleId)} ${esc(discipline(l.moduleId))}`)}<h2>${esc(l.title)}</h2>
+          ${l.description ? `<p class="side-text">${esc(l.description)}</p>` : ''}
+          ${sideFacts([
+            ['Creator', l.creator.name], ['Source', l.source === 'official' ? 'Official' : 'Community'], ['Category', l.category],
+            ['Level', difficulty(l.difficulty)], ['Language', l.language], ['Entries', String(l.entryCount ?? 0)],
+            ['Likes', String(l.likes ?? 0)], ['Added by', String(l.additions ?? 0)], ['Comments', l.comments === undefined ? '' : String(l.comments)],
+            ['Updated', l.updatedAt ? date(l.updatedAt) : ''], ['In this profile', copiesOf(l.id).length ? 'Yes' : ''],
+            ['Tags', (l.tags || []).map((tag) => `#${tag}`).join(' ')],
+          ])}
+          <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button><button type="button" class="button button-secondary button-small" data-side="save">${l.favourited ? '★ Saved' : '☆ Save'}</button></div>`,
+        { open: () => selection.open(l.id), save: () => favourite(l.id) });
+      } else if (chosen.length > 1) {
+        fillSide(side, `${sideHead('Selection')}<h2>${chosen.length} favourites selected</h2>${groups(chosen)}`);
+      } else {
+        const official = items.filter((l) => l.source === 'official').length;
+        fillSide(side, `<h2>${esc(title)}</h2><p>${items.length} ${items.length === 1 ? 'challenge' : 'challenges'} shown</p>${sideFacts([['Official', official ? String(official) : ''], ['In this profile', String(items.filter((l) => copiesOf(l.id).length).length)]])}${groups(items)}`);
+      }
+    },
+  });
+  return selection;
+}
+
 function hasFilters() {
   return Boolean(filters.q || filters.module || filters.difficulty || filters.category || filters.language || filters.source || filters.tag);
 }
@@ -248,24 +356,23 @@ function hasFilters() {
 async function renderDiscover(content, alive, section = 'discover') {
   const fixed = section === 'official' ? 'official' : section === 'challenges' ? 'community' : '';
   content.innerHTML = `
-    <form class="community-search" role="search">
-      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button></div>
-      <div class="community-filter-row">
+    <form class="community-search${filtersVisible ? ' is-open' : ''}" role="search">
+      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges" title="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button><button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-filters">Filters</button></div>
+      <div class="community-filter-row" id="community-filters">
         <label class="field"><span class="community-sr">Discipline</span><select name="module" aria-label="Discipline">${options([['', 'All disciplines'], ...listModules().map((m) => [m.id, m.name])], filters.module)}</select></label>
         <label class="field"><span class="community-sr">Level</span><select name="difficulty" aria-label="Level">${options([['', 'All levels'], ...DIFFICULTIES.filter(([id]) => id !== 'all')], filters.difficulty)}</select></label>
-        <button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-more-filters">Filters</button>
-        <label class="sort-control community-sort"><span>Sort</span><select name="sort" aria-label="Sort challenges">${options([['newest', 'Newest'], ['updated', 'Recently updated'], ['liked', 'Most liked'], ['added', 'Most added'], ['title', 'Title A–Z']], filters.sort)}</select></label>
-      </div>
-      <div class="community-more-filters" id="community-more-filters" ${filtersVisible ? '' : 'hidden'}>
-        <label class="field"><span>Category</span><select name="category">${options([['', 'All categories'], ...CATEGORIES], filters.category)}</select></label>
-        <label class="field"><span>Language</span><input name="language" list="community-filter-languages" maxlength="40" placeholder="All languages" value="${esc(filters.language)}"><datalist id="community-filter-languages">${LANGUAGES.map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist></label>
-        <label class="field" ${fixed ? 'hidden' : ''}><span>Source</span><select name="source">${options([['', 'Official and community'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
-        <button type="button" class="button button-quiet" data-clear>Clear filters</button>
+        <label class="field"><span class="community-sr">Category</span><select name="category" aria-label="Category">${options([['', 'All categories'], ...CATEGORIES], filters.category)}</select></label>
+        <label class="field"><span class="community-sr">Language</span><input name="language" aria-label="Language" list="community-filter-languages" maxlength="40" placeholder="All languages" value="${esc(filters.language)}"><datalist id="community-filter-languages">${LANGUAGES.map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist></label>
+        <label class="field" ${fixed ? 'hidden' : ''}><span class="community-sr">Source</span><select name="source" aria-label="Source">${options([['', 'All sources'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
+        <label class="sort-control community-sort"><span class="community-sr">Sort</span><select name="sort" aria-label="Sort challenges" title="Sort">${options([['newest', 'Newest'], ['updated', 'Recently updated'], ['liked', 'Most liked'], ['added', 'Most added'], ['title', 'Title A–Z']], filters.sort)}</select></label>
+        <button type="button" class="button button-quiet" data-clear hidden>Clear filters</button>
       </div>
     </form>
     <div data-active-tag></div>
     <div data-results aria-live="polite"></div>`;
   const form = content.querySelector('form');
+  content.parentElement.querySelector(':scope > .page-sticky')?.append(form);
+  addViewSwitcher(content, form.querySelector('.community-search-row'));
   const results = content.querySelector('[data-results]');
   let request = 0;
   let timer;
@@ -286,8 +393,11 @@ async function renderDiscover(content, alive, section = 'discover') {
     const tagBox = content.querySelector('[data-active-tag]');
     tagBox.innerHTML = filters.tag ? `<div class="community-actions"><span class="community-badge">#${esc(filters.tag)}</span><button type="button" class="text-button" data-remove-tag>Remove tag</button></div>` : '';
     tagBox.querySelector('[data-remove-tag]')?.addEventListener('click', () => { filters.tag = ''; load(); });
-    const extra = [filters.category, filters.language, fixed ? '' : filters.source].filter(Boolean).length;
+    const extra = [filters.module, filters.difficulty, filters.category, filters.language, fixed ? '' : filters.source].filter(Boolean).length;
     form.querySelector('[data-toggle-filters]').textContent = extra ? `Filters (${extra})` : 'Filters';
+    form.querySelector('[data-clear]').hidden = !filtered;
+    // Show the new results from their start when the header is in use further down the page.
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     results.innerHTML = '<div class="community-loading" role="status">Loading challenges…</div>';
 
     const query = (page, source) => {
@@ -330,7 +440,7 @@ async function renderDiscover(content, alive, section = 'discover') {
         paged = fixed === 'official' ? official : community;
         pagedSource = fixed;
         items = [...paged.items];
-        const body = `${items.length ? `<div class="community-grid" data-main-grid>${items.map(card).join('')}</div>` : empty(fixed)}${paged.hasMore ? moreButton : ''}`;
+        const body = `${items.length ? `<div class="community-grid" data-main-grid>${tableHead()}${items.map(card).join('')}</div>` : empty(fixed)}${paged.hasMore ? moreButton : ''}`;
         html = fixed === 'official'
           ? `<section class="community-section community-official-section" data-browse-section="official">${officialHeading(`<span class="small-muted">${count(paged.total)}</span>`)}${body}</section>`
           : `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><span class="small-muted">${count(paged.total)}</span></div>${body}</section>`;
@@ -341,15 +451,17 @@ async function renderDiscover(content, alive, section = 'discover') {
         const communityItems = (community?.items || []).slice(0, 6);
         items = [...officialItems, ...communityItems];
         if (officialItems.length) {
-          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${officialItems.map(card).join('')}</div></section>`;
+          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${tableHead()}${officialItems.map(card).join('')}</div></section>`;
         }
         if (community && (communityItems.length || !filtered)) {
           html += `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><div class="community-actions"><span class="small-muted">${count(community.total)}</span>${community.total > communityItems.length ? '<a href="#/community/challenges">View all community challenges →</a>' : ''}</div></div>
-            ${communityItems.length ? `<div class="community-grid" data-main-grid>${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
+            ${communityItems.length ? `<div class="community-grid" data-main-grid>${tableHead()}${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
         }
       }
-      results.innerHTML = html;
-      bindCards(results, items);
+      results.innerHTML = items.length ? withSide(html) : html;
+      const selection = bindCardSelection(results, items, { key: section, title: filtered ? 'Search results' : fixed === 'official' ? 'Official challenges' : fixed ? 'Community challenges' : 'Discover' });
+      const refreshed = () => selection?.refresh();
+      bindCards(results, items, refreshed);
       results.querySelector('[data-publish]')?.addEventListener('click', () => ctx.publish());
       results.querySelector('[data-reset]')?.addEventListener('click', reset);
       let page = 1;
@@ -366,8 +478,9 @@ async function renderDiscover(content, alive, section = 'discover') {
           const template = document.createElement('template');
           template.innerHTML = fresh.map(card).join('');
           const fragment = template.content;
-          bindCards(fragment, items);
+          bindCards(fragment, items, refreshed);
           grid.append(fragment);
+          refreshed();
           if (!next.hasMore) more.parentElement.remove();
         } catch (error) { toastError(error); }
         finally { more.disabled = false; }
@@ -397,7 +510,7 @@ async function renderDiscover(content, alive, section = 'discover') {
   });
   form.querySelector('[data-toggle-filters]').onclick = (event) => {
     filtersVisible = !filtersVisible;
-    form.querySelector('#community-more-filters').hidden = !filtersVisible;
+    form.classList.toggle('is-open', filtersVisible);
     event.currentTarget.setAttribute('aria-expanded', String(filtersVisible));
   };
   form.querySelector('[data-clear]').onclick = reset;
@@ -420,10 +533,32 @@ async function renderFavourites(content, alive) {
   const available = items.filter((item) => item.available !== false);
   const unavailable = items.filter((item) => item.available === false);
   content.innerHTML = `<p class="small-muted">Your favourites are private to your Google account.</p>
-    <div class="community-grid">${available.map(card).join('')}</div>
+    ${available.length ? withSide(`<div class="community-grid">${tableHead()}${available.map(card).join('')}</div>`) : '<div class="community-grid"></div>'}
     ${unavailable.length ? `<section class="community-section"><h2>No longer available</h2><div class="community-admin-list">${unavailable.map((item) => `<article class="community-admin-row"><div class="community-admin-info"><h3>Challenge no longer available</h3><p class="small-muted">The creator or a moderator removed this challenge. Any copy you added is still in your challenges.</p></div><button type="button" class="button button-secondary button-small" data-remove-favourite="${esc(item.id)}">Remove favourite</button></article>`).join('')}</div></section>` : ''}`;
+  if (available.length) {
+    addViewSwitcher(content, content.firstElementChild);
+    const tools = document.createElement('span');
+    tools.className = 'list-tools';
+    tools.innerHTML = selectButton();
+    tools.append(content.firstElementChild.querySelector('.view-switcher'));
+    content.firstElementChild.append(tools);
+  }
+  const selection = bindCardSelection(content, available, {
+    key: 'favourites', title: 'Favourites',
+    async removeMany(ids) {
+      const what = ids.length === 1 ? 'this favourite' : `${ids.length} favourites`;
+      if (!(await confirmAction({ title: `Remove ${what}?`, message: 'Any copies you added stay in your challenges.', confirmText: 'Remove' }))) return;
+      let removed = 0;
+      try {
+        for (const id of ids) { await post(`${listingPath(id)}/favourite`, { active: false }); removed += 1; }
+        showToast(`${removed} ${removed === 1 ? 'favourite' : 'favourites'} removed.`);
+      } catch (error) { toastError(error); }
+      if (alive()) await renderFavourites(content, alive);
+    },
+  });
   bindCards(content, available, (listing) => {
     if (!listing.favourited) renderFavourites(content, alive).catch(toastError);
+    else selection?.refresh();
   });
   content.querySelectorAll('[data-remove-favourite]').forEach((button) => {
     button.onclick = async () => {
@@ -466,12 +601,12 @@ function manageButtons(l) {
   ].join('');
 }
 
-function bindManage(container, listing, done) {
+function bindManage(container, listing, done, context = ctx) {
   if (!container) return;
   container.querySelectorAll('[data-manage]').forEach((button) => {
     button.onclick = async () => {
       const action = button.dataset.manage;
-      if (action === 'update') return ctx.publish({ listingId: listing.id });
+      if (action === 'update') return context.publish({ listingId: listing.id });
       if (action === 'edit') return editDetails(listing, done);
       if (action === 'delete') return deleteListing(listing, done);
       if (action === 'unpublish') {
@@ -715,9 +850,13 @@ async function addChallenge(listing, { another = false, done } = {}) {
   await checkDuplicate();
 }
 
-async function renderDetail(id, container, alive, authWarning = '', initialTab = 'overview') {
-  let { listing } = await read(listingPath(id));
+async function renderDetail(id, container, alive, authWarning = '', initialTab = 'overview', admin = null) {
+  const shape = (value) => (admin ? value : publicListing(value));
+  let listing = shape(admin ? admin.listing : (await read(listingPath(id))).listing);
   if (!alive()) return;
+  if (!admin && !listing.isMine && listing.status !== 'published') {
+    throw Object.assign(new Error('This challenge is no longer available.'), { code: 'not_found', status: 404 });
+  }
   await refreshLocal();
   if (!alive()) return;
   let downloaded = null;
@@ -725,7 +864,8 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   const reload = async () => {
     if (!alive()) return;
     const scroll = window.scrollY;
-    await renderCommunity();
+    if (admin) await admin.reload(activeTab);
+    else await renderCommunity();
     window.scrollTo(0, scroll);
   };
   const published = listing.status === 'published';
@@ -733,16 +873,24 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   const latest = copies.reduce((best, copy) => !best || (copy.community.version || 0) > (best.community.version || 0) ? copy : best, null);
   const update = Boolean(latest && published && listing.version > (latest.community.version || 0));
   const supported = Boolean(getModule(listing.moduleId)?.community);
-  const canEdit = listing.isMine || ['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer');
+  const canEdit = listing.isMine || (admin && (['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer')));
+  const manage = admin ? [
+    manageButtons(listing),
+    !listing.isMine && canEdit ? '<button type="button" class="button button-secondary button-small" data-edit-other>Edit details</button>' : '',
+    moderationActions(user, listing),
+    !listing.isMine && user?.role === 'owner' ? '<button type="button" class="button button-quiet button-small community-danger" data-delete-other>Delete</button>' : '',
+  ].join('') : manageButtons(listing);
+  const creator = admin && !listing.anonymous && listing.source !== 'official' ? admin.userLink(listing.creator.id, listing.creator.name) : esc(listing.creator.name);
 
   container.innerHTML = `
-    <a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>
+    ${admin ? `<button type="button" class="text-button community-back" data-admin-back>← ${esc(admin.backLabel)}</button>`
+    : `<a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>`}
     ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)}</div>` : ''}
     <article class="community-detail ${listing.source === 'official' ? 'community-detail-official' : ''}">
       <div class="community-card-top"><span class="eyebrow">${esc(discipline(listing.moduleId))}</span><span class="community-badges">${listing.source === 'official' ? '<span class="community-badge official">✓ Official · Learnium team</span>' : ''}${listing.featured ? '<span class="community-badge">Featured</span>' : ''}${!published ? `<span class="community-badge status-${esc(listing.status)}">${esc(statusLabel(listing.status))}</span>` : ''}</span></div>
       <h1>${esc(listing.title)}</h1>
-      <p class="community-detail-meta">By ${esc(listing.creator.name)}${listing.anonymous ? ' (anonymous)' : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
-      ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${esc(listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
+      <p class="community-detail-meta">By ${creator}${listing.anonymous ? ' (anonymous)' : ''}${listing.publisher?.id ? ` (${admin.userLink(listing.publisher.id, listing.publisher.name)})` : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
+      ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${admin.userLink(listing.actualAuthor.id, listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
       ${listing.moderationReason ? `<div class="community-notice">Moderator: ${esc(listing.moderationReason)}</div>` : ''}
       ${listing.pendingUpdate ? '<div class="community-notice">An update is awaiting review. The current published version remains available.</div>' : ''}
       ${update ? `<div class="community-notice">A newer version is available. You can add it as a separate copy and keep your existing progress. <button type="button" class="text-button" data-another>Add new version</button></div>` : ''}
@@ -751,14 +899,16 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
           : published ? `<button type="button" class="button button-primary" data-add ${supported ? '' : 'disabled'}>Add to my challenges</button>` : ''}
         ${published || listing.favourited ? `<button type="button" class="button button-secondary" data-reaction="favourite" aria-pressed="${listing.favourited}">${listing.favourited ? '★ Favourited' : '☆ Favourite'}</button>` : ''}
         ${published ? `<button type="button" class="button button-secondary" data-reaction="like" aria-pressed="${listing.liked}">${listing.liked ? '♥ Liked' : '♡ Like'} <span>${listing.likes}</span></button><button type="button" class="button button-quiet" data-share>Share</button>` : ''}
+        ${admin && published ? `<a class="button button-quiet" href="${link(listing.id)}">View public page</a>` : ''}
       </div>
       ${!supported ? '<div class="community-notice">This discipline is not available in your version of Learnium.</div>' : ''}
-      ${listing.isMine || canEdit || moderationActions(user, listing) ? `<div class="community-manage"><span class="small-muted">Manage</span><div class="community-actions">${manageButtons(listing)}${!listing.isMine && canEdit ? '<button type="button" class="button button-secondary button-small" data-edit-other>Edit details</button>' : ''}${moderationActions(user, listing)}</div></div>` : ''}
+      ${manage ? `<div class="community-manage"><span class="small-muted">Manage</span><div class="community-actions">${manage}</div></div>` : ''}
       <div class="community-tabs" role="tablist" aria-label="Challenge details">
         ${[['overview', 'Overview'], ['syllabus', `Syllabus (${listing.entryCount})`], ['comments', `Comments (${listing.comments})`]].map(([key, label]) => `<button type="button" role="tab" class="challenge-tab ${key === activeTab ? 'is-active' : ''}" aria-selected="${key === activeTab}" data-detail-tab="${key}">${label}</button>`).join('')}
       </div>
       <div data-detail-panel role="tabpanel"></div>
-    </article>${footer()}`;
+    </article>${admin ? '' : footer()}`;
+  container.querySelector('[data-admin-back]')?.addEventListener('click', () => admin.back());
 
   const panel = container.querySelector('[data-detail-panel]');
   const add = async (another, button) => {
@@ -807,7 +957,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       try {
         const active = kind === 'like' ? !listing.liked : !listing.favourited;
         const result = await post(`${listingPath(listing.id)}/${kind}`, { active });
-        if (result.listing) listing = result.listing;
+        if (result.listing) listing = shape(result.listing);
         else listing = { ...listing, [kind === 'like' ? 'liked' : 'favourited']: active };
         button.setAttribute('aria-pressed', String(active));
         if (kind === 'like') button.innerHTML = `${active ? '♥ Liked' : '♡ Like'} <span>${listing.likes}</span>`;
@@ -828,13 +978,16 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
     }
   });
   bindManage(container.querySelector('.community-manage'), listing, () => {
-    if (alive()) return renderCommunity();
+    if (alive()) return admin ? reload() : renderCommunity();
+  }, admin ? adminCtx : ctx);
+  // Deleting a publication should return to the list.
+  container.querySelectorAll('[data-manage="delete"], [data-delete-other]').forEach((button) => {
+    button.onclick = () => deleteListing(listing, () => (admin ? admin.back() : navigate('#/community/published')));
   });
-  // Deleting a publication should return to the creator's list.
-  const deleteButton = container.querySelector('[data-manage="delete"]');
-  if (deleteButton) deleteButton.onclick = () => deleteListing(listing, () => navigate('#/community/published'));
-  container.querySelector('[data-edit-other]')?.addEventListener('click', () => editDetails(listing, reload));
-  bindModeration(container, [listing], reload);
+  if (admin) {
+    container.querySelector('[data-edit-other]')?.addEventListener('click', () => editDetails(listing, reload));
+    bindModeration(container, [listing], reload);
+  }
 
   let panelVersion = 0;
   async function showTab(tab) {
@@ -858,7 +1011,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
           <div><dt>Version</dt><dd>${listing.version}</dd></div>
         </dl>
         ${listing.tags.length ? `<div class="community-tags">${listing.tags.map((tag) => `<button type="button" class="community-tag" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div>` : ''}
-        ${listing.attribution ? `<p class="small-muted">Based on <a href="${link(listing.attribution.listingId)}">${esc(listing.attribution.title)}</a> by ${esc(listing.attribution.creatorName)}.</p>` : ''}
+        ${listing.attribution ? `<p class="small-muted">Based on <a href="${admin ? adminLink(listing.attribution.listingId) : link(listing.attribution.listingId)}">${esc(listing.attribution.title)}</a> by ${esc(listing.attribution.creatorName)}.</p>` : ''}
         <p class="small-muted">Free to add. You receive an independent copy that you keep even if the creator removes this challenge. ${listing.allowRepublish ? 'The creator allows you to republish your copy with credit.' : 'Shared copies are for personal learning and cannot be republished to Community.'}</p>
         <div class="community-actions"><button type="button" class="button button-secondary" data-view-syllabus>Preview syllabus</button>${listing.pendingUpdate ? '<button type="button" class="button button-secondary" data-pending-preview>Preview pending update</button>' : ''}<button type="button" class="text-button" data-report>Report challenge</button></div>
       </div>`;
@@ -882,7 +1035,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       try {
         if (!downloaded) {
           downloaded = await downloadPackage(listing.id);
-          track('community_preview', listing.moduleId);
+          if (!admin) track('community_preview', listing.moduleId);
         }
         if (!valid()) return;
         panel.innerHTML = '<div data-preview-root></div>';
@@ -896,7 +1049,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       await renderComments(panel, listing, valid, (count) => {
         const button = container.querySelector('[data-detail-tab="comments"]');
         if (button) button.textContent = `Comments (${count})`;
-      });
+      }, admin);
     }
   }
   container.querySelectorAll('[data-detail-tab]').forEach((button) => {
@@ -905,14 +1058,15 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   await showTab(initialTab);
 }
 
-async function renderComments(panel, listing, valid, updateCount) {
+async function renderComments(panel, listing, valid, updateCount, admin = null) {
+  const shape = (items) => (admin ? items : items.map((c) => publicComment(c, listing)));
   panel.innerHTML = '<div class="community-loading" role="status">Loading comments…</div>';
   let comments = [];
   let page = 1;
   let hasMore = false;
   try {
     const data = await read(`${listingPath(listing.id)}/comments`);
-    comments = data.items;
+    comments = shape(data.items);
     hasMore = data.hasMore;
   } catch (error) {
     if (!valid()) return;
@@ -922,13 +1076,13 @@ async function renderComments(panel, listing, valid, updateCount) {
   }
   if (!valid()) return;
 
-  const canReply = Boolean(user && (listing.isMine || ['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
+  const canReply = Boolean(user && (listing.isMine || (admin && (['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')))));
   const open = listing.commentsEnabled && listing.status === 'published';
 
   async function refresh() {
     const data = await read(`${listingPath(listing.id)}/comments`);
     if (!valid()) return;
-    comments = data.items;
+    comments = shape(data.items);
     hasMore = data.hasMore;
     page = 1;
     draw();
@@ -940,7 +1094,7 @@ async function renderComments(panel, listing, valid, updateCount) {
 
   function commentHtml(c) {
     return `<article class="community-comment ${c.parentId ? 'is-reply' : ''}" data-comment="${esc(c.id)}">
-      <header><strong>${esc(c.author.name)}</strong>${c.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}${c.actualAuthor ? `<span class="small-muted" title="User ID: ${esc(c.actualAuthor.id)}">Account: ${esc(c.actualAuthor.name)} (${esc(c.actualAuthor.id)})</span>` : ''}${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
+      <header><strong>${admin && !c.anonymous ? admin.userLink(c.author.id, c.author.name) : esc(c.author.name)}</strong>${c.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}${c.actualAuthor ? `<span class="small-muted" title="User ID: ${esc(c.actualAuthor.id)}">Account: ${admin.userLink(c.actualAuthor.id, c.actualAuthor.name)} (${esc(c.actualAuthor.id)})</span>` : ''}${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
       <p class="community-text">${esc(c.body)}</p>
       <div class="community-comment-actions">
         ${canReply && open && !c.parentId ? '<button type="button" class="text-button" data-comment-action="reply">Reply</button>' : ''}
@@ -1033,7 +1187,7 @@ async function renderComments(panel, listing, valid, updateCount) {
         const savedAnonymous = draftIdentity?.querySelector('[name=anonymous]').checked || false;
         const savedName = draftIdentity?.querySelector('[name=identityName]').value;
         page += 1;
-        comments.push(...data.items.filter((c) => !comments.some((existing) => existing.id === c.id)));
+        comments.push(...shape(data.items).filter((c) => !comments.some((existing) => existing.id === c.id)));
         hasMore = data.hasMore;
         draw();
         const textarea = panel.querySelector('[data-comment-form] textarea');

@@ -1,4 +1,5 @@
 import './challenge-filters.css';
+import './dashboard.css';
 import { deleteRecord, getAll, getSetting, put, putMany } from './db.js';
 import { scheduleAutomaticBackup, setBackupStatusListener, connectBackupFolder, getBackupSummary } from './backup.js';
 import { startProfileUI, showManageProfiles } from './profile-ui.js';
@@ -11,9 +12,12 @@ import { active, autoScrollDuringDrag, dateNow, escapeHtml, formatDate, formatDu
 import { appRoot, closeDialog, confirmAction, openDialog, setAppContent, showToast } from './dom.js';
 import { showCreateChallengeForm } from './challenges.js';
 import {
-  challengeClassificationFields, challengeFilterMarkup, difficultyLabel, emptyChallengeFilters,
-  filterChallenges, groupedChallengesMarkup, hasChallengeFilters, setChallengeFiltersOpen,
+  bindCategoryField, challengeCategory, challengeClassificationFields, disciplineName, challengeFilterMarkup, difficultyLabel, emptyChallengeFilters,
+  filterChallenges, groupedChallengesMarkup, hasChallengeFilters, manageCategoriesButton,
 } from './challenge-filters.js';
+import { keepCategories, listCategories, savedCategories } from './categories.js';
+import { showCategoryManager } from './category-manager.js';
+import { bindDetails, bindViewSwitcher, detailsButton, detailsPanel, isExpanded, loadViews, viewOf, viewSwitcher, viewTableHead } from './views.js';
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
 import { challengeOrigin, challengeTileAttributes, moduleIcon } from './module-colors.js';
 import { importChallengeFile } from './challenge-import.js';
@@ -22,10 +26,12 @@ import { createModuleStorage } from './module-data.js';
 import { cleanLocalSharedTools } from './syllabus/data/storage.js';
 import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBanner } from './sync/ui.js';
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
-import { startAppServices } from './app-services.js';
+import { startAppServices, setBannerPage } from './app-services.js';
 import { measurePage } from './page-measure.js';
+import { startStickyNav } from './sticky-nav.js';
 import { finishProfileSwitch } from './profile-transition.js';
-import { refreshExplorer, startExplorer } from './explorer/index.js';
+import { closeExplorerAtHome, escapeExplorer, refreshExplorer, startExplorer } from './explorer/index.js';
+import { bindSelection, countBy, currentSelection, fillSide, quickOpen, selectButton, showMenu, showShortcuts, sideFacts, sideHead, sideProgress, startSelection, withSide } from './selection.js';
 
 const state = {
   view: 'home',
@@ -37,10 +43,13 @@ const state = {
   challengeFilters: emptyChallengeFilters(),
   challengeGroup: '',
   showAllModules: false,
+  showAllChallenges: false,
+  homePage: 'challenges',
+  controlsOpen: false,
   listSort: 'manual',
   expandedItems: new Set(),
   nestedListSorts: {},
-  appData: { challenges: [], entries: [], sessions: [], annotations: [] },
+  appData: { challenges: [], entries: [], sessions: [], annotations: [], categories: [] },
 };
 
 function directChildren(challengeId, parentId) {
@@ -74,13 +83,36 @@ function challengeCard(challenge) {
   const originLabel = origin === 'official' ? '<span class="community-badge official">✓ Official</span>' : origin === 'community' ? '<span class="community-badge is-community">Community</span>' : '';
   const completionLabel = challenge.completed ? `<span class="challenge-completed-badge">✓ Completed</span>` : '';
   const completionDate = challenge.completed ? `<span class="challenge-completed-date">${challenge.completedAt ? `Completed ${escapeHtml(formatDateTime(challenge.completedAt))}` : 'Completion date not recorded'}</span>` : '';
-  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}${challenge.pinned ? ' is-pinned' : ''}" data-challenge="${challenge.id}" ${challengeTileAttributes(moduleId, origin)}>
-    <div class="challenge-card-top"><span class="eyebrow">${moduleIcon(moduleId)} ${escapeHtml(cardLabel)}</span><div class="card-top-actions"><span class="card-badges">${originLabel}${challenge.pinned ? `<span class="challenge-pin-badge" title="Pinned challenge">${PIN_ICON}<span>Pinned</span></span>` : ''}${completionLabel}</span>${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div></div>
-    <button type="button" class="challenge-card-open" data-open-challenge="${challenge.id}"><h2>${escapeHtml(challenge.title)}</h2><p>${escapeHtml(challenge.description || challenge.objective || cardDescription)}</p></button>
-    ${challenge.community?.listingId ? `<div class="challenge-community-source">From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a></div>` : ''}
-    ${challenge.category || challenge.difficulty ? `<div class="challenge-classification">${challenge.category ? `<span>${escapeHtml(challenge.category)}</span>` : ''}${challenge.difficulty ? `<span>${escapeHtml(difficultyLabel(challenge.difficulty))}</span>` : ''}</div>` : ''}
-    <div class="challenge-card-meta"><span class="progress-pill">${escapeHtml(details.progress)}</span>${completionDate}${range ? `<span>${escapeHtml(range)}</span>` : ''}</div>
-    <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span><button type="button" class="text-button" data-open-challenge="${challenge.id}">Open challenge →</button></div>
+  const badges = `${originLabel}${challenge.pinned ? `<span class="challenge-pin-badge" title="Pinned challenge">${PIN_ICON}<span>Pinned</span></span>` : ''}${completionLabel}`;
+  const percent = Math.round(getChallengeProgress(challenge, state.appData) * 100);
+  const key = `challenge:${challenge.id}`;
+  const source = challenge.community?.listingId ? `From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a>` : '';
+  const category = escapeHtml(challenge.category || '');
+  const level = escapeHtml(difficultyLabel(challenge.difficulty));
+  const target = escapeHtml(formatDate(challenge.targetDate));
+  const more = detailsPanel(key, escapeHtml(challenge.description || challenge.objective || cardDescription), [
+    ['Objective', challenge.description ? escapeHtml(challenge.objective || '') : ''],
+    ['Category', category || 'Uncategorised'],
+    ['Difficulty', level || 'Not specified'],
+    ['Start date', escapeHtml(formatDate(challenge.startDate))],
+    ['Target date', target],
+    ['Progress', escapeHtml(details.progress)],
+    ['Activity', escapeHtml(details.activity)],
+    ['Completed', challenge.completed ? escapeHtml(formatDateTime(challenge.completedAt) || 'Date not recorded') : ''],
+    ['Source', source],
+  ], `<button type="button" class="button button-primary button-small" data-open-challenge="${challenge.id}">Open challenge →</button>`);
+  return `<article class="challenge-card ${challenge.completed ? 'is-completed' : ''}${challenge.pinned ? ' is-pinned' : ''}${isExpanded(key) ? ' is-expanded' : ''}" data-challenge="${challenge.id}" ${challengeTileAttributes(moduleId, origin)}>
+    <div class="challenge-card-main">
+      <div class="challenge-card-top"><span class="eyebrow">${moduleIcon(moduleId)} ${escapeHtml(cardLabel)}</span>${badges ? `<span class="card-badges">${badges}</span>` : ''}</div>
+      <button type="button" class="challenge-card-open" data-open-challenge="${challenge.id}"><h2>${escapeHtml(challenge.title)}</h2><p>${escapeHtml(challenge.description || challenge.objective || cardDescription)}</p></button>
+      ${challenge.community?.listingId ? `<div class="challenge-community-source">From Community · <a href="#/community/challenge/${escapeHtml(encodeURIComponent(challenge.community.listingId))}">${escapeHtml(challenge.community.creatorName || 'Original challenge')}</a></div>` : ''}
+      ${challenge.category || challenge.difficulty ? `<div class="challenge-classification">${challenge.category ? `<span>${escapeHtml(challenge.category)}</span>` : ''}${challenge.difficulty ? `<span>${escapeHtml(difficultyLabel(challenge.difficulty))}</span>` : ''}</div>` : ''}
+    </div>
+    <span class="view-cell">${category || '—'}</span><span class="view-cell">${level || '—'}</span><span class="view-cell">${target || '—'}</span>
+    <div class="challenge-card-meta"><span class="progress-pill">${escapeHtml(details.progress)}</span><span class="challenge-card-track" aria-hidden="true"><i style="width:${percent}%"></i></span>${completionDate}${range ? `<span>${escapeHtml(range)}</span>` : ''}</div>
+    <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span>${quickOpen(challenge.title)}</div>
+    <div class="card-top-actions">${quickOpen(challenge.title)}${detailsButton(key, challenge.title)}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div>
+    ${more}
   </article>`;
 }
 
@@ -112,13 +144,15 @@ function updateMainNavigation() {
   const admin = state.view === 'community' && adminHash();
   const modules = state.view === 'community' && modulesHash();
   const community = state.view === 'community' && !announcements && !admin && !modules;
-  for (const [id, selected] of [['nav-my-challenges', !community && !announcements && !admin && !modules], ['nav-modules', modules], ['nav-community', community], ['nav-announcements', announcements]]) {
+  const dashboard = state.view === 'home' && state.homePage === 'dashboard';
+  for (const [id, selected] of [['nav-dashboard', dashboard], ['nav-my-challenges', !dashboard && !community && !announcements && !admin && !modules], ['nav-modules', modules], ['nav-community', community], ['nav-announcements', announcements]]) {
     const link = document.getElementById(id);
     if (!link) continue;
     link.classList.toggle('is-active', selected);
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  setBannerPage(state.view === 'home');
   refreshExplorer();
 }
 
@@ -191,10 +225,216 @@ async function enterCommunity() {
   }
 }
 
+// The browser tab remembers which of the two home pages was chosen, so a reload stays there.
+const HOME_PAGE_KEY = 'learnium2-home-page';
+function chooseHomePage(page) {
+  state.homePage = page;
+  try { sessionStorage.setItem(HOME_PAGE_KEY, page); } catch { /* Storage may be unavailable. */ }
+}
+function startingHomePage() {
+  let saved = null;
+  try { saved = sessionStorage.getItem(HOME_PAGE_KEY); } catch { /* Storage may be unavailable. */ }
+  if (saved === 'dashboard' || saved === 'challenges') return saved;
+  return active(state.appData.challenges).length ? 'dashboard' : 'challenges';
+}
+
+const siteFooter = () => `<footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
+
+function renderDashboard(challenges) {
+  const content = globalDashboard(challenges, state.appData, { showAll: state.showAllModules, showAllChallenges: state.showAllChallenges });
+  setAppContent(`<section class="home-page">
+    <div class="page-sticky"><div class="page-heading-row home-heading"><h1>Dashboard</h1>${content ? '<div class="home-heading-actions"><button type="button" class="button button-secondary" data-show-challenges>View my challenges</button></div>' : ''}</div></div>
+    ${content || '<div class="empty-state"><div class="empty-icon">＋</div><h2>No progress to show yet</h2><p>Create a learning challenge to see your progress and practice here.</p><button type="button" class="button button-primary" data-dashboard-create>Create your first challenge</button></div>'}
+    ${siteFooter()}
+  </section>`);
+  appRoot.querySelector('[data-show-challenges]')?.addEventListener('click', () => showHomePage('challenges'));
+  appRoot.querySelector('[data-dashboard-create]')?.addEventListener('click', createChallenge);
+  for (const [id, key] of [['dashboard-show-all', 'showAllModules'], ['dashboard-show-all-challenges', 'showAllChallenges']]) {
+    appRoot.querySelector(`#${id}`)?.addEventListener('click', () => {
+      const scroll = window.scrollY;
+      state[key] = !state[key];
+      renderHome();
+      document.getElementById(id)?.focus({ preventScroll: true });
+      window.scrollTo(0, scroll);
+    });
+  }
+  appRoot.querySelector('.dashboard-page')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-dashboard-open]');
+    if (button) openChallenge(button.dataset.dashboardOpen, button.dataset.dashboardEntry || null);
+  });
+  const table = appRoot.querySelector('.dashboard-table tbody');
+  if (table) bindSelection({
+    key: 'dashboard', root: table, item: '[data-dashboard-row]', id: (el) => el.dataset.dashboardRow, handle: '[data-dashboard-open]',
+    open: (id) => openChallenge(id),
+    menu: (id) => [{ label: 'Open', key: 'Enter', run: () => currentSelection()?.open(id) }, '-', ...challengeActions(id)],
+    edit: editChallenge, remove: deleteChallenges,
+  });
+}
+
+const challengesText = (n) => `${n} challenge${n === 1 ? '' : 's'}`;
+const averageProgress = (rows) => (rows.length ? Math.round((rows.reduce((sum, row) => sum + getChallengeProgress(row, state.appData), 0) / rows.length) * 100) : 0);
+
+function challengeTotals(rows) {
+  const ids = new Set(rows.map((row) => row.id));
+  const entries = state.appData.entries.filter((entry) => ids.has(entry.challengeId) && !entry.deletedAt);
+  const sessions = state.appData.sessions.filter((session) => ids.has(session.challengeId));
+  const seconds = sessions.reduce((sum, session) => sum + (session.durationSeconds || 0), 0);
+  return [
+    ['Entries complete', `${entries.filter((entry) => entry.completed).length}/${entries.length}`],
+    ['Practice sessions', String(sessions.length)],
+    ['Practice time', seconds ? formatDuration(seconds) : ''],
+  ];
+}
+
+function challengeGroups(rows) {
+  const group = (title, pairs) => `<h3>${title}</h3>${sideFacts(pairs.map(([name, n]) => [name, String(n)]))}`;
+  const categories = new Map();
+  for (const row of rows) { const name = challengeCategory(row) || 'Uncategorised'; if (!categories.has(name.toLocaleLowerCase())) categories.set(name.toLocaleLowerCase(), name); }
+  return group('Disciplines', countBy(rows, (row) => disciplineName(getChallengeModuleId(row))))
+    + group('Categories', countBy(rows, (row) => categories.get((challengeCategory(row) || 'Uncategorised').toLocaleLowerCase())));
+}
+
+function challengesOverview(rows, total, filtering) {
+  const today = new Date();
+  const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const overdue = rows.filter((row) => !row.completed && row.targetDate && row.targetDate < stamp).length;
+  const upcoming = rows.filter((row) => !row.completed && row.targetDate >= stamp).map((row) => row.targetDate).sort()[0];
+  const pinned = rows.filter((row) => row.pinned).length;
+  return `<h2>${filtering ? 'Filtered challenges' : state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2>
+    ${filtering ? `<p class="small-muted">Showing ${rows.length} of ${challengesText(total)}.</p>` : ''}
+    ${sideProgress(averageProgress(rows), `average progress of ${challengesText(rows.length)}`)}
+    ${sideFacts([...challengeTotals(rows), ['Pinned', pinned ? String(pinned) : ''], ['Past target date', overdue ? String(overdue) : ''], ['Next target date', upcoming ? formatDate(upcoming) : '']])}
+    ${challengeGroups(rows)}
+    <p class="side-hint">Click to preview, double-click to open. <button type="button" class="text-button" data-side="help">Shortcuts</button></p>`;
+}
+
+function challengePreview(challenge) {
+  const moduleId = getChallengeModuleId(challenge);
+  const details = getModule(moduleId)?.getCardDetails?.(challenge, state.appData) || {};
+  const kids = directChildren(challenge.id, null).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  const intro = challenge.description || challenge.objective || '';
+  return `${sideHead(`${moduleIcon(moduleId)} ${escapeHtml(disciplineName(moduleId))}`)}<h2>${escapeHtml(challenge.title)}</h2>
+    ${intro ? `<p class="side-text">${escapeHtml(intro)}</p>` : ''}
+    ${sideProgress(averageProgress([challenge]), details.progress || 'complete')}
+    ${sideFacts([
+      ['Status', challenge.completed ? `Completed${challenge.completedAt ? ` ${formatDateTime(challenge.completedAt)}` : ''}` : 'Active'],
+      ['Objective', challenge.description ? challenge.objective : ''],
+      ['Category', challengeCategory(challenge) || 'Uncategorised'],
+      ['Difficulty', difficultyLabel(challenge.difficulty)],
+      ['Starts', formatDate(challenge.startDate)],
+      ['Target', formatDate(challenge.targetDate)],
+      ...challengeTotals([challenge]),
+      ['Source', challenge.community?.listingId ? `Community · ${challenge.community.creatorName || 'Original challenge'}` : ''],
+    ])}
+    ${kids.length ? `<h3>Contents</h3><ul class="side-kids">${kids.slice(0, 6).map((kid) => `<li><button type="button" data-side="entry" data-side-id="${escapeHtml(kid.id)}">${escapeHtml(kid.title)}${kid.completed ? ' ✓' : ''}</button></li>`).join('')}</ul>${kids.length > 6 ? `<p class="small-muted">and ${kids.length - 6} more</p>` : ''}` : ''}
+    <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button><button type="button" class="button button-secondary button-small" data-side="edit">Edit</button></div>`;
+}
+
+function bindChallengeSelection(rows, total, filtering) {
+  const main = appRoot.querySelector('.page-main');
+  if (!main) return;
+  const side = appRoot.querySelector('.syllabus-side');
+  const selection = bindSelection({
+    key: `challenges:${state.challengeTab}`, root: main, item: '[data-challenge]', id: (el) => el.dataset.challenge, handle: '.challenge-card-open',
+    title: (el) => getChallengeFrom(el.dataset.challenge)?.title,
+    refocus: true,
+    grid: () => viewOf('challenges') === 'grid',
+    open: (id) => openChallenge(id),
+    menu: (id) => [{ label: 'Open', key: 'Enter', run: () => selection.open(id) }, '-', ...challengeActions(id)],
+    bulk: challengeBulkActions,
+    edit: editChallenge, remove: deleteChallenges,
+    changed(ids) {
+      const chosen = ids.map(getChallengeFrom).filter(Boolean);
+      if (chosen.length === 1) {
+        const id = chosen[0].id;
+        fillSide(side, challengePreview(chosen[0]), {
+          open: () => selection.open(id), edit: () => editChallenge(id),
+          entry: (entryId) => { selection.remember(); return openChallenge(id, entryId); },
+        });
+      } else if (chosen.length > 1) {
+        fillSide(side, `${sideHead('Selection')}<h2>${challengesText(chosen.length)} selected</h2>${sideProgress(averageProgress(chosen), 'average progress')}${sideFacts(challengeTotals(chosen))}${challengeGroups(chosen)}`);
+      } else fillSide(side, challengesOverview(rows, total, filtering), { help: showShortcuts });
+    },
+  });
+}
+
+async function saveChallenges(rows, message, names = [], entries = []) {
+  if (!rows.length) return;
+  const settings = keepCategories(state.appData.categories, names);
+  await putMany({ challenges: rows, settings, ...(entries.length ? { entries } : {}) });
+  state.appData.categories = [...(state.appData.categories || []), ...settings];
+  const merge = (list, changed) => { const byId = new Map(changed.map((row) => [row.id, row])); return list.map((row) => byId.get(row.id) || row); };
+  state.appData.challenges = merge(state.appData.challenges, rows);
+  if (entries.length) state.appData.entries = merge(state.appData.entries, entries);
+  scheduleAutomaticBackup();
+  showToast(message);
+  render();
+}
+
+function challengeBulkActions(ids) {
+  const rows = ids.map(getChallengeFrom).filter(Boolean);
+  const bump = (row) => ({ ...row, version: (row.version || 1) + 1 });
+  const complete = (value) => {
+    const now = dateNow();
+    const changed = rows.filter((row) => Boolean(row.completed) !== value).map((row) => ({ ...row, completed: value, ...(value ? { completedAt: now } : {}), updatedAt: now }));
+    return saveChallenges(changed, `${challengesText(changed.length)} ${value ? 'marked complete' : 'reopened'}.`);
+  };
+  const done = rows.length ? rows.every((row) => row.completed) : state.challengeTab === 'completed';
+  return [
+    (!rows.length || rows.some((row) => !row.pinned)) && { id: 'pin', label: 'Pin', run: () => { const changed = rows.filter((row) => !row.pinned).map((row) => ({ ...bump(row), pinned: true })); return saveChallenges(changed, `${challengesText(changed.length)} pinned.`); } },
+    rows.some((row) => row.pinned) && { id: 'unpin', label: 'Unpin', run: () => { const changed = rows.filter((row) => row.pinned).map((row) => { const next = bump(row); delete next.pinned; return next; }); return saveChallenges(changed, `${challengesText(changed.length)} unpinned.`); } },
+    { id: 'category', label: 'Category…', run: () => changeChallengesCategory(rows) },
+    { id: 'duplicate', label: 'Duplicate', run: () => duplicateChallengeRows(ids) },
+    done ? { id: 'reopen', label: 'Reopen', run: () => complete(false) } : { id: 'complete', label: 'Mark complete', run: () => complete(true) },
+    { id: 'delete', label: 'Delete', key: 'Delete', danger: true, run: () => deleteChallenges(ids) },
+  ];
+}
+
+function changeChallengesCategory(rows) {
+  const categories = currentCategories();
+  const shared = rows.every((row) => challengeCategory(row).toLocaleLowerCase() === challengeCategory(rows[0]).toLocaleLowerCase()) ? rows[0] : {};
+  const body = openDialog({ title: 'Change category', body: `<form class="challenge-form"><p class="dialog-copy">Choose a category for ${challengesText(rows.length)}.</p>${challengeClassificationFields(shared, categories)}<div class="form-error" data-error></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-cancel>Cancel</button><button class="button button-primary">Save</button></div></form>` });
+  const form = body.querySelector('form');
+  form.elements.difficulty.closest('label').remove();
+  const readCategory = bindCategoryField(form, categories);
+  body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const category = readCategory();
+      const now = dateNow();
+      const changed = rows.map((row) => ({ ...row, category, updatedAt: now, version: (row.version || 1) + 1 }));
+      closeDialog();
+      await saveChallenges(changed, `Category changed for ${challengesText(rows.length)}.`, [...rows.map((row) => row.category), category]);
+    } catch (error) {
+      if (body.isConnected) body.querySelector('[data-error]').textContent = error.message;
+      else showToast(error.message, 'error');
+    }
+  });
+}
+
+async function deleteChallenges(ids) {
+  if (ids.length === 1) return deleteChallenge(ids[0]);
+  const rows = ids.map(getChallengeFrom).filter(Boolean);
+  if (!rows.length) return;
+  const chosen = new Set(rows.map((row) => row.id));
+  const children = state.appData.entries.filter((item) => chosen.has(item.challengeId) && !item.deletedAt);
+  const published = rows.some((row) => row.communityPublication?.listingId) ? ' Published versions will remain available until you unpublish or delete them in Community → My published.' : '';
+  const ok = await confirmAction({ title: `Delete ${challengesText(rows.length)} and their contents?`, message: `This will remove ${challengesText(rows.length)} and all ${children.length} content entries from your active lists. Past training history will be retained.${published}` });
+  if (!ok) return;
+  const now = dateNow();
+  const gone = (row) => ({ ...row, deletedAt: now, updatedAt: now });
+  await saveChallenges(rows.map(gone), `${challengesText(rows.length)} deleted. Training history was retained.`, rows.map((row) => row.category), children.map(gone));
+}
+
 function renderHome() {
   clearCommunityHash();
   updateMainNavigation();
   const challenges = active(state.appData.challenges);
+  if (state.homePage === 'dashboard') {
+    renderDashboard(challenges);
+    return;
+  }
   const challengeSort = state.challengeSort;
   const visibleChallenges = challenges.filter((challenge) => state.challengeTab === 'completed' ? challenge.completed : !challenge.completed);
   const filtering = hasChallengeFilters(state.challengeFilters);
@@ -212,16 +452,23 @@ function renderHome() {
   else ordered.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   ordered = [...ordered.filter((item) => item.pinned), ...ordered.filter((item) => !item.pinned)];
   const completedChallenges = challenges.filter((item) => item.completed).length;
-  setAppContent(`<section class="home-page">
-    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="home-heading-actions"><button type="button" class="button button-secondary button-large" id="import-challenge">Import challenge</button><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
+  const controlCount = ['module', 'category', 'difficulty', 'dates'].filter((key) => state.challengeFilters[key]).length + (state.challengeGroup ? 1 : 0);
+  setAppContent(`<section class="home-page" data-view="${viewOf('challenges')}">
+    <div class="home-sticky">
+    <div class="page-heading-row home-heading"><h1>Challenges</h1><div class="home-heading-actions">${challenges.length ? '' : manageCategoriesButton('Categories')}<button type="button" class="button button-secondary" id="import-challenge">Import challenge</button><button type="button" class="button button-primary" id="new-challenge">＋ New Challenge</button></div></div>
+    <div class="challenge-controls${state.controlsOpen ? ' is-open' : ''}">
+      <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
+      ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup, state.appData.categories) : ''}
+      <div class="list-toolbar"><div class="section-title"><h2 class="visually-hidden">${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite"${filtering ? '' : ' class="visually-hidden"'}>${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span class="visually-hidden">Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label>${ordered.length ? selectButton() : ''}${challenges.length ? viewSwitcher('challenges') : ''}</div>
+      ${challenges.length ? `<button type="button" class="button button-secondary challenge-controls-toggle" id="challenge-controls-toggle" aria-expanded="${state.controlsOpen}">Filters${controlCount ? ` (${controlCount})` : ''}</button>` : ''}
+    </div>
+    </div>
     <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
-    ${globalDashboard(challenges, state.appData, { showAll: state.showAllModules })}
-    <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
-    ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
-    <div class="list-toolbar"><div class="section-title"><h2>${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite">${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span>Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
-    ${ordered.length ? groupedChallengesMarkup(ordered, state.challengeGroup, challengeCard) : filtering && visibleChallenges.length ? `<div class="empty-state compact-empty"><h3>No matching challenges</h3><p>Try another search or clear the filters.</p><button type="button" class="button button-secondary" data-clear-challenge-filters>Clear filters</button></div>` : state.challengeTab === 'completed' ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>No completed challenges yet</h2><p>When you mark a challenge complete, it will be kept here with its completion date.</p></div>` : challenges.length ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>All challenges are completed</h2><p>Your completed challenges are in the Completed tab.</p><button type="button" class="button button-secondary" data-challenge-tab="completed">View completed challenges</button></div>` : `<div class="empty-state"><div class="empty-icon">＋</div><h2>Start with a challenge</h2><p>Create a learning challenge and add content to organise your studies and track your progress.</p><button type="button" class="button button-primary" id="empty-new-challenge">Create your first challenge</button></div>`}
-    <footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>
+    ${ordered.length ? withSide(groupedChallengesMarkup(ordered, state.challengeGroup, challengeCard, viewTableHead(['Challenge', 'Category', 'Difficulty', 'Target date', 'Progress', 'Activity', '']))) : filtering && visibleChallenges.length ? `<div class="empty-state compact-empty"><h3>No matching challenges</h3><p>Try another search or clear the filters.</p><button type="button" class="button button-secondary" data-clear-challenge-filters>Clear filters</button></div>` : state.challengeTab === 'completed' ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>No completed challenges yet</h2><p>When you mark a challenge complete, it will be kept here with its completion date.</p></div>` : challenges.length ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>All challenges are completed</h2><p>Your completed challenges are in the Completed tab.</p><button type="button" class="button button-secondary" data-challenge-tab="completed">View completed challenges</button></div>` : `<div class="empty-state"><div class="empty-icon">＋</div><h2>Start with a challenge</h2><p>Create a learning challenge and add content to organise your studies and track your progress.</p><button type="button" class="button button-primary" id="empty-new-challenge">Create your first challenge</button></div>`}
+    ${siteFooter()}
   </section>`);
+  bindViewSwitcher(appRoot, 'challenges', (view) => { appRoot.firstElementChild.dataset.view = view; });
+  bindDetails(appRoot, '.challenge-card');
   const sort = appRoot.querySelector('#challenge-sort');
   sort.value = challengeSort;
   sort.addEventListener('change', async () => { state.challengeSort = sort.value; await put('settings', { key: 'challenge-sort', value: state.challengeSort }); scheduleAutomaticBackup(); renderHome(); });
@@ -255,17 +502,24 @@ function renderHome() {
     state.challengeGroup = event.target.value;
     refreshFilters('challenge-group');
   });
-  appRoot.querySelector('#dashboard-show-all')?.addEventListener('click', () => {
-    state.showAllModules = !state.showAllModules;
-    refreshFilters('dashboard-show-all');
+  appRoot.querySelector('#challenge-controls-toggle')?.addEventListener('click', (event) => {
+    state.controlsOpen = !state.controlsOpen;
+    appRoot.querySelector('.challenge-controls').classList.toggle('is-open', state.controlsOpen);
+    event.currentTarget.setAttribute('aria-expanded', String(state.controlsOpen));
   });
-  const more = appRoot.querySelector('[data-more-challenge-filters]');
-  more?.addEventListener('click', () => {
-    const panel = appRoot.querySelector('#challenge-advanced-filters');
-    panel.hidden = !panel.hidden;
-    more.setAttribute('aria-expanded', String(!panel.hidden));
-    setChallengeFiltersOpen(!panel.hidden);
-  });
+  appRoot.querySelector('#manage-categories')?.addEventListener('click', () => showCategoryManager({
+    saved: state.appData.categories,
+    challenges: state.appData.challenges,
+    onChange: (categories, moved, move) => {
+      state.appData.categories = categories;
+      state.appData.challenges = state.appData.challenges.map((item) => moved.find((row) => row.id === item.id) || item);
+      if (move && state.challengeFilters.category === `category:${move.from}`) state.challengeFilters.category = move.to ? `category:${move.to}` : '';
+      scheduleAutomaticBackup();
+      const scroll = window.scrollY;
+      renderHome();
+      window.scrollTo(0, scroll);
+    },
+  }));
   appRoot.querySelectorAll('[data-clear-challenge-filters]').forEach((button) => button.addEventListener('click', () => {
     state.challengeFilters = emptyChallengeFilters();
     refreshFilters('challenge-filter-search');
@@ -280,6 +534,7 @@ function renderHome() {
     importFile.value = '';
     if (!file) return;
     importButton.disabled = true;
+    chooseHomePage('challenges');
     try {
       const result = await importChallengeFile(file);
       if (result.kind === 'import') showToast(`Imported ${result.challenge.title}.`);
@@ -294,6 +549,7 @@ function renderHome() {
   appRoot.querySelectorAll('[data-open-challenge]').forEach((button) => button.addEventListener('click', () => openChallenge(button.dataset.openChallenge)));
   appRoot.querySelectorAll('[data-challenge-menu]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showChallengeMenu(button.dataset.challengeMenu, button); }));
   if (challengeSort === 'manual' && !state.challengeGroup) bindChallengeOrdering(ordered);
+  bindChallengeSelection(ordered, visibleChallenges.length, filtering);
 }
 
 function bindChallengeOrdering(challenges) {
@@ -342,12 +598,13 @@ async function createChallenge() {
     const challenge = { id: uid(), moduleId, title: fields.title, description: String(fields.description || '').trim(), objective: String(fields.objective || '').trim(), startDate: fields.startDate || '', targetDate: fields.targetDate || '', completed: false, completedAt: null, sortOrder: nextOrder(siblings, 'sortOrder'), originalOrder: nextOrder(siblings, 'originalOrder'), createdAt: now, updatedAt: now, version: 1,
       ...(String(fields.category || '').trim() ? { category: String(fields.category).trim() } : {}),
       ...(fields.difficulty ? { difficulty: String(fields.difficulty) } : {}) };
-    await put('challenges', challenge);
+    await saveWithCategories(challenge, [challenge.category]);
     track('challenge_created', moduleId);
     state.appData.challenges.push(challenge);
     scheduleAutomaticBackup();
     showToast('Challenge created.');
     leaveModule();
+    chooseHomePage('challenges');
     state.view = 'home';
     state.challengeId = null;
     state.parentId = null;
@@ -355,41 +612,62 @@ async function createChallenge() {
     state.challengeTab = 'active';
     if (!filterChallenges([challenge], state.challengeFilters).length) state.challengeFilters = emptyChallengeFilters();
     renderHome();
-  });
+  }, currentCategories());
+}
+
+function currentCategories() {
+  return listCategories(state.appData.categories, state.appData.challenges);
+}
+
+async function saveWithCategories(challenge, names, others = {}) {
+  const settings = keepCategories(state.appData.categories, names);
+  await putMany({ ...others, challenges: [challenge], settings });
+  state.appData.categories = [...(state.appData.categories || []), ...settings];
+}
+
+function challengeActions(id) {
+  const challenge = getChallengeFrom(id);
+  if (!challenge) return [];
+  return [
+    { attr: 'data-pin', icon: PIN_ICON, label: challenge.pinned ? 'Unpin challenge' : 'Pin challenge', run: () => toggleChallengePin(id) },
+    { attr: 'data-edit', icon: '✎', label: 'Edit challenge', key: 'F2', run: () => editChallenge(id) },
+    { attr: 'data-settings', icon: '⚙', label: 'Challenge settings', run: () => showChallengeSettings(id) },
+    { attr: 'data-duplicate', icon: '⧉', label: 'Duplicate challenge', run: () => duplicateChallengeRows([id]) },
+    { attr: 'data-export', icon: '⤓', label: 'Export challenge', run: async () => {
+      const { exportChallenge } = await import('./storage-manager.js');
+      await exportChallenge(getChallengeFrom(id) || challenge);
+      showToast('Challenge exported.');
+    } },
+    { attr: 'data-complete', icon: challenge.completed ? '↻' : '✓', label: challenge.completed ? 'Reopen challenge' : 'Mark complete', run: () => toggleChallengeComplete(id) },
+    getModule(getChallengeModuleId(challenge))?.community && { attr: 'data-publish-community', icon: '↗', label: 'Publish to Community', run: () => { location.hash = `#/community/publish/${encodeURIComponent(id)}`; } },
+    { attr: 'data-delete', icon: '⌫', label: 'Delete challenge', key: 'Delete', danger: true, run: () => deleteChallenge(id) },
+  ];
 }
 
 function showChallengeMenu(id, anchor) {
-  document.querySelectorAll('.floating-menu').forEach((node) => node.remove());
-  const menu = document.createElement('div');
-  menu.className = 'floating-menu';
-  menu.innerHTML = `<button type="button" data-pin>${PIN_ICON} ${getChallengeFrom(id)?.pinned ? 'Unpin challenge' : 'Pin challenge'}</button><button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-export>⤓ Export challenge</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
-  anchor.parentElement.append(menu);
-  const bounds = menu.getBoundingClientRect();
-  const top = (document.querySelector('#app-announcements') || document.querySelector('#app-shell > header'))?.getBoundingClientRect().bottom || 0;
-  if (bounds.bottom > innerHeight - 8 && anchor.getBoundingClientRect().top - bounds.height - 8 > top) {
-    menu.style.top = 'auto';
-    menu.style.bottom = 'calc(100% + 6px)';
-  }
-  menu.querySelector('[data-pin]').addEventListener('click', () => { menu.remove(); toggleChallengePin(id).catch((error) => showToast(error.message, 'error')); });
-  menu.querySelector('[data-export]').addEventListener('click', async () => {
-    menu.remove();
-    const challenge = getChallengeFrom(id);
-    if (!challenge) return;
-    try {
-      const { exportChallenge } = await import('./storage-manager.js');
-      await exportChallenge(challenge);
-      showToast('Challenge exported.');
-    } catch (error) { showToast(error.message || 'Could not export this challenge.', 'error'); }
-  });
-  menu.querySelector('[data-edit]').addEventListener('click', () => { menu.remove(); editChallenge(id); });
-  menu.querySelector('[data-settings]').addEventListener('click', () => { menu.remove(); showChallengeSettings(id); });
-  menu.querySelector('[data-complete]').addEventListener('click', () => { menu.remove(); toggleChallengeComplete(id); });
-  menu.querySelector('[data-publish-community]')?.addEventListener('click', () => {
-    menu.remove();
-    location.hash = `#/community/publish/${encodeURIComponent(id)}`;
-  });
-  menu.querySelector('[data-delete]').addEventListener('click', () => { menu.remove(); deleteChallenge(id); });
-  setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+  const actions = challengeActions(id);
+  showMenu(currentSelection()?.withSelect(actions, id) || actions, anchor, { label: 'Challenge actions' });
+}
+
+async function reloadData() {
+  const fresh = await loadData();
+  const open = activeContext?.challenge;
+  if (open) fresh.challenges = fresh.challenges.map((item) => (item.id === open.id ? Object.assign(open, item) : item));
+  state.appData = fresh;
+}
+
+async function duplicateChallengeRows(ids) {
+  if (activeModule?.flush && (await activeModule.flush()) === false) return;
+  const { duplicateChallenges } = await import('./syllabus/features/transfer-ui.js');
+  const fromCompleted = ids.some((id) => getChallengeFrom(id)?.completed);
+  const { created } = await duplicateChallenges(ids);
+  await reloadData();
+  if (state.view !== 'home') { refreshExplorer(); return; }
+  // Duplicates start incomplete, so they are listed under Active.
+  if (fromCompleted) state.challengeTab = 'active';
+  renderHome();
+  const selection = currentSelection();
+  if (selection && state.homePage === 'challenges') { selection.set(created); selection.show(created[0]); }
 }
 
 function getChallengeFrom(id) { return state.appData.challenges.find((item) => item.id === id); }
@@ -397,31 +675,35 @@ function getChallengeFrom(id) { return state.appData.challenges.find((item) => i
 function editChallenge(id) {
   const challenge = getChallengeFrom(id);
   if (!challenge) return;
+  const categories = currentCategories();
   const body = openDialog({ title: 'Edit challenge', body: `<form class="challenge-form"><div class="form-grid">
     <label class="field"><span>Challenge name *</span><input name="title" required value="${escapeHtml(challenge.title)}"></label>
     <label class="field"><span>Main objective</span><input name="objective" value="${escapeHtml(challenge.objective || '')}"></label>
     <label class="field"><span>Start date</span><input type="date" name="startDate" value="${escapeHtml(challenge.startDate || '')}"></label>
     <label class="field"><span>Target date</span><input type="date" name="targetDate" value="${escapeHtml(challenge.targetDate || '')}"></label>
-    ${challengeClassificationFields(challenge)}
+    ${challengeClassificationFields(challenge, categories)}
     <div class="full-width"><label class="field"><span>Description</span><textarea name="description" rows="3">${escapeHtml(challenge.description || '')}</textarea></label></div>
     </div><div class="form-error" data-error></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-cancel>Cancel</button><button class="button button-primary">Save changes</button></div></form>` });
   const form = body.querySelector('form');
+  const readCategory = bindCategoryField(form, categories);
   body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
+    let category;
+    try { category = readCategory(); } catch (error) { body.querySelector('[data-error]').textContent = error.message; return; }
+    const previousCategory = challenge.category;
     challenge.title = String(data.get('title') || '').trim();
     challenge.objective = String(data.get('objective') || '').trim();
     challenge.startDate = String(data.get('startDate') || '');
     challenge.targetDate = String(data.get('targetDate') || '');
     challenge.description = String(data.get('description') || '').trim();
-    const category = String(data.get('category') || '').trim();
     const difficulty = String(data.get('difficulty') || '');
     if (category || challenge.category) challenge.category = category;
     if (difficulty || challenge.difficulty) challenge.difficulty = difficulty;
     challenge.updatedAt = dateNow();
     challenge.version = (challenge.version || 1) + 1;
-    await put('challenges', challenge);
+    await saveWithCategories(challenge, [previousCategory, category]);
     scheduleAutomaticBackup();
     closeDialog();
     showToast('Challenge saved.');
@@ -466,7 +748,7 @@ async function deleteChallenge(id) {
   challenge.deletedAt = now;
   challenge.updatedAt = now;
   const entries = children.map((item) => ({ ...item, deletedAt: now, updatedAt: now }));
-  await putMany({ challenges: [challenge], entries });
+  await saveWithCategories(challenge, [challenge.category], { entries });
   state.appData.entries = state.appData.entries.map((item) => item.challengeId === id ? { ...item, deletedAt: now, updatedAt: now } : item);
   scheduleAutomaticBackup();
   showToast('Challenge and its contents deleted. Training history was retained.');
@@ -500,6 +782,12 @@ function moduleContext(challenge, module, startEntryId = null) {
     ui: { setAppContent, openDialog, closeDialog, confirmAction, showToast },
     // The original Chess workspace shares Core's existing in-memory records.
     shared: { state, directChildren, render, renderHome },
+    refreshData: async () => {
+      const fresh = await loadData();
+      fresh.challenges = fresh.challenges.map((item) => (item.id === challenge.id ? Object.assign(challenge, item) : item));
+      state.appData = fresh;
+      if (activeModule?.render && state.challengeId === challenge.id) await activeModule.render();
+    },
   };
 }
 
@@ -593,6 +881,7 @@ async function showSettingsDialog() {
     <section class="settings-section"><div><h3>Backup & data</h3><p>Download, restore, or connect an automatic backup folder.</p></div><button type="button" class="button button-secondary" data-backup-settings>Open Backup & data</button></section>
     <section class="settings-section"><div><h3>Usage statistics</h3><p>Share general usage statistics to help improve Learnium 2. Your challenges, notes, and personal learning content are not included. This setting applies to this browser.</p></div><label class="settings-toggle"><input type="checkbox" data-statistics-settings ${statisticsEnabled() ? 'checked' : ''}> Share usage statistics</label></section>
     <section class="settings-section"><div><h3>Help &amp; About</h3><p>Get help and read the <a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a>.</p></div><a class="button button-secondary help-link" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Open Help &amp; About</a></section>
+    <section class="settings-section"><div><h3>Keyboard shortcuts</h3><p>Press ? on most pages to see shortcuts for selecting and moving around.</p></div><button type="button" class="button button-secondary" data-shortcut-settings>View shortcuts</button></section>
     <section class="settings-section"><div><h3>Feedback</h3><p>${user ? 'Send a suggestion, report a problem, or ask a question, and read replies from the Learnium team.' : 'Sign in with Google to send feedback.'}</p></div><button type="button" class="button button-secondary" data-feedback-settings>Send feedback</button></section>
     <section class="settings-section settings-section-danger"><div><h3>Progress records</h3><p>These actions preserve your challenges and study content.</p></div><div class="settings-actions"><button type="button" class="button button-secondary" data-reset-all-completion>Reset all completion marks</button><button type="button" class="button button-quiet" data-clear-all-history>Clear all practice history</button></div></section>${reset.resetSettingsMarkup()}` });
   reset.bindResetSettings(body);
@@ -608,6 +897,7 @@ async function showSettingsDialog() {
     showToast(event.target.checked ? 'Usage statistics are turned on.' : 'Usage statistics are turned off.');
   });
   body.querySelector('[data-account-settings]').addEventListener('click', () => showAccountDialog().catch((error) => showToast(error.message, 'error')));
+  body.querySelector('[data-shortcut-settings]').addEventListener('click', showShortcuts);
   body.querySelector('[data-profile-settings]').addEventListener('click', showManageProfiles);
   body.querySelector('[data-feedback-settings]').addEventListener('click', () => showFeedbackDialog().catch((error) => showToast(error.message, 'error')));
   body.querySelector('[data-backup-settings]').addEventListener('click', () => showBackupDialog());
@@ -707,8 +997,13 @@ async function showBackupDialog() {
   });
 }
 
-function goHome() {
+function goHome() { showHomePage('challenges'); }
+
+function showHomePage(page) {
   if (state.view !== 'home') track('page', 'home');
+  const moved = state.view === 'home' && state.homePage !== page;
+  chooseHomePage(page);
+  if (moved) window.scrollTo(0, 0);
   clearCommunityHash();
   leaveModule();
   state.view = 'home';
@@ -740,7 +1035,8 @@ async function loadData() {
   const [storedChallenges, storedEntries, storedSessions, annotations, settings] = await Promise.all([getAll('challenges'), getAll('entries'), getAll('sessions'), getAll('annotations'), getAll('settings')]);
   const { challenges, entries, sessions } = await cleanLocalSharedTools({ challenges: storedChallenges, entries: storedEntries, sessions: storedSessions });
   const moduleData = Object.fromEntries(settings.filter((item) => item.key.startsWith('module:')).map((item) => [item.key, item.value]));
-  return { challenges, entries, sessions, annotations, moduleData };
+  loadViews(settings);
+  return { challenges, entries, sessions, annotations, moduleData, categories: savedCategories(settings) };
 }
 
 let pendingViewRefresh = false;
@@ -824,13 +1120,18 @@ export async function startApp(modules = []) {
       console.warn('Could not start Google Drive synchronisation:', error);
     }
     state.appData = await loadData();
+    state.homePage = startingHomePage();
     state.challengeSort = await getSetting('challenge-sort') || 'manual';
     applyTheme(await getSetting('appearance-theme') || 'light');
     setBackupStatusListener(({ status, message }) => {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
     measurePage();
+    startStickyNav();
+    startSelection({ explorer: { escape: escapeExplorer, close: closeExplorerAtHome } });
     startExplorer({
+      challengeActions, editChallenge, deleteChallenge,
+      refreshData: async () => { await reloadData(); render(); },
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),
       openChallenge,
@@ -860,20 +1161,22 @@ export async function startApp(modules = []) {
       },
     });
     await startProfileUI({ prepareToLeave });
-    document.querySelector('#nav-my-challenges')?.addEventListener('click', async (event) => {
-      event.preventDefault();
-      if (state.view === 'home') return;
-      try {
-        if (activeModule?.flush && await activeModule.flush() === false) throw new Error('Save your current changes before continuing.');
-        goHome();
-      } catch (error) { showToast(error.message, 'error'); }
-    });
+    for (const [id, page] of [['nav-dashboard', 'dashboard'], ['nav-my-challenges', 'challenges']]) {
+      document.getElementById(id)?.addEventListener('click', async (event) => {
+        event.preventDefault();
+        if (state.view === 'home' && state.homePage === page) return;
+        try {
+          if (activeModule?.flush && await activeModule.flush() === false) throw new Error('Save your current changes before continuing.');
+          showHomePage(page);
+        } catch (error) { showToast(error.message, 'error'); }
+      });
+    }
     window.addEventListener('hashchange', () => {
       if (communityHash()) {
         enterCommunity();
         window.scrollTo(0, 0);
       } else if (state.view === 'community') {
-        goHome();
+        showHomePage(state.homePage);
       }
     });
     window.addEventListener('learnium-account-changed', () => {

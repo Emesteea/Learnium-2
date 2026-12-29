@@ -12,6 +12,7 @@ export { esc };
 export const enc = encodeURIComponent;
 export const listingPath = (id) => `/listings/${enc(id)}`;
 export const link = (id) => `#/community/challenge/${enc(id)}`;
+export const adminLink = (id, comments = false) => `#/admin/challenge/${enc(id)}${comments ? '/comments' : ''}`;
 
 export function discipline(id) {
   return getModule(id)?.name || listDisciplines().find((d) => d.id === id)?.name || id;

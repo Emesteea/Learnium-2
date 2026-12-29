@@ -48,6 +48,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
       permissions: ['clipboard-read', 'clipboard-write'],
     });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     const cookies = new Map();
     const state = { denyPublishing: false };
     await context.addInitScript(() => {
@@ -230,6 +231,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await alice.page.check('[data-select="general-lesson"]');
     assert.equal(await alice.page.locator('[data-select="general-learning-topic"]').isChecked(), true);
     assert.equal(await alice.page.locator('[data-select="general-learning-private"]').isChecked(), false);
+    await alice.page.click('[data-all]');
+    assert.equal(await alice.page.locator('[data-select]:not(:checked)').count(), 0, 'Select all includes notes');
     await alice.page.click('[data-default]');
     await screenshot(alice, 'publishing-content');
     await alice.page.click('.community-wizard button[type=submit]');
@@ -269,10 +272,16 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
         entries: [{ id: 'official-entry', challengeId: 'official', parentId: null, type: 'item', title: 'The chessboard', moduleId: 'chess' }],
       });
     });
+    await go(owner, '#/community/publish/official');
+    await owner.page.waitForSelector('.community-wizard [name=title]');
+    assert.equal(await owner.page.locator('.community-wizard [name=official]').count(), 0);
+    await owner.page.reload();
+    await owner.page.waitForSelector('[data-profile]');
     await go(owner, '#/admin');
     await owner.page.click('[data-official]');
     await owner.page.click('#modal-root form button[type=submit]');
     await publishThroughUI(owner, { official: true, grant: true });
+    assert.match(new URL(owner.page.url()).hash, /^#\/admin\/challenge\//);
 
     step('discover, search, and filter');
     await bob.page.reload();
@@ -283,11 +292,20 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(alice, '#/community');
     await alice.page.waitForSelector('.community-card');
     await screenshot(alice, 'discover-desktop');
+    for (const view of ['list', 'table', 'grid']) {
+      await alice.page.click(`[data-view-choice="${view}"]`);
+      assert.equal(await alice.page.locator('.community-card [data-quick-open]').first().isVisible(), true);
+      assert.equal(await alice.page.locator('.community-grid > .view-table-head').first().isVisible(), view === 'table');
+      if (view !== 'grid') await screenshot(alice, `discover-${view}`);
+    }
+    assert.equal(await alice.page.locator('.community-search [name=category]').isVisible(), true);
+    assert.equal(await bob.page.locator('.community-search [name=module]').isVisible(), false);
+    await bob.page.click('[data-toggle-filters]');
     await bob.page.selectOption('.community-search [name=module]', 'chess');
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 2);
     await bob.page.fill('.community-search [name=q]', 'fundamentals');
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 1);
-    await bob.page.click('.community-card-open');
+    await bob.page.click('.community-card [data-quick-open]');
     await bob.page.waitForSelector('.community-detail');
 
     step('preview and add without signing in');
@@ -386,7 +404,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await publishThroughUI(alice, { title: 'Chess fundamentals, second edition' });
     await go(bob, '#/community/favourites');
     await bob.page.waitForSelector('.community-card');
-    await bob.page.click('.community-card-open');
+    await bob.page.dblclick('.community-card-open');
     await bob.page.getByText('A newer version is available.').waitFor();
 
     step('report and moderate');
@@ -445,6 +463,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     step('home page, dark theme, and narrow screens');
     await bob.page.click('#nav-my-challenges');
+    await bob.page.click('[data-view-choice="list"]');
     await bob.page.waitForSelector('.challenge-community-source');
     assert.equal(new URL(bob.page.url()).hash, '');
     await screenshot(bob, 'home-mobile');

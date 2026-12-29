@@ -1,0 +1,647 @@
+/* Application layout: a side rail, paper surfaces, and a shared study canvas.
+   Functional class names, identifiers, and module colours stay in place. */
+
+:root {
+  --ink: #241c14;
+  --muted: #6d6256;
+  --line: #ddd2c2;
+  --panel: #fbf6ee;
+  --bg: #efe6d6;
+  --navy: #1f4f4c;
+  --blue: #1f6a64;
+  --blue-light: #dcebe7;
+  --green: #27845e;
+  --red: #bb4e4e;
+  --shadow: 0 10px 28px rgba(48, 34, 18, 0.08);
+  --rail: #1c2826;
+  --rail-ink: #f4efe6;
+  --rail-muted: #c9bfb0;
+  --rail-line: #314440;
+  --rail-active: #2c403c;
+  --rail-width: 228px;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: "Segoe UI", "Aptos", "Arial", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --ink: #f3ece2;
+  --muted: #b7ab9c;
+  --line: #3d4a46;
+  --panel: #1c2624;
+  --bg: #121816;
+  --navy: #8fd0c8;
+  --blue: #8fd0c8;
+  --blue-light: #243834;
+  --green: #63b48a;
+  --red: #e07b7b;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  --rail: #0e1614;
+  --rail-ink: #f3ece2;
+  --rail-muted: #b7ab9c;
+  --rail-line: #2a3834;
+  --rail-active: #1c2c28;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+html,
+html body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+html h1,
+html h2,
+html h3,
+html .welcome-card h1,
+html .info-content h1 {
+  font-family: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+html h1 { font-weight: 700; }
+html .eyebrow,
+html .type-kicker {
+  color: var(--blue);
+  letter-spacing: 0.16em;
+}
+
+html .button {
+  border-radius: 4px;
+  box-shadow: none;
+  transform: none;
+}
+html .button:hover { transform: none; }
+html .button-primary {
+  background: #1f4f4c;
+  color: #f7f3ec;
+}
+html .button-primary:hover { background: #183e3c; }
+:root[data-theme="dark"] .button-primary {
+  background: #2f7d76;
+  color: #f7f3ec;
+}
+:root[data-theme="dark"] .button-secondary {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+html .button-secondary {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+html .button-quiet { color: var(--muted); }
+html .button-quiet:hover { background: var(--blue-light); color: var(--ink); }
+html .text-button,
+html .back-link,
+html .crumb { color: var(--blue); }
+html .text-button,
+html .back-link,
+html .challenge-card-footer .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+html .text-button:hover,
+html .back-link:hover,
+html .challenge-card-footer .text-button:hover {
+  background: var(--blue-light);
+}
+html .icon-button { border-radius: 4px; color: var(--muted); }
+html .icon-button:hover { background: var(--blue-light); border-color: var(--line); }
+
+html .dialog-backdrop { z-index: 950; }
+html .dialog {
+  border-radius: 6px;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+html .toast-region { z-index: 960; }
+html .toast { border-radius: 4px; }
+
+html .dashboard-panel,
+html .challenge-card,
+html .entry-tile,
+html .module-guide-tile,
+html .module-guide-import,
+html .module-guide-template,
+html .announcement-card,
+html .announcement-panel,
+html .community-card,
+html .general-learning .general-workspace,
+html .general-learning .general-sidepanel {
+  border-radius: 4px;
+  box-shadow: none;
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+html .challenge-tabs,
+html .admin-panel-root .admin-tabs {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+html .challenge-tab { border-radius: 3px; color: var(--muted); }
+html .challenge-tab.is-active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+html .home-page,
+html .contents-page,
+html .activity-page {
+  max-width: 1280px;
+  padding-top: 28px;
+}
+
+html .page-heading-row { align-items: flex-start; margin-bottom: 18px; }
+html .page-lede { max-width: 46rem; }
+
+html .challenge-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+html .challenge-card:hover { transform: none; box-shadow: none; }
+
+html .entry-tile { min-height: 58px; padding: 8px 12px; }
+html .entry-list { gap: 6px; }
+
+html .contents-navigation,
+html .activity-topline {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+html .module-guide-grid { gap: 10px; }
+html .module-guide-tile { padding: 16px; }
+html .module-guide-tile:hover { transform: none; }
+html .module-guide-icon { border-radius: 4px; }
+
+html .welcome-page {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--navy) 10%, transparent), transparent 28%),
+    var(--bg);
+}
+html .welcome-card,
+html .info-content {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+html .app-announcements {
+  background: var(--bg);
+  box-shadow: none;
+  padding-inline: 24px;
+}
+html .app-announcement { border-radius: 4px; }
+
+html .file-explorer {
+  background: var(--panel);
+  border-color: var(--line);
+}
+html .explorer-button {
+  z-index: 22;
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+/* Wide screens: navigation becomes a persistent left rail. */
+@media (min-width: 981px) {
+  html #app-shell {
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    min-height: 100dvh;
+    align-items: stretch;
+  }
+
+  html #app-shell > .topbar {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 18px;
+    width: var(--rail-width);
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 18px 14px 16px;
+    border-bottom: 0;
+    border-right: 1px solid var(--rail-line);
+    background: var(--rail);
+    color: var(--rail-ink);
+    backdrop-filter: none;
+  }
+
+  html #app-shell > .topbar .brand {
+    align-items: flex-start;
+    width: 100%;
+    color: var(--rail-ink);
+  }
+  html #app-shell > .topbar .brand strong,
+  html #app-shell > .topbar .brand small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html #app-shell > .topbar .brand small { color: var(--rail-muted); }
+  html #app-shell > .topbar .brand-mark {
+    border-radius: 4px;
+    background: #d7c4a3;
+    color: #1c2826;
+  }
+
+  html #app-shell > .topbar .main-navigation {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+  }
+  html #app-shell > .topbar .main-navigation a {
+    justify-content: flex-start;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 4px;
+    color: var(--rail-muted);
+  }
+  html #app-shell > .topbar .main-navigation a:hover,
+  html #app-shell > .topbar .main-navigation a.is-active {
+    background: var(--rail-active);
+    color: var(--rail-ink);
+  }
+
+  html #app-shell > .topbar .topbar-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: auto;
+  }
+  html #app-shell > .topbar .button-quiet,
+  html #app-shell > .topbar .help-link {
+    justify-content: flex-start;
+    color: var(--rail-ink);
+  }
+  html #app-shell > .topbar .button-quiet:hover { background: var(--rail-active); }
+  html #app-shell > .topbar .profile-button {
+    max-width: none;
+    width: 100%;
+    border-radius: 4px;
+    border-color: var(--rail-line);
+    background: var(--rail-active);
+    color: var(--rail-ink);
+  }
+  html #app-shell > .topbar .profile-menu {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: calc(100% + 10px);
+  }
+
+  html #app-shell > #app,
+  html #app-shell > .app-announcements,
+  html #app-shell > .drive-warning-banner {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  html #app-shell > .explorer-button,
+  html #app-shell > .explorer-backdrop,
+  html #app-shell > .file-explorer,
+  html #app-shell > #modal-root,
+  html #app-shell > .toast-region {
+    grid-column: 1 / -1;
+  }
+
+  html .file-explorer {
+    top: 0;
+    left: var(--rail-width);
+  }
+  /* The explorer button stays in the top-left corner beside the rail, even while the explorer is open. */
+  html .explorer-button {
+    top: 0;
+    left: var(--rail-width);
+    z-index: 22;
+    width: 28px;
+    height: 30px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 0 0 6px 0;
+    background: var(--bg);
+    color: var(--muted);
+  }
+  html .explorer-button svg { width: 16px; height: 16px; }
+  html .explorer-button.is-open { border-color: transparent; border-radius: 0; background: transparent; color: var(--blue); }
+  html .explorer-button:hover, html .explorer-button.is-open:hover { background: var(--blue-light); color: var(--ink); }
+  html .explorer-bar { padding: 0 2px 0 30px; }
+  html .explorer-bar > strong { font-size: 10.5px; }
+  html .explorer-tool { width: 21px; }
+  html .explorer-backdrop { inset: 0 0 0 var(--rail-width); }
+
+  html #app-shell.has-explorer-button > .app-announcements,
+  html #app-shell.has-explorer-button > .drive-warning-banner {
+    padding-left: 38px;
+  }
+  html #app-shell.has-explorer-button > #app > :is(.home-page, .contents-page, .activity-page) {
+    padding-left: clamp(18px, 4vw, 38px);
+  }
+
+  html #app-shell.explorer-open > #app,
+  html #app-shell.explorer-open > .app-announcements,
+  html #app-shell.explorer-open > .drive-warning-banner {
+    margin-left: var(--explorer-width);
+  }
+
+  html:has(.admin-shell) #app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html:has(.admin-shell) #app-shell > #app {
+    grid-column: 1;
+  }
+}
+
+/* Narrow screens keep a top bar, restyled to the same paper and ink system. */
+@media (max-width: 980px) {
+  html .topbar {
+    height: auto;
+    min-height: 64px;
+    padding: 10px 14px;
+    background: var(--rail);
+    border-bottom: 1px solid var(--rail-line);
+    color: var(--rail-ink);
+    backdrop-filter: none;
+  }
+  html .topbar .brand,
+  html .topbar .brand strong { color: var(--rail-ink); }
+  html .topbar .brand small { color: var(--rail-muted); }
+  html .topbar .brand-mark {
+    border-radius: 4px;
+    background: #d7c4a3;
+    color: #1c2826;
+  }
+  html .topbar .button-quiet,
+  html .topbar .help-link { color: var(--rail-ink); }
+  html .topbar .button-quiet:hover { background: var(--rail-active); }
+  html .topbar .profile-button {
+    border-color: var(--rail-line);
+    background: var(--rail-active);
+    color: var(--rail-ink);
+  }
+  html .main-navigation a { color: var(--rail-muted); }
+  html .main-navigation a:hover,
+  html .main-navigation a.is-active {
+    background: var(--rail-active);
+    color: var(--rail-ink);
+  }
+  html .home-page,
+  html .contents-page,
+  html .activity-page {
+    padding-top: 20px;
+  }
+  html .explorer-button {
+    top: calc(var(--topbar-height, 72px) + 8px);
+    left: 12px;
+    z-index: 22;
+  }
+}
+
+@media (max-width: 860px) {
+  html .profile-menu { top: calc(var(--topbar-height, 60px) + 6px); }
+}
+@media (max-width: 360px) {
+  html .topbar .brand-mark { display: grid; }
+  html .topbar .brand > span:last-child { display: none; }
+}
+
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .dashboard-panel,
+:root[data-theme="dark"] .challenge-card,
+:root[data-theme="dark"] .entry-tile,
+:root[data-theme="dark"] .dialog {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+@media (min-width: 981px) {
+  :root[data-theme="dark"] #app-shell > .topbar {
+    background: var(--rail);
+    border-color: var(--rail-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .challenge-card,
+  html .module-guide-tile,
+  html .button { transition: none; }
+}
+
+/* Navigation icons appear only in the bottom bar on narrow screens. */
+.nav-icon, .nav-short-c { display: none; }
+
+/* My challenges: a short heading, one sticky control bar, and one row per challenge. */
+html .challenge-grid { container: home / inline-size; }
+html .home-page .home-heading { align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 12px; }
+html .home-page .home-heading h1 { margin: 0; font-size: 30px; }
+html .home-page .home-heading .button { min-height: 36px; }
+
+html .challenge-controls {
+  position: sticky;
+  top: var(--sticky-top, var(--topbar-height, 0px));
+  z-index: 16;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 0 0 12px; padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+html .challenge-controls :is(.challenge-filters, .challenge-filter-row, .list-toolbar, .section-title) { display: contents; }
+html .challenge-controls .challenge-tabs { margin: 0; padding: 2px; }
+html .challenge-controls .challenge-tab { min-height: 30px; padding: 0 10px; }
+html .challenge-controls .challenge-search { flex: 1 1 160px; min-width: 140px; }
+html .challenge-controls :is(.challenge-filter-option, .sort-control) { flex: 0 1 auto; min-width: 0; }
+html .challenge-controls :is(input, select) {
+  min-height: 36px; padding: 4px 10px; border-radius: 4px; font-size: 13px;
+}
+html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: auto; max-width: 170px; }
+html .challenge-controls .category-filter select { border-radius: 4px 0 0 4px; }
+html .challenge-controls .section-title span { white-space: nowrap; }
+html .challenge-controls-toggle { display: none; }
+
+html .challenge-grid > .challenge-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 170px 72px;
+  align-items: center; gap: 8px 20px;
+  min-height: 0; padding: 10px 10px 10px 16px;
+}
+html .challenge-card-main { min-width: 0; }
+html .challenge-card-top { flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; }
+html .challenge-card-top .eyebrow { flex: 0 1 auto; font-size: 10px; letter-spacing: 0.1em; }
+html .challenge-card .card-badges { order: 0; flex-basis: auto; justify-content: flex-start; }
+html .challenge-card .card-badges > span { min-height: 20px; padding-block: 0; font-size: 10px; }
+html .challenge-card-open { width: 100%; padding: 3px 0; }
+html .challenge-card-open h2 { margin: 0 0 2px; font-size: 19px; overflow-wrap: anywhere; }
+html .challenge-card-open p { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .challenge-card :is(.challenge-classification, .challenge-community-source) { margin: 3px 0 0; }
+html .challenge-card .challenge-classification span { padding: 1px 7px; font-size: 11px; }
+html .challenge-card-meta { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+html .challenge-card .progress-pill { padding: 0; background: none; color: var(--ink); font-size: 12px; }
+.challenge-card-track { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.challenge-card-track i { display: block; height: 100%; background: var(--module-color, var(--green)); }
+.challenge-card.is-completed .challenge-card-track i { background: var(--green); }
+html .challenge-card-footer { flex-direction: column; align-items: flex-start; gap: 5px; margin: 0; padding: 0; border: 0; color: var(--muted); }
+html .challenge-card-footer .text-button { white-space: nowrap; }
+html .challenge-card .card-top-actions { position: relative; display: flex; justify-content: flex-end; }
+
+@container home (max-width: 860px) {
+  html .challenge-grid > .challenge-card { grid-template-columns: minmax(0, 1fr) 200px 72px; }
+  html .challenge-card-main { grid-row: 1 / 3; }
+  html .challenge-card-meta { grid-column: 2; grid-row: 1; }
+  html .challenge-card-footer { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  html .challenge-card .card-top-actions { grid-column: 3; grid-row: 1 / 3; }
+}
+@container home (max-width: 560px) {
+  html .challenge-grid > .challenge-card { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; gap: 8px; }
+  html .challenge-card-main, html .challenge-card-meta, html .challenge-card-footer { grid-column: 1; grid-row: auto; }
+  html .challenge-card-top { min-height: 30px; padding-right: 84px; }
+  html .challenge-card .card-top-actions { position: absolute; top: 6px; right: 6px; }
+  html .challenge-card-footer { justify-content: space-between; }
+  html .challenge-card-open p { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+
+/* The challenge dashboard folds into one bar. */
+.compact-progress { margin: 0 0 12px; }
+.compact-progress > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 7px 14px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink);
+  font-size: 14px; font-weight: 700; cursor: pointer; list-style: none;
+}
+.compact-progress > summary::-webkit-details-marker { display: none; }
+.compact-progress > summary::after { content: "＋"; color: var(--muted); }
+.compact-progress[open] > summary::after { content: "−"; }
+.compact-progress > summary:hover { border-color: var(--blue); }
+.compact-progress-value { color: var(--green); }
+.compact-progress-track { flex: 0 1 160px; height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.compact-progress-track i { display: block; height: 100%; background: var(--green); }
+.compact-progress-hint { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.compact-progress[open] .when-closed, .compact-progress:not([open]) .when-open { display: none; }
+html .compact-progress .dashboard-panel { margin: 8px 0 0; }
+
+@media (min-width: 981px) {
+  /* Sharing one grid row lets the banner stay at the top while the page scrolls. */
+  html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) { grid-template-rows: minmax(0, 1fr); }
+  html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) > .topbar { grid-row: 1; }
+  html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) > .app-announcements { grid-row: 1; align-self: start; }
+  html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) > #app { grid-row: 1; margin-top: var(--announcement-height, 0px); }
+
+  html #app-shell > .topbar .main-navigation a.is-active { box-shadow: inset 3px 0 #d7c4a3; }
+}
+
+
+@media (min-width: 861px) and (max-width: 980px) {
+  html #app-shell > .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding-block: 8px 6px; }
+  html #app-shell > .topbar > .brand { grid-area: 1 / 1; }
+  html #app-shell > .topbar > .topbar-actions { grid-area: 1 / 2; }
+  html #app-shell > .topbar .main-navigation { grid-area: 2 / 1 / 3 / -1; margin: 0; }
+  html #app-shell > .topbar .main-navigation a { flex: 1; min-height: 34px; }
+}
+
+/* Narrow screens: the five main pages move to a bottom bar. */
+@media (max-width: 860px) {
+  html { --bottom-nav: calc(60px + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: calc(var(--bottom-nav) + 8px); }
+  html #app-shell > .topbar { min-height: 56px; padding-block: 8px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html #app-shell:not(:has(.admin-shell)) { padding-bottom: var(--bottom-nav); }
+  html #app-shell:not(:has(.admin-shell)) > #app { min-height: calc(100vh - var(--page-top, 60px) - var(--bottom-nav)); }
+  html #app-shell > .topbar .main-navigation {
+    position: fixed; inset: auto 0 0; z-index: 20;
+    display: flex; gap: 0;
+    width: 100%; height: var(--bottom-nav); margin: 0;
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--rail-line); background: var(--rail);
+  }
+  html #app-shell > .topbar .main-navigation a {
+    position: relative; flex: 1 1 auto; flex-direction: column; gap: 4px;
+    min-width: 0; min-height: 0; height: 100%; padding: 0 1px;
+    border-radius: 4px; font-size: 11px; line-height: 1.1; letter-spacing: -0.02em;
+  }
+  html .nav-icon { display: block; flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  html .nav-prefix { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html .nav-short-c { display: inline; }
+  html .topbar .announcement-count { position: absolute; top: 2px; left: calc(50% + 4px); min-width: 17px; height: 17px; padding-inline: 4px; font-size: 10px; }
+  html:not(:has(.admin-shell)) :is(.toast-region, .sync-update-banner, .sync-failure-notice) { bottom: calc(var(--bottom-nav) + 10px); }
+  html .file-explorer, html .explorer-open > .explorer-backdrop { bottom: var(--bottom-nav); }
+  html .explorer-button { width: 40px; height: 40px; }
+  html .explorer-row, html .explorer-link, html .explorer-twisty { height: 40px; }
+  html .explorer-twisty { flex-basis: 32px; width: 32px; }
+  html .explorer-bar { height: 48px; }
+  html .explorer-tool { width: 38px; height: 40px; }
+  html .explorer-scope button { height: 38px; font-size: 13px; }
+  html #app-shell.has-explorer-button > :is(.app-announcements, .drive-warning-banner) { padding-left: 62px; }
+  html #app-shell.has-explorer-button:not(:has(> .app-announcements, > .drive-warning-banner:not([hidden]))) > #app > :is(.home-page, .contents-page, .activity-page) { padding-top: 58px; }
+}
+
+@media (max-width: 760px) {
+  html #app :is(.home-page, .contents-page) h1 { font-size: 26px; }
+  html #app .home-page .home-heading h1 { font-size: 24px; }
+  html #app :is(.home-page, .contents-page) .page-lede { font-size: 14px; line-height: 1.45; }
+  html #app .page-heading-row { gap: 10px; }
+  html #app .challenge-heading { margin-bottom: 14px; }
+  html #app .heading-actions { flex-wrap: wrap; }
+  html .home-page .home-heading { flex-direction: row; align-items: center; }
+  html .home-page .home-heading .button { min-height: 42px; padding-inline: 12px; }
+
+  html #app :is(.home-page, .contents-page) :is(.button, .button-small, .text-button, .back-link) { min-height: 42px; }
+  html #app :is(.home-page, .contents-page) :is(.icon-button, .drag-handle) { width: 42px; height: 42px; }
+  html #app .contents-page .sort-control select { min-height: 42px; }
+  html #app .contents-page .crumb { min-height: 32px; }
+  html #app .contents-page .entry-tile { flex-wrap: wrap; }
+  html #app .contents-page .entry-main { flex: 1 1 100%; }
+  html #app .contents-page .entry-actions { margin-left: auto; }
+  html #app .contents-page .item-expand-button { flex-basis: 36px; width: 36px; min-height: 42px; }
+  html #app .floating-menu button { min-height: 44px; font-size: 14px; }
+  html .compact-progress > summary { min-height: 48px; gap: 8px; padding-inline: 12px; }
+  html .compact-progress-track { display: none; }
+
+  html .challenge-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  html .challenge-controls .challenge-tabs { grid-column: 1 / -1; width: 100%; }
+  html .challenge-controls .challenge-tab { flex: 1; justify-content: center; min-height: 36px; }
+  html .challenge-controls .challenge-search { grid-column: 1; min-width: 0; }
+  html .challenge-controls .challenge-controls-toggle { display: inline-flex; grid-column: 2; grid-row: 2; }
+  html .challenge-controls .challenge-search { grid-row: 2; }
+  html .challenge-controls :is(input, select) { min-height: 42px; font-size: 16px; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control, .category-filter) { grid-column: 1 / -1; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: 100%; max-width: none; }
+  html .challenge-controls .category-filter .manage-categories { width: 44px; }
+  html .challenge-controls [data-clear-challenge-filters] { grid-column: 1 / -1; order: 11; justify-content: center; }
+  html .challenge-controls .section-title span:not(.visually-hidden) { grid-column: 1 / -1; }
+  html .challenge-controls:not(.is-open):has(.challenge-search) :is(.challenge-filter-option, .sort-control, .category-filter) { display: none; }
+  html .challenge-controls.is-open { max-height: calc(100dvh - var(--topbar-height, 60px) - var(--announcement-height, 0px) - var(--bottom-nav, 0px) - 80px); overflow-y: auto; }
+  html .challenge-card-top { padding-right: 92px; }
+}
+@media (max-width: 360px) {
+  html #app-shell > .topbar .main-navigation a { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+@media (min-width: 761px) {
+  html .challenge-controls .challenge-tabs { flex: none; white-space: nowrap; }
+  html .challenge-controls .challenge-search { flex: 2 1 200px; min-width: 160px; }
+  /* Tabs and search share the first row, and every filter sits on the second. */
+  html .challenge-controls:has(.challenge-search)::before { content: ""; order: 1; flex-basis: 100%; margin-top: -8px; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control) { order: 2; flex: 1 1 110px; min-width: 100px; }
+  html .challenge-controls .category-filter > label { order: 0; }
+  html .challenge-controls .category-filter { order: 2; flex: 1 1 145px; min-width: 135px; }
+  html .challenge-controls :is([data-clear-challenge-filters], .section-title span:not(.visually-hidden)) { order: 3; }
+  html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: 100%; max-width: none; }
+}

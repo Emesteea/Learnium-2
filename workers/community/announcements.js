@@ -22,6 +22,10 @@ export function formattingOf(a) {
     return Array.isArray(runs) ? runs : [];
   } catch { return []; }
 }
+const PLACEMENTS = ['all', 'home'];
+export function placementOf(a) {
+  return a.placement === 'home' ? 'home' : 'all';
+}
 export function dismissibleOf(a) {
   return a.dismissible == null ? true : Boolean(a.dismissible);
 }
@@ -37,11 +41,12 @@ const isTeam = (u) => Boolean(u && !u.suspended && TEAM.includes(u.role));
 const canModerate = (u) => Boolean(u && !u.suspended && ['owner', 'administrator', 'moderator'].includes(u.role));
 
 const SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, n.notified_at,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, pl.placement, n.notified_at,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
   LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+  LEFT JOIN announcement_placements pl ON pl.announcement_id=a.id
   LEFT JOIN announcement_notifications n ON n.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 
@@ -72,14 +77,14 @@ function readable(u, a) {
 export function deleteAnnouncementData(target) {
   return [
     ['DELETE FROM community_authors WHERE target_type=\'announcement-comment\' AND target_id IN (SELECT id FROM announcement_comments WHERE announcement_id=?)', target],
-    ...['announcement_details', 'announcement_formats', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
+    ...['announcement_details', 'announcement_formats', 'announcement_placements', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports']
       .map((table) => [`DELETE FROM ${table} WHERE announcement_id=?`, target]),
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id=?', target],
   ];
 }
 
 export function createAnnouncementService(h) {
-  const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload } = h;
+  const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload, notify } = h;
 
   const requireUser = (user) => {
     if (!user) fail(401, 'sign_in_required', 'Sign in with Google to interact with announcements.');
@@ -149,7 +154,7 @@ export function createAnnouncementService(h) {
       }
       const result = {
         id: a.id, title: a.title, body: a.body, kind: a.kind, audience: a.audience,
-        format: formatOf(a), dismissible: dismissibleOf(a),
+        format: formatOf(a), dismissible: dismissibleOf(a), bannerPlacement: placementOf(a),
         formatting: formattingOf(a),
         startsAt: a.starts_at, endsAt: a.ends_at, createdAt: a.created_at, updatedAt: a.updated_at,
         pinned: Boolean(a.pinned), commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
@@ -632,8 +637,12 @@ export function createAnnouncementService(h) {
       SELECT ?,?,?,? WHERE /*guard*/
       ON CONFLICT(announcement_id) DO UPDATE SET format=excluded.format, dismissible=excluded.dismissible, formatting=excluded.formatting`,
       target, format, Number(values.dismissible !== false), JSON.stringify(values.formatting || [])];
+    const placementStatement = [`INSERT INTO announcement_placements (announcement_id,placement)
+      SELECT ?,? WHERE /*guard*/
+      ON CONFLICT(announcement_id) DO UPDATE SET placement=excluded.placement`,
+      target, placementOf({ placement: values.bannerPlacement })];
     // Extra statements are guarded by the same write token.
-    for (const statement of [formatStatement, ...extra]) {
+    for (const statement of [formatStatement, placementStatement, ...extra]) {
       const [sql, ...args] = statement;
       statements.push([sql.replaceAll('/*guard*/', 'EXISTS (SELECT 1 FROM announcement_details guard WHERE guard.announcement_id=? AND guard.write_token=?)'), ...insertGuard(sql, args, target, token)]);
     }
@@ -665,7 +674,7 @@ export function createAnnouncementService(h) {
       commentsEnabled: a.comments_enabled == null ? true : Boolean(a.comments_enabled),
       reviewNote: a.review_note || '',
       scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now(),
-      format: formatOf(a), dismissible: dismissibleOf(a), formatting: formattingOf(a),
+      format: formatOf(a), dismissible: dismissibleOf(a), bannerPlacement: placementOf(a), formatting: formattingOf(a),
     };
   }
 
@@ -808,11 +817,13 @@ export function createAnnouncementService(h) {
     }
 
     const dismissible = bool(body.dismissible, 'Closable banner', old?.dismissible ?? true);
+    const bannerPlacement = body.bannerPlacement ?? old?.bannerPlacement ?? 'all';
+    if (!PLACEMENTS.includes(bannerPlacement)) bad('Choose where to show the banner.');
     const banner = bool(body.banner, 'Banner', old?.banner ?? false);
     const commentsEnabled = bool(body.commentsEnabled, 'Comments', old?.commentsEnabled ?? true);
     const values = {
       title, body: text, kind, audience, startsAt, endsAt, state, blocks, scheduled,
-      format, formatting, dismissible,
+      format, formatting, dismissible, bannerPlacement,
       banner: format === 'note' ? true : banner,
       pinned: bool(body.pinned, 'Pinned', old?.pinned ?? false),
       commentsEnabled: format === 'note' ? false : commentsEnabled,
@@ -1001,6 +1012,10 @@ export function createAnnouncementService(h) {
       await db.batch([
         ['UPDATE announcement_comments SET answer=?, answered_at=? WHERE id=?', answer, answer ? time : null, c.id],
         audit(user, 'announcement-answer', 'announcement', c.announcement_id),
+        ...(answer && !c.answer ? [
+          ["DELETE FROM community_notifications WHERE user_id=? AND kind='answer' AND ref_id=?", c.user_id, c.id],
+          ...notify(c.user_id, user.id, 'answer', { target: c.announcement_id, ref: c.id }),
+        ] : []),
       ]);
       return json({ ok: true });
     }
@@ -1110,6 +1125,7 @@ export function createAnnouncementService(h) {
         items: await presentMany(db, rows.slice(0, 20), user), page, hasMore: rows.length > 20,
         storage: { ownerDrive: Boolean(storage?.length), ownerDriveEnabled: setting?.value !== 'false' },
         formats: FORMATS,
+        bannerPlacements: PLACEMENTS,
       });
     }
     if (parts.length === 2 && target === 'settings' && method === 'POST') {

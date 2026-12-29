@@ -11,7 +11,9 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-The top bar contains the website logo and name, which return to the homepage, the profile menu, **Help & About**, and **Settings**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
+On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar, and on tablets and phones the five main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
+
+When you scroll down a long page, its main navigation and actions stay at the top. The main pages and most Admin Panel pages keep their own compact header there, and other pages show a slim bar until you scroll back up.
 
 A typical learning flow is:
 
@@ -19,27 +21,63 @@ A typical learning flow is:
 2. Open the challenge and divide it into Items, such as units or topics.
 3. Add or import lessons, notes, exercises, and other material.
 4. Study and practise, marking content complete as you go.
-5. Review your progress on the challenge dashboard and the homepage.
+5. Review your progress on the challenge dashboard and the **Dashboard** page.
 
 ## Create and manage challenges
 
 Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **Import challenge** beside it adds a challenge from an exported challenge file, a backup, or a module AI template. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
-The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
+Choose a category from the **Category** list, or select **＋ New category…** and type a name. To manage your categories, select the gear beside the category filter, or **Categories** when you have no challenges. You can add, rename, and delete categories there and see how many challenges use each one. Renaming a category updates its challenges. Deleting one keeps its challenges and makes them uncategorised. Categories from imported challenges join the list automatically. Each profile has its own categories, which are included in backups and synchronisation. Community publications use Community's own fixed categories.
 
-Use a challenge's actions menu to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
+The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. All of these controls are shown together. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. These controls stay at the top of the screen while you scroll. On phones, select **Filters** beside the search box to reach the filters, grouping, and sorting. In manual order with no grouping, drag the handle on a card to rearrange challenges.
+
+Use the three view buttons beside the controls to show challenges as a **grid**, a **list**, or a **table**. The grid is the default and shows each challenge's discipline, title, and progress. Double-click a challenge to open it (tap once on a phone), or select its arrow to see its description, category, difficulty, dates, and activity. Community and syllabus pages have the same views, and each of these three areas remembers its own choice.
+
+Use a challenge's actions menu, or right-click the challenge, to pin it, edit it, open its settings, duplicate it, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. **Duplicate challenge** creates an independent copy with the same contents, attachments, and settings. The copy starts incomplete and unpinned, without practice history or a link to the original's Community publication. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
+### Selecting and opening
+
+On a computer, My challenges, the syllabus, Community, the Dashboard table, and Modules work like a file manager. On phones and touch screens, one tap opens an item.
+
+| Action | Result |
+| --- | --- |
+| Click | Select the item and preview it in the side panel |
+| **Open**, double-click, or **Enter** | Open it. Every item has a small **Open** button in every view |
+| Right-click or **Shift+F10** | Show its options |
+| **Up** / **Down** | Move the selection, passing through expanded contents. With nothing selected, Down selects the first item. Up above the first item or row clears the selection and shows the overview. Down past the end scrolls |
+| **Home** / **End** | First or last item |
+| **Right** / **Left** in a grid | Move sideways and continue on the next or previous row, stopping at the ends |
+| **Right** in a list or table | Expand a collapsed container, then open it. Other items open at once. After opening a container this way, Right continues with its first item |
+| **Left** in a list or table | The same steps as Esc |
+| **Left** in an activity | Go back one level. Right does nothing. In Chess **Analyse** mode these keys step through moves, so use Esc |
+| **F2** / **Delete** | Edit or delete the selection |
+| **Esc** | One step per press: close a menu or dialog, cancel a cut, collapse the selected container or the one holding the selection, clear the selection, then go back one level. On Dashboard and My challenges, the last step closes an unlocked explorer |
+| **?** | Show the keyboard shortcuts, also available in **Settings** |
+
+On wide screens, a side panel appears in every view of My challenges, the syllabus, Community, and Modules. With nothing selected it summarises what is shown, following your filters. Select one item to preview it or several to see a summary. The last button in the view switcher hides or shows the panel, and Learnium remembers that choice. When you go back to a list, Learnium keeps your selection and scroll position until the app reloads.
+
+To act on one or several items, select **Select** and tick them, choose **Select** from an item's menu, or **Ctrl+click** an item (**⌘+click** on a Mac). Further Ctrl+clicks add or remove items. You can also use **Shift+click** or **Shift** with an arrow key for a range, and **Ctrl+A** for all. The bar at the bottom offers:
+
+- **Challenges:** pin, unpin, change category, duplicate, mark complete, reopen, and delete.
+- **Syllabus entries:** mark complete or incomplete, cut, copy, move, copy to another place, duplicate, and delete.
+- **Community favourites:** remove from favourites.
+
+In administration lists, right-clicking a row shows its actions and the arrow keys scroll the page.
+
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the button below the logo, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the small book icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. Except on phones, the icon stays in the explorer's top-left corner while it is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
+- **Link** connects the explorer with the open challenge in both **This challenge** and **All challenges**. Selection, movement, expanding, and collapsing are shared in both directions. Moving to an entry outside the level on the page shows the level that contains it. In **All challenges**, the open challenge's tree is tinted and centred. While you are inside an activity, or on another challenge's rows, the arrow keys move only in the explorer. Turn the link off to use the two sides independently. The link starts on and the choice is remembered on the device.
 - **Lock** keeps the explorer open on that device, even after Learnium is closed and reopened. It cannot be closed until it is unlocked. An unlocked explorer stays open between pages and starts closed the next time Learnium loads.
 
 Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use **This challenge** and **All challenges** to switch. Press the same shortcut again to close an unlocked explorer. Shortcuts do nothing while you are typing.
+
+One click opens a row. The arrow keys and Esc follow the rules for lists, and on the home page top-level challenges stay expanded so the next step closes the explorer. Right-clicking a row shows its options. You can also drag syllabus entries onto an Item or challenge in the explorer.
 
 Opening another entry saves your changes, or asks first if practice is in progress. On a phone, the explorer slides over the page, closes after you open an entry, and has no lock.
 
@@ -51,7 +89,7 @@ Opening another entry saves your changes, or asks first if practice is in progre
 | **Ctrl+Shift+Left** | Up one level. From the top of a challenge, returns to the homepage with the full explorer open and that challenge highlighted. |
 | **Ctrl+Shift+Right** | Down one level, to the entry you last opened there, or the first one. |
 
-Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. From the last entry, the next move continues at the first entry, and from the first entry the previous move continues at the last. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
+Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. Movement stops at the first and last entry. The explorer scrolls to keep some space around the current row and to show the contents of an expanded container. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
 
 ## Build a syllabus
 
@@ -75,7 +113,13 @@ At the top level of a challenge and inside every Item, use:
 
 In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an import to place content in the level where you started the import. To place it elsewhere, enter a path from the challenge root, such as `Basics > First layer`. Chess uses a workbook with separate sheets for its content types.
 
-You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
+You can sort entries, and manual order lets you drag entries to rearrange them within the same level. To rearrange beside an Item, drop near its edge.
+
+To move entries, choose **Move to…** from the right-click menu or the selection bar and pick any Item or challenge. You can also drag entries onto the middle of an Item. Contents, attachments, and practice history move with them. Common Tools and Quiz & Practice Tools can move between disciplines. Specialised Tools, and Items that contain them, can move only within the same discipline, and the dialog explains why other destinations are unavailable. **Duplicate** places a copy after the original, including its contents and attachments. The copy starts incomplete and without practice history. **Copy to…** puts such a copy, under the original name, in any Item or challenge that could accept a move.
+
+You can also **Cut** (**Ctrl+X**) or **Copy** (**Ctrl+C**) entries and **Paste** (**Ctrl+V**) them in the level you are viewing. These commands are in the right-click menus and the selection bar, and a strip above the entries offers **Paste here**. Right-click an Item and choose **Paste inside** to paste into it. A copy can be pasted repeatedly. Cut entries look faded and stay in place until a paste succeeds, so cancelling with **Esc**, a refused paste, or reloading leaves them where they were. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+
+The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. Items have a tinted background to distinguish them from the content they hold. On a wide screen, the side panel summarises your progress until you select an entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
 
 ### Tool groups
 
@@ -102,7 +146,7 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 
 ## Disciplines
 
-Open **Modules** in the top bar to read about each available module and how to use it.
+Open **Modules** in the main navigation to read about each available module and how to use it. Search by name, description, or tool, sort by name or number of Specialised Tools, and choose a grid, list, or table.
 
 ### Build a challenge with an AI assistant
 
@@ -155,20 +199,31 @@ See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import
 
 ## Community
 
-Use **Community** in the top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
+Use **Community** in the main navigation to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. On phones, select **Filters** to reach these filters and sorting. Open a challenge to preview its syllabus and read comments.
 
 - **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
 - Sign in with Google to favourite, like, comment, or report. These actions use your Learnium account and work without connecting Google Drive. Favourites are private to your Learnium account.
-- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. Publishing requires a connected Google Drive to store the published challenge.
+- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. **Select all** includes everything, notes too. Publishing requires a connected Google Drive to store the published challenge.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
-- Owners, administrators, developers, and moderators open their panel from the profile menu. See [Community](14-community.md) for setup and roles.
+- The **Notifications** bell near your profile tells you about comments, likes, replies, answers, moderation decisions, account changes, and feedback replies. Select an item to open it, or use **Mark all as read**.
+- Owners, administrators, developers, and moderators open their panel from the profile menu. All team controls are inside that panel, and a dot on the profile button signals new work. See [Community](14-community.md) for setup and roles.
 
 ## Track progress
 
-Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile, challenges and entries completed, and practice time in total and over the last 7 days.
+Each challenge has a dashboard showing progress and practice activity relevant to its discipline. It starts folded into a **Challenge progress** bar that shows the completion percentage. Select the bar to open or close the full overview.
 
-The homepage dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, it shows a single panel. With several, it adds each discipline's progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
+The **Dashboard** page covers the current profile:
+
+- **Overview:** overall progress, active and completed challenges, entries completed, practice sessions, and practice time in total and over the last 7 and 30 days.
+- **Practice activity:** a daily chart for the last 14 days, active days in the last 30, and your current and longest streaks. A streak continues until the end of the day after your last practice.
+- **Recent sessions:** your five latest sessions. Select one to open it.
+- **Needs attention:** active challenges past their target date, due within 14 days, or without activity for 14 days or more.
+- **Challenges:** a table of progress, entries, sessions, practice time, last activity, and target date. Double-click a row to open that challenge. On smaller screens the rows become cards.
+
+Charts and streaks count practice sessions only. Reading or completing an entry without a practice session does not add to them.
+
+The dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, the overview takes that discipline's name and colour. With several, **By module** shows each discipline's challenges, entries, practice time, and last use, with progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
 
 ### Challenge tiles
 
@@ -183,7 +238,7 @@ Overall progress is the average of all challenges, with each challenge carrying 
 
 ## Profiles
 
-Learnium starts with one profile named **My profile**. Open the profile menu in the top bar and choose **Create new profile** to add another. You can have up to three profiles in total, including the default one.
+Learnium starts with one profile named **My profile**. Open the profile menu in the navigation rail or top bar and choose **Create new profile** to add another. You can have up to three profiles in total, including the default one.
 
 Each profile has separate challenges, content, progress, and preferences. Profile names must be unique within the account, ignoring capitalisation, and can contain up to 40 characters.
 

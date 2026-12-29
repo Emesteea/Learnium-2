@@ -4,12 +4,12 @@ Community is a free section of Learnium 2 where learners discover, copy, and pub
 
 ## Browsing challenges
 
-Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
+Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. All filters are visible in the pinned header, except at 760 px and below, where **Filters** opens them and the keyboard's search key submits a search. The [view buttons](05-design-and-modules.md#views-and-the-syllabus-layout) beside search apply to Discover, both challenge tabs, and Favourites. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
 
 ## How it works
 
 - The Google Drive connected to the creator's Learnium account stores each published challenge in the visible **Learnium Published Challenges** folder. Each publication or update creates a separate JSON file, shared with anyone who has its link.
-- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, shared profile names, likes, favourites, comments, feedback, announcements, usage statistics, reports, and moderation records. The same database stores Learnium accounts and their profiles.
+- The existing Cloudflare Worker serves Community under `/community/`. A Cloudflare D1 database stores the catalogue, shared profile names, likes, favourites, comments, feedback, notifications, announcements, usage statistics, reports, and moderation records. The same database stores Learnium accounts and their profiles.
 - The Worker delivers published files to learners because Google Drive's public download addresses do not allow browsers on other websites to read them directly. The browser checks the file's checksum before saving a copy.
 - Adding a challenge creates an independent copy in the selected profile. The copy is stored in the existing IndexedDB database and is included in synchronisation and backups.
 - Google sign-in requests only `openid`, `email`, and `profile`. Connecting Google Drive separately requests `drive.appdata`. The first publication requests the additional `drive.file` permission for the connected Drive.
@@ -99,15 +99,19 @@ Only the owner can assign roles. To give someone an administrator, developer, or
 
 Publications, comments, and feedback use the active profile's name by default. If the profile is still named **My profile**, Learnium asks the user to choose a name. Renaming a profile updates its previous content. Deleted profiles keep their last name on existing content. Earlier content that uses a custom Community name keeps that name until the user updates it from **Community → Profile**.
 
-Users can select **Use an anonymous name** separately for each publication, comment, and feedback message. Others then see a generated learner name. The owner can identify the account for moderation.
+Users can select **Use an anonymous name** separately for each publication, comment, and feedback message. Others then see a generated learner name. The owner can identify the account for moderation inside the administration panel.
 
 Signed-in users send feedback directly to the Community database, whether or not Google Drive is connected. Users can read replies and delete their messages in **Feedback → My feedback**.
 
 ## Administration tools
 
-The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel has its own top-level `#/admin` route and uses the existing sign-in and permission checks. Earlier `#/community/admin` addresses redirect there.
+The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the navigation rail or top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel has its own top-level `#/admin` route and uses the existing sign-in and permission checks. Earlier `#/community/admin` addresses redirect there.
 
 **Overview** includes a **＋ Announcement** shortcut that opens the new announcement form.
+
+Team controls appear only inside the administration panel. On public Community and Announcements pages, team members see what any other user sees and keep the controls every creator has for their own challenges and comments. This separation is in the interface; the server still enforces the same permissions. New team controls belong in the panel.
+
+Challenge links in the panel open `#/admin/challenge/<id>`, or `#/admin/challenge/<id>/comments`. This view reuses the Community detail page and adds the actions allowed for the viewer's role: moderation, editing details, deletion, the account behind anonymous content, team replies, and deleting other people's comments. **View public page** opens the public address. The option to publish a challenge as official is offered only when publishing starts from the panel.
 
 The owner, administrators, and moderators share these tools:
 
@@ -123,11 +127,13 @@ The owner has these additional sections:
 - **Published files**: check whether published Google Drive files are publicly available.
 - **Service health**: check the database, authentication configuration, and stored records.
 
-**Announcements** is available to every team role. The owner and administrators manage every announcement there, including earlier banner announcements. Developers and moderators prepare their drafts there. The owner, administrators, and moderators review **Reported comments** from announcements in the same section.
+**Announcements** is available to every team role. The owner and administrators manage every announcement there, including earlier banner announcements. Developers and moderators prepare their drafts there and use **Published announcements** to open live announcements, answer questions, and, for moderators, remove comments. The owner, administrators, and moderators review **Reported comments** from announcements in the same section.
 
 **Users and team** lists signed-in accounts. The owner also sees each account's email address, can search by email, and sees a summary of anonymous guest visits. Guests have no individual accounts. In a user's details, only the owner sees the account email, account creation date, Google Drive connection and email, number of learning profiles, active sign-in sessions, and counts of comments and feedback. The service never returns session tokens or Drive credentials.
 
 Usernames throughout the panel open the user details dialog for the owner, administrators, and moderators (`src/core/community/admin-users.js`). Anonymous names are linked only for the owner. The dialog offers **View activity**, **View comments**, and **Copy user ID**, plus **View feedback** and **Copy email** for the owner. Depending on permissions, it also offers **Change role**, **Suspend** or **Restore access**, **Hide all comments**, and **Remove all comments**.
+
+Most administration pages keep their title, actions, and filters in view while scrolling; see [Sticky navigation](05-design-and-modules.md#sticky-navigation-and-location-path).
 
 The panel also supports bulk moderation, CSV exports, and filtering the activity log.
 
@@ -143,7 +149,7 @@ Moderators can hide a challenge from Learnium. The underlying file belongs to it
 
 **Announcements** is immediately beside **Community** in the main navigation. Its badge shows the number of unread announcements, excluding short notes. Every unread announcement in the list, including short notes, has a **Mark as read** button. Opening an announcement also marks it as read, and **Mark all as read** marks every announcement as read. Signed-in users' read states are stored in Cloudflare D1; guests' read states are stored in their browser. Guests can read public announcements, and a direct link to an announcement opens Learnium as a guest when the visitor has no session. Signed-in users can react, comment, vote in polls, and ask questions.
 
-All announcement administration takes place in the **Announcements** section of the administration panel. The owner and administrators publish announcements directly. Developers and moderators save drafts and submit them for approval. The owner or an administrator can approve a draft or return it with feedback. The server checks every permission.
+All announcement administration takes place in the **Announcements** section of the administration panel. The owner and administrators publish announcements directly. Developers and moderators save drafts and submit them for approval. The owner or an administrator can approve a draft or return it with feedback. Team members answer questions and remove other people's comments there as well. A public link to an announcement that only the team can read opens in the panel for those team members. The server checks every permission.
 
 Creating an announcement starts by choosing one of three formats:
 
@@ -157,6 +163,8 @@ Media and content announcements hold up to 12 elements: text, important notes, i
 
 Publishers can publish immediately or schedule a future date and time. An announcement remains available permanently unless an expiration date is set. Publishers can also pin it, choose its audience, turn comments on or off, show it as a banner, edit it, unpublish it, archive it, or delete it. Archived announcements can be restored as drafts. For Short note, Title and message, and Media and content announcements, the publisher can choose whether learners may close the banner. A banner that cannot be closed stays visible until the announcement expires or is unpublished, archived, or deleted.
 
+When a banner is on, **Where to show the banner** offers **Show across all pages**, the default, or **Show only on the home page**, which covers Dashboard and My challenges. The choice is stored in the `announcement_placements` table, and announcements without a record appear on all pages. The option needs the updated Worker.
+
 Banners stay fixed below the top bar while the page scrolls behind them. When several banners are shown, the banner area is limited in height and scrolls internally. Closing a banner hides only that banner and leaves the announcement unread. The closed state is tied to the announcement's last update, so editing the announcement shows the same banner again without changing whether it was read. Signed-in users' closed banners are stored in the `announcement_dismissals` table and apply across their devices; guests' closed banners are stored in their browser.
 
 **Notify again** is available in the administration panel for published announcements with a closable banner. It shows the banner again to everyone who closed it and marks the announcement unread for everyone. The `announcement_notifications` table records when this happened so that guests' browser-stored read states are also reset.
@@ -168,6 +176,34 @@ Cloudflare D1 stores announcement text and metadata. Files are stored in the **L
 Existing banner announcements remain in the original `community_announcements` table and appear in both the banner and the Announcements section. Short notes always appear in both. Other new announcements appear only in the Announcements section unless the publisher enables the banner. If the frontend is deployed before the updated Worker, the Announcements section displays the existing banner announcements and explains that the service needs an update.
 
 The interface is in `src/core/announcements/`, and the service is in `workers/community/announcements.js` and `workers/community/announcement-media.js`. Run `node tests/announcements.browser.cjs` to test these flows in a browser; this test uses FFmpeg to create sample media.
+
+## Notifications
+
+### Personal notifications
+
+Signed-in users have a **Notifications** bell in the lower part of the left rail, above the profile button. At 980 px and below it sits beside the profile button in the top bar. Guests have no bell. Announcements remain the separate place for public news.
+
+The bell shows the unread count and opens a list with **Mark all as read**. Opening an item marks it read and goes to the related page. Notifications cover:
+
+- Comments and likes on the user's published challenges. Unread likes on one challenge are combined, and each person's like on a challenge notifies once.
+- Replies to the user's comments and the first team answer to a question on an announcement.
+- Challenges and updates approved or rejected, and challenges hidden, restored, or featured, including bulk actions and removals after a report. The reason or note entered with the decision is included.
+- Suspension, restored access, and role changes. Reasons entered for these stay internal in the activity log.
+- Replies to feedback, which share their read state with **Feedback → My feedback**.
+
+A user's own actions create no notification. Anonymous authors keep their generated name, and likes show only a count. Suspended users can still read notifications. The `community_notifications` table stores references; names and text are read when shown, so notifications about removed or hidden content disappear. Records expire after 90 days and are removed with the account's Community data. Only events after the updated Worker is deployed are recorded.
+
+### Administration notifications
+
+The bell beside **Back to Learnium** counts open work for the viewer's role and groups it:
+
+- **Needs action**: challenges awaiting review, announcement drafts awaiting approval, the viewer's own returned drafts, open reports, new feedback, and unanswered questions.
+- **New activity**: publications, comments, and additions since the viewer last opened the list, up to seven days back. Developers see activity on official challenges.
+- **Service problems**: published files that failed their last check.
+
+Items in **Needs action** and **Service problems** stay listed until handled. New ones also put a dot on the profile button and a count beside the panel entry in the profile menu. Opening the list clears the dot and stores the time in `admin_inbox_seen`. Ordinary activity never shows the dot.
+
+`src/core/app-services.js` checks counts every three minutes while the page is visible and after changes made in the app. The interface is in `src/core/notifications.js` and `src/core/community/admin-notifications.js`, and the service is in `workers/community/notifications.js`. Deploy the updated Worker before the website; with an older Worker both bells stay hidden.
 
 ## Development
 

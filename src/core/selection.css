@@ -1,0 +1,171 @@
+/* Selection, context menus, containers, moving, and the explorer's book icon. */
+
+:root { --container: #4f6d9a; --container-tint: #e6ebf2; --container-line: #bcc8da; --container-ink: #35507a; }
+:root[data-theme="dark"] { --container: #8fa9d6; --container-tint: #232d3d; --container-line: #3c4b64; --container-ink: #b9cbec; }
+
+/* Containers (Items) stand apart from the entries they hold. */
+html #app .syllabus-main .entry-tile.is-container { background: var(--container-tint); border-color: var(--container-line); box-shadow: inset 4px 0 0 var(--container); }
+html #app .syllabus-main .entry-tile.is-container .type-icon { background: var(--container); color: #fff; }
+:root[data-theme="dark"] #app .syllabus-main .entry-tile.is-container .type-icon { color: #121816; }
+html #app .syllabus-main .entry-tile.is-container .type-label { color: var(--container-ink); font-weight: 700; }
+html #app .syllabus-main .entry-tile.is-container .entry-title-row strong { font-weight: 750; }
+html #app [data-view="grid"] .syllabus-main .entry-tile.is-container { box-shadow: inset 0 4px 0 var(--container); }
+html #app [data-view="grid"] .syllabus-main .entry-children { border-left-color: var(--container); }
+.explorer-row.is-container { background: color-mix(in srgb, var(--container) 9%, transparent); box-shadow: inset 3px 0 0 var(--container); }
+.explorer-row.is-container .explorer-label { font-weight: 650; }
+.explorer-row.is-container .explorer-icon { color: var(--container); }
+.explorer-row.is-container:hover { background: color-mix(in srgb, var(--container) 18%, transparent); }
+.explorer-row.is-container.is-current { background: var(--blue-light); }
+
+/* Selected cards and rows. */
+html #app .selectable { scroll-margin: calc(var(--sticky-covered, 0px) + 10px) 0 16px; }
+html.has-selection-bar #app .selectable { scroll-margin-bottom: 90px; }
+html #app .selectable.is-selected:not(tr) { outline: 2px solid var(--blue); outline-offset: -2px; }
+html #app .syllabus-main .entry-tile.is-selected { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--panel)); }
+html #app .syllabus-main .entry-tile.is-container.is-selected { background: color-mix(in srgb, var(--blue) 20%, var(--container-tint)); }
+html #app :is(.challenge-card, .community-card, .module-guide-tile).is-selected { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--blue) 9%, transparent); }
+html #app tr.is-selected { background: color-mix(in srgb, var(--blue) 16%, var(--panel)); box-shadow: inset 3px 0 0 var(--blue); }
+html #app .selectable :is(.entry-open-button, .challenge-card-open, .community-card-open, .module-guide-open):focus:not(:focus-visible),
+html #app .selectable.is-selected :is(.entry-open-button, .challenge-card-open, .community-card-open, .module-guide-open):focus { outline: none; box-shadow: none; }
+
+/* Checkboxes in selection mode. */
+.select-box { flex: 0 0 18px; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 4px; background: var(--panel); cursor: pointer; }
+.select-box[aria-checked="true"] { border-color: var(--blue); background: var(--blue); }
+.select-box[aria-checked="true"]::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid var(--panel); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+html #app .is-selecting .entry-tile > .select-box { margin-left: 4px; }
+html #app [data-view="grid"] .is-selecting .entry-tile { position: relative; }
+html #app [data-view="grid"] .is-selecting .entry-tile > .select-box { position: absolute; left: 12px; bottom: 12px; margin: 0; }
+html #app .is-selecting :is(.challenge-card, .community-card) { position: relative; }
+html #app .is-selecting :is(.challenge-card, .community-card) > .select-box { position: absolute; z-index: 1; left: 10px; top: 50%; margin-top: -9px; }
+html #app [data-view] .is-selecting :is(.challenge-grid, .community-grid) > .selectable { padding-left: 38px; }
+html #app [data-view] .is-selecting :is(.challenge-grid, .community-grid) > .view-table-head { padding-left: 42px; }
+html #app [data-view="table"] .syllabus-main.is-selecting .view-table-head { padding-left: 97px; }
+html #app [data-view="grid"] .is-selecting :is(.challenge-grid, .community-grid) > .selectable { padding-left: 14px; }
+html #app [data-view="grid"] .is-selecting :is(.challenge-card, .community-card) > .select-box { top: 18px; left: 14px; margin: 0; }
+html #app [data-view="grid"] .is-selecting :is(.challenge-card-top, .community-card-top) { padding-left: 26px; }
+
+/* Toolbar controls. */
+.list-tools { display: inline-flex; align-items: center; gap: 6px; }
+html #app .select-toggle { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; white-space: nowrap; }
+html #app .select-toggle[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-light); }
+
+/* The bar of actions for several selected items. */
+.selection-bar {
+  position: fixed; z-index: 40; left: 50%; bottom: calc(var(--bottom-nav, 0px) + 14px); transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px;
+  width: max-content; max-width: calc(100vw - 24px); padding: 8px 12px;
+  border: 1px solid var(--blue); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); font-size: 13px;
+}
+@media (min-width: 981px) { .selection-bar { left: calc(50% + var(--rail-width) / 2); max-width: calc(100vw - var(--rail-width) - 24px); } }
+.selection-bar > strong { white-space: nowrap; }
+.selection-bar > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.selection-bar .button { min-height: 32px; padding: 4px 10px; white-space: nowrap; }
+html.has-selection-bar #app > * { padding-bottom: 110px; }
+html.has-selection-bar .toast-region { bottom: calc(var(--bottom-nav, 0px) + 90px); }
+
+/* Menus stay above sticky bars. */
+html #app .floating-menu:not(.context-menu) { z-index: 40; }
+html #app > * > :has(.floating-menu):not(.sticky-row), html #app .syllabus-main:has(.floating-menu) { position: relative; z-index: 17; }
+html #app > .contents-page > .sticky-row:has(.floating-menu) { z-index: 17; }
+.floating-menu.context-menu {
+  position: fixed; z-index: 900; right: auto; min-width: 210px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto;
+  padding: 5px; border-color: var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+}
+.context-menu button { justify-content: space-between; gap: 24px; padding: 7px 10px; border-radius: 4px; font-size: 13px; white-space: nowrap; }
+.context-menu button:hover, .context-menu button:focus-visible { background: var(--blue-light); outline: none; }
+.context-menu button:focus { outline: none; }
+.context-menu button[data-shortcut]::after { content: attr(data-shortcut); color: var(--muted); font-size: 11px; }
+.context-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+
+/* Side panel extras. */
+.syllabus-side .side-text { white-space: pre-line; }
+.syllabus-side .side-hint { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+.side-hint .text-button { font-size: 12px; }
+.side-actions a { text-decoration: none; }
+
+/* Dragging into a container. */
+html #app .syllabus-main .entry-tile.drop-into, .explorer-row.drop-into { outline: 2px dashed var(--blue); outline-offset: -2px; background: color-mix(in srgb, var(--blue) 24%, var(--panel)); }
+.explorer-row.drop-refused { outline: 2px dashed var(--red); outline-offset: -2px; }
+
+/* Move dialog. */
+.move-search { width: 100%; min-height: 38px; margin-bottom: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); }
+.move-tree { max-height: min(46dvh, 420px); overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 4px; }
+.move-tree > p { padding: 8px; }
+.move-group + .move-group { border-top: 1px solid var(--line); }
+.move-row { display: flex; align-items: center; padding-left: calc(var(--depth) * 18px); border-radius: 4px; }
+.move-row:not(.is-off):hover { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.move-row.is-chosen { background: var(--blue-light); }
+.move-twisty { flex: 0 0 28px; width: 28px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); }
+.move-row label { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 4px 8px 4px 2px; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.move-row input { flex: none; margin: 0; accent-color: var(--blue); }
+.move-row.is-off label { color: var(--muted); cursor: not-allowed; }
+.move-row small { display: block; color: var(--muted); font-size: 12px; }
+.move-group > .move-row:first-child label > span:last-child { font-weight: 650; }
+.move-row small { font-weight: 400; }
+.move-module { flex: none; width: 16px; text-align: center; }
+
+/* Shortcut help. */
+.shortcut-help h3 { margin: 14px 0 6px; font-size: 15px; }
+.shortcut-help h3:first-child { margin-top: 0; }
+.shortcut-help dl { display: grid; gap: 6px; margin: 0; font-size: 13px; }
+.shortcut-help dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.shortcut-help dd { margin: 0; }
+.shortcut-help kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-family: inherit; font-size: 12px; font-weight: 600; }
+
+/* The explorer's book opens around its spine. */
+.book-icon { overflow: visible; }
+.book-icon * { transform-box: view-box; transform-origin: 10px 10px; transition: transform .32s cubic-bezier(.3, .7, .3, 1), opacity .16s; }
+.book-body { transform: scale(1.15) translateX(-4px); }
+.book-back { opacity: 0; transform: scaleX(0); }
+.book-lines { opacity: 0; }
+.explorer-button.is-open .book-body { transform: scale(1.08); }
+html #app-shell .explorer-button .book-icon { width: 18px; height: 18px; }
+@media (max-width: 980px) { html #app-shell .explorer-button .book-icon { width: 22px; height: 22px; } }
+.explorer-button.is-open .book-front { opacity: 0; transform: scaleX(0); transition: transform .16s ease-in, opacity 0s .16s; }
+.explorer-button.is-open .book-back { opacity: 1; transform: none; transition: transform .18s .14s ease-out, opacity 0s .14s; }
+.explorer-button.is-open .book-lines { opacity: 1; transition-delay: .1s; }
+.explorer-button:not(.is-open) .book-back { transition: transform .14s ease-in, opacity 0s .14s; }
+.explorer-button:not(.is-open) .book-front { transition: transform .18s .12s ease-out, opacity 0s .12s; }
+@media (prefers-reduced-motion: reduce) { .explorer-button .book-icon * { transition: none !important; } }
+
+@media (min-width: 861px) and (max-width: 980px) { html .challenge-controls .select-toggle { order: 0; } }
+@media (max-width: 760px) {
+  html #app .select-toggle { justify-content: center; width: 40px; min-height: 40px; padding: 0; }
+  html #app .select-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html .challenge-controls:has(.select-toggle) { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; }
+  html .challenge-controls .select-toggle { grid-column: 3; grid-row: 2; }
+  html .challenge-controls:has(.select-toggle) .view-switcher { grid-column: 4; }
+  html .challenge-controls:has(.select-toggle) .challenge-controls-toggle { padding-inline: 8px; }
+  html #app > .contents-page > .contents-toolbar .select-toggle { order: 3; }
+  html #app > .contents-page > .contents-toolbar .sort-control { flex-basis: 100px; }
+  .selection-bar { bottom: calc(var(--bottom-nav, 0px) + 8px); width: calc(100vw - 16px); gap: 6px; padding: 8px; }
+  .selection-bar .button { min-height: 38px; padding-inline: 8px; font-size: 12px; }
+  .selection-bar > div { gap: 4px; }
+  html.has-selection-bar #app > * { padding-bottom: 190px; }
+  html.has-selection-bar .toast-region { bottom: calc(var(--bottom-nav, 0px) + 180px); }
+  .context-menu button { min-height: 42px; font-size: 14px; }
+  .context-menu button[data-shortcut]::after { content: none; }
+}
+
+/* Clipboard. */
+html #app .syllabus-main .entry-tile.is-cut, .explorer-row.is-cut { opacity: .45; }
+html #app .syllabus-main .entry-tile.is-cut { border-style: dashed; }
+.clipboard-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--blue); border-radius: 4px; background: color-mix(in srgb, var(--blue) 7%, var(--panel)); font-size: 13px; }
+.clipboard-strip > span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.context-menu button { padding-block: 6px; }
+
+/* The linked explorer. */
+.explorer-tool[data-explorer-action="link"][aria-pressed="true"] { background: var(--blue-light); color: var(--blue); }
+.explorer-body li.is-linked { margin: 3px 0; background: color-mix(in srgb, var(--blue) 9%, var(--panel)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 35%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--blue) 35%, transparent); }
+.file-explorer.has-selection .explorer-row.is-current { background: transparent; box-shadow: inset 3px 0 0 var(--blue); }
+.file-explorer.has-selection .explorer-row.is-current .explorer-label { font-weight: 700; }
+.file-explorer .explorer-row.is-selected, .explorer-body li.is-linked .explorer-row.is-current:where(:not(.has-selection *)) { background: color-mix(in srgb, var(--blue) 34%, var(--panel)); box-shadow: inset 3px 0 0 var(--blue); }
+.file-explorer .explorer-row.is-cursor { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.file-explorer .explorer-row.is-selected .explorer-link:focus-visible { outline: none; }
+@media (min-width: 861px) and (max-width: 980px) {
+  html .explorer-button.is-open { top: calc(var(--topbar-height, 72px) + 3px); left: 4px; width: 24px; height: 24px; border-color: transparent; background: transparent; color: var(--blue); }
+  html #app-shell .explorer-button.is-open .book-icon { width: 17px; height: 17px; }
+  html .explorer-bar { padding: 0 2px 0 30px; }
+  html .explorer-bar > strong { font-size: 10.5px; }
+  html .explorer-tool { width: 21px; }
+}

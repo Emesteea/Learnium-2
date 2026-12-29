@@ -39,6 +39,7 @@ Before registering a module, confirm that:
 - [ ] `types` lists only Specialised Tools, and none reuses a shared tool's identifier.
 - [ ] The module does not copy, restyle, or change the forms, views, or import templates of shared tools.
 - [ ] Entries the module creates for a shared tool, such as a saved Note, use only the shared fields.
+- [ ] Data for an entry lives on the entry or its attachments, so that it follows the entry when moved or duplicated.
 - [ ] **Add** and **Import** show Common Tools, Specialised Tools, and Quiz & Practice Tools in that order. General shows only Common Tools and Quiz & Practice Tools.
 - [ ] Discipline-specific features are Specialised Tools.
 - [ ] The `community` adapter lists the module's Specialised Tools.
@@ -102,6 +103,7 @@ The default export of each module's `index.js` contains:
 - `toggleChallengeComplete()`: changes the challenge's completion state through Core.
 - `storage.load()` and `storage.save(value)`: load and save a JSON document belonging to this module and challenge. Saving automatically schedules a Core backup.
 - `ui`: shared `setAppContent`, `openDialog`, `closeDialog`, `confirmAction`, and `showToast` functions.
+- `refreshData()`: reloads Core's records and re-renders the module. The shared syllabus uses it after moving or duplicating entries.
 - `shared`: Core's in-memory state and helpers. Chess uses it to preserve the original Chess Notebook's in-memory data and rendering, and the shared syllabus uses it internally. New modules should use the standard context services.
 
 ### Community publishing
@@ -180,7 +182,7 @@ Progress also accepts optional `summary` and `detail` text to replace the genera
 - Aim for three to five meaningful metrics in the main dashboard. This is a guideline, and Core displays every metric supplied in `metrics`. Put secondary statistics in `details`.
 - Show learning progress, activity, or achievement. Tools such as editors and viewers do not need their own statistics.
 - Every section is optional. Omit progress when a discipline is based on ongoing practice and has no meaningful completion measure. Omitted sections leave no empty placeholders.
-- Place the dashboard below the workspace heading. Core keeps progress first, followed by metrics, insights, and additional details. On narrow screens these sections stack.
+- Place the dashboard below the workspace heading. The shared syllabus folds it into a collapsible bar and reads the percentage for that bar from the rendered progress ring. Core keeps progress first, followed by metrics, insights, and additional details. On narrow screens these sections stack.
 - Use the shared renderer and its styles. `renderDashboardMetric(metric)` is also exported if a module needs the same metric presentation elsewhere. Keep specialised visualisations outside the main dashboard or scope any additional styles to the module.
 - Core escapes all supplied text, including icons. Pass plain values rather than HTML.
 

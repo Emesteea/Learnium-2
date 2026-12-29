@@ -97,8 +97,8 @@ test('jumps move between challenges, levels, and neighbouring entries', () => {
   assert.deepEqual(go('previous'), { highlight: 'c2' });
   assert.deepEqual(go('down'), { highlight: 'c1' });
   assert.deepEqual(go('down', { highlighted: 'c2' }), { open: 'c2', entryId: null });
-  assert.deepEqual(go('next', { highlighted: 'c2' }), { highlight: 'c1' });
-  assert.deepEqual(go('previous', { highlighted: 'c1' }), { highlight: 'c2' });
+  assert.equal(go('next', { highlighted: 'c2' }), null);
+  assert.equal(go('previous', { highlighted: 'c1' }), null);
   assert.equal(go('next', { highlighted: 'c1', challenges: [challenges[0]] }), null);
   assert.equal(go('up', { highlighted: 'c2' }), null);
   assert.equal(go('next', { challenges: [] }), null);
@@ -116,9 +116,9 @@ test('jumps move between challenges, levels, and neighbouring entries', () => {
   assert.deepEqual(go('up', inside('puzzle')), { open: 'c1', entryId: 'inner' });
   assert.deepEqual(go('up', inside('unit')), { open: 'c1', entryId: null });
   assert.deepEqual(go('next', inside('b')), { open: 'c1', entryId: 'a' });
-  assert.deepEqual(go('next', inside('a')), { open: 'c1', entryId: 'inner' });
-  assert.deepEqual(go('previous', inside('inner')), { open: 'c1', entryId: 'a' });
+  assert.equal(go('next', inside('a')), null);
+  assert.equal(go('previous', inside('inner')), null);
   assert.equal(go('next', inside('puzzle')), null);
-  assert.deepEqual(go('next', inside(null, 'c2')), { open: 'c1', entryId: null });
-  assert.deepEqual(go('previous', inside(null, 'c1')), { open: 'c2', entryId: null });
+  assert.equal(go('next', inside(null, 'c2')), null);
+  assert.equal(go('previous', inside(null, 'c1')), null);
 });

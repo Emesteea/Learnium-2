@@ -9,6 +9,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : { args: ['--no-sandbox'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin === new URL(BASE).origin) return route.continue();
@@ -44,7 +45,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('.challenge-card h2');
     assert.equal(await page.locator('.challenge-card h2', { hasText: 'Imported notes' }).count(), 1);
 
-    await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').click();
+    await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').dblclick();
     await page.click('[data-tree-toggle]');
     await page.waitForSelector('.explorer-open');
     await page.click('[data-explorer-entry="unit-1"]');
@@ -64,7 +65,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('[data-tree-toggle]');
     await page.click('[data-tree-toggle]');
     await page.waitForSelector('.explorer-open');
-    await page.click('[data-explorer-action="close"]');
+    await page.mouse.click(370, 600);
     await page.waitForSelector('#app-shell:not(.explorer-open)');
     await page.click('#home-button');
     await page.waitForSelector('#import-challenge');

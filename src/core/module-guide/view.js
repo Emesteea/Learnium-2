@@ -4,10 +4,14 @@ import { getModule, listDisciplines } from '../modules.js';
 import { getCurrentProfile } from '../profiles.js';
 import { escapeHtml as esc } from '../utils.js';
 import { moduleColor } from '../module-colors.js';
+import { bindSelection, currentSelection, fillSide, quickOpen, showShortcuts, sideFacts, sideHead, withSide } from '../selection.js';
+import { bindViewSwitcher, viewOf, viewSwitcher, viewTableHead } from '../views.js';
+import { browseModules, MODULE_SORTS } from './browse.js';
 import { prepareChallengeImport, saveChallengeImport } from './import.js';
 import { challengePrompt, guideGroups } from './template.js';
 
 let root = null;
+const browse = { search: '', sort: 'default' };
 
 export function closeModules() {
   root = null;
@@ -21,19 +25,79 @@ function icon(module) {
   return `<span class="module-guide-icon" style="--module-color:${moduleColor(module.id)}" aria-hidden="true">${esc(module.guide.icon || module.name.slice(0, 1))}</span>`;
 }
 
+const href = (id) => `#/modules/${esc(id)}`;
+const toolsOf = (module) => module.guide.tools || [];
+const toolsText = (count) => (count ? `${count} Specialised ${count === 1 ? 'Tool' : 'Tools'}` : 'Common and Quiz & Practice Tools');
+
 function listMarkup() {
-  const tiles = availableModules().map((module) => {
-    const count = module.guide.tools?.length || 0;
-    return `<a class="module-guide-tile" href="#/modules/${esc(module.id)}" data-module-tile="${esc(module.id)}">
+  return `<div class="page-sticky"><div class="page-heading-row"><h1>Modules</h1>
+    <div class="module-guide-controls" role="search" aria-label="Find modules">
+      <input type="search" id="module-search" placeholder="Search modules…" aria-label="Search modules" value="${esc(browse.search)}">
+      <select id="module-sort" aria-label="Sort modules" title="Sort">${MODULE_SORTS.map(([id, label]) => `<option value="${id}" ${browse.sort === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      ${viewSwitcher('modules')}
+    </div></div></div>`;
+}
+
+const intro = '<p class="page-lede module-guide-intro">Learn what each module offers and get a template you can give to an AI assistant to build a challenge.</p>';
+
+function tileMarkup(module) {
+  const tools = toolsOf(module);
+  return `<article class="module-guide-tile" data-module-tile="${esc(module.id)}">
       ${icon(module)}
-      <h2>${esc(module.name)}</h2>
-      <p>${esc(module.guide.summary)}</p>
-      <span class="module-guide-meta">${count ? `${count} Specialised ${count === 1 ? 'Tool' : 'Tools'}` : 'Common and Quiz &amp; Practice Tools'}</span>
-    </a>`;
-  }).join('');
-  return `<div class="page-heading-row"><div><div class="eyebrow">Learning modules</div><h1>Modules</h1>
-    <p class="page-lede">Learn what each module offers and get a template you can give to an AI assistant to build a challenge.</p></div></div>
-    <div class="module-guide-grid">${tiles}</div>`;
+      <a class="module-guide-open" href="${href(module.id)}"><h2>${esc(module.name)}</h2><p>${esc(module.guide.summary)}</p></a>
+      <span class="module-guide-meta">${esc(toolsText(tools.length))}</span>
+      <span class="view-cell">${tools.length}</span>
+      <span class="view-cell" title="${esc(tools.map((tool) => tool.label).join(', '))}">${esc(tools.map((tool) => tool.label).join(', ') || '—')}</span>
+      <span class="module-guide-foot">${quickOpen(module.name, href(module.id))}</span>
+    </article>`;
+}
+
+async function copyTemplate(id) {
+  if (await copy(challengePrompt(getModule(id)))) showToast('Template copied.');
+  else showToast('Could not copy the template. Open the module to copy it there.', 'error');
+}
+
+function renderList() {
+  const results = root.querySelector('.module-guide-results');
+  const every = availableModules();
+  const shown = browseModules(every, browse);
+  currentSelection()?.dispose();
+  if (!shown.length) {
+    results.innerHTML = '<div class="empty-state compact-empty"><h2>No matching modules</h2><p>Try another name or tool.</p><button type="button" class="button button-secondary" data-clear-search>Clear search</button></div>';
+    results.querySelector('[data-clear-search]').onclick = () => {
+      const input = root.querySelector('#module-search');
+      input.value = browse.search = '';
+      renderList();
+      input.focus();
+    };
+    return;
+  }
+  results.innerHTML = withSide(`<div class="module-guide-grid">${viewTableHead(['', 'Module', 'Tools', 'Specialised tools', ''])}${shown.map(tileMarkup).join('')}</div>`);
+  const side = results.querySelector('.syllabus-side');
+  const selection = bindSelection({
+    key: 'modules', root: results.querySelector('.page-main'), item: '[data-module-tile]', id: (el) => el.dataset.moduleTile, handle: '.module-guide-open',
+    grid: () => viewOf('modules') === 'grid',
+    open: (moduleId) => { location.hash = `#/modules/${moduleId}`; },
+    menu: (moduleId) => [
+      { label: 'Open', key: 'Enter', run: () => selection.open(moduleId) },
+      { label: 'Open in new tab', run: () => { window.open(`#/modules/${moduleId}`, '_blank', 'noopener'); } },
+      { label: 'Copy AI template', run: () => copyTemplate(moduleId) },
+    ],
+    changed([id]) {
+      const module = id && getModule(id);
+      if (!module) {
+        fillSide(side, `<h2>All modules</h2>${shown.length < every.length ? `<p class="small-muted">Showing ${shown.length} of ${every.length} modules.</p>` : ''}
+          ${sideFacts([['Modules', String(shown.length)], ['Specialised tools', String(shown.reduce((sum, m) => sum + toolsOf(m).length, 0))]])}
+          <p class="side-hint">Click to preview, double-click to open. <button type="button" class="text-button" data-side="help">Shortcuts</button></p>`, { help: showShortcuts });
+        return;
+      }
+      const tools = toolsOf(module);
+      fillSide(side, `${sideHead(`${esc(module.guide.icon || '')} Module`)}<h2>${esc(module.name)}</h2><p>${esc(module.guide.purpose || module.guide.summary)}</p>
+        <h3>Tools</h3>${tools.length ? `<ul class="module-guide-side-tools">${tools.map((tool) => `<li>${esc(tool.label)}</li>`).join('')}</ul><p class="small-muted">Plus the Common and Quiz &amp; Practice Tools.</p>` : '<p>Common and Quiz &amp; Practice Tools.</p>'}
+        <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button><button type="button" class="button button-secondary button-small" data-side="copy">Copy AI template</button></div>`,
+      { open: () => selection.open(id), copy: () => copyTemplate(id) });
+    },
+  });
 }
 
 function toolsMarkup(module) {
@@ -219,7 +283,24 @@ export function renderModules(host) {
   host.root.innerHTML = '<section class="home-page module-guide-page"></section>';
   root = host.root.querySelector('.module-guide-page');
   if (!module?.guide) {
-    root.innerHTML = `${id ? '<p class="module-guide-note" role="status">That module is not available.</p>' : ''}${listMarkup()}`;
+    root.dataset.view = viewOf('modules');
+    root.innerHTML = `${listMarkup()}${id ? '<p class="module-guide-note" role="status">That module is not available.</p>' : ''}${intro}<div class="module-guide-results"></div>`;
+    const search = root.querySelector('#module-search');
+    const sort = root.querySelector('#module-sort');
+    search.oninput = () => { browse.search = search.value; renderList(); };
+    search.onkeydown = (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'Enter') return;
+      const first = root.querySelector('.module-guide-open');
+      if (!first) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const id = first.closest('[data-module-tile]').dataset.moduleTile;
+      currentSelection()?.select(id);
+      currentSelection()?.focus(id);
+    };
+    sort.onchange = () => { browse.sort = sort.value; renderList(); };
+    bindViewSwitcher(root, 'modules', (view) => { root.dataset.view = view; });
+    renderList();
     return;
   }
   const prompt = challengePrompt(module);

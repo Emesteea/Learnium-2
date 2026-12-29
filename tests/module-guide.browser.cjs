@@ -13,6 +13,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.addInitScript(() => {
       window.loadTestModule = (path) => {
         const matches = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => new URL(name).pathname === path);
@@ -36,7 +37,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
     await page.screenshot({ path: `${SHOTS}/list.png` });
 
     for (const [index, id] of MODULES.entries()) {
-      await page.click(`[data-module-tile="${id}"]`);
+      await page.dblclick(`[data-module-tile="${id}"]`);
       await page.waitForSelector('[data-template]');
       assert.equal(new URL(page.url()).hash, `#/modules/${id}`);
       const template = await page.textContent('[data-template]');
@@ -87,7 +88,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       assert.equal(entries.length, example.data.entries.length);
       const visit = async (parentId) => {
         for (const entry of entries.filter((row) => (row.parentId || null) === parentId)) {
-          await page.click(`[data-open="${entry.id}"]`);
+          await page.dblclick(`[data-open="${entry.id}"]`);
           await page.waitForSelector(`[data-open="${entry.id}"]`, { state: 'detached' });
           await page.waitForTimeout(100);
           if (entry.type === 'item') await visit(entry.id);
@@ -110,7 +111,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
     }
 
     // Back link, reload, and navigation to other tabs.
-    await page.click('[data-module-tile="chess"]');
+    await page.dblclick('[data-module-tile="chess"]');
     await page.waitForSelector('[data-template]');
     await page.reload();
     await page.waitForSelector('[data-template]');
@@ -139,13 +140,15 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       await page.waitForSelector('[data-module-tile]');
       const nav = await page.$$eval('.main-navigation a', (nodes) => nodes.map((node) => {
         const box = node.getBoundingClientRect();
-        return { left: box.left, right: box.right, overflow: node.scrollWidth > node.clientWidth + 1 };
+        return { left: box.left, right: box.right, bottom: box.bottom, overflow: node.scrollWidth > node.clientWidth + 1 };
       }));
       assert(nav.every((item) => !item.overflow && item.right <= width), `${width} ${JSON.stringify(nav)}`);
       const actions = await page.locator('.topbar-actions').boundingBox();
-      if (width > 860) assert(nav.at(-1).right <= actions.x, `${width} nav overlaps actions`);
+      if (width > 980) assert(nav.at(-1).bottom <= actions.y, `${width} nav overlaps actions`);
+      else if (width > 860) assert(nav.at(-1).bottom > actions.y + actions.height, `${width} nav overlaps actions`);
+      else assert(nav.at(-1).bottom > 800, `${width} nav is not at the bottom`);
       await page.screenshot({ path: `${SHOTS}/list-${width}.png` });
-      await page.click('[data-module-tile="web-development"]');
+      await page[width > 760 ? 'dblclick' : 'click']('[data-module-tile="web-development"]');
       await page.waitForSelector('[data-template]');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width} page overflows`);
       if (width <= 900) {

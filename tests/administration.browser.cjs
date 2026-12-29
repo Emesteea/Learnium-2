@@ -53,6 +53,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
       permissions: ['clipboard-read', 'clipboard-write'],
     });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     const cookies = new Map();
     const state = { denyPublishing: false };
     await context.addInitScript(() => {
@@ -336,8 +337,11 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await alice.page.click('#modal-root button[type=submit]');
     await alice.page.getByText('An anonymous reply').waitFor();
 
-    await go(owner, `#/community/challenge/${first}`);
-    await owner.page.click('[data-detail-tab=comments]');
+    await go(owner, `#/community/challenge/${first}/comments`);
+    await owner.page.locator('.community-comment').first().waitFor();
+    assert.equal(await owner.page.locator('[data-moderate], [data-edit-other], [data-comment-action=reply], [data-comment-action=delete]').count(), 0);
+    assert(!(await owner.page.locator('.community-detail').innerText()).includes('Account:'));
+    await go(owner, `#/admin/challenge/${first}/comments`);
     await owner.page.locator('.community-comment').filter({ hasText: 'An anonymous question' }).getByText(/Account: Bob/).waitFor();
 
     step('rename profile updates previous content');
@@ -609,6 +613,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       }
       if (tab === 'activity') {
         await owner.page.click('[data-activity-category=comments]');
+        await owner.page.waitForSelector('#admin-panel [name=status]', { state: 'attached' });
+        await owner.page.click('.admin-filter-toggle');
         await owner.page.waitForSelector('#admin-panel [name=status]');
         await noOverflow(owner, 'admin comments mobile');
         await screenshot(owner, 'admin-comments-mobile');

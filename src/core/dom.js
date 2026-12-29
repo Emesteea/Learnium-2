@@ -52,8 +52,13 @@ export function openDialog({
   return dialog.querySelector(".dialog-content");
 }
 
+let onDialogClosed = null;
+
 export function closeDialog() {
   modalRoot.innerHTML = "";
+  const closed = onDialogClosed;
+  onDialogClosed = null;
+  closed?.();
 }
 
 export function setAppContent(html) {
@@ -77,8 +82,10 @@ export function confirmAction({
       resolve(false);
     });
     body.querySelector("[data-confirm]").addEventListener("click", () => {
-      closeDialog();
       resolve(true);
+      closeDialog();
     });
+    // Esc, the close button, and clicking outside all count as cancelling.
+    onDialogClosed = () => resolve(false);
   });
 }

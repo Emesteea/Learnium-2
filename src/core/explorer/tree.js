@@ -47,7 +47,7 @@ export function expandableKeys(challenges, childrenOf) {
   return keys;
 }
 
-export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challengeIcon, expanded, current, single = false }) {
+export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challengeIcon, expanded, current, single = false, linked = null, isCut = () => false }) {
   const row = ({ depth, key, open, title, icon, target, active, className = '' }) => `
     <div class="explorer-row ${className} ${active ? 'is-current' : ''}" style="--depth:${depth}">
       ${key ? `<button type="button" class="explorer-twisty ${open ? 'is-open' : ''}" data-explorer-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Expand'} ${esc(title)}">${UI_ICONS.chevron}</button>` : '<span class="explorer-twisty"></span>'}
@@ -63,6 +63,7 @@ export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challe
       return `<li>${row({
         depth, open, title: entry.title || 'Untitled',
         key: isItem ? entry.id : '',
+        className: `${isItem ? 'is-container' : ''}${isCut(entry.id) ? ' is-cut' : ''}`,
         icon: entryIcon(moduleIdOf(challenge), entry.type),
         target: `data-explorer-challenge="${esc(challenge.id)}" data-explorer-entry="${esc(entry.id)}"`,
         active: current?.challengeId === challenge.id && current.entryId === entry.id,
@@ -72,7 +73,7 @@ export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challe
 
   return `<ul>${challenges.map((challenge) => {
     const open = single || expanded.has(challengeKey(challenge.id));
-    return `<li>${row({
+    return `<li${linked === challenge.id ? ' class="is-linked"' : ''}>${row({
       depth: 0, open, title: challenge.title || 'Untitled', className: 'is-challenge',
       key: single ? '' : challengeKey(challenge.id),
       icon: challengeIcon(challenge),

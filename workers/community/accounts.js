@@ -247,6 +247,7 @@ async function attachLegacyIdentity(db, account, driveId) {
         ['announcement_reads', 'user_id'], ['announcement_dismissals', 'user_id'], ['announcement_reactions', 'user_id'],
         ['announcement_votes', 'user_id'], ['announcement_comments', 'user_id'],
         ['announcement_reports', 'reporter_id'],
+        ['community_notifications', 'user_id'], ['community_notifications', 'actor_id'], ['admin_inbox_seen', 'user_id'],
       ];
       const statements = [];
       for (const [table, column] of columns) {

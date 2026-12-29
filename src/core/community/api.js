@@ -92,6 +92,9 @@ export async function api(path, { method = 'GET', body, raw = false, anonymous =
   if (method === 'POST' && (path === '/admin/announcements' || path.startsWith('/admin/announcements/'))) {
     window.dispatchEvent(new Event('learnium-announcements-changed'));
   }
+  if (method === 'POST' && connection && !/^\/(analytics|notifications|admin\/notifications|me|announcement-feed\/(read|dismiss))/.test(path)) {
+    window.dispatchEvent(new Event('learnium-notifications-changed'));
+  }
   return data;
 }
 

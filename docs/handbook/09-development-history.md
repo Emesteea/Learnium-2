@@ -352,3 +352,93 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The layout merge was reverted. The earlier handbook description of the homepage and buttons was restored, and the experiment's history entry was kept.
 - **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
 - **References:** Branch `cursor/restore-homepage-layout-e681`, pull request [#35](https://github.com/Emesteea/Learnium-2/pull/35).
+
+## 2026-12-29 — Full layout and interface experiment
+
+- **Changes:** The application uses a new layout and visual system. Wide screens place navigation in a left rail, and smaller screens keep a restyled top bar. The homepage lists challenges as a single column of rows. Pages, dialogs, the welcome screen, help pages, and module learning views share the same paper surfaces, serif titles, and square controls. Existing challenge, syllabus, explorer, profile, Community, announcement, and module actions remain available.
+- **Decisions and reasons:** The owner asked for a different interface experiment that keeps every current capability and leaves storage, backup, and synchronisation unchanged. This branch is for review and can be left unmerged. Deploying `main` restores the previous site.
+- **Alternatives considered:** The earlier compact homepage experiment was not reused. A sticky side column of homepage controls was also left out.
+- **Techniques:** `src/studio.css` restyles the existing structure and class names. On wide screens the top bar becomes a side rail, and the file explorer opens beside that rail. `src/core/page-measure.js` treats a side rail as having no height above the page.
+- **Verification:** Unit tests, the frontend build, and browser checks of the homepage, explorer, modules, syllabus tools, Community, announcements, profiles, administration, and account reset. Dialogs stay above the synchronisation notice so their actions remain reachable.
+- **References:** Branch `cursor/036-full-layout-redesign-e681`, pull request [#36](https://github.com/Emesteea/Learnium-2/pull/36).
+
+## 2026-12-29 — Dashboard tab and lighter challenge list
+
+- **Changes:** Platform-wide progress moved to its own **Dashboard** tab, first in the navigation, with activity, streaks, recent sessions, module details, a challenge table, and challenges needing attention. **My challenges** has a shorter heading, one sticky control bar, and horizontal rows. The explorer button in the rail stays visible and closes the explorer. Challenge dashboards fold into a bar that shows the percentage. Phones get a bottom navigation bar, a single **Filters** button, smaller headings, and larger controls.
+- **Decisions and reasons:** The owner approved these adjustments to the layout experiment. The Dashboard uses only existing records, and trends use practice sessions because entries have no completion date. A profile without challenges still opens My challenges, where it can create one.
+- **Alternatives considered:** A collapsible menu for the five tabs on phones. A bottom bar keeps every tab one tap away.
+- **Techniques:** The Dashboard is a second page inside the `home` view, so synchronised changes still refresh it. `sessionStorage` remembers the chosen page in the browser tab. The collapsible challenge dashboard comes from `layout/new-layout-2` and lives in the shared syllabus.
+- **Verification:** Unit tests, the frontend build, and browser checks on desktop and phone sizes.
+- **References:** Branch `cursor/037-dashboard-tab-and-lighter-challenges-e681`, targeting `cursor/036-full-layout-redesign-e681`.
+
+## 2026-12-29 — Sticky navigation and location path
+
+- **Changes:** The My challenges heading sticks with its controls. Syllabus pages, activities, Dashboard, Modules, Community, Announcements, and administration keep their main navigation and actions in a slim bar while scrolling. Every page inside a challenge, including chess activities, shows a clearer, clickable location path, and the browser tab title names the current page.
+- **Decisions and reasons:** The owner wanted Back and other useful controls to stay reachable and always to know where they are. Full headers remain at the top of each page and shrink only after scrolling, because the full syllabus header was too tall to pin.
+- **Alternatives considered:** A permanently compact header. Shrinking on scroll keeps the spacious header.
+- **Techniques:** `src/core/sticky-nav.js` and `src/core/location-path.js` in Core. The slim bar for general pages forwards events to the original controls. Path links use the file explorer's checks before leaving an activity.
+- **Verification:** Unit tests, the frontend build, the new `tests/sticky-nav.browser.cjs`, and browser checks on desktop and phone sizes.
+- **References:** Branch `cursor/038-sticky-navigation-and-location-path-e681`, built from `cursor/037-dashboard-tab-and-lighter-challenges-e681`.
+
+## 2026-12-29 — Separate administration controls and notifications
+
+- **Changes:** Team controls moved from public Community and Announcements pages into the administration panel, which gained its own challenge detail view. The profile dot now covers all new administration work, a bell in the administration header groups work, activity, and service problems, and signed-in users have a personal Notifications bell. The Privacy Policy describes the stored notifications.
+- **Decisions and reasons:** The owner wanted administration kept inside its panel, to notice new work from the main app, and to give users personal notifications apart from public announcements. The bell sits near the profile so the phone bottom bar keeps five tabs. Ordinary activity does not show the profile dot. Reasons for suspensions and role changes remain internal audit notes, while optional notes on challenge decisions are shown to creators and labelled accordingly.
+- **Alternatives considered:** A sixth tab in the bottom navigation, and combining notifications with Announcements.
+- **Techniques:** New D1 tables `community_notifications` and `admin_inbox_seen`. Notifications store references and resolve names and text when read, which preserves anonymity and hides removed content. The administration inbox is computed from existing records, so waiting work appears immediately. The administration detail view reuses the Community detail page.
+- **Verification:** Unit tests including `tests/notifications.test.js`, the frontend and Worker builds, and browser checks with `tests/notifications.browser.cjs` and the related Community, administration, and announcement tests on desktop and phone sizes.
+- **References:** Branch `cursor/039-admin-separation-and-notifications-e681`, built from `cursor/038-sticky-navigation-and-location-path-e681`.
+
+## 2026-12-29 — Category manager, visible filters, and pinned headers
+
+- **Changes:** Added a per-profile category manager and a category dropdown in the challenge forms. Removed the collapsed filters on My challenges and Community. Dashboard, Modules, Community, and Announcements now pin a compact header, syllabus pages pin the entry count and sorting, and administration keeps search, main filters, bulk actions, and announcement editor actions in reach. On wide screens the file explorer button moved to the top edge of the left rail.
+- **Decisions and reasons:** The owner wanted to manage categories in one place, see every filter without opening a menu, and keep the Community header available while scrolling. A permanently compact header on the main pages keeps the real controls in reach. Detail pages and administration keep the slim bar because their full headers are too tall to pin. The work was limited to these changes, and alternative list views were left for a later update.
+- **Alternatives considered:** One settings record holding every category, and keeping the slim bar on Community.
+- **Techniques:** Each category is its own `settings` record, so backups and synchronisation carry it without a database or Worker change. Categories in use are listed even before they are saved. The explorer tab uses the page's left padding, and banners gained a little more.
+- **Verification:** Unit tests including `tests/categories.test.js`, the frontend build, and browser checks for filters, categories, sticky navigation, the explorer, Community, Announcements, and administration on desktop and phone sizes.
+- **References:** Branch `cursor/040-categories-and-sticky-headers-e681`, built from `cursor/039-admin-separation-and-notifications-e681`.
+
+## 2026-12-29 — Grid, list, and table views, compact syllabus, and pinned administration headers
+
+- **Changes:** Added grid, list, and table views with expandable details to My challenges, Community, and the syllabus. The syllabus gained compact rows, a connected tree, Expand all and Collapse all, previews, and a side panel. The file explorer button became a smaller, plainer icon fixed in the top-left corner. Administration pages now pin their full set of actions and filters. Announcement banners can be limited to the home page.
+- **Decisions and reasons:** The owner wanted a choice of layouts, a denser syllabus, and an explorer button that stays in place. The earlier slim bar in administration left out most filters, so those pages now pin their real controls. Settings, Service health, challenge pages, and the editor keep the slim bar. The home page for banners covers Dashboard and My challenges.
+- **Alternatives considered:** Separate markup for each view, and copying every administration filter into the slim bar.
+- **Techniques:** CSS lays out the same markup from `data-view`. Each view choice is a `settings` record. `admin-sticky.js` gathers existing administration controls into one pinned header. The new D1 table `announcement_placements` stores banner placement, and missing records mean all pages.
+- **Verification:** Unit tests, the frontend and Worker builds, and browser checks with `tests/views.browser.cjs`, `tests/admin-headers.browser.cjs`, and related tests on desktop and phone sizes. The administration check fills every list and activity tab with enough rows to scroll.
+- **References:** Branch `cursor/041-views-syllabus-and-admin-headers-e681`, built from `cursor/040-categories-and-sticky-headers-e681`.
+
+## 2026-12-29 — Selection, previews, multi-selection, and moving entries
+
+- **Changes:** A click now selects and previews, a double click or Enter opens, and a right click shows options across My challenges, the syllabus, Community, the Dashboard table, and Modules. Arrow keys follow the view and Esc steps back. The side panel works in every view and on My challenges and Community, and **Up next** was removed. Added multi-selection with bulk actions, moving entries to any Item or challenge, duplication, drag and drop into Items, and a shortcut guide. Fixed Add and Import menus hidden behind the sticky toolbar, gave Items a distinct colour, animated the explorer's new book icon, and gave older entry types readable labels.
+- **Decisions and reasons:** The owner wanted file-manager controls throughout the app. A **Select** button works alongside Ctrl and Shift clicks so that multi-selection is discoverable and usable on phones. Phones and touch screens keep one-tap opening. Specialised tools move only within their own module. The explorer keeps one-click opening because it only navigates, and administration lists keep their own controls with added arrow keys and context menus.
+- **Alternatives considered:** Multi-selection only through modifier keys, and allowing specialised tools to move into other modules.
+- **Techniques:** `src/core/selection.js` provides shared selection behaviour. `transfer.js` plans each move or duplication and saves it in one transaction, carrying soft-deleted descendants so that backups stay valid. No database or Worker changes were needed.
+- **Verification:** Unit tests including `tests/selection.test.js`, the frontend build, and browser checks with `tests/selection.browser.cjs` and related tests on desktop and phone sizes.
+- **References:** Branch `cursor/042-selection-previews-and-moving-e681`, built from `cursor/041-views-syllabus-and-admin-headers-e681`.
+
+## 2026-12-29 — Linked explorer, clipboard for entries, and keyboard refinements
+
+- **Changes:** Replaced the explorer's close button with a link toggle that shares selection, movement, and expansion with the open challenge and highlights its tree. Added Copy to… and cut, copy, and paste for entries, and Duplicate for challenges. Ctrl+click and a new Select menu item start selection mode with one item. Jump shortcuts stop at the ends, Down reliably selects the first item, keyboard movement scrolls further at the edges, arrows past either end scroll, and Esc no longer leaves an outline. Removed arrow-key navigation from administration.
+- **Decisions and reasons:** The owner wanted the explorer and syllabus to work together when needed and to have both dialogs and clipboard commands. Cut entries are not changed until a paste succeeds, so abandoning a cut loses nothing. Duplicated challenges start fresh like duplicated entries. Arrow movement in the explorer does not leave an open activity or switch challenges, to avoid interrupting practice. The work focused on desktop and kept the basics working on phones.
+- **Alternatives considered:** Removing cut entries immediately, and centring the linked tree again after every jump.
+- **Techniques:** The syllabus exposes a `link` interface to the explorer. The clipboard lives in memory and reuses the transactional transfer plans. `revealDelta()` computes scrolling for both the page and the explorer. Administration sections are reachable with Tab.
+- **Verification:** Unit tests, the frontend build, and browser checks with `tests/clipboard-link.browser.cjs` and related tests.
+- **References:** Branch `cursor/043-explorer-link-and-clipboard-e681`, built from `cursor/042-selection-previews-and-moving-e681`.
+
+## 2026-12-29 — Stepwise keyboard navigation, Open buttons, and module browsing
+
+- **Changes:** Right now expands and then opens in lists and tables. Left and Esc collapse, clear the selection, go back, and finally close an unlocked explorer on the home page. Up above the first item clears the selection, and Left leaves an activity. Every openable item has a small Open button. Modules gained search, sorting, views, and a side panel. Publishing gained Select all. Table headings no longer appear in the Community list view.
+- **Decisions and reasons:** The owner wanted consistent, stepwise keyboard navigation and a direct way to open items. Chess analysis keeps Left and Right for stepping through moves. On phones Esc still closes the explorer first because it covers the page.
+- **Alternatives considered:** Going back immediately without clearing the selection, and moving move-stepping in Chess analysis to other keys.
+- **Techniques:** `stepBack()` in `src/core/selection.js` serves both Esc and Left. `quickOpen()` builds the shared button, and `src/core/module-guide/browse.js` filters and sorts modules.
+- **Verification:** Unit tests, the frontend build, and browser checks with `tests/navigation.browser.cjs` and related tests.
+- **References:** Branch `cursor/044-navigation-modules-and-open-buttons-e681`, built from `cursor/043-explorer-link-and-clipboard-e681`.
+
+## 2026-12-29 — Combined redesign and saved versions
+
+- **Changes:** The nine redesign steps from 036 to 044 were gathered into one pull request into `main`. Each step and the state of `main` before them received a Git tag, listed under [Saved versions](06-development-and-deployment.md#saved-versions).
+- **Decisions and reasons:** The owner accepted the layout experiment and wanted one merge while keeping every intermediate version easy to revisit.
+- **Alternatives considered:** Merging the nine pull requests one at a time, and squash merging, which would fold the steps into a single commit.
+- **Techniques:** Annotated Git tags point to the last commit of each step. The combined branch keeps all of those commits for a merge commit. `tests/account-reset.browser.cjs` now expects the Select item in the challenge menu.
+- **Verification:** Unit tests, the frontend and Worker builds, and the full set of browser tests.
+- **References:** Branch `cursor/045-combined-redesign-e681`, built from `cursor/044-navigation-modules-and-open-buttons-e681`.

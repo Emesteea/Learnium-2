@@ -324,7 +324,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
     if (state.step === 1) {
       content = `<form class="community-form" data-step>
         <p class="small-muted">Discipline: <strong>${esc(discipline(moduleId))}</strong></p>
-        ${detailFields(state.details, { official: state.official, showOfficial: !listing && ['owner', 'administrator', 'developer'].includes(user.role) })}
+        ${detailFields(state.details, { official: state.official, showOfficial: Boolean(ctx.admin) && !listing && ['owner', 'administrator', 'developer'].includes(user.role) })}
         <div class="form-error" data-error role="alert"></div>
         <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Next: choose content</button></div>
       </form>`;
@@ -332,7 +332,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
       const included = effective();
       content = `<form class="community-form" data-step>
         <p class="dialog-copy">Choose the content to share. Your practice history, completion marks, and personal answers are never published. Notes are excluded unless you select them.</p>
-        <div class="community-actions"><button type="button" class="button button-secondary button-small" data-default>Reset selection</button><button type="button" class="button button-quiet button-small" data-none>Clear selection</button><span class="small-muted" data-count role="status">${included.size} of ${entries.length} selected</span></div>
+        <div class="community-actions"><button type="button" class="button button-secondary button-small" data-all>Select all</button><button type="button" class="button button-secondary button-small" data-default>Reset selection</button><button type="button" class="button button-quiet button-small" data-none>Clear selection</button><span class="small-muted" data-count role="status">${included.size} of ${entries.length} selected</span></div>
         <div class="community-selection">${entries.length ? tree(entries).map(({ entry, depth }) => `<label class="community-check community-selection-row" style="--depth:${Math.min(depth, 6)}"><input type="checkbox" data-select="${esc(entry.id)}" ${included.has(entry.id) ? 'checked' : ''}><span>${esc(entry.title)}</span><small>${esc(typeLabel(moduleId, entry.type))}</small></label>`).join('') : '<p class="small-muted">This challenge has no content. Add content to the challenge before publishing it.</p>'}</div>
         ${!savedPack && module?.community?.options?.length ? `<fieldset class="community-fieldset"><legend>Additional options</legend>${module.community.options.map((option) => `<label class="community-check"><input type="checkbox" data-option="${esc(option.id)}" ${state.options[option.id] ? 'checked' : ''}><span><strong>${esc(option.label)}</strong><small>${esc(option.description || '')}</small></span></label>`).join('')}</fieldset>` : ''}
         <div class="form-error" data-error role="alert"></div>
@@ -398,6 +398,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
         state.selected = savedPack ? new Set(entries.map((e) => e.id)) : defaultSelection(entries);
         sync();
       };
+      root.querySelector('[data-all]').onclick = () => { state.selected = new Set(entries.map((e) => e.id)); sync(); };
       root.querySelector('[data-none]').onclick = () => { state.selected.clear(); sync(); };
       root.querySelectorAll('[data-option]').forEach((input) => input.addEventListener('change', () => {
         state.options[input.dataset.option] = input.checked;
@@ -432,7 +433,7 @@ async function openWizard(ctx, { challengeId, listing, official, user, accountId
             try {
               sessionStorage.setItem(DRAFT, JSON.stringify({
                 savedAt: Date.now(), workspace: getWorkspaceId(), profile: getCurrentProfileId(),
-                accountId, challengeId, listingId: listing?.id || '', official: state.official,
+                accountId, challengeId, listingId: listing?.id || '', official: state.official, fromAdmin: Boolean(ctx.admin),
                 details: state.details, selected: [...state.selected], options: state.options,
                 identity: state.identity,
               }));

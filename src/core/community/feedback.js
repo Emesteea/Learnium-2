@@ -13,7 +13,7 @@ function when(value) {
     ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '';
 }
 
-export async function openFeedback() {
+export async function openFeedback({ showHistory = false } = {}) {
   const connection = await getConnection();
   if (!connection) throw new Error('Sign in with Google to send feedback.');
   const accountId = connection.account.id;
@@ -205,5 +205,5 @@ export async function openFeedback() {
     button.onclick = () => select(button.dataset.feedbackTab);
   });
   updateCount();
-  select(user.unreadFeedback || items.some((item) => item.replies.some((r) => !r.read)) ? 'history' : 'send');
+  select(showHistory || user.unreadFeedback || items.some((item) => item.replies.some((r) => !r.read)) ? 'history' : 'send');
 }

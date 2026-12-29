@@ -16,6 +16,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.addInitScript(() => {
       window.loadTestModule = (path) => {
         const matches = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => new URL(name).pathname === path);
@@ -38,7 +39,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
     };
     const openChallenge = async (id) => {
       await home();
-      await page.locator(`[data-open-challenge="${id}"]`).first().click();
+      await page.locator(`[data-open-challenge="${id}"]`).first().dblclick();
       await page.waitForSelector('[data-add]');
     };
     const menu = async (selector) => {
@@ -103,7 +104,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
       await page.fill('#modal-root [name=title]', 'Written task');
       await page.fill('#modal-root [name=instructions]', 'Explain the idea.');
       await submit();
-      await page.locator('[data-open]', { hasText: 'Written task' }).click();
+      await page.locator('[data-open]', { hasText: 'Written task' }).dblclick();
       await page.click('[data-start]');
       await page.fill('[data-exercise-response]', 'My answer');
       await page.click('[data-finish-exercise]');
@@ -189,7 +190,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
     assert(!(await read('sessions')).some((row) => row.id === 'old-attempt'));
 
     await openChallenge('web-development');
-    await page.locator('[data-open]', { hasText: 'Old exercise' }).click();
+    await page.locator('[data-open]', { hasText: 'Old exercise' }).dblclick();
     await page.waitForSelector('[data-start]');
 
     // Nested menus and mobile layout.

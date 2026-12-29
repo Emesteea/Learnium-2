@@ -1,8 +1,9 @@
 // Learnium 2 Community service. Requires a Cloudflare D1 binding named COMMUNITY_DB.
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
-import { createAnnouncementService, deleteAnnouncementData, formatOf, formattingOf, dismissibleOf } from './announcements.js';
+import { createAnnouncementService, deleteAnnouncementData, formatOf, formattingOf, dismissibleOf, placementOf } from './announcements.js';
 import { createActivityService } from './activity.js';
+import { createNotificationService, notificationCleanup } from './notifications.js';
 import {
   AccountError, isAccountSession, communityIdentity, communityDriveToken,
   recordPublicationDrive, rememberLegacyIdentity, initializeAccounts,
@@ -288,6 +289,10 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS announcement_placements (
+  announcement_id TEXT PRIMARY KEY,
+  placement TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS announcement_notifications (
   announcement_id TEXT PRIMARY KEY,
   notified_at TEXT NOT NULL
@@ -300,6 +305,24 @@ CREATE TABLE IF NOT EXISTS announcement_dismissals (
   PRIMARY KEY (announcement_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);
+CREATE TABLE IF NOT EXISTS community_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL DEFAULT '',
+  ref_id TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS community_notifications_user ON community_notifications(user_id, read_at, created_at);
+CREATE INDEX IF NOT EXISTS community_notifications_actor ON community_notifications(actor_id);
+CREATE INDEX IF NOT EXISTS community_notifications_created ON community_notifications(created_at);
+CREATE TABLE IF NOT EXISTS admin_inbox_seen (
+  user_id TEXT PRIMARY KEY,
+  seen_at TEXT NOT NULL
+);
 `;
 
 class CommunityError extends Error {
@@ -1078,7 +1101,9 @@ async function listingRoute(ctx, listingId, action) {
     } else {
       if (!visible(row)) fail(404, 'not_found', 'This challenge is no longer available.');
       await limit(db, user, 'reactions', 300);
-      await db.run('INSERT OR IGNORE INTO community_reactions (listing_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)', listingId, user.id, kind, now());
+      const insert = ['INSERT OR IGNORE INTO community_reactions (listing_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)', listingId, user.id, kind, now()];
+      if (kind === 'like') await db.batch([insert, ...notifications.notifyLike(row, user)]);
+      else await db.run(...insert);
     }
     if (action === 'added') return json({ ok: true });
     const current = await getListing(db, listingId, user);
@@ -1090,6 +1115,7 @@ async function listingRoute(ctx, listingId, action) {
     if (!row.comments_enabled) fail(403, 'comments_disabled', 'Comments are turned off for this challenge.');
     const text = str(body.body, 'Comment', 2000, { required: true });
     let parentId = null;
+    let parentAuthor = null;
     if (body.parentId != null) {
       const parent = await db.first('SELECT * FROM community_comments WHERE id = ? AND listing_id = ? AND deleted = 0', String(body.parentId), listingId);
       if (!parent || parent.parent_id) bad('This comment cannot receive a reply.');
@@ -1097,6 +1123,7 @@ async function listingRoute(ctx, listingId, action) {
         fail(403, 'forbidden', 'Only the creator can reply to comments.');
       }
       parentId = parent.id;
+      parentAuthor = parent.user_id;
     }
     const identity = parseIdentity(body, user);
     await limit(db, user, 'comments', 30);
@@ -1106,6 +1133,8 @@ async function listingRoute(ctx, listingId, action) {
       ['INSERT INTO community_comments (id, listing_id, user_id, parent_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         commentId, listingId, user.id, parentId, text, time, time],
       ...identityStatements(db, user, 'comment', commentId, identity),
+      ...notifications.notify(parentAuthor, user.id, 'reply', { target: listingId, ref: commentId }),
+      ...(parentAuthor === row.owner_id ? [] : notifications.notify(row.owner_id, user.id, 'comment', { target: listingId, ref: commentId })),
     ]);
     return json({ comment: { id: commentId, listingId, parentId, body: text, author: { id: user.id, name: identity?.name || user.display_name }, anonymous: Boolean(identity?.anonymous), createdAt: time, updatedAt: time, isMine: true, isCreator: mine && !identity?.anonymous && !row.anonymous, canDelete: true } }, 201);
   }
@@ -1256,6 +1285,8 @@ async function createListing(ctx) {
 async function adminRoute(ctx, parts) {
   const { db, user, method, request, url } = ctx;
   requireRole(user, isStaff);
+  const inbox = await notifications.adminRoute(ctx, parts);
+  if (inbox) return inbox;
   const activity = await activityRoute(ctx, parts);
   if (activity) return activity;
   const extra = await extraAdminRoute(ctx, parts);
@@ -1332,7 +1363,7 @@ async function adminRoute(ctx, parts) {
     } else if (action === 'feature' || action === 'unfeature') {
       statements.push(['UPDATE community_listings SET featured=? WHERE id=?', action === 'feature' ? 1 : 0, target]);
     } else bad('Unknown moderation action.');
-    statements.push(audit(user, action, 'listing', target, reason));
+    statements.push(audit(user, action, 'listing', target, reason), ...notifications.listingDecision(row, user, action, reason));
     await db.batch(statements);
     return json({ listing: present(await getListing(db, target, user), user) });
   }
@@ -1377,6 +1408,9 @@ async function adminRoute(ctx, parts) {
         if (listing?.source === 'official' && !isAdmin(user)) fail(403, 'forbidden', 'Only the owner or an administrator can hide an official challenge.');
         statements.push(["UPDATE community_listings SET status='hidden', moderation_reason=?, updated_at=? WHERE id=? AND status != 'deleted'",
           reason || 'Hidden after a community report.', now(), report.target_id]);
+        if (listing && listing.status !== 'deleted') {
+          statements.push(...notifications.listingDecision(listing, user, 'hide', reason || 'Hidden after a community report.'));
+        }
       } else {
         statements.push(['UPDATE community_comments SET deleted=1, updated_at=? WHERE id=?', now(), report.target_id]);
       }
@@ -1432,6 +1466,8 @@ async function adminRoute(ctx, parts) {
       await db.batch([
         ['UPDATE community_users SET role=? WHERE id=?', body.role, target],
         audit(user, `role-${body.role}`, 'user', target, reason),
+        // Reasons for account changes are internal notes and stay in the audit log.
+        ...(other.role === body.role ? [] : notifications.notify(target, user.id, 'role', { detail: body.role })),
       ]);
     } else if (body.action === 'suspend' || body.action === 'unsuspend') {
       if (!isOwner(user) && other.role !== 'user') fail(403, 'forbidden', 'Only the owner can suspend a team member.');
@@ -1439,6 +1475,8 @@ async function adminRoute(ctx, parts) {
       await db.batch([
         ['UPDATE community_users SET suspended=? WHERE id=?', body.action === 'suspend' ? 1 : 0, target],
         audit(user, body.action, 'user', target, reason),
+        ...(Boolean(other.suspended) === (body.action === 'suspend') ? []
+          : notifications.notify(target, user.id, body.action === 'suspend' ? 'suspended' : 'unsuspended')),
       ]);
     } else bad('Unknown user action.');
     return json({ ok: true });
@@ -1633,6 +1671,7 @@ async function analyticsRoute(ctx) {
       ['DELETE FROM app_daily_visitors WHERE day < ?', cutoff],
       ['DELETE FROM app_daily_users WHERE day < ?', cutoff],
       ['DELETE FROM app_visitors WHERE last_day < ?', cutoff],
+      ['DELETE FROM community_notifications WHERE created_at < ?', cutoff],
       ['DELETE FROM app_metrics WHERE day < ?', dayOffset(day, -730)],
       ['DELETE FROM community_limits WHERE window < ?', Math.floor(Date.now() / 3600000) - 48],
     ]).catch((error) => console.error('Statistics cleanup failed:', error?.message || error));
@@ -1950,7 +1989,7 @@ async function extraAdminRoute(ctx, parts) {
       } else {
         statements.push(['UPDATE community_listings SET featured=? WHERE id=?', action === 'feature' ? 1 : 0, row.id]);
       }
-      statements.push(audit(user, action, 'listing', row.id, reason));
+      statements.push(audit(user, action, 'listing', row.id, reason), ...notifications.listingDecision(row, user, action, reason));
     }
     await db.batch(statements);
     return json({ ok: true, count: rows.length });
@@ -2033,8 +2072,10 @@ async function extraAdminRoute(ctx, parts) {
         ]);
       } else if (body.action === 'reply') {
         const text = str(body.body, 'Reply', 3000, { required: true });
+        const replyId = id();
         await db.batch([
-          ['INSERT INTO community_feedback_replies (id, feedback_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)', id(), target, user.id, text, time],
+          ['INSERT INTO community_feedback_replies (id, feedback_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)', replyId, target, user.id, text, time],
+          ...notifications.notify(row.user_id, user.id, 'feedback', { target, ref: replyId }),
           ["UPDATE community_feedback SET status=CASE WHEN status='new' THEN 'read' ELSE status END, updated_at=? WHERE id=?", time, target],
           audit(user, 'feedback-reply', 'feedback', target),
         ]);
@@ -2187,7 +2228,7 @@ function announcementDeletionForUser(userId) {
     WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
   return [
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (' + drafts + ')', userId],
-    ...['announcement_formats', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
+    ...['announcement_formats', 'announcement_placements', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
       [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
     [`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
     ['DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)'],
@@ -2195,7 +2236,12 @@ function announcementDeletionForUser(userId) {
   ];
 }
 
+const notifications = createNotificationService({
+  fail, bad, now, id, json, str, bodyOf, pageOf, authorSql, isOwner, isAdmin, canModerate, isStaff,
+});
+
 const announcements = createAnnouncementService({
+  notify: notifications.notify,
   fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch,
   limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload,
 });
@@ -2231,7 +2277,8 @@ async function route(request, env, execution) {
   if (parts[0] === 'announcements' && parts.length === 1 && method === 'GET') {
     const time = now();
     const rows = await db.all(
-      `SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
+      `SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting, pl.placement FROM community_announcements a
+       LEFT JOIN announcement_placements pl ON pl.announcement_id=a.id
        LEFT JOIN announcement_details d ON d.announcement_id=a.id
        LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
@@ -2241,6 +2288,7 @@ async function route(request, env, execution) {
       const result = presentAnnouncement(a);
       result.format = formatOf(a);
       result.dismissible = dismissibleOf(a);
+      result.bannerPlacement = placementOf(a);
       result.formatting = formattingOf(a);
       if (result.format !== 'note' && result.body.length > 300) result.formatting = [];
       if (a.extended) {
@@ -2263,11 +2311,12 @@ async function route(request, env, execution) {
     return announcements.route({ db, user: viewer, method, request, env, url, execution }, parts);
   }
   if (user?.suspended) {
-    if (!(method === 'GET' && parts[0] === 'me')) fail(403, 'suspended', 'Your Community account is suspended. Your personal challenges still work.');
+    if (!(method === 'GET' && parts[0] === 'me') && parts[0] !== 'notifications') fail(403, 'suspended', 'Your Community account is suspended. Your personal challenges still work.');
   }
   const ctx = { db, user, method, request, env, url, execution };
 
   if (parts[0] === 'analytics' && parts.length === 1 && method === 'POST') return analyticsRoute(ctx);
+  if (parts[0] === 'notifications') return notifications.personalRoute(ctx, parts);
   if (parts[0] === 'feedback') return feedbackRoute(ctx, parts);
 
   if (parts[0] === 'me') {
@@ -2293,6 +2342,7 @@ async function route(request, env, execution) {
       if (isOwner(user)) {
         result.user.newFeedback = Number((await db.first("SELECT COUNT(*) AS n FROM community_feedback WHERE status='new'")).n);
       }
+      result.user.notifications = await notifications.counts(db, user);
       return json(result);
     }
     if (parts.length === 2 && parts[1] === 'profiles' && method === 'POST') {
@@ -2361,6 +2411,7 @@ async function route(request, env, execution) {
         ['DELETE FROM community_feedback WHERE user_id=?', user.id],
         ['DELETE FROM community_authors WHERE user_id=?', user.id],
         ['DELETE FROM community_profiles WHERE user_id=?', user.id],
+        ...notificationCleanup(user.id),
         ['DELETE FROM community_activity WHERE user_id=?', user.id],
         ['DELETE FROM app_daily_users WHERE user_id=?', user.id],
         ['DELETE FROM community_limits WHERE substr(key, 1, ?) = ?', user.id.length + 1, `${user.id}:`],
@@ -2474,6 +2525,7 @@ export async function accountDeletionPlan(env, account) {
     const listings = 'SELECT id FROM community_listings WHERE owner_id=?';
     const comments = `SELECT id FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`;
     statements.push(
+      ...notificationCleanup(u),
       [`DELETE FROM community_authors WHERE target_type='comment' AND target_id IN (${comments})`, u, u],
       [`DELETE FROM community_reports WHERE reporter_id=? OR listing_id IN (${listings}) OR (target_type='comment' AND target_id IN (${comments}))`, u, u, u, u],
       [`DELETE FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`, u, u],

@@ -22,24 +22,20 @@
 .community-page .community-tabs a { color: var(--muted); text-decoration: none; }
 .community-page .challenge-tab.is-active { background: var(--blue-light); color: var(--ink); box-shadow: none; }
 .community-name { margin-left: auto; overflow-wrap: anywhere; text-align: right; }
-.community-search { margin-bottom: 28px; }
-.community-search-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.community-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.community-search-row { display: flex; flex: 1 1 260px; gap: 6px; min-width: 0; }
 .community-search-row input {
-  flex: 1; min-width: 0; min-height: 46px; padding: 10px 15px;
-  border: 1px solid var(--line); border-radius: 11px;
-  background: var(--panel); color: var(--ink); font-size: 14px;
+  flex: 1; min-width: 0; height: 36px; padding: 4px 12px;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel); color: var(--ink); font-size: 13px;
 }
 .community-search-row input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
-.community-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.community-filter-row .field, .community-more-filters .field, .community-admin-filters .field { margin: 0; }
-.community-filter-row .field { flex: 0 1 190px; }
-.community-sort { margin-left: auto; }
-.community-more-filters {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 12px; align-items: end; margin-top: 12px; padding: 16px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
-}
-.community-more-filters[hidden] { display: none; }
+.community-search [data-toggle-filters] { display: none; }
+.community-filter-row { display: contents; }
+.community-filter-row .field, .community-admin-filters .field { margin: 0; }
+.community-filter-row > :is(.field, .community-sort) { flex: 1 1 115px; min-width: 105px; }
+.community-filter-row > [hidden] { display: none; }
+html .community-filter-row :is(select, input) { width: 100%; height: 36px; min-height: 36px; padding: 4px 8px; border-radius: 4px; font-size: 13px; font-weight: 400; }
 .community-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .community-section { margin-bottom: 34px; }
 .community-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -185,7 +181,6 @@
   .main-navigation a { flex: 1; min-height: 32px; }
   .activity-page.chess-note-viewer { height: auto; }
   .community-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .community-more-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .profile-menu { top: 104px; }
@@ -194,9 +189,7 @@
   .community-page { padding-top: 24px; }
   .community-page > .page-heading-row { flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 20px; }
   .community-grid { grid-template-columns: minmax(0, 1fr); }
-  .community-filter-row .field { flex: 1 1 40%; }
-  .community-sort { margin-left: 0; flex: 1 1 100%; justify-content: space-between; }
-  .community-more-filters, .community-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .community-form-grid { grid-template-columns: minmax(0, 1fr); }
   .community-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .community-tabs { gap: 2px; }
   .community-tabs .challenge-tab { padding: 0 8px; }
@@ -231,7 +224,6 @@
   border: 1px solid #cfc6f2; border-top: 5px solid #5b45ad;
   background: linear-gradient(135deg, #eeeafd, #f7f5ff); align-items: center; flex-wrap: wrap;
 }
-.community-more-filters > [hidden] { display: none; }
 :root[data-theme="dark"] .community-official-section,
 :root[data-theme="dark"] .community-detail-official > .community-card-top {
   border-color: #5c4e91; background: linear-gradient(135deg, #292342 0%, #1e2438 100%);
@@ -260,4 +252,18 @@
 }
 @media (max-width: 420px) {
   .topbar .main-navigation a { padding-inline: 2px; font-size: 11px; }
+}
+
+/* Phones keep the filters behind one button. */
+@media (max-width: 760px) {
+  .community-search-row { flex-basis: 100%; }
+  html #app .community-search [data-toggle-filters] { display: inline-flex; }
+  html #app .community-search :is(input, select) { height: 42px; min-height: 42px; font-size: 16px; }
+  .community-filter-row { display: none; }
+  .community-search.is-open .community-filter-row {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex-basis: 100%;
+    max-height: calc(100dvh - var(--sticky-top, 60px) - var(--bottom-nav, 0px) - 180px); overflow-y: auto;
+  }
+  .community-filter-row > :is(.field, .community-sort) { min-width: 0; }
+  .community-filter-row > [data-clear] { grid-column: 1 / -1; }
 }

@@ -11,6 +11,9 @@ import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
 } from './tree.js';
 import { jumpDirection, jumpTarget } from './jump.js';
+import { clipboardKey, MOD, nudge, reveal, showMenu, stepBack } from '../selection.js';
+import { nextIndex } from '../selection-nav.js';
+import { heldEntries, holdEntries, isCut, moveProblem, pasteEntries } from '../syllabus/features/transfer-ui.js';
 
 const PREFERENCES_KEY = 'learnium2-explorer';
 const SORTS = [
@@ -58,22 +61,31 @@ const pressed = [];
 let jumping = false;
 let lastJumpAt = 0;
 let lastTracked = '';
+let dragged = null;
+let keepFocus = null;
+// The row the arrow keys rest on when it cannot be selected on the page.
+let cursor = null;
+let centreNext = false;
+let following = false;
+let followNext = null;
+let upward = false;
 
 function readPreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}');
     return {
       locked: saved.locked === true,
+      linked: saved.linked !== false,
       sort: SORTS.some(([id]) => id === saved.sort) ? saved.sort : 'manual',
     };
   } catch {
-    return { locked: false, sort: 'manual' };
+    return { locked: false, linked: true, sort: 'manual' };
   }
 }
 
 function savePreferences() {
   try {
-    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locked: state.locked, sort: state.sort }));
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locked: state.locked, linked: state.linked, sort: state.sort }));
   } catch { /* The choice still applies until the app closes. */ }
 }
 
@@ -116,6 +128,7 @@ function toggleExplorer(scope) {
     state.open = true;
     state.scope = scope;
     lastCurrent = '';
+    centreNext = true;
   }
   refreshExplorer();
 }
@@ -141,6 +154,7 @@ function revealCurrent(current) {
   if (!current) return false;
   // Moving the highlight past a challenge does not expand it.
   if (current.highlight) return true;
+  if (!state.linked) return false;
   expanded.add(challengeKey(current.challengeId));
   for (const id of entryPath(host.getData().entries, current.entryId)) expanded.add(id);
   return true;
@@ -151,7 +165,7 @@ function renderHead(inChallenge) {
   const filtering = hasChallengeFilters(state.filters);
   const tool = (action, icon, label, attributes = '') =>
     `<button type="button" class="explorer-tool" data-explorer-action="${action}" aria-label="${label}" title="${label}" ${attributes}>${UI_ICONS[icon]}</button>`;
-  const choices = challengeFilterChoices(activeChallenges(), state.filters);
+  const choices = challengeFilterChoices(activeChallenges(), state.filters, host.getData().categories);
   const select = (key, label) =>
     `<select id="explorer-filter-${key}" data-explorer-filter="${key}" aria-label="${label}">${options(choices[key], state.filters[key])}</select>`;
   const html = `<div class="explorer-bar">
@@ -162,7 +176,7 @@ function renderHead(inChallenge) {
         ${tool('expand', 'expand', 'Expand all')}
         ${tool('collapse', 'collapse', 'Collapse all')}
         ${phone.matches ? '' : tool('lock', state.locked ? 'locked' : 'unlocked', state.locked ? 'Unlock explorer' : 'Lock explorer open', `aria-pressed="${state.locked}"`)}
-        ${tool('close', 'close', isLocked() ? 'Unlock the explorer to close it' : 'Close explorer', isLocked() ? 'disabled' : '')}
+        ${tool('link', state.linked ? 'linked' : 'unlinked', state.linked ? 'Linked with the open challenge (click to unlink)' : 'Link with the open challenge', `aria-pressed="${state.linked}"`)}
       </div>
     </div>
     ${inChallenge ? `<div class="explorer-scope" role="group" aria-label="Explorer contents">
@@ -203,16 +217,83 @@ function visibleChallenges() {
   return listedChallenges();
 }
 
+const linked = () => (state.linked && workspace?.link && host.getView().challengeId ? workspace.link : null);
+
+// Items the open page can show. Their expansion is shared while linked.
+function sharedItems(childrenOf = indexEntries(host.getData().entries)) {
+  const shared = new Set();
+  const { challengeId } = host.getView();
+  const visit = (parentId) => {
+    for (const entry of childrenOf(challengeId, parentId)) {
+      if (entry.type !== 'item' || shared.has(entry.id)) continue;
+      shared.add(entry.id);
+      visit(entry.id);
+    }
+  };
+  if (linked()) visit(linked().level());
+  return shared;
+}
+
+function revealRow(row, up = false) {
+  if (!row) return;
+  const below = up ? null : row.parentElement.lastElementChild;
+  reveal(row, { below: below === row ? null : below, scroller: panel.querySelector('.explorer-body') });
+}
+
+function centre(area, row) {
+  const body = panel.querySelector('.explorer-body');
+  const view = body.getBoundingClientRect();
+  let box = area.getBoundingClientRect();
+  // A tree taller than the explorer centres on the marked row, or starts at its top.
+  if (box.height > view.height - 16) {
+    const mark = row?.getBoundingClientRect();
+    if (mark && mark.bottom - box.top > view.height / 2) box = mark;
+    else { body.scrollTop += box.top - view.top - 8; return; }
+  }
+  body.scrollTop += box.top + box.height / 2 - (view.top + view.height / 2);
+}
+
+// Marks the entries selected on the page. Without a selection the open place stays marked.
+function paintSelection(scroll = false) {
+  const shared = linked();
+  const ids = new Set(shared ? shared.selected() : []);
+  const lead = shared?.lead();
+  let target = null;
+  for (const node of links()) {
+    const row = node.parentElement;
+    const on = ids.has(node.dataset.explorerEntry);
+    row.classList.toggle('is-selected', on);
+    row.classList.toggle('is-cursor', Boolean(cursor) && !on && locationKey(placeOf(node)) === locationKey(cursor));
+    if (on && node.dataset.explorerEntry === lead) target = row;
+  }
+  panel.classList.toggle('has-selection', ids.size > 0);
+  if (scroll) revealRow(target);
+}
+
+export function syncExplorerSelection() {
+  if (following || !panel || !isVisible() || !linked()) return;
+  cursor = null;
+  paintSelection(true);
+}
+
 function renderBody(current) {
   const data = host.getData();
   const revealed = revealCurrent(current);
   const challenges = visibleChallenges();
+  const childrenOf = indexEntries(data.entries);
+  const shared = linked();
+  if (shared) {
+    const open = shared.expanded();
+    for (const id of sharedItems(childrenOf)) {
+      if (open.has(id)) expanded.add(id); else expanded.delete(id);
+    }
+  }
   const body = panel.querySelector('.explorer-body');
   const scroll = body.scrollTop;
   const focused = body.contains(document.activeElement) ? document.activeElement.dataset : null;
   body.innerHTML = challenges.length ? treeMarkup({
     challenges,
-    childrenOf: indexEntries(data.entries),
+    childrenOf,
     sortFor: (challenge, parentId) => savedSort(data.moduleData, getChallengeModuleId(challenge), challenge.id, parentId),
     moduleIdOf: getChallengeModuleId,
     challengeIcon: (challenge) => {
@@ -222,12 +303,332 @@ function renderBody(current) {
     expanded,
     current,
     single: state.scope === 'challenge',
+    linked: shared && state.scope === 'full' ? current?.challengeId : null,
+    isCut,
   }) : `<p class="explorer-empty">${hasChallengeFilters(state.filters) ? 'No matching challenges.' : 'No active challenges.'}</p>`;
   body.scrollTop = scroll;
   if (focused?.explorerToggle) {
     [...body.querySelectorAll('[data-explorer-toggle]')].find((node) => node.dataset.explorerToggle === focused.explorerToggle)?.focus({ preventScroll: true });
   }
-  if (revealed) body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+  const link = focused?.explorerChallenge ? { challengeId: focused.explorerChallenge, entryId: focused.explorerEntry || null } : keepFocus;
+  if (link) findLink(link)?.focus({ preventScroll: true });
+  paintSelection();
+  const row = body.querySelector('.is-selected') || body.querySelector('.is-current');
+  const area = body.querySelector('li.is-linked');
+  if (area && centreNext) centre(area, row);
+  else if (revealed && !following) revealRow(row, upward);
+  if (!current || current.highlight || workspace) centreNext = false;
+}
+
+const placeOf = (link) => ({ challengeId: link.dataset.explorerChallenge, entryId: link.dataset.explorerEntry || null });
+const links = () => [...panel.querySelectorAll('.explorer-link')];
+const findLink = ({ challengeId, entryId }) => links().find((node) => node.dataset.explorerChallenge === challengeId && (node.dataset.explorerEntry || null) === (entryId || null));
+const entryById = (id) => host.getData().entries.find((row) => row.id === id && !row.deletedAt);
+
+// Entries dragged from the syllabus can be dropped on a challenge or Item here.
+export function setDraggedEntries(ids) {
+  dragged = ids;
+  panel?.querySelectorAll('.drop-into, .drop-refused').forEach((node) => node.classList.remove('drop-into', 'drop-refused'));
+}
+
+function dropTarget(event) {
+  const row = event.target.closest?.('.explorer-row');
+  if (!dragged || !row || !workspace?.drop) return null;
+  const { challengeId, entryId } = placeOf(row.querySelector('.explorer-link'));
+  if (entryId && entryById(entryId)?.type !== 'item') return null;
+  const destination = { challengeId, parentId: entryId };
+  return { row, destination, problem: moveProblem(host.getData(), dragged, destination) };
+}
+
+function onDragOver(event) {
+  if (!dragged) return;
+  const target = dropTarget(event);
+  panel.querySelectorAll('.drop-into, .drop-refused').forEach((node) => { if (node !== target?.row) node.classList.remove('drop-into', 'drop-refused'); });
+  const body = panel.querySelector('.explorer-body');
+  const box = body.getBoundingClientRect();
+  if (event.clientY < box.top + 30) body.scrollTop -= 8;
+  else if (event.clientY > box.bottom - 30) body.scrollTop += 8;
+  if (!target) return;
+  // Refused destinations still accept the drop so that the reason can be shown.
+  event.preventDefault();
+  target.row.classList.toggle('drop-into', !target.problem);
+  target.row.classList.toggle('drop-refused', Boolean(target.problem));
+}
+
+function onDrop(event) {
+  const target = dropTarget(event);
+  if (!target) return;
+  event.preventDefault();
+  const ids = dragged;
+  setDraggedEntries(null);
+  if (target.problem) { showToast(target.problem, 'info'); return; }
+  openBranch(target.destination);
+  workspace.drop(ids, target.destination).catch((error) => showToast(error.message, 'error'));
+}
+
+function openBranch({ challengeId, parentId }) {
+  expanded.add(parentId || challengeKey(challengeId));
+  if (parentId && challengeId === host.getView().challengeId) linked()?.expand([parentId], true, false);
+}
+
+const hold = (mode, id) => holdEntries(mode, host.getData().entries, [id]);
+const pasteTarget = ({ challengeId, entryId }) => {
+  const entry = entryId && entryById(entryId);
+  return { challengeId, parentId: !entry ? null : entry.type === 'item' ? entry.id : entry.parentId || null };
+};
+
+async function pasteAt(place) {
+  const destination = pasteTarget(place);
+  try {
+    if (workspace?.paste) await workspace.paste(destination, () => openBranch(destination));
+    else if (await pasteEntries(destination)) {
+      openBranch(destination);
+      await host.refreshData?.();
+    }
+    refreshExplorer();
+  } catch (error) { showToast(error.message, 'error'); }
+}
+
+// Entry actions run inside the entry's own challenge.
+async function entryAction(action, { challengeId, entryId }) {
+  try {
+    if (currentLocation()?.challengeId !== challengeId) {
+      if (workspace && !(await workspace.leave())) return;
+      openingEntry = true;
+      try { await host.openChallenge(challengeId, entryById(entryId)?.parentId || null); } finally { openingEntry = false; refreshExplorer(); }
+    }
+    if (phone.matches) { state.open = false; refreshExplorer(); }
+    await workspace?.act?.(action, entryId);
+  } catch (error) { showToast(error.message || 'That action could not be completed.', 'error'); }
+}
+
+async function removeChallenge(id) {
+  if (currentLocation()?.challengeId === id && workspace && !(await workspace.leave())) return;
+  await host.deleteChallenge?.(id);
+}
+
+function showRowMenu(row, at) {
+  const place = placeOf(row.querySelector('.explorer-link'));
+  const twisty = row.querySelector('[data-explorer-toggle]');
+  const first = [
+    { label: 'Open', key: 'Enter', run: () => openFromExplorer(place.challengeId, place.entryId) },
+    twisty && { label: twisty.classList.contains('is-open') ? 'Collapse' : 'Expand', run: () => toggleExpanded(twisty.dataset.explorerToggle) },
+    '-',
+  ];
+  if (!place.entryId) {
+    const actions = (host.challengeActions?.(place.challengeId) || []).filter(Boolean).map((action) => (action.danger ? { ...action, run: () => removeChallenge(place.challengeId) } : action));
+    showMenu([...first, heldEntries() && { label: 'Paste', key: `${MOD}+V`, run: () => pasteAt(place) }, heldEntries() && '-', ...actions], at);
+    return;
+  }
+  const entry = entryById(place.entryId);
+  if (!entry) return;
+  const act = (action) => () => entryAction(action, place);
+  showMenu([...first,
+    { label: 'Edit', key: 'F2', run: act('edit') },
+    { label: entry.completed ? 'Mark incomplete' : 'Mark complete', run: act('complete') },
+    '-',
+    { label: 'Cut', key: `${MOD}+X`, run: () => hold('cut', place.entryId) },
+    { label: 'Copy', key: `${MOD}+C`, run: () => hold('copy', place.entryId) },
+    heldEntries() && { label: entry.type === 'item' ? 'Paste inside' : 'Paste here', key: `${MOD}+V`, run: () => pasteAt(place) },
+    '-',
+    { label: 'Move to…', run: act('move') },
+    { label: 'Copy to…', run: act('copy') },
+    { label: 'Duplicate', run: act('duplicate') },
+    '-',
+    { label: 'Delete', key: 'Delete', danger: true, run: act('delete') },
+  ], at);
+}
+
+// Selects the row on the linked page. Only the latest of several quick moves is followed.
+async function follow(place, up) {
+  followNext = { place, up };
+  if (following) return;
+  following = true;
+  try {
+    while (followNext) {
+      const next = followNext;
+      followNext = null;
+      keepFocus = next.place;
+      await linked()?.select(next.place.entryId, next.up);
+    }
+  } catch (error) { showToast(error.message, 'error'); }
+  finally { following = false; keepFocus = null; paintSelection(); }
+}
+
+function onTreeKey(event) {
+  if (event.defaultPrevented) return;
+  const row = event.target.closest?.('.explorer-row');
+  if (!row) return;
+  const clip = clipboardKey(event);
+  if (clip) {
+    const at = placeOf(row.querySelector('.explorer-link'));
+    if (clip === 'v' ? !heldEntries() : !at.entryId) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (clip === 'v') void pasteAt(at); else hold(clip === 'c' ? 'copy' : 'cut', at.entryId);
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const link = row.querySelector('.explorer-link');
+  const place = placeOf(link);
+  const twisty = row.querySelector('[data-explorer-toggle]');
+  const isOpen = twisty?.classList.contains('is-open');
+  const all = links();
+  const index = all.indexOf(link);
+  const up = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+  const rest = (node) => { if (node) { node.focus({ preventScroll: true }); revealRow(node.parentElement, up); } };
+  const go = (node) => {
+    if (!node) return;
+    rest(node);
+    const to = placeOf(node);
+    if (linked()?.canSelect() && to.challengeId === host.getView().challengeId) {
+      cursor = null;
+      void follow(to, up);
+    } else {
+      cursor = to;
+      paintSelection();
+    }
+  };
+  const twist = () => { toggleExpanded(twisty.dataset.explorerToggle); rest(findLink(place)); };
+  const fail = (error) => showToast(error.message, 'error');
+  const here = currentLocation();
+  const shared = here && place.challengeId === here.challengeId && linked()?.canSelect() ? linked() : null;
+  switch (event.key) {
+    case 'ArrowUp': case 'ArrowDown': case 'Home': case 'End': {
+      const next = nextIndex(all, index, event.key);
+      // Above the first entry of the open level, the selection is cleared.
+      if (event.key === 'ArrowUp' && shared && place.entryId && shared.selected().length) {
+        const before = all[index - 1];
+        if (before && locationKey(placeOf(before)) === locationKey(here)) {
+          if (!event.repeat) { rest(before); void follow(here, true); }
+          break;
+        }
+      }
+      if (next === index && event.key.startsWith('Arrow')) nudge(up ? -1 : 1, panel.querySelector('.explorer-body'));
+      else go(all[next]);
+      break;
+    }
+    case 'ArrowRight': {
+      if (event.shiftKey) return;
+      if (event.repeat || following) break;
+      const isHere = locationKey(place) === locationKey(here);
+      if (isHere && shared) {
+        // The level is already open, so continue with its first entry.
+        const child = row.parentElement.querySelector(':scope > ul .explorer-link');
+        if (!child) { if (twisty && !isOpen) twist(); break; }
+        const to = placeOf(child);
+        rest(child);
+        if (entryById(to.entryId)?.type === 'item') { setExpanded([to.entryId], true); refreshExplorer(); void follow(to, false); }
+        else void openFromExplorer(to.challengeId, to.entryId);
+      } else if (twisty && !isOpen) twist();
+      else if (!isHere) void openFromExplorer(place.challengeId, place.entryId);
+      break;
+    }
+    case 'ArrowLeft':
+      if (event.shiftKey) return;
+      if (!event.repeat) treeBack(row);
+      break;
+    case 'F2':
+      if (place.entryId) entryAction('edit', place); else host.editChallenge?.(place.challengeId);
+      break;
+    case 'Delete':
+      if (place.entryId) entryAction('delete', place); else removeChallenge(place.challengeId).catch(fail);
+      break;
+    case 'ContextMenu': case 'F10':
+      if (event.key === 'F10' && !event.shiftKey) return;
+      showRowMenu(row, link); break;
+    default: return;
+  }
+  event.preventDefault();
+}
+
+const restOn = (place) => {
+  const node = findLink(place);
+  if (!node) return;
+  node.focus({ preventScroll: true });
+  revealRow(node.parentElement, true);
+};
+
+// Collapses one container, then clears the selection, then goes back.
+function treeBack(row) {
+  if (following || openingEntry) return;
+  const place = placeOf(row.querySelector('.explorer-link'));
+  const here = currentLocation();
+  const shared = here && place.challengeId === here.challengeId && linked()?.canSelect() ? linked() : null;
+  const parentRow = row.parentElement.parentElement.closest('li')?.querySelector(':scope > .explorer-row');
+  const parent = parentRow && placeOf(parentRow.querySelector('.explorer-link'));
+  const isOpen = row.querySelector('[data-explorer-toggle]')?.classList.contains('is-open');
+  const collapse = (to) => {
+    setExpanded([to.entryId || challengeKey(to.challengeId)], false);
+    refreshExplorer();
+    restOn(to);
+  };
+
+  if (shared) {
+    const level = shared.level();
+    if (place.entryId && place.entryId !== level && sharedItems().has(place.entryId) && isOpen) { collapse(place); return; }
+    if (place.entryId && place.entryId !== level && parent?.entryId && parent.entryId !== level && sharedItems().has(parent.entryId)) {
+      setExpanded([parent.entryId], false);
+      refreshExplorer();
+      restOn(parent);
+      void follow(parent, true);
+      return;
+    }
+    if (shared.selected().length) { restOn(here); void follow(here, true); return; }
+    void backFromTree();
+    return;
+  }
+
+  const inActivity = here && place.challengeId === here.challengeId && linked();
+  if (inActivity && locationKey(place) === locationKey(here)) { void backFromTree(); return; }
+  // Top-level challenges stay expanded on the home page, so the next step closes the explorer.
+  const keepChallenges = host.getView().view === 'home';
+  if (isOpen && (place.entryId || !keepChallenges)) { collapse(place); return; }
+  if (parent && (parent.entryId || (state.scope === 'full' && !keepChallenges))) {
+    collapse(parent);
+    cursor = parent;
+    paintSelection();
+    return;
+  }
+  if (cursor && !row.classList.contains('is-current')) {
+    cursor = null;
+    paintSelection();
+    const marked = panel.querySelector('.explorer-row.is-current .explorer-link');
+    if (marked) restOn(placeOf(marked)); else document.querySelector('#app')?.focus({ preventScroll: true });
+    return;
+  }
+  void backFromTree();
+}
+
+async function backFromTree() {
+  const before = currentLocation();
+  if (!stepBack() || !before || !isVisible()) return;
+  // Keep the keyboard in the explorer on the row just left.
+  for (let i = 0; i < 20 && locationKey(currentLocation()) === locationKey(before); i += 1) {
+    if (document.querySelector('#modal-root .dialog')) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  if (locationKey(currentLocation()) === locationKey(before)) return;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  if (isVisible()) restOn(findLink(before) ? before : currentLocation() || before);
+}
+
+// Esc pressed inside the explorer follows the same steps as the left arrow.
+export function escapeExplorer(event) {
+  if (!panel || !isVisible()) return false;
+  // On phones the explorer covers the page.
+  if (phone.matches) { runAction('close'); return true; }
+  const row = event.target.closest?.('.explorer-row');
+  if (!row) return false;
+  treeBack(row);
+  return true;
+}
+
+// The last step back, available only on the home page.
+export function closeExplorerAtHome() {
+  if (!panel || !isVisible() || isLocked() || host.getView().view !== 'home') return false;
+  runAction('close');
+  return true;
 }
 
 export function refreshExplorer() {
@@ -240,15 +641,23 @@ export function refreshExplorer() {
       highlighted = lastChallengeId;
     } else if (!openingEntry) state.scope = 'challenge';
     lastChallengeId = challengeId;
+    centreNext = true;
+    cursor = null;
   }
   const current = currentLocation();
+  if (locationKey(current) !== lastTracked && !following) cursor = null;
   trackLocation(current);
   const visible = isVisible();
   shell.classList.toggle('explorer-open', visible);
   shell.classList.toggle('explorer-locked', isLocked());
   // On phones the panel covers the page, so keep the spacing to avoid a jump.
   shell.classList.toggle('has-explorer-button', isAvailable() && (!visible || phone.matches));
-  openButton.hidden = !isAvailable() || visible;
+  // Except on phones, the button stays in place and also closes the explorer.
+  openButton.hidden = !isAvailable() || (visible && phone.matches);
+  openButton.classList.toggle('is-open', visible);
+  openButton.setAttribute('aria-expanded', String(visible));
+  openButton.setAttribute('aria-label', visible ? 'Close file explorer' : 'Open file explorer');
+  openButton.title = visible ? 'Close file explorer' : 'Open file explorer (Ctrl+Shift+E)';
   panel.inert = !visible;
   updateContentsButtons();
   if (!visible) return;
@@ -257,9 +666,15 @@ export function refreshExplorer() {
 }
 
 function toggleExpanded(key) {
-  if (expanded.has(key)) expanded.delete(key);
-  else expanded.add(key);
+  setExpanded([key], !expanded.has(key));
   refreshExplorer();
+}
+
+function setExpanded(keys, open) {
+  const shared = sharedItems();
+  const mine = keys.filter((key) => shared.has(key));
+  for (const key of keys) { if (open) expanded.add(key); else expanded.delete(key); }
+  if (mine.length) linked().expand(mine, open);
 }
 
 async function openFromExplorer(challengeId, entryId) {
@@ -273,6 +688,9 @@ async function openFromExplorer(challengeId, entryId) {
     return;
   }
   openingEntry = true;
+  // Keyboard users stay in the tree after opening something.
+  const focusedLink = document.activeElement?.closest?.('.explorer-link');
+  if (focusedLink && focusedLink.matches(':focus-visible')) keepFocus = { challengeId, entryId };
   try {
     if (sameChallenge && workspace) {
       if (!(await workspace.open(entryId || 'root'))) return;
@@ -287,6 +705,7 @@ async function openFromExplorer(challengeId, entryId) {
   } finally {
     openingEntry = false;
     refreshExplorer();
+    keepFocus = null;
   }
 }
 
@@ -296,14 +715,16 @@ function runAction(action) {
     state.locked = !state.locked;
     state.open = true;
     savePreferences();
+  } else if (action === 'link') {
+    state.linked = !state.linked;
+    savePreferences();
+    cursor = null;
+    if (state.linked) { lastCurrent = ''; centreNext = true; }
   } else if (action === 'filter' || action === 'sort') {
     state.panel = state.panel === action ? '' : action;
   } else if (action === 'clear') state.filters = emptyChallengeFilters();
   else if (action === 'expand' || action === 'collapse') {
-    for (const key of expandableKeys(visibleChallenges(), indexEntries(host.getData().entries))) {
-      if (action === 'expand') expanded.add(key);
-      else expanded.delete(key);
-    }
+    setExpanded(expandableKeys(visibleChallenges(), indexEntries(host.getData().entries)), action === 'expand');
   }
   refreshExplorer();
   const search = panel.querySelector('[data-explorer-filter="search"]');
@@ -323,6 +744,7 @@ function onPanelClick(event) {
     if (state.scope === explorerScope) return;
     state.scope = explorerScope;
     lastCurrent = '';
+    centreNext = true;
     refreshExplorer();
   } else if (explorerToggle) toggleExpanded(explorerToggle);
   else if (explorerChallenge) void openFromExplorer(explorerChallenge, explorerEntry || null);
@@ -370,6 +792,11 @@ async function jump(direction) {
     lastVisited,
   });
   if (!target) return;
+  upward = direction === 'previous' || direction === 'up';
+  try { await arrive(target); } finally { upward = false; }
+}
+
+async function arrive(target) {
   if (target.open) await openFromExplorer(target.open, target.entryId);
   else if (target.home) {
     openingEntry = true;
@@ -453,21 +880,40 @@ export function startExplorer(options) {
   openButton.className = 'explorer-button';
   openButton.title = 'Open file explorer (Ctrl+Shift+E)';
   openButton.setAttribute('aria-label', 'Open file explorer');
+  openButton.setAttribute('aria-controls', panel.id);
   openButton.innerHTML = UI_ICONS.explorer;
   shell.querySelector('#app').before(openButton, backdrop, panel);
 
   openButton.addEventListener('click', () => {
+    // However the explorer was opened, a second click closes it.
+    if (isVisible()) {
+      toggleExplorer(state.scope);
+      return;
+    }
     toggleExplorer('full');
-    panel.querySelector('[data-explorer-action="close"]')?.focus({ preventScroll: true });
+    (panel.querySelector('.explorer-row.is-current .explorer-link') || panel.querySelector('.explorer-link') || panel.querySelector('[data-explorer-action="link"]'))?.focus({ preventScroll: true });
   });
   backdrop.addEventListener('click', () => runAction('close'));
   panel.addEventListener('click', onPanelClick);
   panel.addEventListener('input', onPanelInput);
+  panel.addEventListener('keydown', onTreeKey);
+  panel.addEventListener('contextmenu', (event) => {
+    const row = event.target.closest('.explorer-row');
+    if (!row || event.shiftKey) return;
+    event.preventDefault();
+    showRowMenu(row, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : row);
+  });
+  panel.addEventListener('dragover', onDragOver);
+  panel.addEventListener('drop', onDrop);
+  panel.addEventListener('dragleave', (event) => {
+    if (!panel.contains(event.relatedTarget)) panel.querySelectorAll('.drop-into, .drop-refused').forEach((node) => node.classList.remove('drop-into', 'drop-refused'));
+  });
   document.addEventListener('click', (event) => {
     if (event.target.closest?.('[data-tree-toggle]')) toggleExplorer('challenge');
   });
   document.addEventListener('keydown', onShortcut);
   document.addEventListener('keydown', onJumpKey);
+  document.addEventListener('learnium-clipboard', refreshExplorer);
   phone.addEventListener('change', () => {
     if (phone.matches) state.open = false;
     refreshExplorer();

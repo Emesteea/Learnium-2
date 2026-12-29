@@ -48,6 +48,12 @@ Modules use two main storage patterns:
 1. **Individual records.** The shared syllabus stores entries, practice sessions, and import records in the corresponding stores. `createStorage()` in `src/core/syllabus/data/storage.js` scopes these operations to one challenge and rejects records belonging to another challenge. Web Development stores specialised fields in `entry.web`; Rubik's Cube uses `entry.cube`.
 2. **Per-challenge documents.** `context.storage.load()` and `context.storage.save(value)` store a JSON value in `settings` under `module:<moduleId>:<challengeId>`. The shared syllabus keeps sorting preferences there.
 
+Each saved challenge category is one `settings` record with the key `challenge-category:<lowercase name>` and the name as its value. Separate records let categories added on different devices both survive synchronisation, and full backups include them. A challenge still stores its category name in `category`, and any name in use is listed even without a saved record. Creating, editing, or deleting a challenge saves its category, so the category remains after its last challenge leaves it. Renaming or deleting a category rewrites that field on its challenges.
+
+The chosen view for each area is a `settings` record with the key `view:challenges`, `view:community`, `view:syllabus`, or `view:modules` and the value `grid`, `list`, or `table`. Without a record the default applies. `view:side-panel` holds `false` when the side panel is hidden.
+
+Moving or duplicating entries saves all affected records in one transaction. A move to another challenge updates `challengeId`, `moduleId`, and `systemId` on the branch, including soft-deleted descendants, and carries its sessions, annotations, and attachments, whose keys change to the destination. Types outside the shared tools can move only within the same module. Copies and duplicates receive new identifiers and no sessions. A duplicated challenge also copies its module document and omits `pinned`, `communityPublication`, and import records.
+
 Shared syllabus attachments are stored as base64 data in `settings` under `<moduleId>-asset:<challengeId>:<assetId>`. The stored content type for a Reference remains `material`, so existing Material entries, imports, and backups stay readable.
 
 Store persistent data as JSON-compatible values so that it can be exported. Use Core storage and call `scheduleAutomaticBackup()` after direct writes; the shared syllabus and `context.storage` already do this.
@@ -255,7 +261,7 @@ Imported copies receive new identifiers and are written to the existing IndexedD
 
 Community publications, comments, reactions, feedback, and administrative permissions belong to the Learnium account. Signed-in users can comment, react, and send feedback without connecting Google Drive. Publishing or updating a challenge requires a connected Drive, and the published file is stored in that Drive.
 
-The same Cloudflare D1 database also stores feedback and replies, announcements, and usage statistics. Announcement content, read states, reactions, poll votes, comments, and reports are stored there, while announcement images, videos, and attachments are stored in Google Drive. It stores all profile names and colours for signed-in accounts as private account information. Only profiles used for Community content or feedback have their names shared through Community. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
+The same Cloudflare D1 database also stores feedback and replies, [notifications](14-community.md#notifications), announcements, and usage statistics. Announcement content, read states, reactions, poll votes, comments, and reports are stored there, while announcement images, videos, and attachments are stored in Google Drive. It stores all profile names and colours for signed-in accounts as private account information. Only profiles used for Community content or feedback have their names shared through Community. The visitor identifier and the usage statistics preference are stored in the browser and are not included in backups. See [Community](14-community.md) for the Community and administration features.
 
 ## Setup and testing
 

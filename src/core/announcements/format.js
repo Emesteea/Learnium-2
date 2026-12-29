@@ -15,6 +15,7 @@ export function formatOf(a) {
 
 export const formatLabel = (a) => FORMATS.find((f) => f.id === formatOf(a)).label;
 export const isDismissible = (a) => a?.dismissible !== false;
+export const homeOnly = (a) => a?.bannerPlacement === 'home';
 
 export function noteText(runs) {
   return (runs || []).map((r) => r.text).join('');

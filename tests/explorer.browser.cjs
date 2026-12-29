@@ -32,6 +32,7 @@ async function seed(page) {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : { args: ['--no-sandbox'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     let banner = true;
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -59,10 +60,10 @@ async function seed(page) {
       await Promise.all(document.getAnimations().filter((item) => item instanceof CSSTransition).map((item) => item.finished.catch(() => {})));
       await frame();
     });
-    const action = (name) => page.click(`${PANEL} [data-explorer-action="${name}"]`);
+    const action = (name) => page.click(name === 'close' ? '#explorer-button' : `${PANEL} [data-explorer-action="${name}"]`);
     const heading = (text) => page.waitForFunction((value) => document.querySelector('#app h1')?.textContent === value, text);
     const challengeNames = () => page.locator(`${PANEL} .is-challenge .explorer-label`).allTextContents();
-    const openChallenge = (title) => page.locator('.challenge-card', { hasText: title }).locator('.challenge-card-open').click();
+    const openChallenge = (title) => page.locator('.challenge-card', { hasText: title }).locator('.challenge-card-open').dblclick();
     const expand = (title) => page.locator(`${PANEL} [aria-label="Expand ${title}"]`).click();
     const openEntry = (title) => page.locator(`${PANEL} .explorer-link[title="${title}"]`).first().click();
     const entryTitle = (challenge, type) => page.evaluate(async ([base, name, id]) => {
@@ -81,7 +82,7 @@ async function seed(page) {
     const button = await box('#explorer-button');
     const card = await box('.app-announcement');
     const header = await box('.topbar');
-    assert.ok(button.y >= header.y + header.height, 'button sits below the logo');
+    assert.ok(Math.abs(button.x - header.width) < 1 && button.y === 0, 'button sits in the top-left corner beside the rail');
     assert.ok(card.x >= button.x + button.width, 'banner leaves room for the button');
     await page.keyboard.press('Shift+E');
     assert.equal(await isOpen(), false, 'Shift+E does nothing on the homepage');
@@ -93,9 +94,11 @@ async function seed(page) {
     await settle();
     const panel = await box(PANEL);
     assert.ok(panel.width <= 215, 'compact width');
+    assert.ok(Math.abs((await box('#explorer-button')).x - button.x) < 1, 'button stays in place when the explorer opens');
+    assert.ok(Math.abs(panel.x - header.width) < 1, 'explorer opens beside the navigation rail');
     for (const selector of ['#app-announcements', '#app']) {
       const area = await box(selector);
-      assert.ok(Math.abs(area.x - panel.width) < 1 && Math.abs(area.x + area.width - 1440) < 1, `${selector} shares the width`);
+      assert.ok(Math.abs(area.x - (header.width + panel.width)) < 1 && Math.abs(area.x + area.width - 1440) < 1, `${selector} shares the width`);
     }
     assert.equal((await box(`${PANEL} .explorer-row`)).height, 22);
     assert.deepEqual((await challengeNames()).sort(), ['Chess tactics', 'Cube solving', 'Web basics', 'World history']);
@@ -112,6 +115,7 @@ async function seed(page) {
     assert.deepEqual(scrolling, [true, true], 'separate scrolling');
     await page.evaluate(() => { document.querySelector('.explorer-body').scrollTop = 0; });
     await shot('02-home-open-expanded');
+    assert.equal(await page.getAttribute('#explorer-button', 'aria-expanded'), 'true');
     await action('collapse');
     assert.equal(await page.locator(`${PANEL} .explorer-row`).count(), 4);
 
@@ -151,8 +155,10 @@ async function seed(page) {
     // Locked: cannot be closed and survives a refresh and a new tab.
     await page.keyboard.press('Control+Shift+E');
     await action('lock');
-    assert.equal(await page.locator(`${PANEL} [data-explorer-action="close"]`).isDisabled(), true);
     await page.keyboard.press('Control+Shift+E');
+    assert.equal(await isOpen(), true);
+    await page.click('#explorer-button');
+    await page.locator('.toast', { hasText: 'Unlock it to close it' }).first().waitFor();
     assert.equal(await isOpen(), true);
     await page.reload();
     await page.waitForSelector('.challenge-card');
@@ -357,11 +363,8 @@ async function seed(page) {
     await until('Chess tactics');
     assert.equal(await page.locator(`${PANEL} .explorer-row`).count(), 4, 'passing a challenge does not expand it');
     await jump('ArrowRight');
-    await until('World history');
-    assert.deepEqual(await marked(), ['World history'], 'the last challenge continues at the first');
-    await jump('ArrowLeft');
-    await until('Chess tactics');
-    assert.deepEqual(await marked(), ['Chess tactics'], 'the first challenge continues at the last');
+    await page.waitForTimeout(150);
+    assert.deepEqual(await marked(), ['Chess tactics'], 'the last challenge stops there');
     await page.locator('#challenge-filter-search').focus();
     await jump('ArrowLeft');
     assert.deepEqual(await marked(), ['Chess tactics'], 'jumps are ignored while typing');
@@ -372,6 +375,9 @@ async function seed(page) {
     await until('Web basics');
     await jump('ArrowLeft');
     await until('World history');
+    await jump('ArrowLeft');
+    await page.waitForTimeout(150);
+    assert.deepEqual(await marked(), ['World history'], 'the first challenge stops there');
     await jump('Shift+ArrowRight');
     await heading('World history');
     assert.equal((await challengeNames()).length, 4, 'the full explorer stays in place');
@@ -411,7 +417,7 @@ async function seed(page) {
     }, { key, count, repeat, shiftKey });
     await press('ArrowRight', 2);
     await heading('Chess tactics');
-    // Holding the keys keeps moving and steps at a readable pace. The last challenge continues at the first.
+    // Holding the keys keeps moving and steps at a readable pace.
     await press('ArrowLeft', 4, true);
     await page.waitForTimeout(400);
     const paused = await page.textContent('#app h1');
@@ -419,9 +425,8 @@ async function seed(page) {
     for (let step = 0; step < 3 && (await page.textContent('#app h1')) !== 'World history'; step += 1) await jump('ArrowLeft');
     await heading('World history');
     await jump('ArrowLeft');
-    await heading('Chess tactics');
-    await jump('ArrowRight');
-    await heading('World history');
+    await page.waitForTimeout(200);
+    assert.equal(await page.textContent('#app h1'), 'World history');
     await press('ArrowRight', 40, true, true);
     assert.equal(await page.evaluate(() => Boolean(document.querySelector('.activity-page'))), true, 'holding down reaches an entry');
     await press('ArrowLeft', 60, true, true);
@@ -435,7 +440,7 @@ async function seed(page) {
     await until('Chess tactics');
     await press('ArrowLeft', 4, true);
     await page.waitForTimeout(200);
-    await jump('ArrowRight');
+    for (let i = 0; i < 3; i += 1) await jump('ArrowRight');
     await until('Chess tactics');
     await jump('ArrowLeft');
     await until('Cube solving');
@@ -457,8 +462,8 @@ async function seed(page) {
     await jump('ArrowRight');
     await heading(tools[2]);
     await jump('ArrowRight');
-    await heading(tools[0]);
     await page.waitForTimeout(500);
+    await heading(tools[2]);
     assert.equal(await page.locator('#app > .activity-page').count(), 1);
     for (let i = 0; i < 3; i += 1) await jump('Shift+ArrowLeft');
     await heading('Web basics');
@@ -615,6 +620,13 @@ async function seed(page) {
     await action('close');
     await waitOpen(false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'explorer-button');
+    // The rail button closes the explorer however it was opened.
+    for (const opener of ['#explorer-button', '[data-tree-toggle]']) {
+      await page.click(opener);
+      await waitOpen(true);
+      await page.click('#explorer-button');
+      await waitOpen(false);
+    }
     for (const [name, title] of [['Chess tactics', line], ['Chess tactics', 'Before every move'], ['Web basics', tools[0]], ['Cube solving', 'Timed solves']]) {
       await page.click('#explorer-button');
       await waitOpen(true);

@@ -50,7 +50,7 @@ A few existing details reflect this history:
 
 ## Startup and navigation
 
-1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
+1. `index.html` defines the application shell: the navigation rail or top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
 4. `src/start.js` loads global styles, applies the public website branding, and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
@@ -58,7 +58,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`, with `#/admin/challenge/<id>` and `#/admin/announcements` inside it. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
@@ -103,11 +103,14 @@ Learnium-2/
 | File | Responsibility |
 | --- | --- |
 | `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
+| `categories.js`, `category-manager.js` | List, check, rename, and delete personal challenge categories, and show the category manager |
+| `views.js` | Grid, list, and table view choices, the view switcher, the side panel toggle, and expandable card details |
+| `selection.js`, `selection-nav.js`, `selection.css` | Selection, context menus, bulk action bar, side panel helpers, and global keyboard handling |
 | `challenges.js` | Challenge creation form and discipline selection |
 | `modules.js` | Validates registered modules, lists available and planned disciplines, and looks up a challenge's module |
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
 | `module-data.js` | Saves one JSON document per module and challenge through `context.storage` |
-| `dashboard.js` | Calculates and renders platform-wide progress |
+| `dashboard.js` | Calculates and renders the Dashboard page from existing records |
 | `module-colors.js` | Holds the module and reserved colours, and identifies own, Community, and official challenges |
 | `branding.js` | Loads and applies the website name, tagline, and logo |
 | `challenge-import.js` | Imports a challenge from the homepage |
@@ -128,7 +131,8 @@ Learnium-2/
 | `challenge-data.js` | Selecting, measuring, and copying the records belonging to challenges |
 | `challenge-restore.js` | Restoring exported challenges alongside existing data |
 | `google-icon.js` | Google logo used by sign-in buttons |
-| `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
+| `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, notification counts, and announcements |
+| `notifications.js` | Personal notifications and the panel shared with the administration bell |
 | `announcements/` | Announcement feed, composer, interactions, moderation, and unread counts |
 | `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |
@@ -144,6 +148,8 @@ Learnium-2/
 | `components/forms.js` | Forms for common content types and rich-text editing |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
+| `data/transfer.js` | Plans for moving, copying, and duplicating entries, and duplicating challenges |
+| `features/transfer-ui.js` | Saves those plans, holds the entry clipboard in memory, and shows the **Move to…** and **Copy to…** dialogs |
 | `features/importer.js` | Excel template generation, workbook reading, and import preview |
 | `features/material-viewer.js` | Preview of uploaded documents |
 | `dashboard.js` | Default progress and dashboard calculations |
@@ -168,11 +174,15 @@ Learnium-2/
 
 ### Modules section
 
-`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
+`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, link, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. Its `link` interface shares selection and expansion with the explorer. The lock, link, and sort order are stored in the browser under `learnium2-explorer`.
 
-`src/core/page-measure.js` measures the top bar and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`.
+`src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page. `--sticky-top` follows the lower edge of the top bar and announcement banner while scrolling.
 
-`src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
+Cards and entries keep the same markup in every view, and `src/views.css` lays them out from the `data-view` attribute on their container.
+
+Main pages wrap their header in a `.page-sticky` element directly inside the page root. `src/core/community/admin-sticky.js` moves an administration page's own heading and controls into an `.admin-sticky` element. Community and Announcements move their search controls into it after binding them. `src/core/sticky-nav.js` measures pinned headers, adds the `is-compact` class to a syllabus `.sticky-row`, and builds the `.compact-bar` for other pages after `#app`. Controls in that bar forward their events to the original controls and copy none of their identifiers or `data-` attributes. It also sets the browser tab title, except on Announcements, which set their own. `src/core/location-path.js` renders the location path and fits it to the available width. The shared syllabus navigates through the same checks as the file explorer, so unfinished work is saved or confirmed first. Both are styled in `src/core/sticky-nav.css`.
+
+`src/core/module-guide/` contains the Modules pages and their search and sorting, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 
 ### Community
 

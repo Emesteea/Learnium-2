@@ -215,6 +215,8 @@ The shared syllabus passes an `api` object to its extension functions.
 | `api.makeEntry(type, parentId, payload = {})` | Builds an entry with identifiers, timestamps, ordering, and module information. Does not save it. Use `null` as `parentId` for the challenge root. |
 | `api.save(writes = {}, deletes = {})` | Saves through challenge-scoped storage and updates the syllabus's in-memory entries and sessions. |
 | `api.openEntry(id)` | Opens an entry. |
+| `api.locationPath(id)` | Returns the location path markup for an entry. Use it only when a tool replaces the whole page. |
+| `api.watchLocationPath()` | Fits that path to its width. Call it after inserting the markup. |
 | `api.editEntry(id)` | Opens the editor for an entry. |
 | `api.refresh()` | Re-renders the current view if the syllabus is active. |
 | `api.showList()` | Returns to the syllabus list. |
@@ -381,7 +383,7 @@ function getProgress(challenge, data) {
 }
 ```
 
-Core's [`src/core/dashboard.js`](../../src/core/dashboard.js) exports `getChallengeProgress(challenge, data)`, which returns a number from 0 to 1, `dashboardSummary(challenges, data)`, which returns the homepage totals and the modules in use, and `globalDashboard(challenges, data, { showAll })`, which renders the homepage dashboard.
+Core's [`src/core/dashboard.js`](../../src/core/dashboard.js) exports `getChallengeProgress(challenge, data)`, which returns a number from 0 to 1, `dashboardSummary(challenges, data)`, which returns totals, activity, per-challenge rows, challenges needing attention, and the modules in use, and `globalDashboard(challenges, data, { showAll, showAllChallenges })`, which renders the Dashboard page.
 
 [`src/core/module-colors.js`](../../src/core/module-colors.js) exports `moduleColor(id)`, `moduleIcon(id)`, and `challengeOrigin(challenge)`, which returns `own`, `community`, or `official`. See [Module and challenge colours](05-design-and-modules.md#module-and-challenge-colours).
 
