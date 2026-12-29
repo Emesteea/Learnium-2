@@ -77,7 +77,9 @@ const SHOTS = process.env.STICKY_SHOTS;
     await shot('04-folded');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.location-menu').count(), 0);
-    await page.selectOption('[data-quick="sort"]', 'title-desc');
+    const toolbar = await page.locator('.contents-toolbar').boundingBox();
+    assert.ok(Math.abs(toolbar.y - (row.y + row.height)) < 2, `toolbar is at ${toolbar.y}`);
+    await page.selectOption('#list-sort', 'title-desc');
     await page.waitForFunction(() => document.querySelector('#list-sort')?.value === 'title-desc');
     await page.waitForSelector('.sticky-row.is-compact');
     await page.click('[data-quick="complete"]');
@@ -142,7 +144,15 @@ const SHOTS = process.env.STICKY_SHOTS;
 
     // Other pages get a slim bar once their header has gone.
     await page.setViewportSize({ width: 1280, height: 500 });
-    await page.click('#nav-modules');
+    for (const nav of ['dashboard', 'modules']) {
+      await page.click(`#nav-${nav}`);
+      await page.waitForSelector('.page-sticky h1');
+      await page.evaluate(() => { document.querySelector('.page-sticky').nextElementSibling.style.minHeight = '1500px'; });
+      await scroll(600);
+      await atTop('.page-sticky');
+      assert.equal(await page.locator('.compact-bar').count(), 0);
+      await scroll(0);
+    }
     await page.click('[data-module-tile="chess"]');
     await page.waitForSelector('.module-guide-back');
     assert.equal(await page.locator('.compact-bar').count(), 0);

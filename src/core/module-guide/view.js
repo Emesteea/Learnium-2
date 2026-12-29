@@ -31,8 +31,8 @@ function listMarkup() {
       <span class="module-guide-meta">${count ? `${count} Specialised ${count === 1 ? 'Tool' : 'Tools'}` : 'Common and Quiz &amp; Practice Tools'}</span>
     </a>`;
   }).join('');
-  return `<div class="page-heading-row"><div><div class="eyebrow">Learning modules</div><h1>Modules</h1>
-    <p class="page-lede">Learn what each module offers and get a template you can give to an AI assistant to build a challenge.</p></div></div>
+  return `<div class="page-sticky"><div class="page-heading-row"><h1>Modules</h1></div></div>
+    <p class="page-lede module-guide-intro">Learn what each module offers and get a template you can give to an AI assistant to build a challenge.</p>
     <div class="module-guide-grid">${tiles}</div>`;
 }
 

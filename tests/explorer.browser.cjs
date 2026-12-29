@@ -82,8 +82,7 @@ async function seed(page) {
     const button = await box('#explorer-button');
     const card = await box('.app-announcement');
     const header = await box('.topbar');
-    const brand = await box('.topbar .brand');
-    assert.ok(button.y >= brand.y + brand.height - 1, 'button sits below the logo');
+    assert.ok(Math.abs(button.x - header.width) < 1 && button.y < 20, 'button sits at the top edge of the rail');
     assert.ok(card.x >= button.x + button.width, 'banner leaves room for the button');
     await page.keyboard.press('Shift+E');
     assert.equal(await isOpen(), false, 'Shift+E does nothing on the homepage');
@@ -95,6 +94,7 @@ async function seed(page) {
     await settle();
     const panel = await box(PANEL);
     assert.ok(panel.width <= 215, 'compact width');
+    assert.ok(Math.abs((await box('#explorer-button')).x - (panel.x + panel.width)) < 1, 'button follows the explorer edge');
     assert.ok(Math.abs(panel.x - header.width) < 1, 'explorer opens beside the navigation rail');
     for (const selector of ['#app-announcements', '#app']) {
       const area = await box(selector);

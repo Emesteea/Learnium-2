@@ -179,9 +179,10 @@ export async function renderCommunity() {
       container.querySelector('[data-home]').onclick = () => host.goHome();
     } else {
       container.innerHTML = `
-        <div class="page-heading-row"><div><div class="eyebrow">Learn together</div><h1>Community</h1><p class="page-lede">Discover free challenges shared by Learnium and other learners.</p></div><button type="button" class="button button-primary button-large" data-publish>＋ Publish a challenge</button></div>
+        <div class="page-sticky community-sticky">
+        <div class="page-heading-row"><h1>Community</h1>${tabs(route.page === 'publish' ? 'published' : route.page)}<button type="button" class="button button-primary" data-publish>＋ Publish a challenge</button></div>
+        </div>
         ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)} <button type="button" class="text-button" data-reconnect>Sign in again</button></div>` : ''}
-        ${tabs(route.page === 'publish' ? 'published' : route.page)}
         <div data-community-content></div>${footer()}`;
       bindShell(container);
       container.querySelector('[data-reconnect]')?.addEventListener('click', reconnect);
@@ -271,24 +272,22 @@ function hasFilters() {
 async function renderDiscover(content, alive, section = 'discover') {
   const fixed = section === 'official' ? 'official' : section === 'challenges' ? 'community' : '';
   content.innerHTML = `
-    <form class="community-search" role="search">
-      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button></div>
-      <div class="community-filter-row">
+    <form class="community-search${filtersVisible ? ' is-open' : ''}" role="search">
+      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button><button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-filters">Filters</button></div>
+      <div class="community-filter-row" id="community-filters">
         <label class="field"><span class="community-sr">Discipline</span><select name="module" aria-label="Discipline">${options([['', 'All disciplines'], ...listModules().map((m) => [m.id, m.name])], filters.module)}</select></label>
         <label class="field"><span class="community-sr">Level</span><select name="difficulty" aria-label="Level">${options([['', 'All levels'], ...DIFFICULTIES.filter(([id]) => id !== 'all')], filters.difficulty)}</select></label>
-        <button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-more-filters">Filters</button>
-        <label class="sort-control community-sort"><span>Sort</span><select name="sort" aria-label="Sort challenges">${options([['newest', 'Newest'], ['updated', 'Recently updated'], ['liked', 'Most liked'], ['added', 'Most added'], ['title', 'Title A–Z']], filters.sort)}</select></label>
-      </div>
-      <div class="community-more-filters" id="community-more-filters" ${filtersVisible ? '' : 'hidden'}>
-        <label class="field"><span>Category</span><select name="category">${options([['', 'All categories'], ...CATEGORIES], filters.category)}</select></label>
-        <label class="field"><span>Language</span><input name="language" list="community-filter-languages" maxlength="40" placeholder="All languages" value="${esc(filters.language)}"><datalist id="community-filter-languages">${LANGUAGES.map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist></label>
-        <label class="field" ${fixed ? 'hidden' : ''}><span>Source</span><select name="source">${options([['', 'Official and community'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
-        <button type="button" class="button button-quiet" data-clear>Clear filters</button>
+        <label class="field"><span class="community-sr">Category</span><select name="category" aria-label="Category">${options([['', 'All categories'], ...CATEGORIES], filters.category)}</select></label>
+        <label class="field"><span class="community-sr">Language</span><input name="language" aria-label="Language" list="community-filter-languages" maxlength="40" placeholder="All languages" value="${esc(filters.language)}"><datalist id="community-filter-languages">${LANGUAGES.map((l) => `<option value="${esc(l)}"></option>`).join('')}</datalist></label>
+        <label class="field" ${fixed ? 'hidden' : ''}><span class="community-sr">Source</span><select name="source" aria-label="Source">${options([['', 'All sources'], ['official', 'Official'], ['community', 'Community']], filters.source)}</select></label>
+        <label class="sort-control community-sort"><span class="community-sr">Sort</span><select name="sort" aria-label="Sort challenges" title="Sort">${options([['newest', 'Newest'], ['updated', 'Recently updated'], ['liked', 'Most liked'], ['added', 'Most added'], ['title', 'Title A–Z']], filters.sort)}</select></label>
+        <button type="button" class="button button-quiet" data-clear hidden>Clear filters</button>
       </div>
     </form>
     <div data-active-tag></div>
     <div data-results aria-live="polite"></div>`;
   const form = content.querySelector('form');
+  content.parentElement.querySelector(':scope > .page-sticky')?.append(form);
   const results = content.querySelector('[data-results]');
   let request = 0;
   let timer;
@@ -309,8 +308,11 @@ async function renderDiscover(content, alive, section = 'discover') {
     const tagBox = content.querySelector('[data-active-tag]');
     tagBox.innerHTML = filters.tag ? `<div class="community-actions"><span class="community-badge">#${esc(filters.tag)}</span><button type="button" class="text-button" data-remove-tag>Remove tag</button></div>` : '';
     tagBox.querySelector('[data-remove-tag]')?.addEventListener('click', () => { filters.tag = ''; load(); });
-    const extra = [filters.category, filters.language, fixed ? '' : filters.source].filter(Boolean).length;
+    const extra = [filters.module, filters.difficulty, filters.category, filters.language, fixed ? '' : filters.source].filter(Boolean).length;
     form.querySelector('[data-toggle-filters]').textContent = extra ? `Filters (${extra})` : 'Filters';
+    form.querySelector('[data-clear]').hidden = !filtered;
+    // Show the new results from their start when the header is in use further down the page.
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     results.innerHTML = '<div class="community-loading" role="status">Loading challenges…</div>';
 
     const query = (page, source) => {
@@ -420,7 +422,7 @@ async function renderDiscover(content, alive, section = 'discover') {
   });
   form.querySelector('[data-toggle-filters]').onclick = (event) => {
     filtersVisible = !filtersVisible;
-    form.querySelector('#community-more-filters').hidden = !filtersVisible;
+    form.classList.toggle('is-open', filtersVisible);
     event.currentTarget.setAttribute('aria-expanded', String(filtersVisible));
   };
   form.querySelector('[data-clear]').onclick = reset;

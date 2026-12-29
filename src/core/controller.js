@@ -12,9 +12,11 @@ import { active, autoScrollDuringDrag, dateNow, escapeHtml, formatDate, formatDu
 import { appRoot, closeDialog, confirmAction, openDialog, setAppContent, showToast } from './dom.js';
 import { showCreateChallengeForm } from './challenges.js';
 import {
-  challengeClassificationFields, challengeFilterMarkup, difficultyLabel, emptyChallengeFilters,
-  filterChallenges, groupedChallengesMarkup, hasChallengeFilters, setChallengeFiltersOpen,
+  bindCategoryField, challengeClassificationFields, challengeFilterMarkup, difficultyLabel, emptyChallengeFilters,
+  filterChallenges, groupedChallengesMarkup, hasChallengeFilters, manageCategoriesButton,
 } from './challenge-filters.js';
+import { keepCategories, listCategories, savedCategories } from './categories.js';
+import { showCategoryManager } from './category-manager.js';
 import { globalDashboard, getChallengeProgress } from './dashboard.js';
 import { challengeOrigin, challengeTileAttributes, moduleIcon } from './module-colors.js';
 import { importChallengeFile } from './challenge-import.js';
@@ -45,7 +47,7 @@ const state = {
   listSort: 'manual',
   expandedItems: new Set(),
   nestedListSorts: {},
-  appData: { challenges: [], entries: [], sessions: [], annotations: [] },
+  appData: { challenges: [], entries: [], sessions: [], annotations: [], categories: [] },
 };
 
 function directChildren(challengeId, parentId) {
@@ -220,7 +222,7 @@ const siteFooter = () => `<footer class="site-footer"><nav aria-label="Help and 
 function renderDashboard(challenges) {
   const content = globalDashboard(challenges, state.appData, { showAll: state.showAllModules, showAllChallenges: state.showAllChallenges });
   setAppContent(`<section class="home-page">
-    <div class="page-heading-row home-heading"><h1>Dashboard</h1>${content ? '<div class="home-heading-actions"><button type="button" class="button button-secondary" data-show-challenges>View my challenges</button></div>' : ''}</div>
+    <div class="page-sticky"><div class="page-heading-row home-heading"><h1>Dashboard</h1>${content ? '<div class="home-heading-actions"><button type="button" class="button button-secondary" data-show-challenges>View my challenges</button></div>' : ''}</div></div>
     ${content || '<div class="empty-state"><div class="empty-icon">＋</div><h2>No progress to show yet</h2><p>Create a learning challenge to see your progress and practice here.</p><button type="button" class="button button-primary" data-dashboard-create>Create your first challenge</button></div>'}
     ${siteFooter()}
   </section>`);
@@ -270,10 +272,10 @@ function renderHome() {
   const controlCount = ['module', 'category', 'difficulty', 'dates'].filter((key) => state.challengeFilters[key]).length + (state.challengeGroup ? 1 : 0);
   setAppContent(`<section class="home-page">
     <div class="home-sticky">
-    <div class="page-heading-row home-heading"><h1>Challenges</h1><div class="home-heading-actions"><button type="button" class="button button-secondary" id="import-challenge">Import challenge</button><button type="button" class="button button-primary" id="new-challenge">＋ New Challenge</button></div></div>
+    <div class="page-heading-row home-heading"><h1>Challenges</h1><div class="home-heading-actions">${challenges.length ? '' : manageCategoriesButton('Categories')}<button type="button" class="button button-secondary" id="import-challenge">Import challenge</button><button type="button" class="button button-primary" id="new-challenge">＋ New Challenge</button></div></div>
     <div class="challenge-controls${state.controlsOpen ? ' is-open' : ''}">
       <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
-      ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
+      ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup, state.appData.categories) : ''}
       <div class="list-toolbar"><div class="section-title"><h2 class="visually-hidden">${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite"${filtering ? '' : ' class="visually-hidden"'}>${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span class="visually-hidden">Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
       ${challenges.length ? `<button type="button" class="button button-secondary challenge-controls-toggle" id="challenge-controls-toggle" aria-expanded="${state.controlsOpen}">Filters${controlCount ? ` (${controlCount})` : ''}</button>` : ''}
     </div>
@@ -320,13 +322,19 @@ function renderHome() {
     appRoot.querySelector('.challenge-controls').classList.toggle('is-open', state.controlsOpen);
     event.currentTarget.setAttribute('aria-expanded', String(state.controlsOpen));
   });
-  const more = appRoot.querySelector('[data-more-challenge-filters]');
-  more?.addEventListener('click', () => {
-    const panel = appRoot.querySelector('#challenge-advanced-filters');
-    panel.hidden = !panel.hidden;
-    more.setAttribute('aria-expanded', String(!panel.hidden));
-    setChallengeFiltersOpen(!panel.hidden);
-  });
+  appRoot.querySelector('#manage-categories')?.addEventListener('click', () => showCategoryManager({
+    saved: state.appData.categories,
+    challenges: state.appData.challenges,
+    onChange: (categories, moved, move) => {
+      state.appData.categories = categories;
+      state.appData.challenges = state.appData.challenges.map((item) => moved.find((row) => row.id === item.id) || item);
+      if (move && state.challengeFilters.category === `category:${move.from}`) state.challengeFilters.category = move.to ? `category:${move.to}` : '';
+      scheduleAutomaticBackup();
+      const scroll = window.scrollY;
+      renderHome();
+      window.scrollTo(0, scroll);
+    },
+  }));
   appRoot.querySelectorAll('[data-clear-challenge-filters]').forEach((button) => button.addEventListener('click', () => {
     state.challengeFilters = emptyChallengeFilters();
     refreshFilters('challenge-filter-search');
@@ -404,7 +412,7 @@ async function createChallenge() {
     const challenge = { id: uid(), moduleId, title: fields.title, description: String(fields.description || '').trim(), objective: String(fields.objective || '').trim(), startDate: fields.startDate || '', targetDate: fields.targetDate || '', completed: false, completedAt: null, sortOrder: nextOrder(siblings, 'sortOrder'), originalOrder: nextOrder(siblings, 'originalOrder'), createdAt: now, updatedAt: now, version: 1,
       ...(String(fields.category || '').trim() ? { category: String(fields.category).trim() } : {}),
       ...(fields.difficulty ? { difficulty: String(fields.difficulty) } : {}) };
-    await put('challenges', challenge);
+    await saveWithCategories(challenge, [challenge.category]);
     track('challenge_created', moduleId);
     state.appData.challenges.push(challenge);
     scheduleAutomaticBackup();
@@ -418,7 +426,17 @@ async function createChallenge() {
     state.challengeTab = 'active';
     if (!filterChallenges([challenge], state.challengeFilters).length) state.challengeFilters = emptyChallengeFilters();
     renderHome();
-  });
+  }, currentCategories());
+}
+
+function currentCategories() {
+  return listCategories(state.appData.categories, state.appData.challenges);
+}
+
+async function saveWithCategories(challenge, names, others = {}) {
+  const settings = keepCategories(state.appData.categories, names);
+  await putMany({ ...others, challenges: [challenge], settings });
+  state.appData.categories = [...(state.appData.categories || []), ...settings];
 }
 
 function showChallengeMenu(id, anchor) {
@@ -460,31 +478,35 @@ function getChallengeFrom(id) { return state.appData.challenges.find((item) => i
 function editChallenge(id) {
   const challenge = getChallengeFrom(id);
   if (!challenge) return;
+  const categories = currentCategories();
   const body = openDialog({ title: 'Edit challenge', body: `<form class="challenge-form"><div class="form-grid">
     <label class="field"><span>Challenge name *</span><input name="title" required value="${escapeHtml(challenge.title)}"></label>
     <label class="field"><span>Main objective</span><input name="objective" value="${escapeHtml(challenge.objective || '')}"></label>
     <label class="field"><span>Start date</span><input type="date" name="startDate" value="${escapeHtml(challenge.startDate || '')}"></label>
     <label class="field"><span>Target date</span><input type="date" name="targetDate" value="${escapeHtml(challenge.targetDate || '')}"></label>
-    ${challengeClassificationFields(challenge)}
+    ${challengeClassificationFields(challenge, categories)}
     <div class="full-width"><label class="field"><span>Description</span><textarea name="description" rows="3">${escapeHtml(challenge.description || '')}</textarea></label></div>
     </div><div class="form-error" data-error></div><div class="dialog-actions"><button class="button button-quiet" type="button" data-cancel>Cancel</button><button class="button button-primary">Save changes</button></div></form>` });
   const form = body.querySelector('form');
+  const readCategory = bindCategoryField(form, categories);
   body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
+    let category;
+    try { category = readCategory(); } catch (error) { body.querySelector('[data-error]').textContent = error.message; return; }
+    const previousCategory = challenge.category;
     challenge.title = String(data.get('title') || '').trim();
     challenge.objective = String(data.get('objective') || '').trim();
     challenge.startDate = String(data.get('startDate') || '');
     challenge.targetDate = String(data.get('targetDate') || '');
     challenge.description = String(data.get('description') || '').trim();
-    const category = String(data.get('category') || '').trim();
     const difficulty = String(data.get('difficulty') || '');
     if (category || challenge.category) challenge.category = category;
     if (difficulty || challenge.difficulty) challenge.difficulty = difficulty;
     challenge.updatedAt = dateNow();
     challenge.version = (challenge.version || 1) + 1;
-    await put('challenges', challenge);
+    await saveWithCategories(challenge, [previousCategory, category]);
     scheduleAutomaticBackup();
     closeDialog();
     showToast('Challenge saved.');
@@ -529,7 +551,7 @@ async function deleteChallenge(id) {
   challenge.deletedAt = now;
   challenge.updatedAt = now;
   const entries = children.map((item) => ({ ...item, deletedAt: now, updatedAt: now }));
-  await putMany({ challenges: [challenge], entries });
+  await saveWithCategories(challenge, [challenge.category], { entries });
   state.appData.entries = state.appData.entries.map((item) => item.challengeId === id ? { ...item, deletedAt: now, updatedAt: now } : item);
   scheduleAutomaticBackup();
   showToast('Challenge and its contents deleted. Training history was retained.');
@@ -808,7 +830,7 @@ async function loadData() {
   const [storedChallenges, storedEntries, storedSessions, annotations, settings] = await Promise.all([getAll('challenges'), getAll('entries'), getAll('sessions'), getAll('annotations'), getAll('settings')]);
   const { challenges, entries, sessions } = await cleanLocalSharedTools({ challenges: storedChallenges, entries: storedEntries, sessions: storedSessions });
   const moduleData = Object.fromEntries(settings.filter((item) => item.key.startsWith('module:')).map((item) => [item.key, item.value]));
-  return { challenges, entries, sessions, annotations, moduleData };
+  return { challenges, entries, sessions, annotations, moduleData, categories: savedCategories(settings) };
 }
 
 let pendingViewRefresh = false;

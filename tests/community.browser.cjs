@@ -290,6 +290,9 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(alice, '#/community');
     await alice.page.waitForSelector('.community-card');
     await screenshot(alice, 'discover-desktop');
+    assert.equal(await alice.page.locator('.community-search [name=category]').isVisible(), true);
+    assert.equal(await bob.page.locator('.community-search [name=module]').isVisible(), false);
+    await bob.page.click('[data-toggle-filters]');
     await bob.page.selectOption('.community-search [name=module]', 'chess');
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 2);
     await bob.page.fill('.community-search [name=q]', 'fundamentals');

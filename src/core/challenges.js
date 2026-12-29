@@ -1,9 +1,9 @@
 import { closeDialog, openDialog, showToast } from "./dom.js";
 import { inputField, textArea, selectField } from "./form-fields.js";
-import { challengeClassificationFields } from "./challenge-filters.js";
+import { bindCategoryField, challengeClassificationFields } from "./challenge-filters.js";
 import { listDisciplines, listModules, getModule, unavailableDisciplineMessage } from "./modules.js";
 
-export function showCreateChallengeForm(onSave) {
+export function showCreateChallengeForm(onSave, categories = []) {
   const disciplines = listDisciplines();
   const defaultId = getModule("general-learning") ? "general-learning" : listModules()[0]?.id || disciplines[0].id;
   const body = openDialog({
@@ -15,13 +15,14 @@ export function showCreateChallengeForm(onSave) {
       ${inputField("Main objective", "objective", "", { placeholder: "Optional" })}
       ${inputField("Start date", "startDate", "", { type: "date" })}
       ${inputField("Target date", "targetDate", "", { type: "date" })}
-      ${challengeClassificationFields()}
+      ${challengeClassificationFields({}, categories)}
       <div class="full-width">${textArea("Description", "description", "", { rows: 3 })}</div>
     </div><div class="form-error" data-form-error role="alert"></div>
     <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="submit" class="button button-primary">Create challenge</button></div>
   </form>`,
   });
   const form = body.querySelector("form");
+  const readCategory = bindCategoryField(form, categories);
   const discipline = form.elements.moduleId;
   const errorBox = body.querySelector("[data-form-error]");
   const updateAvailability = () => {
@@ -47,7 +48,7 @@ export function showCreateChallengeForm(onSave) {
       return;
     }
     try {
-      await onSave({ ...payload, title: payload.title.trim() });
+      await onSave({ ...payload, category: readCategory(), title: payload.title.trim() });
       closeDialog();
     } catch (error) {
       errorBox.textContent = error.message;

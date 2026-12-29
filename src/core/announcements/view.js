@@ -88,7 +88,7 @@ function pagination(data) {
 
 function shell(container, route) {
   container.innerHTML = `
-    ${route.page === 'feed' ? `<div class="page-heading-row"><div><div class="eyebrow">From the Learnium team</div><h1>Announcements</h1><p class="page-lede">News, updates, and important information about Learnium.</p></div></div>` : ''}
+    ${route.page === 'feed' ? '<div class="page-sticky announcements-sticky"><div class="page-heading-row"><h1>Announcements</h1></div></div>' : ''}
     ${legacy ? '<div class="community-notice" role="status">Showing existing announcements. Media, interactions, and new publishing options will be available after the Learnium service is updated.</div>' : ''}
     <div data-announcement-content></div>
     <footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
@@ -291,6 +291,8 @@ function renderFeed(content, initial, ctx) {
   const feed = content.querySelector('[data-feed]');
   const pages = content.querySelector('[data-pagination]');
   const all = content.querySelector('[data-read-all]');
+  const form = content.querySelector('[data-search]');
+  content.parentElement.querySelector(':scope > .page-sticky > .page-heading-row')?.append(form.parentElement);
   let request = 0;
 
   const syncRead = () => {
@@ -341,11 +343,10 @@ function renderFeed(content, initial, ctx) {
       if (ctx.alive() && token === request) feed.removeAttribute('aria-busy');
     }
   };
-  const form = content.querySelector('[data-search]');
   form.onsubmit = (event) => {
     event.preventDefault();
     filters = { q: form.elements.q.value.trim(), kind: form.elements.kind.value };
-    void load(1);
+    void load(1, window.scrollY > 0);
   };
   form.elements.kind.onchange = () => form.requestSubmit();
   all.onclick = async () => {

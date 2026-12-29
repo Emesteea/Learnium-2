@@ -1,4 +1,5 @@
 import { escapeHtml as esc, naturalCompare } from './utils.js';
+import { CATEGORY_LIMIT, categoryKey, findCategory, listCategories } from './categories.js';
 import { getChallengeModuleId, getModule, listDisciplines } from './modules.js';
 
 export const DIFFICULTIES = [
@@ -54,16 +55,12 @@ export function options(items, selected) {
     `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
 
-// Choices for the homepage and explorer filters, based on the challenges in use.
-export function challengeFilterChoices(challenges, filters) {
+// Choices for the homepage and explorer filters, based on the challenges in use and saved categories.
+export function challengeFilterChoices(challenges, filters, saved = []) {
   const modules = [...new Set(challenges.map(getChallengeModuleId))];
   if (filters.module && !modules.includes(filters.module)) modules.push(filters.module);
   modules.sort((a, b) => naturalCompare(disciplineName(a), disciplineName(b)));
-  const categories = new Map();
-  for (const challenge of challenges) {
-    const category = challengeCategory(challenge);
-    if (category && !categories.has(category.toLocaleLowerCase())) categories.set(category.toLocaleLowerCase(), category);
-  }
+  const categories = new Map(listCategories(saved, challenges).map((item) => [item.key, item.name]));
   if (filters.category.startsWith('category:')) {
     const key = filters.category.slice(9);
     if (!categories.has(key)) categories.set(key, key);
@@ -78,27 +75,24 @@ export function challengeFilterChoices(challenges, filters) {
   };
 }
 
-export function challengeFilterMarkup(challenges, filters, group) {
-  const choices = challengeFilterChoices(challenges, filters);
-  const advanced = ['category', 'difficulty', 'dates'].filter((key) => filters[key]).length;
+const GEAR = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.5h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7V9.8l-2-1.7 1.7-3 2.5.9 1.6-.9z" transform="translate(0 1.3)"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+export const manageCategoriesButton = (label = '') => `<button type="button" class="button button-secondary manage-categories" id="manage-categories" title="Manage categories" aria-label="Manage categories" aria-haspopup="dialog">${GEAR}${label}</button>`;
+
+export function challengeFilterMarkup(challenges, filters, group, saved = []) {
+  const choices = challengeFilterChoices(challenges, filters, saved);
+  const select = (key, label) => `<label class="challenge-filter-option"><span class="visually-hidden">${label}</span><select id="challenge-filter-${key}" data-challenge-filter="${key}">${options(choices[key], filters[key])}</select></label>`;
   return `<div class="challenge-filters" role="search" aria-label="Filter challenges">
     <div class="challenge-filter-row">
       <label class="challenge-search"><span class="visually-hidden">Search challenges</span><input type="search" id="challenge-filter-search" data-challenge-filter="search" placeholder="Search challenges…" value="${esc(filters.search)}"></label>
-      <label class="challenge-filter-option"><span class="visually-hidden">Discipline</span><select id="challenge-filter-module" data-challenge-filter="module">${options(choices.module, filters.module)}</select></label>
+      ${select('module', 'Discipline')}
+      <div class="category-filter">${select('category', 'Category')}${manageCategoriesButton()}</div>
+      ${select('difficulty', 'Difficulty')}
+      ${select('dates', 'Other filters')}
       <label class="challenge-filter-option"><span class="visually-hidden">Group challenges</span><select id="challenge-group" data-challenge-group>${options([['', 'No grouping'], ['module', 'Group by discipline'], ['category', 'Group by category'], ['difficulty', 'Group by difficulty']], group)}</select></label>
-      <button type="button" class="button button-secondary challenge-more-filters" id="challenge-more-filters" data-more-challenge-filters aria-expanded="${filtersOpen}" aria-controls="challenge-advanced-filters">More filters${advanced ? ` (${advanced})` : ''}</button>
-        <div class="challenge-advanced-filters" id="challenge-advanced-filters" ${filtersOpen ? '' : 'hidden'}>
-          <label class="field"><span>Category</span><select id="challenge-filter-category" data-challenge-filter="category">${options(choices.category, filters.category)}</select></label>
-          <label class="field"><span>Difficulty</span><select id="challenge-filter-difficulty" data-challenge-filter="difficulty">${options(choices.difficulty, filters.difficulty)}</select></label>
-          <label class="field"><span>Other</span><select id="challenge-filter-dates" data-challenge-filter="dates">${options(choices.dates, filters.dates)}</select></label>
-        </div>
       ${hasChallengeFilters(filters) ? '<button type="button" class="text-button" data-clear-challenge-filters>Clear filters</button>' : ''}
     </div>
   </div>`;
 }
-
-let filtersOpen = false;
-export function setChallengeFiltersOpen(open) { filtersOpen = open; }
 
 export function groupedChallengesMarkup(challenges, group, renderCard) {
   if (!group) return `<div class="challenge-grid">${challenges.map(renderCard).join('')}</div>`;
@@ -124,7 +118,33 @@ export function groupedChallengesMarkup(challenges, group, renderCard) {
   ).join('');
 }
 
-export function challengeClassificationFields(challenge = {}) {
-  return `<label class="field"><span>Category</span><input name="category" maxlength="80" value="${esc(challenge.category || '')}" placeholder="Optional, for example Languages"></label>
+const NEW_CATEGORY = 'new';
+
+export function challengeClassificationFields(challenge = {}, categories = []) {
+  const current = findCategory(categories, challenge.category)?.key || '';
+  const choices = [['', 'Uncategorised'], ...categories.map((item) => [`category:${item.key}`, item.name]), [NEW_CATEGORY, '＋ New category…']];
+  return `<div class="category-field"><label class="field"><span>Category</span><select name="categoryChoice">${options(choices, current ? `category:${current}` : '')}</select></label>
+  <label class="field" data-new-category hidden><span>New category name</span><input name="newCategory" maxlength="${CATEGORY_LIMIT}" placeholder="For example, Languages" autocomplete="off"></label></div>
   <label class="field"><span>Difficulty</span><select name="difficulty">${options([['', 'Not specified'], ...DIFFICULTIES], text(challenge.difficulty).toLocaleLowerCase())}</select></label>`;
+}
+
+// Connects the category dropdown and returns a function that reads the chosen name.
+export function bindCategoryField(form, categories = []) {
+  const select = form.elements.categoryChoice;
+  const input = form.elements.newCategory;
+  const box = form.querySelector('[data-new-category]');
+  select.addEventListener('change', () => {
+    box.hidden = select.value !== NEW_CATEGORY;
+    input.required = !box.hidden;
+    if (!box.hidden) input.focus();
+  });
+  return () => {
+    if (select.value === NEW_CATEGORY) {
+      const name = text(input.value);
+      if (!name) throw new Error('Enter a name for the new category.');
+      if (categoryKey(name) === 'uncategorised') return '';
+      return findCategory(categories, name)?.name || name;
+    }
+    return categories.find((item) => `category:${item.key}` === select.value)?.name || '';
+  };
 }

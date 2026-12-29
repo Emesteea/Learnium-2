@@ -152,7 +152,7 @@ function renderHead(inChallenge) {
   const filtering = hasChallengeFilters(state.filters);
   const tool = (action, icon, label, attributes = '') =>
     `<button type="button" class="explorer-tool" data-explorer-action="${action}" aria-label="${label}" title="${label}" ${attributes}>${UI_ICONS[icon]}</button>`;
-  const choices = challengeFilterChoices(activeChallenges(), state.filters);
+  const choices = challengeFilterChoices(activeChallenges(), state.filters, host.getData().categories);
   const select = (key, label) =>
     `<select id="explorer-filter-${key}" data-explorer-filter="${key}" aria-label="${label}">${options(choices[key], state.filters[key])}</select>`;
   const html = `<div class="explorer-bar">

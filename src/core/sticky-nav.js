@@ -1,8 +1,9 @@
 import './sticky-nav.css';
 import { pageTitle } from './branding.js';
 
-// Keeps page navigation in reach while scrolling. Pages keep their full header at the top.
-// Once that header has scrolled away, a slim bar offers the same main controls.
+// Keeps page navigation in reach while scrolling. Main pages pin their own header.
+// Other pages keep their full header at the top, and a slim bar offers the same main controls
+// once that header has scrolled away.
 
 const text = (node) => (node?.textContent || '').replace(/\s+/g, ' ').trim();
 const shown = (node) => node && !node.hidden && node.getClientRects().length > 0;
@@ -75,8 +76,8 @@ function describe(page) {
   const title = admin ? (heading?.querySelector('h1, h2') || scope.querySelector('h1, h2')) : scope.querySelector('h1');
   if (!back && !heading && !(admin && title)) return null;
   const tabs = admin ? scope.querySelector('.admin-challenge .community-tabs') : scope.querySelector('.community-tabs');
-  const tools = admin ? null : scope.querySelector('.community-search, .announcement-toolbar');
-  const actions = heading ? [...heading.querySelectorAll('.button')].filter(shown).slice(0, 3)
+  const tools = admin && !back ? scope.querySelector('.admin-filters, .announcement-toolbar') : null;
+  const actions = heading ? [...heading.querySelectorAll('.button')].filter(shown).slice(0, tools ? 1 : 3)
     : [...scope.querySelectorAll('.community-detail-actions .button-primary')].filter(shown).slice(0, 1);
   return { admin, scope, back, heading, title, tabs, tools, actions, anchor: tools || tabs || heading || back || title };
 }
@@ -126,34 +127,43 @@ export function startStickyNav() {
       const links = [...info.tabs.querySelectorAll('.challenge-tab')];
       const select = make('select', 'compact-select compact-tabs');
       select.setAttribute('aria-label', info.tabs.getAttribute('aria-label') || 'Section');
-      links.forEach((link, i) => select.add(new Option(text(link), String(i), false, link.classList.contains('is-active'))));
-      proxies.set(select, info.tabs);
-      select.addEventListener('change', () => {
-        const link = links[Number(select.value)];
+      const strip = make('div', 'compact-tab-strip');
+      strip.setAttribute('role', 'group');
+      strip.setAttribute('aria-label', info.tabs.getAttribute('aria-label') || 'Section');
+      const open = (link) => {
         if (link.matches('a')) location.hash = link.getAttribute('href');
         else { link.click(); toResults(); }
+      };
+      links.forEach((link, i) => {
+        select.add(new Option(text(link), String(i), false, link.classList.contains('is-active')));
+        const tab = make('button', 'challenge-tab', text(link));
+        proxies.set(tab, link);
+        tab.addEventListener('click', () => open(link));
+        strip.append(tab);
       });
-      inner.append(select);
+      proxies.set(select, info.tabs);
+      select.addEventListener('change', () => open(links[Number(select.value)]));
+      inner.append(strip, select);
     }
     if (info.tools) {
+      const labelOf = (field) => text(field.closest('label')?.querySelector('span')) || 'Filter';
+      const applied = () => {
+        window.scrollTo(0, 0);
+      };
       const search = info.tools.querySelector('input[type="search"]');
-      if (search) inner.append(proxySearch(search, toResults));
-      const select = info.tools.querySelector('select[name="sort"], select[name="kind"]');
-      if (select) {
-        const proxy = proxySelect(select, select.getAttribute('aria-label'), 'compact-wide');
-        proxy.addEventListener('change', toResults);
+      if (search && !search.disabled) {
+        const copy = proxySearch(search, applied);
+        const input = copy.firstElementChild;
+        if (!search.hasAttribute('aria-label')) input.setAttribute('aria-label', labelOf(search));
+        input.placeholder = search.placeholder || labelOf(search);
+        inner.append(copy);
+      }
+      [...info.tools.querySelectorAll('select')].slice(0, 2).forEach((select, i) => {
+        const proxy = proxySelect(select, labelOf(select), i ? 'compact-wide compact-extra' : 'compact-filter');
+        proxy.title = labelOf(select);
+        proxy.addEventListener('change', applied);
         inner.append(proxy);
-      }
-      const filters = info.tools.querySelector('[data-toggle-filters]');
-      if (filters) {
-        inner.append(proxyButton(filters, { className: 'compact-wide', run: () => {
-          window.scrollTo(0, 0);
-          if (filters.getAttribute('aria-expanded') !== 'true') filters.click();
-          filters.focus({ preventScroll: true });
-        } }));
-      }
-      const readAll = info.tools.querySelector('[data-read-all]');
-      if (shown(readAll)) inner.append(proxyButton(readAll, { className: 'compact-wide' }));
+      });
     }
     info.actions.forEach((action, i) => {
       const primary = action.classList.contains('button-primary') || (i === 0 && !info.actions.some((a) => a.classList.contains('button-primary')));
@@ -167,10 +177,17 @@ export function startStickyNav() {
     for (const copy of bar.querySelectorAll('button, select, input')) {
       const source = proxies.get(copy);
       if (!source) continue;
-      if (copy.matches('button')) {
+      if (copy.matches('.challenge-tab')) {
+        const active = source.classList.contains('is-active');
+        copy.classList.toggle('is-active', active);
+        copy.setAttribute('aria-pressed', String(active));
+        if (copy.textContent !== text(source)) copy.textContent = text(source);
+      } else if (copy.matches('button, select')) {
         copy.disabled = Boolean(source.disabled);
+      }
+      if (copy.matches('.challenge-tab')) continue;
+      if (copy.matches('button')) {
         if (!copy.matches('.compact-back') && copy.textContent !== text(source)) copy.textContent = text(source);
-        if (source.matches('[data-read-all]')) copy.hidden = source.hidden;
       } else if (copy.matches('input') && copy === document.activeElement) continue;
       else if (source === info.tabs) {
         [...source.querySelectorAll('.challenge-tab')].forEach((tab, i) => {
@@ -215,9 +232,15 @@ export function startStickyNav() {
       if (source) row.classList.toggle('is-compact', source.getBoundingClientRect().bottom < top + row.offsetHeight);
       row.classList.toggle('is-stuck', scrollY > 0 && row.getBoundingClientRect().top <= top + 1);
       covered = row.offsetHeight;
+      root.setProperty('--sticky-row', `${covered}px`);
+      const toolbar = page.querySelector(':scope > .contents-toolbar');
+      if (toolbar) covered += toolbar.offsetHeight;
     }
-    const home = page?.querySelector(':scope > .home-sticky');
-    if (home) covered = home.offsetHeight;
+    const home = page?.querySelector(':scope > :is(.home-sticky, .page-sticky)');
+    if (home) {
+      covered = home.offsetHeight;
+      home.classList.toggle('is-stuck', scrollY > 0 && home.getBoundingClientRect().top <= top + 1);
+    }
 
     const adminHeader = page?.querySelector('.admin-header');
     if (adminHeader) {
@@ -261,6 +284,10 @@ export function startStickyNav() {
       });
       covered += bar.offsetHeight;
     } else remove();
+    if (adminHeader) {
+      root.setProperty('--admin-covered', `${covered}px`);
+      covered += page.querySelector('#admin-panel .admin-bulk')?.offsetHeight || 0;
+    }
     root.setProperty('--sticky-covered', `${top + covered}px`);
   }
 

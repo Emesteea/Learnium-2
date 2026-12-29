@@ -232,9 +232,9 @@ async function renderList() {
   const progressBar = dashboardContent ? `<details class="compact-progress syllabus-progress" ${state.dashboardExpanded ? 'open' : ''}><summary><span>Challenge progress</span>${dashboardPercent === undefined ? '' : `<b class="compact-progress-value">${dashboardPercent}%</b><span class="compact-progress-track" aria-hidden="true"><i style="width:${dashboardPercent}%"></i></span>`}<span class="compact-progress-hint"><span class="when-closed">View overview</span><span class="when-open">Hide overview</span></span></summary>${dashboardContent}</details>` : '';
   const crumbs = pathTo(state.parentId);
   const done = Boolean(parent?.completed || (!parent && c.completed));
-  const quick = `<div class="quick-actions"><button type="button" class="icon-button${done ? ' is-complete' : ''}" data-quick="complete" title="${done ? 'Completed' : 'Mark complete'}" aria-label="${done ? 'Completed' : 'Mark complete'}">✓</button><span class="quick-group"><button type="button" class="button button-primary button-small" data-quick="add">＋ Add</button><button type="button" class="button button-secondary button-small" data-quick="import">⇧ Import</button></span><select class="compact-select" data-quick="sort" aria-label="Sort entries">${sortOptions(state.listSort)}</select><button type="button" class="icon-button quick-more" data-quick="more" aria-label="More actions" aria-haspopup="true">•••</button></div>`;
+  const quick = `<div class="quick-actions"><button type="button" class="icon-button${done ? ' is-complete' : ''}" data-quick="complete" title="${done ? 'Completed' : 'Mark complete'}" aria-label="${done ? 'Completed' : 'Mark complete'}">✓</button><span class="quick-group"><button type="button" class="button button-primary button-small" data-quick="add">＋ Add</button><button type="button" class="button button-secondary button-small" data-quick="import">⇧ Import</button></span><button type="button" class="icon-button quick-more" data-quick="more" aria-label="More actions" aria-haspopup="true">•••</button></div>`;
   renderPage(
-    `<section class="contents-page general-learning"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small legacy-import" data-legacy-import>Import from General Learning Notebook</button>'}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div><label class="sort-control"><span>Sort</span><select id="list-sort" aria-label="Sort entries"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
   );
   appRoot.querySelector('.syllabus-progress')?.addEventListener('toggle', (event) => {
     state.dashboardExpanded = event.currentTarget.open;
@@ -250,16 +250,12 @@ async function renderList() {
   quickAction('complete').onclick = () => toggleCompletion(parent || c, parent ? 'entries' : 'challenges');
   quickAction('add').onclick = (e) => showTypeMenu('add', e.currentTarget, state.parentId);
   quickAction('import').onclick = (e) => showTypeMenu('import', e.currentTarget, state.parentId);
-  quickAction('sort').onchange = (e) => {
-    select.value = e.currentTarget.value;
-    select.onchange();
-  };
   quickAction('more').onclick = (e) => showQuickMenu(e.currentTarget, [
     ['Import', (anchor) => showTypeMenu('import', anchor, state.parentId)],
     [done ? 'Mark incomplete' : 'Mark complete', () => toggleCompletion(parent || c, parent ? 'entries' : 'challenges')],
     ...(appRoot.querySelector('[data-tree-toggle]')?.offsetWidth ? [] : [[appRoot.querySelector('[data-tree-toggle]')?.textContent || 'Contents', () => appRoot.querySelector('[data-tree-toggle]')?.click()]]),
     ...(parent ? [] : [['Challenge settings', () => context.showChallengeSettings()]]),
-  ], select);
+  ]);
   appRoot.querySelector('[data-back]').onclick = async () => {
     if (parent) {
       state.parentId = parent.parentId || null;
@@ -313,7 +309,7 @@ function pathTo(id) {
 }
 
 // On phones the slim bar keeps Add and gathers the other actions here.
-function showQuickMenu(anchor, items, select) {
+function showQuickMenu(anchor, items) {
   const wasOpen = Boolean(anchor.parentElement.querySelector('.quick-menu'));
   document.querySelectorAll('.floating-menu').forEach((x) => x.remove());
   if (wasOpen) return;
@@ -330,17 +326,6 @@ function showQuickMenu(anchor, items, select) {
     };
     menu.append(button);
   }
-  const sort = document.createElement('select');
-  sort.className = 'compact-select';
-  sort.setAttribute('aria-label', 'Sort entries');
-  sort.innerHTML = select.innerHTML;
-  sort.value = select.value;
-  sort.onchange = () => {
-    select.value = sort.value;
-    select.onchange();
-  };
-  sort.onclick = (event) => event.stopPropagation();
-  menu.append(sort);
   anchor.parentElement.append(menu);
   setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
 }

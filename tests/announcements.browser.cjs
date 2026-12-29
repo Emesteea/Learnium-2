@@ -169,6 +169,15 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     const result = await d.page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
     assert(result.width <= result.viewport + 1, `Horizontal overflow: ${result.width} > ${result.viewport}`);
   };
+  // Scrolls down and checks that a control stays in view.
+  const staysInView = async (d, selector, name, y = 500) => {
+    await d.page.evaluate((top) => { document.querySelector('#app > *').style.minHeight = '2400px'; window.scrollTo(0, top); }, y);
+    await d.page.waitForTimeout(200);
+    const box = await d.page.locator(selector).boundingBox();
+    assert(box && box.y >= 0 && box.y + box.height <= d.page.viewportSize().height + 1, `${selector} stays in view: ${JSON.stringify(box)}`);
+    await d.page.screenshot({ path: path.join(OUTPUT, `pinned-${name}.png`) });
+    await d.page.evaluate(() => { document.querySelector('#app > *').style.minHeight = ''; window.scrollTo(0, 0); });
+  };
   const badge = async (d, count) => {
     await d.page.waitForFunction((count) => {
       const b = document.querySelector('[data-announcement-count]');
@@ -242,6 +251,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       assert.match(await d.page.locator('.community-card-official .official').first().innerText(), /Official/);
       await noOverflow(d);
       await screenshot(d, `community-${d.name}`);
+      await staysInView(d, '.page-sticky .community-search [name=q]', `community-${d.name}`);
       await d.page.click('.community-tabs a[href="#/community/official"]');
       await d.page.waitForFunction(() => document.querySelectorAll('[data-browse-section="official"] [data-card]').length === 4);
       assert.equal(await d.page.locator('[data-browse-section="community"]').count(), 0);
@@ -269,6 +279,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await owner.page.click('#nav-announcements');
     await owner.page.getByRole('heading', { name: 'Earlier banner' }).waitFor();
     assert.equal(await owner.page.getAttribute('#nav-announcements', 'aria-current'), 'page');
+    await staysInView(owner, '.page-sticky [data-search] [name=q]', 'feed');
 
     step('owner publishes combined content');
     assert.equal(await owner.page.locator('.announcements-page .community-tabs').count(), 0);
@@ -336,6 +347,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.locator('#modal-root').getByRole('heading', { name: 'Welcome to the new Learnium' }).waitFor();
     await p.click('#modal-root [data-close]');
     await screenshot(owner, 'composer-desktop');
+    await staysInView(owner, '[data-save=release]', 'composer', 0);
     await p.click('[data-save=release]');
     await p.waitForSelector('.announcement-article');
     const richId = decodeURIComponent((await p.evaluate(() => location.hash)).split('/').pop());
@@ -606,6 +618,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(alice, '#/announcements');
     await alice.page.waitForSelector('[data-read-all]:not([hidden])');
     await screenshot(alice, 'feed-mobile');
+    await staysInView(alice, '.page-sticky [data-read-all]', 'feed-mobile');
     await noOverflow(alice);
     await alice.page.click('[data-read-all]');
     await badge(alice, 0);
