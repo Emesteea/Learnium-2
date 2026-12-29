@@ -58,7 +58,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       await page.click('[data-template-copy]');
       await page.waitForFunction(async (text) => (await navigator.clipboard.readText()) === text, template);
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-template-download]')]);
-      assert.equal(download.suggestedFilename(), `learnium-2-${id}-ai-template.txt`);
+      assert.equal(download.suggestedFilename(), `learnium-2-${id}-challenge-standard-guided.txt`);
       assert.equal(fs.readFileSync(await download.path(), 'utf8'), template);
 
       await page.fill('[data-import-text]', 'not json');

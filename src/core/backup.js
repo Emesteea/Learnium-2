@@ -187,6 +187,7 @@ export async function readBackupFile(file) {
   } catch {
     throw new Error('This file is not a supported Learnium 2 or Chess Notebook backup.');
   }
+  if (parsed?.format === 'learnium-2-item') throw new Error('This file contains a single Item. Open a challenge and choose Import > Import item.');
   if (!parsed || typeof parsed !== 'object' || ![FORMAT, MULTI_PROFILE_FORMAT].includes(parsed.format)) {
     throw new Error('This file is not a supported Learnium 2 or Chess Notebook backup.');
   }

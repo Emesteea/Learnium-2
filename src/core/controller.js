@@ -201,6 +201,7 @@ async function enterCommunity() {
       modulesGuide.renderModules({
         root: appRoot,
         openChallenge,
+        reviewImport: reviewChallengeImport,
         localChanged: async () => { state.appData = await loadData(); },
       });
       return;
@@ -537,7 +538,9 @@ function renderHome() {
     chooseHomePage('challenges');
     try {
       const result = await importChallengeFile(file);
-      if (result.kind === 'import') showToast(`Imported ${result.challenge.title}.`);
+      if (result.kind === 'review') {
+        await reviewChallengeImport(result.prepared, (challenge) => { showToast(`Imported ${challenge.title}.`); renderHome(); });
+      }
       else if (result.restored || result.copied) showToast(`Imported ${result.restored + result.copied} challenge${result.restored + result.copied === 1 ? '' : 's'}.`);
       else showToast(result.skipped ? 'Those challenges are already in this profile.' : 'No challenges were imported.');
     } catch (error) {
@@ -613,6 +616,26 @@ async function createChallenge() {
     if (!filterChallenges([challenge], state.challengeFilters).length) state.challengeFilters = emptyChallengeFilters();
     renderHome();
   }, currentCategories());
+}
+
+async function reviewChallengeImport(prepared, done) {
+  const [{ saveChallengeImport, withChallengeDetails }, { guideTools }, { outlineMarkup }] = await Promise.all([
+    import('./module-guide/import.js'), import('./module-guide/template.js'), import('./module-guide/panel.js'),
+  ]);
+  const values = prepared.data.challenges[0];
+  const labels = new Map(guideTools(getModule(values.moduleId)).map((tool) => [tool.id, tool.label]));
+  showCreateChallengeForm(async (fields) => {
+    const final = withChallengeDetails(prepared, fields);
+    const saved = await saveChallengeImport(final);
+    const kept = keepCategories(state.appData.categories, [saved.category]);
+    if (kept.length) await putMany({ settings: kept }).catch(() => {});
+    state.appData = await loadData();
+    done(saved);
+  }, currentCategories(), {
+    values,
+    notice: prepared.warnings?.length ? `<p class="import-warning">Check these details, which were missing or invalid: ${escapeHtml(prepared.warnings.join(', '))}.</p>` : '',
+    contents: `<div class="import-contents"><strong>Contents</strong><span class="small-muted">${prepared.counts.map((item) => `${escapeHtml(item.label)}: ${item.count}`).join(' · ')}</span>${outlineMarkup(prepared.data.entries, (type) => labels.get(type) || type)}</div>`,
+  });
 }
 
 function currentCategories() {

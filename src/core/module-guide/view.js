@@ -7,7 +7,8 @@ import { moduleColor } from '../module-colors.js';
 import { bindSelection, currentSelection, fillSide, quickOpen, showShortcuts, sideFacts, sideHead, withSide } from '../selection.js';
 import { bindViewSwitcher, viewOf, viewSwitcher, viewTableHead } from '../views.js';
 import { browseModules, MODULE_SORTS } from './browse.js';
-import { prepareChallengeImport, saveChallengeImport } from './import.js';
+import { prepareChallengeImport } from './import.js';
+import { bindRepair, copyText as copy, loadChoice, repairButton, templatePanel } from './panel.js';
 import { challengePrompt, guideGroups } from './template.js';
 
 let root = null;
@@ -53,7 +54,8 @@ function tileMarkup(module) {
 }
 
 async function copyTemplate(id) {
-  if (await copy(challengePrompt(getModule(id)))) showToast('Template copied.');
+  const module = getModule(id);
+  if (await copy(challengePrompt(module, { choice: await loadChoice(module, 'challenge') }))) showToast('Template copied.');
   else showToast('Could not copy the template. Open the module to copy it there.', 'error');
 }
 
@@ -106,7 +108,7 @@ function toolsMarkup(module) {
     ? '<li><strong>Reference</strong>: A file you upload, such as a PDF or document. Add these yourself after importing.</li>' : ''}</ul>`).join('');
 }
 
-function pageMarkup(module, prompt) {
+function pageMarkup(module) {
   const guide = module.guide;
   const profile = getCurrentProfile().name;
   return `<a class="module-guide-back" href="#/modules">← All modules</a>
@@ -123,30 +125,22 @@ function pageMarkup(module, prompt) {
         ${toolsMarkup(module)}
         <h2>Build a challenge with AI</h2>
         <ol>
-          <li>Copy or download the AI template.</li>
-          <li>Give it to an AI assistant of your choice and describe the subject and lessons you want.</li>
+          <li>Choose a template, or customise one, and optionally add your details. Then copy or download it.</li>
+          <li>Give it to an AI assistant of your choice. In Guided mode, review the outline it proposes and approve it.</li>
           <li>Paste the AI's response into Import a challenge, or upload it as a file.</li>
-          <li>Review the preview and add the challenge to your profile.</li>
+          <li>Check the pre-filled details and create the challenge.</li>
           <li>Open the challenge and follow its Next steps to add any images or files yourself.</li>
         </ol>
+        <p>To build a challenge one topic at a time, create a challenge and choose <strong>Import &gt; Import item</strong> inside it.</p>
         <p class="module-guide-note">Learnium checks the structure of the file. AI assistants can make mistakes, so review the content yourself.</p>
       </article>
       <div class="module-guide-tools">
-        <aside class="module-guide-template" aria-labelledby="module-template-title">
-          <div class="module-guide-template-head">
-            <h2 id="module-template-title">AI template</h2>
-            <div class="module-guide-actions">
-              <button type="button" class="button button-secondary" data-template-copy>Copy</button>
-              <button type="button" class="button button-primary" data-template-download>Download</button>
-            </div>
-          </div>
-          <pre tabindex="0" aria-label="${esc(module.name)} AI template"><code data-template>${esc(prompt)}</code></pre>
-        </aside>
         <section class="module-guide-import" aria-labelledby="module-import-title">
           <h2 id="module-import-title">Import a challenge</h2>
           <label class="field"><span>Paste the challenge JSON</span><textarea rows="8" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
           <label class="field"><span>Or choose a file</span><input type="file" accept=".json,.txt,application/json,text/plain" data-import-file></label>
           <div class="form-error" data-import-error role="alert"></div>
+          <div data-repair-slot></div>
           <div class="module-guide-actions">
             <button type="button" class="button button-primary" data-import-check>Preview challenge</button>
             <button type="button" class="button button-secondary" data-import-clear>Clear</button>
@@ -158,45 +152,10 @@ function pageMarkup(module, prompt) {
     </div>`;
 }
 
-async function copy(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.append(area);
-    area.select();
-    const copied = document.execCommand('copy');
-    area.remove();
-    return copied;
-  }
-}
-
-function download(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function bindPage(container, module, prompt, host) {
+function bindPage(container, module, host) {
   const find = (selector) => container.querySelector(selector);
-  find('[data-template-copy]').addEventListener('click', async () => {
-    if (await copy(prompt)) showToast('AI template copied.');
-    else showToast('Could not copy the template. Download it instead.', 'error');
-  });
-  find('[data-template-download]').addEventListener('click', () => {
-    download(prompt, `learnium-2-${module.id}-ai-template.txt`);
-    showToast('AI template downloaded.');
-  });
-
+  find('.module-guide-tools').prepend(templatePanel(module));
+  const repair = find('[data-repair-slot]');
   const input = find('[data-import-text]');
   const file = find('[data-import-file]');
   const error = find('[data-import-error]');
@@ -205,6 +164,7 @@ function bindPage(container, module, prompt, host) {
   const clear = find('[data-import-clear]');
   const reset = () => {
     error.textContent = '';
+    repair.innerHTML = '';
     preview.hidden = true;
     preview.innerHTML = '';
   };
@@ -233,47 +193,23 @@ function bindPage(container, module, prompt, host) {
     reset();
     let prepared;
     try {
-      prepared = prepareChallengeImport(input.value, module);
+      prepared = prepareChallengeImport(input.value, module, { lenient: true });
     } catch (problem) {
       error.textContent = problem.message;
+      if (input.value.trim()) { repair.innerHTML = repairButton; bindRepair(repair, problem.message); }
       return;
     }
-    const challenge = prepared.data.challenges[0];
-    preview.innerHTML = `<div class="module-guide-preview">
-      <h3>${esc(challenge.title)}</h3>
-      ${challenge.description ? `<p>${esc(challenge.description)}</p>` : ''}
-      <ul>${prepared.counts.map((item) => `<li>${esc(item.label)}: ${item.count}</li>`).join('')}</ul>
-      <div class="module-guide-actions"><button type="button" class="button button-primary" data-import-save>Add challenge</button></div>
-    </div>`;
-    preview.hidden = false;
-    const save = preview.querySelector('[data-import-save]');
-    save.addEventListener('click', async () => {
-      save.disabled = true;
-      check.disabled = true;
-      input.disabled = true;
-      file.disabled = true;
-      clear.disabled = true;
-      try {
-        const saved = await saveChallengeImport(prepared);
-        await host.localChanged();
-        showToast('Challenge added.');
+    host.reviewImport(prepared, (saved) => {
         if (root !== container) return;
+        showToast('Challenge added.');
         input.value = '';
+        preview.hidden = false;
         preview.innerHTML = `<div class="module-guide-preview" role="status"><h3>${esc(saved.title)} was added.</h3>
           <div class="module-guide-actions"><button type="button" class="button button-primary" data-import-open>Open challenge</button></div></div>`;
         preview.querySelector('[data-import-open]').addEventListener('click', () => {
           host.openChallenge(saved.id).catch((problem) => showToast(problem.message, 'error'));
         });
-      } catch (problem) {
-        error.textContent = problem.message || 'Could not add this challenge.';
-        save.disabled = false;
-      } finally {
-        check.disabled = false;
-        input.disabled = false;
-        file.disabled = false;
-        clear.disabled = false;
-      }
-    });
+    }).catch((problem) => { error.textContent = problem.message || 'Could not open this challenge.'; });
   });
 }
 
@@ -303,7 +239,6 @@ export function renderModules(host) {
     renderList();
     return;
   }
-  const prompt = challengePrompt(module);
-  root.innerHTML = pageMarkup(module, prompt);
-  bindPage(root, module, prompt, host);
+  root.innerHTML = pageMarkup(module);
+  bindPage(root, module, host);
 }

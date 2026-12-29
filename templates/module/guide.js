@@ -38,6 +38,8 @@ export const guide = {
   tips: [],
   exampleTitle: 'My Example Discipline challenge',
   exampleCategory: 'Example Discipline',
+  // Optional: kinds of reliable sources for AI research. `presets` and `preferenceText` can extend src/core/module-guide/preferences.js.
+  sources: 'official bodies and established references for this discipline',
   promptNotes: [
     'Write complete lessons with an explanation, a short example, and what the learner should notice.',
     'Place each specialised tool in the same Item as the lesson it practises.',

@@ -66,6 +66,7 @@ export const cubeGuide = {
   ],
   exampleTitle: 'Beginner cube method',
   exampleCategory: 'Rubik’s Cube',
+  sources: 'the World Cube Association and widely recognised solving guides',
   promptNotes: [
     'Keep "cube.puzzle" as "3x3". Write moves in standard notation separated by spaces, such as R U R\' U\' F2.',
     'Use well-known algorithms and check that each sequence is correct.',

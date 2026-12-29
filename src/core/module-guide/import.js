@@ -1,7 +1,7 @@
 import { dateNow, nextOrder, uid } from '../utils.js';
 import { checkJson } from '../community/content.js';
 import { fail, isObject, list, str } from './fields.js';
-import { EXPORT_FORMAT, EXPORT_VERSION, guideTools } from './template.js';
+import { EXPORT_FORMAT, EXPORT_VERSION, guideTools, ITEM_ELSEWHERE, ITEM_FORMAT, ITEM_VERSION } from './template.js';
 
 const MAX_ENTRIES = 2000;
 const MAX_LENGTH = 5 * 1024 * 1024;
@@ -69,10 +69,12 @@ function label(entry, index) {
 }
 
 // Convert a challenge in the export format into new records for this profile.
-export function prepareChallengeImport(input, module) {
+// With `lenient`, fixable challenge details are left empty and listed in `warnings`.
+export function prepareChallengeImport(input, module, { lenient = false } = {}) {
   const source = typeof input === 'string' ? parseChallengeText(input) : input;
   if (!isObject(source)) fail('The challenge must be a JSON object.');
   checkJson(source);
+  if (source.format === ITEM_FORMAT) fail(ITEM_ELSEWHERE);
   if (source.format !== EXPORT_FORMAT) fail(`"format" must be "${EXPORT_FORMAT}". Use the template on this page.`);
   if (source.formatVersion !== EXPORT_VERSION) fail(`"formatVersion" must be ${EXPORT_VERSION}.`);
   if (!isObject(source.data)) fail('"data" must be an object.');
@@ -84,18 +86,31 @@ export function prepareChallengeImport(input, module) {
     fail(`This challenge uses the module "${original.moduleId || 'unknown'}". Open that module's page, or set "moduleId" to "${module.id}".`);
   }
   const now = dateNow();
+  const warnings = [];
+  const detail = (name, read) => {
+    if (!lenient) return read();
+    try { return read(); } catch { warnings.push(name); return ''; }
+  };
+  const day = (key) => {
+    const value = date(original, key);
+    if (lenient && value && Number.isNaN(Date.parse(value))) fail('Invalid date.');
+    return value;
+  };
   let challenge;
   try {
-    const category = str(original, 'category');
-    const difficulty = str(original, 'difficulty').toLowerCase();
-    if (difficulty && !DIFFICULTIES.includes(difficulty)) fail(`"difficulty" must be one of: ${DIFFICULTIES.join(', ')}.`);
+    const category = detail('category', () => str(original, 'category'));
+    const difficulty = detail('difficulty', () => {
+      const value = str(original, 'difficulty').toLowerCase();
+      if (value && !DIFFICULTIES.includes(value)) fail(`"difficulty" must be one of: ${DIFFICULTIES.join(', ')}.`);
+      return value;
+    });
     challenge = {
       id: uid(), moduleId: module.id,
-      title: str(original, 'title', { required: true }),
-      description: str(original, 'description'),
-      objective: str(original, 'objective'),
-      startDate: date(original, 'startDate'),
-      targetDate: date(original, 'targetDate'),
+      title: detail('name', () => str(original, 'title', { required: true })),
+      description: detail('description', () => str(original, 'description')),
+      objective: detail('objective', () => str(original, 'objective')),
+      startDate: detail('start date', () => day('startDate')),
+      targetDate: detail('target date', () => day('targetDate')),
       completed: false, completedAt: null, sortOrder: 0, originalOrder: 0,
       createdAt: now, updatedAt: now, version: 1,
       ...(category ? { category } : {}),
@@ -105,7 +120,62 @@ export function prepareChallengeImport(input, module) {
     fail(`Challenge: ${error.message}`);
   }
 
-  const rows = list(source.data, 'entries', { required: true }).filter((row) => !(isObject(row) && row.deletedAt));
+  const { entries, counts } = prepareEntries(source.data, module, challenge.id, { id: original.id }, now);
+  return {
+    data: {
+      challenges: [challenge], entries, sessions: [], annotations: [], imports: [],
+      settings: module.community?.document?.(challenge.id) || [],
+    },
+    counts,
+    warnings,
+  };
+}
+
+// Applies the details chosen in the creation form.
+export function withChallengeDetails(prepared, fields) {
+  const data = structuredClone(prepared.data);
+  const challenge = data.challenges[0];
+  for (const key of ['title', 'description', 'objective', 'startDate', 'targetDate']) challenge[key] = String(fields[key] || '').trim();
+  if (!challenge.title) fail('Challenge name is required.');
+  for (const key of ['category', 'difficulty']) {
+    const value = String(fields[key] || '').trim();
+    if (value) challenge[key] = value; else delete challenge[key];
+  }
+  return { ...prepared, data };
+}
+
+// Reads the envelope of an Item file.
+export function readItemFile(input) {
+  const source = typeof input === 'string' ? parseChallengeText(input) : input;
+  if (!isObject(source)) fail('The Item must be a JSON object.');
+  checkJson(source);
+  if (source.format === EXPORT_FORMAT || source.format === 'learnium-2-profiles-backup') fail('This file contains whole challenges. Use Import challenge on My challenges, or ask the AI for a single topic.');
+  if (source.format !== ITEM_FORMAT) fail(`"format" must be "${ITEM_FORMAT}". Use the single-topic template.`);
+  if (source.formatVersion !== ITEM_VERSION) fail(`"formatVersion" must be ${ITEM_VERSION}.`);
+  if (!['generated', 'exported'].includes(source.kind)) fail('"kind" must be "generated".');
+  if (!isObject(source.data)) fail('"data" must be an object.');
+  return source;
+}
+
+// Entries for one generated topic. `needsWrap` is true when there is not exactly one main Item.
+export function prepareTopicImport(input, module, challengeId) {
+  const source = readItemFile(input);
+  if (source.kind !== 'generated') fail('"kind" must be "generated".');
+  if (source.moduleId !== module.id) fail(`This topic was made for the module "${source.moduleId || 'unknown'}". Use the template in this challenge, which expects "${module.id}".`);
+  const { entries, counts } = prepareEntries(source.data, module, challengeId, null, dateNow());
+  const roots = entries.filter((entry) => !entry.parentId);
+  return { entries, counts, needsWrap: roots.length !== 1 || roots[0].type !== 'item' };
+}
+
+// Puts every top-level entry inside one new Item.
+export function wrapInItem(entries, module, title) {
+  const now = dateNow();
+  const main = { id: uid(), challengeId: entries[0].challengeId, parentId: null, type: 'item', title, description: '', completed: false, sortOrder: 0, originalOrder: 0, createdAt: now, updatedAt: now, version: 1 };
+  return [{ ...main, ...(module.community?.identify?.(main) || { moduleId: module.id }) }, ...entries.map((entry) => (entry.parentId ? entry : { ...entry, parentId: main.id }))];
+}
+
+function prepareEntries(data, module, challengeId, original, now) {
+  const rows = list(data, 'entries', { required: true }).filter((row) => !(isObject(row) && row.deletedAt));
   if (!rows.length) fail('"entries" must contain at least one item.');
   if (rows.length > MAX_ENTRIES) fail(`A challenge can contain up to ${MAX_ENTRIES} entries.`);
   const tools = new Map(guideTools(module).map((tool) => [tool.id, tool]));
@@ -116,7 +186,7 @@ export function prepareChallengeImport(input, module) {
     if ((typeof row.id !== 'string' && typeof row.id !== 'number') || row.id === '') fail(`${name}: "id" is required.`);
     const id = String(row.id);
     if (byId.has(id)) fail(`${name}: the "id" "${id}" is used more than once.`);
-    if (row.challengeId != null && String(row.challengeId) !== String(original.id)) fail(`${name}: "challengeId" does not match the challenge "id".`);
+    if (original && row.challengeId != null && String(row.challengeId) !== String(original.id)) fail(`${name}: "challengeId" does not match the challenge "id".`);
     byId.set(id, { row, index, id: uid() });
   });
 
@@ -151,7 +221,7 @@ export function prepareChallengeImport(input, module) {
       const entry = {
         ...content,
         id: byId.get(String(row.id)).id,
-        challengeId: challenge.id,
+        challengeId,
         parentId,
         type: row.type,
         title,
@@ -178,10 +248,7 @@ export function prepareChallengeImport(input, module) {
   }
 
   return {
-    data: {
-      challenges: [challenge], entries, sessions: [], annotations: [], imports: [],
-      settings: module.community?.document?.(challenge.id) || [],
-    },
+    entries,
     counts: [...tools.values()]
       .map((tool) => ({ label: tool.label, count: entries.filter((entry) => entry.type === tool.id).length }))
       .filter((item) => item.count),

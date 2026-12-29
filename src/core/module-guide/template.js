@@ -1,10 +1,14 @@
 import { COMMON_TYPES, PRACTICE_TYPES } from '../syllabus/utils/index.js';
+import { isOutline, preferenceLines, resolveChoice } from './preferences.js';
 import { bool, choice, each, fail, list, richText, str, strings } from './fields.js';
 
 export const EXPORT_FORMAT = 'chess-notebook-backup';
 export const EXPORT_VERSION = 1;
+export const ITEM_FORMAT = 'learnium-2-item';
+export const ITEM_VERSION = 1;
+export const ITEM_ELSEWHERE = 'This file contains a single Item. Open a challenge and choose Import > Import item.';
 
-const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, and <a href="https://...">. Write a complete explanation, a short example, and what the learner should notice. Do not include images.';
+const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, and <a href="https://...">. Follow my preferences for depth and tone. Do not include images.';
 
 function reading(entry) {
   return { content: richText(str(entry, 'content', { required: true })) };
@@ -185,30 +189,144 @@ export function exampleChallenge(module) {
   };
 }
 
-export function challengePrompt(module) {
-  const groups = guideGroups(module);
+// One main Item holding every example tool.
+export function exampleTopic(module) {
+  const entries = [];
+  const add = (type, fields, parentId) => {
+    const id = `entry-${entries.length + 1}`;
+    entries.push({ id, parentId, type, ...structuredClone(fields) });
+    return id;
+  };
+  const main = add('item', { title: 'My topic', description: 'The one main Item for this topic.' }, null);
+  for (const group of guideGroups(module)) {
+    const tools = group.tools.filter((tool) => tool.id !== 'item');
+    if (!tools.length) continue;
+    const parent = group.id === 'common' ? main : add('item', { title: group.id === 'practice' ? 'Check your understanding' : 'Guided practice', description: 'An optional nested Item inside the main Item.' }, main);
+    for (const tool of tools) {
+      add(tool.id, module.guide?.examples?.[tool.id] || tool.example, parent);
+      for (const extra of tool.moreExamples || []) add(tool.id, extra, parent);
+    }
+  }
+  add('note', { title: 'Next steps', content: '<p>Review this topic in two days.</p>' }, main);
+  return { format: ITEM_FORMAT, formatVersion: ITEM_VERSION, kind: 'generated', moduleId: module.id, data: { entries } };
+}
+
+function exampleOutline(module) {
+  const example = exampleChallenge(module);
+  const row = (id, parentId, title, description) => ({ id, challengeId: 'challenge-1', parentId, type: 'item', title, description });
+  example.data.entries = [
+    row('entry-1', null, 'Unit 1: Foundations', 'What this unit covers and why it comes first.'),
+    row('entry-2', 'entry-1', 'First topic', 'What I will be able to do after this topic.'),
+    row('entry-3', null, 'Unit 2: Next topic', 'What this unit covers.'),
+    row('entry-4', 'entry-3', 'Second topic', 'What I will be able to do after this topic.'),
+  ];
+  return example;
+}
+
+const line = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+const numbered = (rows) => rows.filter(Boolean).map((row, i) => `${i + 1}. ${row}`).join('\n');
+const DEFAULT_SOURCES = 'official bodies, universities, standards organisations, and established reference works';
+
+function brief(details, topic) {
+  const rows = [
+    ['Topic', line(details.topic) || (topic ? '[Write the one topic you want here]' : '[Write your subject and any lessons you want here]')],
+    ['Level', line(details.level) || '[beginner, intermediate, or advanced]'],
+    ['Goal', line(details.goal) || '[What you want to be able to do]'],
+    line(details.language) && ['Language', `Write all content in ${line(details.language)}. Keep JSON keys and fixed values in English.`],
+  ].filter(Boolean);
+  return rows.map(([label, value]) => `- ${label}: ${value}`).join('\n');
+}
+
+function contextText(context) {
+  if (!context) return '';
+  const covered = (context.covered || []).map(line).filter(Boolean).slice(0, 40);
+  const rows = [
+    line(context.title) && `- Challenge: ${line(context.title)}`,
+    line(context.objective) && `- Challenge objective: ${line(context.objective)}`,
+    line(context.description) && `- Challenge description: ${line(context.description).slice(0, 400)}`,
+    covered.length && `- Already in this challenge (do not repeat these): ${covered.join('; ')}`,
+  ].filter(Boolean);
+  return rows.length ? `\nThis topic belongs to my existing challenge:\n${rows.join('\n')}\n` : '';
+}
+
+/**
+ * Builds an AI prompt. scope: 'challenge' | 'topic'. choice: { preset, values, workflow }.
+ * details: { topic, level, goal, language }. context (topic only): { title, objective, description, covered }.
+ */
+export function buildPrompt(module, { scope = 'challenge', choice, details = {}, context = null } = {}) {
+  const guide = module.guide || {};
+  const topic = scope === 'topic';
+  const { values, workflow } = resolveChoice(choice, scope, guide);
+  const outline = isOutline(values);
+  const groups = guideGroups(module).map((group) => ({ ...group, tools: group.tools.filter((tool) => !outline || tool.id === 'item') })).filter((group) => group.tools.length);
   const toolRules = groups.map((group) => `${group.label}:\n${group.tools.map((tool) => `- "${tool.id}" (${tool.label}): ${tool.description} ${tool.rules || ''}`.trim()).join('\n')}`).join('\n\n');
-  const extra = (module.guide?.promptNotes || []).map((note) => `- ${note}`).join('\n');
-  return `Build a Learnium 2 ${module.name} challenge for me by following the data structure below.
+  const extra = outline ? '' : (guide.promptNotes || []).map((note) => `- ${note}`).join('\n');
+  const what = topic ? 'topic' : 'course';
 
-My subject and the lessons I want:
-[Write your topic, level, goals, and any lessons you want here]
+  const research = numbered([
+    `Research this discipline and ${what} on the internet and combine what you find with your own knowledge.`,
+    `Prefer the most reliable sources available, such as ${guide.sources || DEFAULT_SOURCES}.`,
+    'If you cannot search the web, say so. Cite only pages you actually opened and never invent a source or link.',
+    'Explain everything in your own words. Do not copy passages from sources.',
+  ]);
+  const json = 'one valid JSON object in a single code block, with no comments inside the JSON';
+  const steps = workflow === 'quick'
+    ? `Do the research and planning yourself, then reply with only ${json}.`
+    : numbered([
+      `First reply in plain text with a plan: the structure, what I will learn in each part, ${outline ? '' : 'the activities you intend to use, '}and the sources you relied on. Do not write JSON yet. Stop and wait for my reply.`,
+      'Revise the plan if I ask for changes.',
+      `When I approve, write the material and reply with only ${json}.`,
+    ]);
 
-Instructions:
-1. Reply with only one valid JSON object in a single code block. Do not add comments inside the JSON.
-2. Keep "format" as "${EXPORT_FORMAT}", "formatVersion" as ${EXPORT_VERSION}, and the challenge "moduleId" as "${module.id}". Create exactly one challenge.
-3. Give every entry a unique "id" and set its "challengeId" to the challenge "id".
-4. Set "parentId" to the "id" of an "item" entry to place content inside it, or to null to place it at the top level. Only "item" entries can contain other entries.
-5. Entries appear in the order they are listed. Organise the content into a clear learning sequence.
-6. "difficulty" on the challenge is "beginner", "intermediate", or "advanced".
-7. Use only the entry types listed below. Use the ones that suit the subject; you do not need to use every type.
-8. Write text content only. Do not include images or attached files.
-9. Finish with a "note" or "lesson" titled "Next steps" at the top level. Suggest what I should do next and list anything I should add by hand, such as images, reference files, or other materials.
-10. Check that facts, answers, and any specialised content are accurate.
-11. Write complete lessons. Explain the idea, give a worked example, and say what I should notice. A lesson should be detailed enough to study without another source.
-12. Nest Items. Use a top-level Item for each unit and nested Items for topics. Place each lesson, note, practice activity, and specialised tool inside the Item it belongs to.
-13. After teaching an idea, add practice with a Quiz, Flashcards, or an Exercise when that helps. Put specialised tools in the topic where I will use them.
-14. Use the example only as a structure. Replace its subject, titles, and lesson text with my topic. Do not copy the example lessons unless they match what I asked for.
+  const teaching = outline
+    ? 'Create only the structure of the course: about 4 units, each with 2 to 4 topics. Use only "item" entries. Give each a "description" stating what it covers and what I will be able to do. I will fill in the content later.'
+    : numbered([
+      'Follow "My preferences" below. They take priority over any general advice about depth, length, structure, or practice elsewhere in this prompt.',
+      'Write complete lessons for the chosen depth. Open each with its learning goal and mention a common mistake.',
+      'Quiz questions must test only what was taught, and wrong options must be plausible.',
+      `Add a "note" titled "Sources" ${topic ? 'inside the main Item' : 'at the top level'} listing the sources with links, or stating that no web sources were consulted.`,
+      'Before replying, check facts, quiz answers, IDs, parent links, and any specialised content.',
+    ]);
+
+  const structure = numbered([
+    topic
+      ? `Keep "format" as "${ITEM_FORMAT}", "formatVersion" as ${ITEM_VERSION}, "kind" as "generated", and "moduleId" as "${module.id}". Do not add a challenge or any challenge details.`
+      : `Keep "format" as "${EXPORT_FORMAT}", "formatVersion" as ${EXPORT_VERSION}, and the challenge "moduleId" as "${module.id}". Create exactly one challenge.`,
+    topic ? 'Give every entry a unique "id".' : 'Give every entry a unique "id" and set its "challengeId" to the challenge "id".',
+    topic && 'Create exactly ONE main "item" entry with "parentId": null. Every other entry must be inside that main Item, directly or inside a nested Item. Nothing else may have "parentId": null.',
+    `Set "parentId" to the "id" of an "item" entry to place content inside it${topic ? '' : ', or to null to place it at the top level'}. Only "item" entries can contain other entries.`,
+    'Entries appear in the order they are listed. Organise the content into a clear learning sequence.',
+    !topic && '"difficulty" on the challenge is "beginner", "intermediate", or "advanced".',
+    !outline && 'Use only the entry types listed below. Use the ones that suit the subject; you do not need to use every type.',
+    !outline && 'Write text content only. Do not include images or attached files.',
+    topic
+      ? 'You may nest Items inside the main Item for subtopics when that helps.'
+      : 'Nest Items. Use a top-level Item for each unit and nested Items for topics.',
+    !outline && `Finish with a "note" titled "Next steps" ${topic ? 'inside the main Item' : 'at the top level'}. Suggest what I should do next and list anything I should add by hand, such as images or reference files.`,
+    'Use the example only as a structure. Replace its subject, titles, and text with my topic.',
+  ]);
+
+  const example = topic ? exampleTopic(module) : outline ? exampleOutline(module) : exampleChallenge(module);
+  const intro = topic
+    ? `Build one self-contained ${module.name} topic for Learnium 2. It will be added as a single Item inside an existing challenge.`
+    : `Build ${outline ? 'the outline of ' : ''}a Learnium 2 ${module.name} challenge for me by following the data structure below.`;
+
+  return `${intro}
+
+My request:
+${brief(details, topic)}
+${topic ? contextText(context) : ''}
+Research:
+${research}
+
+How to work with me:
+${steps}
+
+${outline ? 'What to create:' : 'Teaching standards:'}
+${teaching}
+${outline ? '' : `\nMy preferences:\n${preferenceLines(values, scope, guide).join('\n')}\n`}
+Data rules:
+${structure}
 ${extra ? `\n${module.name} notes:\n${extra}\n` : ''}
 Available entry types:
 
@@ -216,6 +334,14 @@ ${toolRules}
 
 Example data structure (replace the example content with my subject):
 
-${JSON.stringify(exampleChallenge(module), null, 2)}
+${JSON.stringify(example, null, 2)}
 `;
 }
+
+export const challengePrompt = (module, options = {}) => buildPrompt(module, { ...options, scope: 'challenge' });
+
+export const repairPrompt = (error) => `Learnium 2 could not import the JSON you gave me. The error was:
+
+${error}
+
+Fix this problem and any similar ones elsewhere in the JSON. Follow the original template rules and keep the rest of the content unchanged. Reply with only the complete corrected JSON in a single code block.`;

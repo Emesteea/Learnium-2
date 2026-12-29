@@ -17,6 +17,7 @@ export const generalGuide = {
   ],
   exampleTitle: 'My learning challenge',
   exampleCategory: 'General',
+  sources: 'official bodies, universities, peer-reviewed work, and established reference works',
   promptNotes: [
     'Write lessons that teach the subject directly: definitions, explanations, a worked example, and a short recap.',
     'Put each topic in its own nested Item, then place the lesson, notes, and practice for that topic inside it.',
