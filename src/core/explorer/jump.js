@@ -13,9 +13,11 @@ export function jumpDirection(event, mac = false) {
 }
 
 function neighbour(rows, id, direction) {
+  if (rows.length < 2) return undefined;
   const index = rows.findIndex((row) => row.id === id);
   if (index < 0) return direction === 'next' ? rows[0] : rows[rows.length - 1];
-  return rows[index + (direction === 'next' ? 1 : -1)];
+  // The last entry continues at the first, and the first continues at the last.
+  return rows[(index + (direction === 'next' ? 1 : -1) + rows.length) % rows.length];
 }
 
 // `location` is the open page, or null outside a challenge. `highlighted` is the marked challenge there.
