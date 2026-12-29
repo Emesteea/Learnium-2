@@ -351,4 +351,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Keeping only the smaller cards or only the side column was not requested. The whole experiment was withdrawn.
 - **Techniques:** The layout merge was reverted. The earlier handbook description of the homepage and buttons was restored, and the experiment's history entry was kept.
 - **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
-- **References:** Branch `cursor/restore-homepage-layout-e681`.
+- **References:** Branch `cursor/restore-homepage-layout-e681`, pull request [#35](https://github.com/Emesteea/Learnium-2/pull/35).
