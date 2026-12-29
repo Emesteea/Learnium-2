@@ -333,4 +333,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Stopping at each end was the previous behaviour. It forced the learner to release the keys before continuing.
 - **Techniques:** The neighbour lookup wraps the index. The existing hold pace of one step every 70 ms is unchanged.
 - **Verification:** Unit tests and the explorer browser checks, including wrapping while moving between challenges, entries, and heavy tools.
-- **References:** Branch `cursor/jump-shortcut-wrap-e681`.
+- **References:** Branch `cursor/jump-shortcut-wrap-e681`, pull request [#32](https://github.com/Emesteea/Learnium-2/pull/32).
