@@ -3,7 +3,7 @@ import { escapeHtml as esc } from '../utils.js';
 const svg = (body) => `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const UI_ICONS = {
-  explorer: svg('<path d="M5.5 1.8h5l3 3v7h-8z"/><path d="M10.3 1.8v3.2h3.2"/><path d="M5.5 4.5h-3v9.7h8v-2.4"/>'),
+  explorer: svg('<rect x="2" y="2.8" width="12" height="10.4" rx="1.6"/><path d="M6.2 2.8v10.4"/>'),
   filter: svg('<path d="M2 3h12L9.6 8.3v4.2l-3.2 1.3V8.3z"/>'),
   sort: svg('<path d="M4.5 3v10M2.3 10.8 4.5 13l2.2-2.2"/><path d="M8.5 4H14M8.5 8h4M8.5 12h2.2"/>'),
   expand: svg('<rect x="2" y="4.5" width="9.5" height="9.5" rx="1"/><path d="M5 2h8a1 1 0 0 1 1 1v8"/><path d="M4.3 9.2h5M6.8 6.7v5"/>'),

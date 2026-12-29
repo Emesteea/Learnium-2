@@ -28,6 +28,7 @@ import { dashboardPanel as defaultDashboard } from '../dashboard.js';
 import { attachExplorerWorkspace, contentsButton, refreshExplorer } from '../../explorer/index.js';
 import { registerEntryIcons } from '../../explorer/icons.js';
 import { locationPath, watchLocationPath } from '../../location-path.js';
+import { bindViewSwitcher, PREVIEW_ICON, viewOf, viewSwitcher, viewTableHead } from '../../views.js';
 
 export function createSyllabus(config = {}) {
   const moduleId = config.moduleId || 'general-learning';
@@ -159,6 +160,7 @@ const state = {
   dashboardExpanded: false,
   nestedSorts: {},
   expanded: new Set(),
+  previewId: null,
   data: { challenges: [], entries: [], sessions: [], assets: [], settings: [], imports: [] },
   run: null,
   runIndex: 0,
@@ -233,8 +235,11 @@ async function renderList() {
   const crumbs = pathTo(state.parentId);
   const done = Boolean(parent?.completed || (!parent && c.completed));
   const quick = `<div class="quick-actions"><button type="button" class="icon-button${done ? ' is-complete' : ''}" data-quick="complete" title="${done ? 'Completed' : 'Mark complete'}" aria-label="${done ? 'Completed' : 'Mark complete'}">✓</button><span class="quick-group"><button type="button" class="button button-primary button-small" data-quick="add">＋ Add</button><button type="button" class="button button-secondary button-small" data-quick="import">⇧ Import</button></span><button type="button" class="icon-button quick-more" data-quick="more" aria-label="More actions" aria-haspopup="true">•••</button></div>`;
+  const scope = parent ? descendants(parent.id) : all;
+  const groups = scope.filter((e) => e.type === 'item');
+  const treeTools = groups.length ? '<span class="tree-tools"><button type="button" class="button button-quiet button-small" data-tree="expand">Expand all</button><button type="button" class="button button-quiet button-small" data-tree="collapse">Collapse all</button></span>' : '';
   renderPage(
-    `<section class="contents-page general-learning"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small legacy-import" data-legacy-import>Import from General Learning Notebook</button>'}${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div><label class="sort-control"><span>Sort</span><select id="list-sort" aria-label="Sort entries"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning" data-view="${viewOf('syllabus')}"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small legacy-import" data-legacy-import>Import from General Learning Notebook</button>'}${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div><div class="contents-tools">${treeTools}<label class="sort-control"><span>Sort</span><select id="list-sort" aria-label="Sort entries"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label>${viewSwitcher('syllabus')}</div></div>${rows.length ? `<div class="syllabus-layout"><div class="syllabus-main">${viewTableHead(['Entry', 'Type', 'Status', 'Modified', ''])}${renderLevel(c.id, state.parentId, state.listSort)}</div><aside class="syllabus-side" aria-label="Overview and preview"></aside></div>` : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
   );
   appRoot.querySelector('.syllabus-progress')?.addEventListener('toggle', (event) => {
     state.dashboardExpanded = event.currentTarget.open;
@@ -287,6 +292,19 @@ async function renderList() {
     }),
   );
   bindEntryActions(c);
+  bindViewSwitcher(appRoot, 'syllabus', (view) => {
+    appRoot.querySelector('.contents-page').dataset.view = view;
+    showPreview(state.previewId);
+  });
+  appRoot.querySelectorAll('[data-tree]').forEach((b) => (b.onclick = () => {
+    for (const g of groups) {
+      if (b.dataset.tree === 'expand') state.expanded.add(g.id);
+      else state.expanded.delete(g.id);
+    }
+    renderList();
+  }));
+  sideOverview = () => overviewMarkup(c, parent, scope, sessions, dashboardPercent);
+  showPreview(state.previewId);
   if (config.bindList) {
     const cleanup = config.bindList(appRoot.querySelector('.contents-page'), api, parent);
     if (typeof cleanup === 'function') extensionCleanup = cleanup;
@@ -339,17 +357,98 @@ function renderLevel(cid, pid, mode = 'manual', depth = 0) {
     .join('')}</div>`;
 }
 
+const shortDate = (value) => {
+  const d = new Date(value || NaN);
+  return Number.isNaN(d.valueOf()) ? '' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(d);
+};
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+
 function entryTile(e, cid, i, depth) {
   const kids = e.type === 'item' ? children(cid, e.id) : [];
   const expanded = e.type === 'item' && state.expanded.has(e.id);
   const previewText = preview(e);
-  const status = e.type === 'item' ? childLabel(kids) : e.completed ? 'Complete' : 'Incomplete';
+  const tally = count(kids);
+  const status = e.type === 'item' ? (kids.length ? `${tally.complete}/${tally.total} done` : 'Empty') : e.completed ? 'Complete' : 'Incomplete';
   const mode = state.nestedSorts[e.id] || 'manual';
   const currentSort = depth === 0 ? state.listSort : state.nestedSorts[e.parentId] || 'manual';
   const branch = expanded
-    ? `<div class="entry-children"><div class="entry-level-toolbar"><strong>${esc(e.title)} · ${kids.length} entries</strong><div class="action-group"><button class="button button-primary button-small" data-add-parent="${e.id}">＋ Add</button><button class="button button-secondary button-small" data-import-parent="${e.id}">⇧ Import</button></div><label class="sort-control"><span>Sort</span><select data-nested-sort="${e.id}">${sortOptions(mode)}</select></label></div>${kids.length ? renderLevel(cid, e.id, mode, depth + 1) : '<p class="entry-level-empty">No entries yet. Add or import content here.</p>'}</div>`
+    ? `<div class="entry-children"><div class="entry-level-toolbar"><strong><span class="entry-level-name">${esc(e.title)} · </span>${kids.length} ${kids.length === 1 ? 'entry' : 'entries'}</strong><div class="action-group"><button class="button button-quiet button-small" data-add-parent="${e.id}" aria-label="Add to ${esc(e.title)}">＋ Add</button><button class="button button-quiet button-small" data-import-parent="${e.id}" aria-label="Import into ${esc(e.title)}">⇧ Import</button></div><label class="sort-control"><select data-nested-sort="${e.id}" aria-label="Sort entries in ${esc(e.title)}" title="Sort">${sortOptions(mode)}</select></label></div>${kids.length ? renderLevel(cid, e.id, mode, depth + 1) : '<p class="entry-level-empty">No entries yet. Add or import content here.</p>'}</div>`
     : '';
-  return `<div class="entry-tree-node" style="--tree-depth:${depth}"><article class="entry-tile" draggable="${currentSort === 'manual'}" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}">›</button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : ''}">${e.completed ? '✓ ' : ''}${esc(status)}</span></button></div><div class="entry-actions"><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
+  return `<div class="entry-tree-node${expanded ? ' is-open' : ''}" style="--tree-depth:${depth}"><article class="entry-tile" draggable="${currentSort === 'manual'}" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}"><span>›</span></button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : e.type === 'item' ? '' : 'is-todo'}" title="${e.type === 'item' ? esc(childLabel(kids)) : status}">${e.completed ? '✓ ' : ''}${esc(status)}</span><span class="view-cell">${esc(shortDate(e.updatedAt) || '—')}</span></button></div><div class="entry-actions"><button class="icon-button" data-entry-preview="${e.id}" title="Preview" aria-label="Preview ${esc(e.title)}" aria-pressed="false">${PREVIEW_ICON}</button><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
+}
+
+let sideOverview = () => '';
+
+const facts = (rows) => `<dl class="side-facts">${rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+
+// The first unfinished entry in reading order, skipping the items that hold it.
+function nextEntry(cid, pid, mode) {
+  for (const e of sortRows(children(cid, pid), mode)) {
+    if (e.type !== 'item') { if (!e.completed) return e; continue; }
+    const inner = nextEntry(cid, e.id, state.nestedSorts[e.id] || 'manual');
+    if (inner) return inner;
+  }
+  return null;
+}
+
+function overviewMarkup(c, parent, scope, sessions, dashboardPercent) {
+  const tally = count(scope);
+  const percent = dashboardPercent ?? (tally.total ? Math.round((tally.complete / tally.total) * 100) : 0);
+  const next = nextEntry(c.id, parent?.id || null, state.listSort);
+  const types = new Map();
+  for (const e of scope) {
+    const t = types.get(e.type) || { done: 0, total: 0 };
+    t.total += 1;
+    if (e.completed) t.done += 1;
+    types.set(e.type, t);
+  }
+  const day = (v) => (v ? shortDate(`${v}T12:00:00`) : '');
+  return `<h2>${parent ? 'Overview' : 'Challenge overview'}</h2>
+    <div class="side-progress"><strong>${percent}%</strong><span>${tally.complete} of ${tally.total} entries complete</span></div>
+    <span class="challenge-card-track" aria-hidden="true"><i style="width:${percent}%"></i></span>
+    ${next ? `<div class="side-next"><span class="small-muted">Up next</span><strong>${esc(next.title)}</strong><span class="small-muted">${meta(next.type).label}${entry(next.parentId) && next.parentId !== (parent?.id || null) ? ` in ${esc(entry(next.parentId).title)}` : ''}</span><button type="button" class="button button-primary" data-side-open="${esc(next.id)}">Continue →</button></div>`
+      : '<p class="small-muted">Nothing left to continue here.</p>'}
+    ${parent ? '' : facts([['Objective', c.objective], ['Category', c.category], ['Starts', day(c.startDate)], ['Target', day(c.targetDate)], ['Practice', sessions.length ? plural(sessions.length, 'session') : '']])}
+    <h3>Contents</h3>${facts([...types].map(([type, t]) => [meta(type).plural || meta(type).label, `${t.done}/${t.total}`]))}`;
+}
+
+function previewMarkup(e, inline) {
+  const kids = e.type === 'item' ? sortRows(children(e.challengeId, e.id), state.nestedSorts[e.id] || 'manual') : [];
+  const full = ['lesson', 'note'].includes(e.type) ? textContent(e.content || '') : e.type === 'exercise' ? String(e.instructions || '') : String(preview(e) || '');
+  const body = full.length > 600 ? `${full.slice(0, 600).trimEnd()}…` : full;
+  const practised = state.data.sessions.filter((s) => s.entryId === e.id).length;
+  const id = esc(e.id);
+  return `${inline ? '' : `<div class="side-head"><span class="small-muted">${meta(e.type).icon} ${meta(e.type).label}</span><button type="button" class="icon-button" data-side-close aria-label="Close preview" title="Close preview">×</button></div><h2>${esc(e.title)}</h2>`}
+    ${e.description ? `<p>${esc(e.description)}</p>` : ''}
+    ${body ? `<p class="side-text">${esc(body)}</p>` : ''}
+    ${e.type === 'item' ? (kids.length ? `<ul class="side-kids">${kids.slice(0, 8).map((k) => `<li><button type="button" data-side-open="${esc(k.id)}">${meta(k.type).icon} ${esc(k.title)}${k.completed ? ' ✓' : ''}</button></li>`).join('')}</ul>${kids.length > 8 ? `<p class="small-muted">and ${kids.length - 8} more</p>` : ''}` : '<p class="small-muted">No entries yet.</p>') : ''}
+    ${facts([['Status', e.completed ? 'Complete' : 'Incomplete'], ['Inside', e.type === 'item' && kids.length ? childLabel(kids) : ''], ['Practice', practised ? plural(practised, 'session') : ''], ['Modified', shortDate(e.updatedAt)]])}
+    <div class="side-actions"><button type="button" class="button button-primary button-small" data-side-open="${id}">Open</button>${inline ? `<button type="button" class="button button-secondary button-small" data-side-edit="${id}">Edit</button><button type="button" class="button button-quiet button-small" data-side-delete="${id}">Delete</button>` : ''}</div>`;
+}
+
+// Shows an entry's preview in the side panel, or below the entry when the panel is hidden.
+function showPreview(id) {
+  const side = appRoot.querySelector('.syllabus-side');
+  if (!side) return;
+  const tile = id && [...appRoot.querySelectorAll('[data-tile]')].find((t) => t.dataset.tile === id);
+  const e = tile ? entry(id) : null;
+  state.previewId = e ? id : null;
+  appRoot.querySelectorAll('.entry-inline-preview').forEach((n) => n.remove());
+  appRoot.querySelectorAll('[data-entry-preview]').forEach((b) => {
+    const on = Boolean(e) && b.dataset.entryPreview === id;
+    b.setAttribute('aria-pressed', String(on));
+    b.closest('.entry-tile').classList.toggle('is-previewed', on);
+  });
+  const docked = getComputedStyle(side).display !== 'none';
+  side.innerHTML = e && docked ? previewMarkup(e, false) : sideOverview();
+  if (e && !docked) tile.insertAdjacentHTML('afterend', `<div class="entry-inline-preview">${previewMarkup(e, true)}</div>`);
+  appRoot.querySelectorAll('[data-side-open]').forEach((b) => (b.onclick = () => openEntry(b.dataset.sideOpen)));
+  appRoot.querySelectorAll('[data-side-edit]').forEach((b) => (b.onclick = () => editEntry(b.dataset.sideEdit)));
+  appRoot.querySelectorAll('[data-side-delete]').forEach((b) => (b.onclick = () => deleteEntry(b.dataset.sideDelete)));
+  appRoot.querySelector('[data-side-close]')?.addEventListener('click', () => {
+    showPreview(null);
+    tile.querySelector('[data-entry-preview]').focus();
+  });
 }
 
 function sortOptions(selected = 'manual') {
@@ -379,6 +478,7 @@ function bindEntryActions(c) {
         renderList();
       }),
   );
+  appRoot.querySelectorAll('[data-entry-preview]').forEach((b) => (b.onclick = () => showPreview(state.previewId === b.dataset.entryPreview ? null : b.dataset.entryPreview)));
   appRoot.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openEntry(b.dataset.open)));
   appRoot.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editEntry(b.dataset.edit)));
   appRoot
@@ -1629,6 +1729,7 @@ async function open(nextContext) {
     listSort: 'manual',
     nestedSorts: {},
     expanded: new Set(),
+    previewId: null,
     run: null,
     timer: null,
   });

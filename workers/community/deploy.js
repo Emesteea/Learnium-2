@@ -1593,6 +1593,10 @@ function formattingOf(a) {
 		return [];
 	}
 }
+var PLACEMENTS = ["all", "home"];
+function placementOf(a) {
+	return a.placement === "home" ? "home" : "all";
+}
 function dismissibleOf(a) {
 	return a.dismissible == null ? true : Boolean(a.dismissible);
 }
@@ -1610,11 +1614,12 @@ var canModerate$1 = (u) => Boolean(u && !u.suspended && [
 	"moderator"
 ].includes(u.role));
 var SELECT = `SELECT a.*, d.author_id, d.state AS detail_state, d.blocks, d.banner, d.pinned,
-  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, n.notified_at,
+  d.comments_enabled, d.review_note, d.revision, d.scheduled, f.format, f.dismissible, f.formatting, pl.placement, n.notified_at,
   COALESCE((SELECT p.name FROM community_profiles p WHERE p.user_id=d.author_id ORDER BY p.updated_at DESC LIMIT 1), u.display_name) AS author_name
   FROM community_announcements a
   LEFT JOIN announcement_details d ON d.announcement_id=a.id
   LEFT JOIN announcement_formats f ON f.announcement_id=a.id
+  LEFT JOIN announcement_placements pl ON pl.announcement_id=a.id
   LEFT JOIN announcement_notifications n ON n.announcement_id=a.id
   LEFT JOIN community_users u ON u.id=d.author_id`;
 var ACTIVE = "a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)";
@@ -1644,6 +1649,7 @@ function deleteAnnouncementData(target) {
 		...[
 			"announcement_details",
 			"announcement_formats",
+			"announcement_placements",
 			"announcement_notifications",
 			"announcement_dismissals",
 			"announcement_reads",
@@ -1735,6 +1741,7 @@ function createAnnouncementService(h) {
 				audience: a.audience,
 				format: formatOf(a),
 				dismissible: dismissibleOf(a),
+				bannerPlacement: placementOf(a),
 				formatting: formattingOf(a),
 				startsAt: a.starts_at,
 				endsAt: a.ends_at,
@@ -2321,7 +2328,18 @@ function createAnnouncementService(h) {
 			Number(values.dismissible !== false),
 			JSON.stringify(values.formatting || [])
 		];
-		for (const statement of [formatStatement, ...extra]) {
+		const placementStatement = [
+			`INSERT INTO announcement_placements (announcement_id,placement)
+      SELECT ?,? WHERE /*guard*/
+      ON CONFLICT(announcement_id) DO UPDATE SET placement=excluded.placement`,
+			target,
+			placementOf({ placement: values.bannerPlacement })
+		];
+		for (const statement of [
+			formatStatement,
+			placementStatement,
+			...extra
+		]) {
 			const [sql, ...args] = statement;
 			statements.push([sql.replaceAll("/*guard*/", "EXISTS (SELECT 1 FROM announcement_details guard WHERE guard.announcement_id=? AND guard.write_token=?)"), ...insertGuard(sql, args, target, token)]);
 		}
@@ -2369,6 +2387,7 @@ function createAnnouncementService(h) {
 			scheduled: a.detail_state ? Boolean(a.scheduled) : a.starts_at > now(),
 			format: formatOf(a),
 			dismissible: dismissibleOf(a),
+			bannerPlacement: placementOf(a),
 			formatting: formattingOf(a)
 		};
 	}
@@ -2522,6 +2541,8 @@ function createAnnouncementService(h) {
 			if (m && !await setShared(env, db, m, true)) shareFailure(m);
 		}
 		const dismissible = bool(body.dismissible, "Closable banner", old?.dismissible ?? true);
+		const bannerPlacement = body.bannerPlacement ?? old?.bannerPlacement ?? "all";
+		if (!PLACEMENTS.includes(bannerPlacement)) bad("Choose where to show the banner.");
 		const banner = bool(body.banner, "Banner", old?.banner ?? false);
 		const commentsEnabled = bool(body.commentsEnabled, "Comments", old?.commentsEnabled ?? true);
 		const values = {
@@ -2537,6 +2558,7 @@ function createAnnouncementService(h) {
 			format,
 			formatting,
 			dismissible,
+			bannerPlacement,
 			banner: format === "note" ? true : banner,
 			pinned: bool(body.pinned, "Pinned", old?.pinned ?? false),
 			commentsEnabled: format === "note" ? false : commentsEnabled,
@@ -2898,7 +2920,8 @@ function createAnnouncementService(h) {
 					ownerDrive: Boolean(storage?.length),
 					ownerDriveEnabled: setting?.value !== "false"
 				},
-				formats: FORMATS
+				formats: FORMATS,
+				bannerPlacements: PLACEMENTS
 			});
 		}
 		if (parts.length === 2 && target === "settings" && method === "POST") {
@@ -4118,6 +4141,10 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   format TEXT NOT NULL,
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS announcement_placements (
+  announcement_id TEXT PRIMARY KEY,
+  placement TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS announcement_notifications (
   announcement_id TEXT PRIMARY KEY,
@@ -6455,6 +6482,7 @@ function announcementDeletionForUser(userId) {
 		["UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (" + drafts + ")", userId],
 		...[
 			"announcement_formats",
+			"announcement_placements",
 			"announcement_notifications",
 			"announcement_dismissals",
 			"announcement_reads",
@@ -6556,7 +6584,8 @@ async function route(request, env, execution) {
 	if (parts[0] === "branding" && parts.length === 1 && method === "GET") return json({ branding: await readBranding(db) });
 	if (parts[0] === "announcements" && parts.length === 1 && method === "GET") {
 		const time = now();
-		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
+		return json({ items: (await db.all(`SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting, pl.placement FROM community_announcements a
+       LEFT JOIN announcement_placements pl ON pl.announcement_id=a.id
        LEFT JOIN announcement_details d ON d.announcement_id=a.id
        LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
@@ -6565,6 +6594,7 @@ async function route(request, env, execution) {
 			const result = presentAnnouncement(a);
 			result.format = formatOf(a);
 			result.dismissible = dismissibleOf(a);
+			result.bannerPlacement = placementOf(a);
 			result.formatting = formattingOf(a);
 			if (result.format !== "note" && result.body.length > 300) result.formatting = [];
 			if (a.extended) {

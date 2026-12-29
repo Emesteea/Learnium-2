@@ -28,7 +28,7 @@ html #app .quick-actions .button { min-height: 34px; padding-inline: 9px; white-
 html #app .quick-actions .quick-more { display: none; }
 .quick-menu { top: calc(100% + 4px); min-width: 200px; }
 
-.compact-select, .compact-search input {
+.compact-select {
   min-width: 0; height: 34px; padding: 0 8px;
   border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font-size: 13px;
 }
@@ -120,7 +120,7 @@ html #app > .contents-page > .contents-toolbar {
 html #app > .contents-page > .contents-toolbar > div { min-width: 0; flex-wrap: wrap; }
 html #app > .contents-page > .contents-toolbar .sort-control { flex: none; }
 
-/* Administration lists keep bulk actions below the slim bar, and the editor keeps its actions at the bottom. */
+/* Administration lists keep bulk actions below the pinned header, and the editor keeps its actions at the bottom. */
 html .admin-shell #admin-panel .admin-bulk { position: sticky; top: var(--admin-covered, 0px); z-index: 15; padding: 8px 12px; box-shadow: 0 0 0 4px var(--bg); }
 html .admin-shell #admin-panel .admin-bulk ~ * { scroll-margin-top: calc(var(--sticky-covered, 0px) + 8px); }
 html #app .announcement-composer > .announcement-composer-actions {
@@ -142,8 +142,6 @@ html:has(.admin-shell) .announcement-composer > .announcement-composer-actions {
 .compact-bar .button[hidden] { display: none; }
 :root:has(.admin-shell) .compact-title { font-family: inherit; }
 .compact-bar .compact-select { flex: 0 1 170px; }
-.compact-search { flex: 1 1 220px; min-width: 100px; max-width: 360px; }
-.compact-search input { width: 100%; }
 .compact-narrow { display: none; }
 .compact-tab-strip { display: flex; flex: none; gap: 2px; }
 .compact-tab-strip .challenge-tab { white-space: nowrap; }
@@ -170,7 +168,6 @@ html #app > .contents-page > .contents-navigation.sticky-row { container: sticky
 }
 .compact-bar { container: compact-bar / inline-size; }
 @container compact-bar (max-width: 900px) {
-  .compact-bar-inner:has(.compact-search) .compact-wide { display: none; }
   .compact-tab-strip { display: none; }
   .compact-bar-inner > .compact-tab-strip + .compact-tabs { display: block; }
   .compact-bar-inner:has(.compact-tabs):has(.compact-action) .compact-back-label { display: none; }
@@ -209,15 +206,10 @@ html #app > .contents-page > .contents-navigation.sticky-row { container: sticky
   .compact-wide { display: none !important; }
   .compact-narrow { display: block; }
   .compact-bar .compact-narrow { flex: 1 1 auto; }
-  .compact-bar :is(.compact-select, .compact-search input) { height: 40px; font-size: 16px; }
+  .compact-bar .compact-select { height: 40px; font-size: 16px; }
   .compact-bar .button { min-height: 40px; }
-  .compact-bar-inner:has(.compact-search) .compact-title { display: none; }
-  .compact-bar-inner:has(.compact-search) .compact-tabs { flex: 0 1 110px; }
-  .compact-bar-inner:has(.compact-search) .compact-action { display: none; }
   .compact-bar-inner:has(.compact-tabs, .compact-action) .compact-back-label { display: none; }
   .compact-bar-inner:has(.compact-tabs) .compact-title { display: none; }
-  .compact-bar-inner:has(.compact-search) .compact-filter { display: none; }
-  .compact-bar .compact-filter { flex: 0 1 140px; }
   html .admin-shell #admin-panel .admin-bulk { gap: 6px; padding: 6px 10px; }
   html .admin-shell #admin-panel .admin-bulk-controls { flex-wrap: nowrap; }
   html .admin-shell #admin-panel .admin-bulk-controls .field { flex: 1 1 0; min-width: 0; }
@@ -225,7 +217,6 @@ html #app > .contents-page > .contents-navigation.sticky-row { container: sticky
   html #app .home-page .page-sticky h1 { font-size: 22px; }
   .compact-bar .compact-action { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; display: block; }
   .compact-bar .compact-narrow { min-width: 110px; }
-  .compact-search { max-width: none; }
 }
 
 @media (max-width: 760px) {
@@ -288,4 +279,81 @@ html #app > .contents-page > .contents-navigation.sticky-row { container: sticky
 @media (max-width: 370px) {
   html #app .activity-topline:has(.location-path) .back-label { display: none; }
   html #app .activity-topline:has(.location-path) .back-link { justify-content: center; width: 36px; min-width: 36px; padding: 0; font-size: 18px; }
+}
+
+/* Administration pages pin their own title, actions, tabs, and filters. */
+html .admin-shell #admin-panel .admin-sticky {
+  position: sticky; top: var(--admin-header, 0px); z-index: 16;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  margin: -10px 0 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--line); background: var(--bg);
+  box-shadow: -8px 0 0 var(--bg), 8px 0 0 var(--bg);
+}
+html .admin-shell #admin-panel :is(.admin-stack, .announcement-detail) > .admin-sticky { margin-bottom: -8px; }
+html .admin-shell #admin-panel .admin-sticky.is-stuck { box-shadow: -8px 0 0 var(--bg), 8px 0 0 var(--bg), 0 8px 10px -8px rgba(0, 0, 0, .35); }
+html .admin-shell #admin-panel .admin-sticky ~ *, html .admin-shell #admin-panel .admin-sticky ~ * :is(a, button, input, select, textarea, summary) { scroll-margin-top: calc(var(--sticky-covered, 0px) + 8px); }
+html .admin-shell #admin-panel .admin-sticky > * { margin: 0; min-width: 0; }
+html .admin-shell #admin-panel .admin-intro { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+html .admin-shell #admin-panel .admin-stack > .admin-intro { margin-bottom: -6px; }
+
+html .admin-shell #admin-panel .admin-sticky > :is(.admin-heading, .page-heading-row, .admin-sticky-row) {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+}
+html .admin-shell #admin-panel .admin-sticky > :is(.admin-heading, .page-heading-row) > div:first-child { flex: 1 1 auto; min-width: 0; }
+html .admin-shell #admin-panel .admin-sticky :is(h1, h2) { margin: 0; font-size: 21px; line-height: 1.25; }
+html .admin-shell #admin-panel .admin-sticky .button { min-height: 34px; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+html .admin-shell #admin-panel .admin-sticky .admin-heading > .community-actions { flex-wrap: wrap; gap: 6px; width: auto; }
+html .admin-shell #admin-panel .admin-sticky .admin-heading > .community-actions > * { flex: none; }
+html .admin-shell #admin-panel .admin-sticky .admin-filter-toggle { display: none; }
+html .admin-shell #admin-panel .admin-sticky .admin-category { min-height: 30px; padding: 4px 11px; white-space: nowrap; }
+
+html .admin-shell #admin-panel .admin-sticky > :is(.admin-filters, .admin-date-filter, .announcement-toolbar),
+html .admin-shell #admin-panel .admin-sticky .admin-custom-dates {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px;
+  padding: 0; border: 0; background: none;
+}
+html .admin-shell #admin-panel .admin-sticky > .admin-date-filter { gap: 6px 14px; }
+html .admin-shell #admin-panel .admin-sticky [data-stats-error] { flex-basis: 100%; margin: 0; }
+html .admin-shell #admin-panel .admin-sticky > .admin-progress { padding: 4px 6px 4px 12px; }
+html .admin-shell #admin-panel .admin-sticky .field { position: relative; flex: 0 1 160px; flex-direction: row; align-items: center; gap: 6px; min-width: 110px; max-width: none; margin: 0; }
+html .admin-shell #admin-panel .admin-sticky .field.is-search { flex: 1 1 150px; min-width: 130px; max-width: 360px; }
+html .admin-shell #admin-panel .admin-sticky .field.is-date { flex: none; }
+html .admin-shell #admin-panel .admin-sticky .field.is-date > span { color: var(--muted); }
+html .admin-shell #admin-panel .admin-sticky .field :is(input, select) { height: 34px; min-height: 34px; padding: 2px 8px; font-size: 13px; }
+html .admin-shell #admin-panel .admin-sticky .field.is-date input { width: 132px; }
+html .admin-shell #admin-panel .admin-sticky :is(.admin-filters, .admin-custom-dates) .button { padding-inline: 10px; }
+html .admin-shell #admin-panel .admin-sticky .admin-field-extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+html .admin-shell #admin-panel .admin-sticky > .admin-sticky-row { flex-wrap: nowrap; justify-content: flex-start; gap: 14px; }
+html .admin-shell #admin-panel .admin-sticky .community-back { flex: none; margin: 0; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+html .admin-shell #admin-panel .admin-sticky.is-detail h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .admin-shell #admin-panel .admin-sticky h1.announcement-untitled { color: var(--muted); }
+html .admin-shell #admin-panel .admin-sticky > .community-manage { gap: 6px; padding: 0; border: 0; background: none; }
+
+@media (max-width: 760px) {
+  html .admin-shell #admin-panel .admin-sticky { gap: 6px; padding: 8px 0; }
+  html .admin-shell #admin-panel .admin-sticky :is(h1, h2) { font-size: 18px; }
+  html .admin-shell #admin-panel .admin-sticky .button { min-height: 36px; padding-inline: 9px; font-size: 12px; }
+  html .admin-shell #admin-panel .admin-sticky .admin-filter-toggle { display: inline-flex; }
+  html .admin-shell #admin-panel .admin-sticky.filters-open .admin-filter-toggle { border-color: var(--blue); background: var(--blue-light); }
+  html .admin-shell #admin-panel .admin-sticky :is(.admin-categories, .admin-summary-pills, .admin-presets, .community-manage) {
+    display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; max-width: 100%;
+  }
+  html .admin-shell #admin-panel .admin-sticky :is(.admin-categories, .admin-summary-pills, .admin-presets, .community-manage) > * { flex: none; }
+  html .admin-shell #admin-panel .admin-sticky .admin-category { min-height: 34px; }
+  html .admin-shell #admin-panel .admin-sticky:not(.filters-open) > .admin-collapsible { display: none; }
+  html .admin-shell #admin-panel .admin-sticky > .admin-collapsible {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    max-height: 50dvh; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  }
+  html .admin-shell #admin-panel .admin-sticky .admin-collapsible .field { flex-direction: column; align-items: stretch; gap: 4px; width: 100%; min-width: 0; max-width: none; }
+  html .admin-shell #admin-panel .admin-sticky .admin-collapsible :is(.field.is-search, .field:only-child, .admin-filter-error) { grid-column: 1 / -1; }
+  html .admin-shell #admin-panel .admin-sticky .admin-collapsible .admin-field-extra { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+  html .admin-shell #admin-panel .admin-sticky .admin-collapsible .admin-field-extra:is(span > span) { white-space: pre; }
+  html .admin-shell #admin-panel .admin-sticky .field :is(input, select) { width: 100%; height: 40px; min-height: 40px; font-size: 16px; }
+  html .admin-shell #admin-panel .admin-sticky .admin-custom-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html .admin-shell #admin-panel .admin-sticky .admin-custom-dates .field { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+  html .admin-shell #admin-panel .admin-sticky .admin-custom-dates .button { grid-column: 1 / -1; }
+  html .admin-shell #admin-panel .admin-sticky > .admin-sticky-row { flex-wrap: wrap; gap: 2px; }
+  html .admin-shell #admin-panel .admin-sticky.is-detail h1 { flex-basis: 100%; }
 }

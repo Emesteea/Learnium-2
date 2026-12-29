@@ -269,6 +269,10 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS announcement_placements (
+  announcement_id TEXT PRIMARY KEY,
+  placement TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS announcement_notifications (
   announcement_id TEXT PRIMARY KEY,
   notified_at TEXT NOT NULL

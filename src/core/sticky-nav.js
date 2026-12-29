@@ -40,31 +40,6 @@ function proxySelect(source, label, className = '') {
   return select;
 }
 
-function proxySearch(source, after) {
-  const form = make('form', 'compact-search');
-  form.setAttribute('role', 'search');
-  const input = make('input');
-  input.type = 'search';
-  input.value = source.value;
-  proxies.set(input, source);
-  input.placeholder = source.placeholder;
-  input.maxLength = source.maxLength > 0 ? source.maxLength : 200;
-  input.setAttribute('aria-label', source.getAttribute('aria-label') || 'Search');
-  input.addEventListener('input', () => {
-    source.value = input.value;
-    source.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    source.value = input.value;
-    source.form?.requestSubmit();
-    input.blur();
-    after();
-  });
-  form.append(input);
-  return form;
-}
-
 // Describes the slim bar for the page in #app, or returns null when the page needs none.
 function describe(page) {
   if (!page?.matches('.home-page')) return null;
@@ -76,10 +51,9 @@ function describe(page) {
   const title = admin ? (heading?.querySelector('h1, h2') || scope.querySelector('h1, h2')) : scope.querySelector('h1');
   if (!back && !heading && !(admin && title)) return null;
   const tabs = admin ? scope.querySelector('.admin-challenge .community-tabs') : scope.querySelector('.community-tabs');
-  const tools = admin && !back ? scope.querySelector('.admin-filters, .announcement-toolbar') : null;
-  const actions = heading ? [...heading.querySelectorAll('.button')].filter(shown).slice(0, tools ? 1 : 3)
+  const actions = heading ? [...heading.querySelectorAll('.button')].filter(shown).slice(0, 3)
     : [...scope.querySelectorAll('.community-detail-actions .button-primary')].filter(shown).slice(0, 1);
-  return { admin, scope, back, heading, title, tabs, tools, actions, anchor: tools || tabs || heading || back || title };
+  return { admin, scope, back, heading, title, tabs, actions, anchor: tabs || heading || back || title };
 }
 
 export function startStickyNav() {
@@ -145,26 +119,6 @@ export function startStickyNav() {
       select.addEventListener('change', () => open(links[Number(select.value)]));
       inner.append(strip, select);
     }
-    if (info.tools) {
-      const labelOf = (field) => text(field.closest('label')?.querySelector('span')) || 'Filter';
-      const applied = () => {
-        window.scrollTo(0, 0);
-      };
-      const search = info.tools.querySelector('input[type="search"]');
-      if (search && !search.disabled) {
-        const copy = proxySearch(search, applied);
-        const input = copy.firstElementChild;
-        if (!search.hasAttribute('aria-label')) input.setAttribute('aria-label', labelOf(search));
-        input.placeholder = search.placeholder || labelOf(search);
-        inner.append(copy);
-      }
-      [...info.tools.querySelectorAll('select')].slice(0, 2).forEach((select, i) => {
-        const proxy = proxySelect(select, labelOf(select), i ? 'compact-wide compact-extra' : 'compact-filter');
-        proxy.title = labelOf(select);
-        proxy.addEventListener('change', applied);
-        inner.append(proxy);
-      });
-    }
     info.actions.forEach((action, i) => {
       const primary = action.classList.contains('button-primary') || (i === 0 && !info.actions.some((a) => a.classList.contains('button-primary')));
       inner.append(proxyButton(action, { className: primary ? 'compact-action' : 'compact-action compact-wide' }));
@@ -174,7 +128,7 @@ export function startStickyNav() {
 
   // Keep the copies in step with controls that change while the bar is open.
   function sync(info) {
-    for (const copy of bar.querySelectorAll('button, select, input')) {
+    for (const copy of bar.querySelectorAll('button, select')) {
       const source = proxies.get(copy);
       if (!source) continue;
       if (copy.matches('.challenge-tab')) {
@@ -188,7 +142,6 @@ export function startStickyNav() {
       if (copy.matches('.challenge-tab')) continue;
       if (copy.matches('button')) {
         if (!copy.matches('.compact-back') && copy.textContent !== text(source)) copy.textContent = text(source);
-      } else if (copy.matches('input') && copy === document.activeElement) continue;
       else if (source === info.tabs) {
         [...source.querySelectorAll('.challenge-tab')].forEach((tab, i) => {
           const option = copy.options[i];
@@ -254,16 +207,15 @@ export function startStickyNav() {
       }
     }
 
-    const info = row || home ? null : describe(page);
+    const pinned = adminHeader && page.querySelector('#admin-panel .admin-sticky');
+    if (pinned) {
+      covered += pinned.offsetHeight;
+      pinned.classList.toggle('is-stuck', scrollY > 0 && pinned.getBoundingClientRect().top <= adminHeader.offsetHeight + 1);
+    }
+
+    const info = row || home || pinned ? null : describe(page);
     const offset = adminHeader ? adminHeader.offsetHeight : top;
     const wanted = info && scrollY > 40 && info.anchor.getBoundingClientRect().bottom < offset + 8;
-    // If shorter results bring the page back up while someone types, carry on in the original field.
-    const typing = document.activeElement;
-    if (!wanted && bar && info && key === info.anchor && bar.contains(typing) && typing.matches('input')) {
-      const source = proxies.get(typing);
-      source.focus({ preventScroll: true });
-      source.setSelectionRange(typing.selectionStart, typing.selectionEnd);
-    }
     if (wanted) {
       if (key !== info.anchor) {
         remove();

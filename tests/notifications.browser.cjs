@@ -324,12 +324,12 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.click('[data-admin-tab=listings]');
     await p.locator('.community-admin-row h3 a', { hasText: 'Chess openings' }).waitFor();
     await p.evaluate(() => { document.querySelector('#admin-panel').style.minHeight = '3000px'; window.scrollTo(0, 800); });
-    await p.locator('.compact-bar .compact-search').waitFor();
+    await p.locator('.admin-sticky.is-stuck [name=q]').waitFor();
     await shot(owner, 'admin-list-bar');
-    const [barBox, bulkBox] = [await p.locator('.compact-bar').boundingBox(), await p.locator('.admin-bulk').boundingBox()];
+    const [barBox, bulkBox] = [await p.locator('.admin-sticky').boundingBox(), await p.locator('.admin-bulk').boundingBox()];
     assert(Math.abs(bulkBox.y - (barBox.y + barBox.height)) < 2, 'bulk actions stay below the bar');
-    await p.fill('.compact-search input', 'Chess');
-    await p.press('.compact-search input', 'Enter');
+    await p.fill('.admin-sticky [name=q]', 'Chess');
+    await p.press('.admin-sticky [name=q]', 'Enter');
     await p.waitForFunction(() => scrollY === 0 && document.querySelector('.admin-filters [name=q]')?.value === 'Chess');
     await p.evaluate(() => { document.querySelector('#admin-panel').style.minHeight = ''; });
     await p.locator('.community-admin-row h3 a', { hasText: 'Chess openings' }).click();

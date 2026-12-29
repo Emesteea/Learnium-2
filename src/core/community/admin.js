@@ -13,6 +13,7 @@ import {
   feedbackState, filesState, loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
 } from './admin-owner.js';
 import { selectionBox, bulkToolbar, bindBulk } from './admin-bulk.js';
+import { pinAdminHeader } from './admin-sticky.js';
 import { loadActivity, renderActivity, bindActivity, resetActivityFilters, showUserActivity, showActivity } from './admin-activity.js';
 import { setUserLinks, clearUserLinks, userLink } from './admin-users.js';
 import { shortcutsHtml, bindShortcuts } from './admin-shortcuts.js';
@@ -541,14 +542,14 @@ export async function renderAdmin(ctx, container, alive) {
         ['Additions', s.additions],
         ...(!developer ? [['Open reports', s.openReports], ['Community users', s.users], ['Comments', s.comments]] : []),
       ];
-      content = `${heading('Overview', developer ? 'Manage official challenges published by Learnium.' : 'Review Community activity and manage publications.')}
+      content = `${heading('Overview', developer ? 'Manage official challenges published by Learnium.' : 'Review Community activity and manage publications.',
+        `${['owner', 'administrator', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
+          <a class="button ${developer || publisher ? 'button-secondary' : 'button-primary'}" href="${adminAnnouncementLink('new')}" data-new-announcement>＋ Announcement</a>`)}
         <div class="community-stats">${stats.map(([label, value]) => `<div><strong>${esc(fmt(value))}</strong><span>${esc(label)}</span></div>`).join('')}</div>
-        <div class="community-actions community-section-actions">
-          ${!developer ? '<button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>' : ''}
+        ${developer ? '' : `<div class="community-actions community-section-actions">
+          <button type="button" class="button button-secondary" data-go="reports">Review reports</button><button type="button" class="button button-secondary" data-go="pending">Review submissions</button>
           ${owner ? '<button type="button" class="button button-secondary" data-go="statistics">View statistics</button><button type="button" class="button button-secondary" data-go="feedback">Read feedback</button>' : ''}
-          ${['owner', 'administrator', 'developer'].includes(user.role) ? '<button type="button" class="button button-primary" data-official>＋ Publish official challenge</button>' : ''}
-          <a class="button ${developer || publisher ? 'button-secondary' : 'button-primary'}" href="${adminAnnouncementLink('new')}" data-new-announcement>＋ Announcement</a>
-        </div>
+        </div>`}
         <h2>Recent publications</h2>${listingRows(data.recent)}`;
     } else if (tab === 'official' || tab === 'listings') {
       content = `${heading(tab === 'official' ? 'Official challenges' : 'Community challenges',
@@ -700,6 +701,7 @@ export async function renderAdmin(ctx, container, alive) {
       </div></div>`;
 
     const root = container.querySelector('.admin-panel-root');
+    if (!['settings', 'health', 'announcements'].includes(tab)) pinAdminHeader(root.querySelector('#admin-panel'));
     bindNavigation();
     root.querySelectorAll('[data-go]').forEach((b) => {
       b.onclick = () => b.dataset.go === 'pending' ? go('listings', 'pending') : go(b.dataset.go);

@@ -1,7 +1,7 @@
 // Learnium 2 Community service. Requires a Cloudflare D1 binding named COMMUNITY_DB.
 // Owners are registered in admins.js.
 import { ADMINS } from './admins.js';
-import { createAnnouncementService, deleteAnnouncementData, formatOf, formattingOf, dismissibleOf } from './announcements.js';
+import { createAnnouncementService, deleteAnnouncementData, formatOf, formattingOf, dismissibleOf, placementOf } from './announcements.js';
 import { createActivityService } from './activity.js';
 import { createNotificationService, notificationCleanup } from './notifications.js';
 import {
@@ -288,6 +288,10 @@ CREATE TABLE IF NOT EXISTS announcement_formats (
   format TEXT NOT NULL,
   dismissible INTEGER NOT NULL DEFAULT 1,
   formatting TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS announcement_placements (
+  announcement_id TEXT PRIMARY KEY,
+  placement TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS announcement_notifications (
   announcement_id TEXT PRIMARY KEY,
@@ -2224,7 +2228,7 @@ function announcementDeletionForUser(userId) {
     WHERE d.author_id=? AND a.enabled=0 AND d.state IN ('draft','pending')`;
   return [
     ['UPDATE announcement_media SET announcement_id=NULL WHERE announcement_id IN (' + drafts + ')', userId],
-    ...['announcement_formats', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
+    ...['announcement_formats', 'announcement_placements', 'announcement_notifications', 'announcement_dismissals', 'announcement_reads', 'announcement_reactions', 'announcement_votes', 'announcement_comments', 'announcement_reports'].map((table) =>
       [`DELETE FROM ${table} WHERE announcement_id IN (${drafts})`, userId]),
     [`DELETE FROM community_announcements WHERE id IN (${drafts})`, userId],
     ['DELETE FROM announcement_details WHERE announcement_id NOT IN (SELECT id FROM community_announcements)'],
@@ -2273,7 +2277,8 @@ async function route(request, env, execution) {
   if (parts[0] === 'announcements' && parts.length === 1 && method === 'GET') {
     const time = now();
     const rows = await db.all(
-      `SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting FROM community_announcements a
+      `SELECT a.*, d.announcement_id AS extended, d.blocks, f.format, f.dismissible, f.formatting, pl.placement FROM community_announcements a
+       LEFT JOIN announcement_placements pl ON pl.announcement_id=a.id
        LEFT JOIN announcement_details d ON d.announcement_id=a.id
        LEFT JOIN announcement_formats f ON f.announcement_id=a.id
        WHERE a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
@@ -2283,6 +2288,7 @@ async function route(request, env, execution) {
       const result = presentAnnouncement(a);
       result.format = formatOf(a);
       result.dismissible = dismissibleOf(a);
+      result.bannerPlacement = placementOf(a);
       result.formatting = formattingOf(a);
       if (result.format !== 'note' && result.body.length > 300) result.formatting = [];
       if (a.extended) {

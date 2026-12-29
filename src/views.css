@@ -1,0 +1,263 @@
+/* Grid, list, and table views, expandable cards, and the compact syllabus. */
+
+.view-switcher { display: inline-flex; flex: none; padding: 2px; gap: 1px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, var(--bg)); }
+html #app .view-switcher button { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--muted); }
+html #app .view-switcher button:hover { color: var(--ink); }
+html #app .view-switcher button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+
+.view-cell, .view-table-head { display: none; }
+html #app [data-view="table"] .view-cell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+html #app [data-view="table"] .view-table-head { display: grid; align-items: center; gap: 12px; padding: 6px 12px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+.view-expand svg { transition: transform .15s; }
+.view-expand[aria-expanded="true"] svg { transform: rotate(180deg); }
+.view-details { grid-column: 1 / -1; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+.view-details[hidden] { display: none; }
+.view-details-intro { margin: 0 0 10px; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; }
+.view-details dl, .side-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 14px; margin: 0; }
+:is(.view-details, .side-facts) dt { color: var(--muted); font-size: 11px; }
+:is(.view-details, .side-facts) dd { margin: 1px 0 0; overflow-wrap: anywhere; }
+.view-details-actions { display: flex; margin-top: 12px; }
+.view-details-actions a { text-decoration: none; }
+
+/* My challenges */
+html .challenge-controls .view-switcher { order: 0; }
+html .challenge-grid > .challenge-card { grid-template-columns: minmax(0, 1fr) 210px 170px 108px; }
+html .challenge-card .card-top-actions { gap: 0; }
+html .challenge-card.is-expanded .challenge-card-open p { visibility: hidden; }
+html [data-view="list"] .view-details-actions { display: none; }
+@container home (max-width: 860px) {
+  html .challenge-grid > .challenge-card { grid-template-columns: minmax(0, 1fr) 200px 108px; }
+}
+@container home (max-width: 560px) {
+  html .challenge-grid > .challenge-card { grid-template-columns: minmax(0, 1fr); }
+  html .challenge-card-top { padding-right: 124px; }
+}
+
+html #app [data-view="grid"] .challenge-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-items: stretch; }
+html #app [data-view="grid"] .challenge-grid:has(> .is-expanded) { align-items: start; }
+html #app [data-view="grid"] .challenge-card .card-top-actions :is(.icon-button, .drag-handle) { width: 28px; height: 30px; padding: 0; }
+html #app [data-view="grid"] .view-details dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html #app [data-view="grid"] .challenge-grid > .challenge-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 12px 14px 14px; }
+html #app [data-view="grid"] .challenge-card-main { display: flex; flex-direction: column; gap: 6px; }
+html #app [data-view="grid"] .challenge-card-top { align-content: center; min-height: 30px; padding-right: 84px; }
+html #app [data-view="grid"] .challenge-card-top .eyebrow { letter-spacing: .05em; }
+html #app [data-view="grid"] .challenge-card .card-top-actions { position: absolute; top: 10px; right: 6px; }
+html #app [data-view="grid"] .challenge-card-open h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; margin: 0; font-size: 18px; line-height: 1.25; }
+html #app [data-view="grid"] .challenge-card.is-expanded .challenge-card-open h2 { display: block; min-height: 0; }
+html #app [data-view="grid"] :is(.challenge-card-open p, .challenge-card-main > .challenge-community-source, .challenge-classification, .challenge-card-footer, .challenge-card-meta > span:nth-child(n+3)) { display: none; }
+html #app [data-view="grid"] .challenge-card-meta { align-content: start; margin-top: auto; }
+
+html #app [data-view="table"] .challenge-grid { --cols: minmax(200px, 2.4fr) minmax(90px, 1fr) 100px 100px minmax(130px, 1.3fr) minmax(100px, 1fr) 108px; gap: 0; }
+html #app [data-view="table"] .challenge-grid > :is(.challenge-card, .view-table-head) { display: grid; grid-template-columns: var(--cols); gap: 6px 12px; padding: 6px 8px 6px 12px; }
+html #app [data-view="table"] .challenge-grid > .view-table-head { padding-left: 17px; }
+html #app [data-view="table"] .challenge-grid > .challenge-card { border-radius: 0; border-top-width: 0; border-bottom-width: 1px; border-right-width: 1px; }
+html #app [data-view="table"] .challenge-grid > .challenge-card[data-origin="official"] { border-left: 5px solid var(--official); }
+html #app [data-view="table"] .challenge-card-main { display: flex; flex-direction: column-reverse; grid-area: auto; }
+html #app [data-view="table"] .challenge-card-top { min-height: 0; padding: 0; }
+html #app [data-view="table"] .challenge-card-open h2 { margin: 0; font-size: 15px; }
+html #app [data-view="table"] :is(.challenge-card-meta, .challenge-card-footer, .challenge-card .card-top-actions) { position: relative; inset: auto; grid-area: auto; }
+html #app [data-view="table"] :is(.challenge-card-open p, .challenge-card-main > .challenge-community-source, .challenge-classification, .challenge-card-footer .text-button, .challenge-card-meta > span:nth-child(n+3)) { display: none; }
+html #app [data-view="table"] .challenge-card-meta { gap: 3px; }
+@container home (max-width: 1000px) {
+  html #app [data-view="table"] .challenge-grid > * { --cols: minmax(160px, 2fr) minmax(80px, 1fr) minmax(110px, 1.2fr) 108px; }
+  html #app [data-view="table"] :is(.view-table-head > :nth-child(3), .view-table-head > :nth-child(4), .view-table-head > :nth-child(6), .view-cell ~ .view-cell, .challenge-card-footer) { display: none; }
+}
+@container home (max-width: 600px) {
+  html #app [data-view="table"] .challenge-grid > * { --cols: minmax(0, 1fr) 120px; }
+  html #app [data-view="table"] :is(.view-table-head, .view-cell) { display: none; }
+  html #app [data-view="table"] .challenge-card-main { grid-area: 1 / 1; }
+  html #app [data-view="table"] .challenge-card-meta { grid-area: 2 / 1; }
+  html #app [data-view="table"] .challenge-card .card-top-actions { grid-area: 1 / 2 / 3 / 3; }
+}
+
+/* Community */
+[data-community-content] { container: community / inline-size; }
+[data-community-content] > p:has(> .view-switcher) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.community-card-tools { display: inline-flex; align-items: center; gap: 4px; }
+html #app .community-card .view-expand { width: 30px; height: 30px; }
+html #app .community-card.is-expanded .community-card-open p { display: none; }
+html #app [data-view="grid"] .community-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+html #app [data-view="grid"] .community-card { padding: 14px; }
+html #app [data-view="grid"] .community-card-top { margin-bottom: 8px; }
+html #app [data-view="grid"] .community-card-open h3 { margin-bottom: 4px; font-size: 17px; }
+html #app [data-view="grid"] .community-card-open p { -webkit-line-clamp: 2; line-height: 1.45; }
+html #app [data-view="grid"] .community-card-by { margin: 10px 0; }
+html #app [data-view="grid"] .community-card .community-tags { display: none; }
+html #app [data-view="grid"] .community-card-footer { padding-top: 6px; }
+html #app [data-view="grid"] .community-copied { margin-top: 6px; }
+html #app [data-view="grid"] .community-card .view-details { margin-top: 10px; }
+
+html #app :is([data-view="list"], [data-view="table"]) .community-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; --cols: minmax(0, 1fr) 220px 250px; }
+html #app :is([data-view="list"], [data-view="table"]) .community-grid > :is(.community-card, .view-table-head) { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 4px 12px; padding: 8px 12px; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card-top { grid-area: 1 / 1; justify-content: flex-start; align-items: center; flex-wrap: wrap; margin: 0; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card-open { grid-area: 2 / 1; min-width: 0; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card-open h3 { margin: 0; font-size: 17px; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card-by { grid-area: 1 / 2 / 3 / 3; margin: 0; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card-footer { grid-area: 1 / -2 / 3 / -1; margin: 0; padding: 0; border: 0; }
+html #app :is([data-view="list"], [data-view="table"]) .community-copied { grid-column: 1; margin: 0; }
+html #app :is([data-view="list"], [data-view="table"]) .community-card .community-tags { display: none; }
+html #app [data-view="list"] .community-card-open p { -webkit-line-clamp: 1; }
+html #app [data-view="table"] .community-grid { --cols: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr) 250px; gap: 0; }
+html #app [data-view="table"] .community-card { border-radius: 0; border-width: 0 1px 1px; }
+html #app [data-view="table"] .community-card[data-origin="official"] { border-left: 4px solid var(--official); }
+html #app [data-view="table"] .community-card-open p { display: none; }
+html #app [data-view="table"] .community-card-open h3 { font-size: 15px; }
+html #app [data-view="table"] .community-card .view-cell { grid-area: 1 / 3 / 3 / 4; }
+@container community (max-width: 820px) {
+  html #app :is([data-view="list"], [data-view="table"]) .community-grid { --cols: minmax(0, 1fr) auto; }
+  html #app [data-view="table"] :is(.view-table-head, .view-cell) { display: none; }
+  html #app :is([data-view="list"], [data-view="table"]) .community-card-by { grid-area: 3 / 1; }
+  html #app :is([data-view="list"], [data-view="table"]) .community-card-footer { grid-area: 1 / 2 / 4 / 3; flex-direction: column; align-items: flex-end; gap: 0; }
+}
+
+/* Syllabus */
+html #app > .contents-page > .contents-toolbar { flex-wrap: wrap; }
+html #app > .contents-page > .contents-toolbar > .contents-tools { flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
+.tree-tools { display: inline-flex; }
+html #app .tree-tools .button { min-height: 34px; padding-inline: 8px; white-space: nowrap; }
+
+.syllabus-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.syllabus-main { min-width: 0; container: syllabus / inline-size; }
+.syllabus-side { display: none; }
+@media (min-width: 1100px) {
+  html #app [data-view="list"] .syllabus-layout { grid-template-columns: minmax(0, 760px) minmax(260px, 1fr); }
+  html #app [data-view="list"] .syllabus-side {
+    display: block; position: sticky; top: calc(var(--sticky-covered, 100px) + 10px);
+    max-height: calc(100dvh - var(--sticky-covered, 100px) - 24px); overflow-y: auto;
+    padding: 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-size: 13px;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1280px) {
+  html #app-shell.explorer-open [data-view="list"] .syllabus-layout { grid-template-columns: minmax(0, 1fr); }
+  html #app-shell.explorer-open [data-view="list"] .syllabus-side { display: none; }
+}
+.syllabus-side h2 { margin: 0 0 12px; font-size: 19px; overflow-wrap: anywhere; }
+.syllabus-side h3 { margin: 16px 0 6px; font-size: 14px; }
+:is(.syllabus-side, .entry-inline-preview) p { margin: 0 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.side-progress { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; color: var(--muted); }
+.side-progress strong { color: var(--ink); font-size: 24px; }
+.side-next { display: flex; flex-direction: column; gap: 3px; margin: 16px 0; padding: 12px; border-radius: 4px; background: var(--bg); overflow-wrap: anywhere; }
+.side-next .button { margin-top: 8px; }
+.syllabus-side .side-facts { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
+.syllabus-side .side-facts > div { display: flex; justify-content: space-between; gap: 12px; }
+.syllabus-side .side-facts dt { font-size: 13px; }
+.syllabus-side .side-facts dd { margin: 0; text-align: right; }
+.side-head { display: flex; align-items: center; justify-content: space-between; margin: -6px -6px 4px 0; }
+.side-kids { margin: 0 0 10px; padding: 0; list-style: none; }
+.side-kids button { width: 100%; padding: 5px 6px; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: left; font-size: 13px; }
+.side-kids button:hover { background: var(--blue-light); }
+.side-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+html #app .side-actions :is([data-side-edit], [data-side-delete]) { display: none; }
+.entry-inline-preview { padding: 12px 14px; border: 1px solid var(--line); border-top: 0; background: color-mix(in srgb, var(--panel) 70%, var(--bg)); font-size: 13px; }
+
+/* Compact rows */
+html #app .syllabus-main .entry-list { gap: 3px; margin-top: 0; }
+html #app .syllabus-main .entry-tile { flex-wrap: nowrap; align-items: center; gap: 6px; min-height: 42px; padding: 3px 6px; }
+html #app .syllabus-main .entry-tile:hover { border-color: color-mix(in srgb, var(--blue) 50%, var(--line)); }
+html #app .syllabus-main .entry-tile:is(.is-previewed, .drop-target) { border-color: var(--blue); background: var(--blue-light); }
+html #app .syllabus-main .entry-main { flex: 1 1 0; gap: 6px; }
+html #app .syllabus-main :is(.item-expand-button, .entry-tree-spacer) { flex: 0 0 22px; width: 22px; }
+html #app .syllabus-main .item-expand-button { height: 30px; min-height: 0; padding: 0; border-radius: 4px; background: transparent; color: var(--muted); }
+html #app .syllabus-main .item-expand-button:hover { background: var(--blue-light); color: var(--ink); }
+html #app .syllabus-main .item-expand-button span { font-size: 22px; }
+html #app .syllabus-main .type-icon { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 4px; font-size: 15px; }
+html #app .syllabus-main .entry-open-button { flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 34px; }
+html #app .syllabus-main .entry-title-row { flex-wrap: nowrap; gap: 8px; }
+html #app .syllabus-main .entry-title-row strong { font-size: 14px; font-weight: 650; }
+html #app .syllabus-main .type-label { flex: none; padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); white-space: nowrap; }
+html #app .syllabus-main .entry-preview { margin-top: 0; color: var(--muted); line-height: 1.3; }
+html #app .syllabus-main .entry-status { flex: none; white-space: nowrap; font-size: 12px; color: var(--muted); }
+html #app .syllabus-main .entry-status.is-complete { color: var(--green); }
+html #app [data-view="list"] .entry-status.is-todo { display: none; }
+html #app .syllabus-main .entry-actions { flex: none; gap: 0; margin: 0; }
+html #app .syllabus-main .entry-actions .icon-button { width: 30px; height: 30px; padding: 0; font-size: 14px; }
+html #app .syllabus-main [data-entry-preview][aria-pressed="true"] { background: var(--panel); color: var(--blue); }
+
+/* Tree lines */
+html #app .syllabus-main .entry-children { --tree: color-mix(in srgb, var(--ink) 28%, transparent); margin: 0 0 6px 17px; padding: 0 0 0 16px; border: 0; border-radius: 0; background: none; position: relative; }
+html #app .syllabus-main .entry-children > :is(.entry-level-toolbar, .entry-level-empty), html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node { position: relative; }
+html #app .syllabus-main .entry-children > :is(.entry-level-toolbar, .entry-level-empty)::after, html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node::after { content: ""; position: absolute; left: -16px; top: 0; bottom: -3px; border-left: 2px solid var(--tree); pointer-events: none; }
+html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node:last-child::after, html #app .syllabus-main .entry-children > .entry-level-empty::after { bottom: auto; height: 22px; }
+html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node::before, html #app .syllabus-main .entry-children > .entry-level-empty::before { content: ""; position: absolute; left: -16px; top: 20px; width: 16px; border-top: 2px solid var(--tree); }
+html #app .syllabus-main .entry-level-toolbar { justify-content: flex-start; align-items: center; gap: 4px 6px; padding: 4px 0; }
+html #app .syllabus-main .entry-level-toolbar > strong { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 600; }
+html #app .syllabus-main .entry-level-name { display: none; }
+html #app .syllabus-main .entry-level-toolbar .action-group { gap: 0; padding: 0; border: 0; border-radius: 4px; background: none; }
+html #app .syllabus-main .entry-level-toolbar .button { min-height: 28px; padding-inline: 8px; font-size: 12px; }
+html #app .syllabus-main .entry-level-toolbar .sort-control { width: auto; }
+html #app .syllabus-main .entry-level-toolbar select { min-height: 28px; max-width: 140px; padding: 0 4px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+html #app .syllabus-main .entry-level-empty { margin: 0; padding: 8px 10px; border-color: var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; }
+
+/* Syllabus grid: an open group shows its contents across the row beneath its card. */
+html #app [data-view="grid"] .syllabus-main .entry-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-flow: row dense; gap: 10px; }
+html #app [data-view="grid"] .syllabus-main .entry-tree-node.is-open { display: contents; }
+html #app [data-view="grid"] .syllabus-main .entry-tree-node { display: flex; flex-direction: column; }
+html #app [data-view="grid"] .syllabus-main .entry-tree-node > .entry-tile { flex: 1 0 auto; }
+html #app [data-view="grid"] .syllabus-main .entry-tile { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; min-height: 130px; padding: 12px; }
+html #app [data-view="grid"] .syllabus-main .entry-main { flex: 1 1 auto; flex-wrap: wrap; align-content: flex-start; }
+html #app [data-view="grid"] .syllabus-main .entry-tree-spacer { display: none; }
+html #app [data-view="grid"] .syllabus-main .item-expand-button { order: 2; margin-left: auto; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html #app [data-view="grid"] .syllabus-main .entry-open-button { order: 3; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 6px; }
+html #app [data-view="grid"] .syllabus-main .entry-copy { display: flex; flex-direction: column; gap: 4px; }
+html #app [data-view="grid"] .syllabus-main .entry-title-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+html #app [data-view="grid"] .syllabus-main .entry-title-row strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+html #app [data-view="grid"] .syllabus-main .entry-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; white-space: normal; }
+html #app [data-view="grid"] .syllabus-main .entry-actions { justify-content: flex-end; padding-top: 4px; border-top: 1px solid var(--line); }
+html #app [data-view="grid"] .syllabus-main .entry-children { grid-column: 1 / -1; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-left: 3px solid var(--tree); border-radius: 4px; background: color-mix(in srgb, var(--panel) 50%, var(--bg)); }
+html #app [data-view="grid"] .syllabus-main .entry-children > .entry-list > .entry-tree-node::before, html #app [data-view="grid"] .syllabus-main .entry-children > .entry-level-empty::before, html #app [data-view="grid"] .syllabus-main .entry-children > .entry-level-toolbar::after, html #app [data-view="grid"] .syllabus-main .entry-children > .entry-level-empty::after, html #app [data-view="grid"] .syllabus-main .entry-children > .entry-list > .entry-tree-node::after { content: none; }
+html #app [data-view="grid"] .syllabus-main .entry-level-name { display: inline; }
+html #app [data-view="grid"] .syllabus-main .entry-inline-preview { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+
+/* Syllabus table */
+html #app [data-view="table"] .syllabus-main { --cols: minmax(0, 1fr) 120px 100px 100px; --actions: 120px; }
+html #app [data-view="table"] .syllabus-main .view-table-head { grid-template-columns: var(--cols) var(--actions); gap: 10px; padding: 6px 7px 6px 69px; }
+html #app [data-view="table"] .syllabus-main .view-table-head > :last-child { margin-left: -4px; }
+html #app [data-view="table"] .syllabus-main .entry-list { gap: 0; }
+html #app [data-view="table"] .syllabus-main .entry-tile { min-height: 38px; padding-block: 1px; border-radius: 0; border-top-width: 0; }
+html #app [data-view="table"] .syllabus-main > .entry-list { border-top: 1px solid var(--line); }
+html #app [data-view="table"] .syllabus-main .entry-open-button { display: grid; grid-template-columns: var(--cols); gap: 10px; }
+html #app [data-view="table"] .syllabus-main .entry-copy { display: contents; }
+html #app [data-view="table"] .syllabus-main .entry-title-row { display: contents; }
+html #app [data-view="table"] .syllabus-main .entry-preview { display: none; }
+html #app [data-view="table"] .syllabus-main .type-label { overflow: hidden; text-overflow: ellipsis; padding: 0; background: none; font-size: 13px; font-weight: 400; }
+html #app [data-view="table"] .syllabus-main .entry-children { margin-bottom: 0; }
+html #app [data-view="table"] .syllabus-main .entry-actions { width: var(--actions); justify-content: flex-end; }
+
+@container syllabus (max-width: 640px) {
+  html #app [data-view="table"] .syllabus-main .view-table-head, html #app [data-view="table"] .syllabus-main .entry-open-button { grid-template-columns: minmax(0, 1fr) 84px; }
+  html #app [data-view="table"] .syllabus-main .view-table-head { grid-template-columns: minmax(0, 1fr) 84px var(--actions); }
+  html #app [data-view="table"] .syllabus-main :is(.type-label, .view-cell, .view-table-head > :nth-child(2), .view-table-head > :nth-child(4)) { display: none; }
+}
+
+@media (max-width: 760px) {
+  html #app .view-switcher button { width: 36px; height: 36px; }
+  html .challenge-controls { grid-template-columns: minmax(0, 1fr) auto auto; }
+  html .challenge-controls .view-switcher { grid-column: 3; grid-row: 2; }
+  html #app .community-search-row > [type="submit"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  html #app .community-card .view-expand { width: 38px; height: 38px; }
+  html #app > .contents-page > .contents-toolbar { gap: 2px 6px; }
+  html #app > .contents-page > .contents-toolbar > .contents-tools { display: contents; }
+  html #app > .contents-page > .contents-toolbar .sort-control { order: 2; flex: 1 1 140px; }
+  html #app > .contents-page > .contents-toolbar .view-switcher { order: 3; margin-left: auto; }
+  html #app .side-actions [data-side-edit], html #app .side-actions [data-side-delete] { display: inline-flex; }
+  html #app .tree-tools .button { min-height: 34px; padding-inline: 6px; font-size: 12px; }
+  html #app > .contents-page > .contents-toolbar select { width: 100%; max-width: none; }
+  /* Edit and Delete move into the preview so each row fits on one line. */
+  html #app .syllabus-main .entry-actions :is([data-edit], [data-delete]) { display: none; }
+  html #app .syllabus-main .entry-actions .icon-button { width: 36px; height: 40px; }
+  html #app .syllabus-main .entry-tile { gap: 2px; min-height: 48px; padding: 3px 2px 3px 4px; }
+  html #app .syllabus-main .entry-main { gap: 4px; }
+  html #app .syllabus-main .item-expand-button { flex-basis: 28px; width: 28px; height: 40px; }
+  html #app .syllabus-main .entry-tree-spacer { flex-basis: 4px; width: 4px; }
+  html #app [data-view="list"] .syllabus-main .type-label { display: none; }
+  html #app .syllabus-main .entry-children { margin-left: 10px; padding-left: 10px; }
+  html #app .syllabus-main .entry-children > :is(.entry-level-toolbar, .entry-level-empty)::after, html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node::after { left: -10px; }
+  html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node::before, html #app .syllabus-main .entry-children > .entry-level-empty::before { left: -10px; top: 23px; width: 10px; }
+  html #app .syllabus-main .entry-children > .entry-list > .entry-tree-node:last-child::after { height: 25px; }
+  html #app .syllabus-main .entry-level-toolbar .button, html #app .syllabus-main .entry-level-toolbar select { min-height: 36px; }
+  html #app [data-view="table"] .syllabus-main { --actions: 72px; }
+  html #app [data-view="grid"] .syllabus-main .entry-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  html #app [data-view="grid"] .syllabus-main .entry-tile { padding: 10px; }
+  html #app [data-view="grid"] .syllabus-main .entry-children { margin: 0; padding: 6px 8px 8px; }
+}

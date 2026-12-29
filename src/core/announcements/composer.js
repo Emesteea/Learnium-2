@@ -147,6 +147,7 @@ export async function renderComposer(content, ctx, existing = null) {
   const managed = await api(`${BASE}/manage`);
   const storage = managed.storage;
   const formatsAvailable = Array.isArray(managed.formats);
+  const placementsAvailable = Array.isArray(managed.bannerPlacements);
   if (!alive()) return;
   const isDraft = !existing || ['draft', 'pending'].includes(existing.status);
   const restored = takeDraft(accountId);
@@ -154,6 +155,7 @@ export async function renderComposer(content, ctx, existing = null) {
     format: existing ? formatOf(existing) : formatsAvailable ? '' : 'media',
     formatting: existing?.formatting?.length ? existing.formatting : existing?.body ? [{ text: existing.body }] : [],
     dismissible: existing?.dismissible !== false,
+    bannerPlacement: existing?.bannerPlacement === 'home' ? 'home' : 'all',
     title: existing?.title || '',
     body: existing?.body || '',
     kind: existing?.kind || 'info',
@@ -174,6 +176,7 @@ export async function renderComposer(content, ctx, existing = null) {
   if (state.format === undefined) state.format = state.blocks?.length ? 'media' : 'message';
   state.formatting ||= state.body ? [{ text: state.body }] : [];
   state.dismissible ??= true;
+  state.bannerPlacement ??= 'all';
   const attached = new Set((existing?.blocks || []).map((b) => b.mediaId).filter(Boolean));
   let dirty = Boolean(restored);
   let saving = false;
@@ -269,8 +272,9 @@ export async function renderComposer(content, ctx, existing = null) {
             <label class="field" data-end><span>Expiration date and time</span><input type="datetime-local" name="endsAt" value="${esc(state.endsAt)}"><small>Time zone: ${esc(timezone)}</small></label>
           </div>
           ${check('pinned', 'Pin to the top of Announcements', state.pinned)}
-          ${note ? '<p class="small-muted">Short notes are shown as a banner across Learnium and in the Announcements list.</p>' : check('banner', 'Also show as a banner across Learnium', state.banner)}
-          ${formatsAvailable ? `<div data-dismissible>${check('dismissible', 'Allow learners to close the banner', state.dismissible, 'Turn this off to keep the banner visible until it expires or you remove it.')}</div>` : ''}
+          ${note ? `<p class="small-muted">Short notes are shown as a banner${placementsAvailable ? '' : ' across Learnium'} and in the Announcements list.</p>` : check('banner', placementsAvailable ? 'Also show as a banner' : 'Also show as a banner across Learnium', state.banner)}
+          ${formatsAvailable ? `<div class="community-form" data-dismissible>${placementsAvailable ? `<label class="field"><span>Where to show the banner</span><select name="bannerPlacement">${options([['all', 'Show across all pages'], ['home', 'Show only on the home page']], state.bannerPlacement)}</select><small>The home page includes Dashboard and My challenges.</small></label>`
+            : '<p class="small-muted">Choosing where to show the banner will be available after the Learnium service is updated.</p>'}${check('dismissible', 'Allow learners to close the banner', state.dismissible, 'Turn this off to keep the banner visible until it expires or you remove it.')}</div>` : ''}
           ${note ? '' : check('commentsEnabled', 'Allow comments', state.commentsEnabled)}
         </section>
         <div class="form-error" data-error role="alert"></div>
@@ -715,7 +719,7 @@ export async function renderComposer(content, ctx, existing = null) {
             title: note ? '' : state.title, body: state.body, kind: state.kind, audience: state.audience,
             banner: note || state.banner, pinned: state.pinned, commentsEnabled: note ? false : state.commentsEnabled,
             blocks: blocks.map(serializeBlock), action, startsAt, endsAt,
-            ...(formatsAvailable ? { format, dismissible: state.dismissible, formatting: state.formatting } : {}),
+            ...(formatsAvailable ? { format, dismissible: state.dismissible, formatting: state.formatting, ...(placementsAvailable ? { bannerPlacement: state.bannerPlacement } : {}) } : {}),
             ...(existing ? { revision: state.revision } : {}),
           };
           saving = true;

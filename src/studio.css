@@ -331,23 +331,26 @@ html .explorer-button {
     top: 0;
     left: var(--rail-width);
   }
-  /* The explorer button is a tab on the outer edge of the rail, or of the open explorer. */
+  /* The explorer button stays in the top-left corner beside the rail, even while the explorer is open. */
   html .explorer-button {
-    top: 8px;
+    top: 0;
     left: var(--rail-width);
     z-index: 22;
     width: 28px;
-    height: 40px;
-    border-left: 0;
-    border-radius: 0 6px 6px 0;
-    background: var(--rail);
-    border-color: var(--rail-line);
-    color: var(--rail-ink);
-    transition: left .18s ease-out;
+    height: 30px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 0 0 6px 0;
+    background: var(--bg);
+    color: var(--muted);
   }
-  html .explorer-button:hover { background: var(--rail-active); color: var(--rail-ink); }
-  html .explorer-button svg { width: 17px; height: 17px; }
-  html #app-shell.explorer-open > .explorer-button { left: calc(var(--rail-width) + var(--explorer-width)); }
+  html .explorer-button svg { width: 16px; height: 16px; }
+  html .explorer-button.is-open { border-color: transparent; border-radius: 0; background: transparent; color: var(--blue); }
+  html .explorer-button:hover, html .explorer-button.is-open:hover { background: var(--blue-light); color: var(--ink); }
+  html .explorer-bar { padding: 0 2px 0 30px; }
+  html .explorer-bar > strong { font-size: 10.5px; }
+  html .explorer-tool { width: 21px; }
   html .explorer-backdrop { inset: 0 0 0 var(--rail-width); }
 
   html #app-shell.has-explorer-button > .app-announcements,
@@ -544,8 +547,6 @@ html .compact-progress .dashboard-panel { margin: 8px 0 0; }
   html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) > .app-announcements { grid-row: 1; align-self: start; }
   html #app-shell:has(> .app-announcements):not(:has(> .drive-warning-banner:not([hidden]))) > #app { grid-row: 1; margin-top: var(--announcement-height, 0px); }
 
-  html .explorer-button.is-open { background: #d7c4a3; border-color: #d7c4a3; color: #1c2826; }
-  html .explorer-button.is-open:hover { background: #cbb48c; }
   html #app-shell > .topbar .main-navigation a.is-active { box-shadow: inset 3px 0 #d7c4a3; }
 }
 

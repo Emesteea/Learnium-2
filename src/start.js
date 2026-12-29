@@ -3,6 +3,7 @@ import './profile.css';
 import './community.css';
 import './challenge-tiles.css';
 import './studio.css';
+import './views.css';
 import './core/info-links.js';
 import { loadBranding } from './core/branding.js';
 

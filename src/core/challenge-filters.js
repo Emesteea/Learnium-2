@@ -94,8 +94,8 @@ export function challengeFilterMarkup(challenges, filters, group, saved = []) {
   </div>`;
 }
 
-export function groupedChallengesMarkup(challenges, group, renderCard) {
-  if (!group) return `<div class="challenge-grid">${challenges.map(renderCard).join('')}</div>`;
+export function groupedChallengesMarkup(challenges, group, renderCard, head = '') {
+  if (!group) return `<div class="challenge-grid">${head}${challenges.map(renderCard).join('')}</div>`;
   const groups = new Map();
   for (const challenge of challenges) {
     let key;
@@ -114,7 +114,7 @@ export function groupedChallengesMarkup(challenges, group, renderCard) {
     groups.get(key).items.push(challenge);
   }
   return [...groups.values()].sort((a, b) => naturalCompare(a.label, b.label)).map((item) =>
-    `<section class="challenge-group"><h3>${esc(item.label)} <span>${item.items.length}</span></h3><div class="challenge-grid">${item.items.map(renderCard).join('')}</div></section>`
+    `<section class="challenge-group"><h3>${esc(item.label)} <span>${item.items.length}</span></h3><div class="challenge-grid">${head}${item.items.map(renderCard).join('')}</div></section>`
   ).join('');
 }
 

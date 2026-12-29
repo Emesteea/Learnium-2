@@ -493,3 +493,22 @@ test('closed banners are remembered and notify again resets them', async () => {
   for (const x of [a, fixed, hidden]) await ok(`/announcement-feed/${x.id}/action`, 'owner', { action: 'delete' });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM announcement_notifications').get().n, 0);
 });
+
+test('banners can be limited to the home page', async () => {
+  assert.deepEqual((await ok('/announcement-feed/manage', 'owner')).bannerPlacements, ['all', 'home']);
+  const input = { format: 'message', title: 'Welcome', body: 'Hello', action: 'publish', banner: true };
+  const plain = (await ok('/announcement-feed', 'owner', input)).announcement;
+  assert.equal(plain.bannerPlacement, 'all');
+  db.prepare('DELETE FROM announcement_placements').run();
+  assert.equal((await ok('/announcements')).items.find((x) => x.id === plain.id).bannerPlacement, 'all');
+  assert.equal((await call('/announcement-feed', 'owner', { ...input, bannerPlacement: 'elsewhere' })).status, 400);
+
+  const a = (await ok('/announcement-feed', 'owner', { ...input, bannerPlacement: 'home' })).announcement;
+  assert.equal(a.bannerPlacement, 'home');
+  assert.equal((await ok('/announcements')).items.find((x) => x.id === a.id).bannerPlacement, 'home');
+  assert.equal((await ok(`/announcement-feed/${a.id}/action`, 'owner', { action: 'notify' })).announcement.bannerPlacement, 'home');
+  assert.equal((await ok(`/announcement-feed/${a.id}/edit`, 'owner', { action: 'save' })).announcement.bannerPlacement, 'home');
+  assert.equal((await ok(`/announcement-feed/${a.id}/edit`, 'owner', { action: 'save', bannerPlacement: 'all' })).announcement.bannerPlacement, 'all');
+  for (const x of [a, plain]) await ok(`/announcement-feed/${x.id}/action`, 'owner', { action: 'delete' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM announcement_placements').get().n, 0);
+});

@@ -1,3 +1,4 @@
+import { pinAdminHeader } from '../community/admin-sticky.js';
 import '../../announcements.css';
 import { getCommunityConnection } from '../session.js';
 import { api, post, assertAccount } from '../community/api.js';
@@ -7,7 +8,7 @@ import { confirmAction, showToast, closeDialog } from '../dom.js';
 import {
   BASE, BLOCKS, KINDS, announcementLink, adminAnnouncementLink, dateTime, badges, blockHtml, pollHtml, reactionsHtml, createMediaLoader,
 } from './content.js';
-import { formatOf, formatLabel, isDismissible, noteHtml, formattedHtml, announcementLabel } from './format.js';
+import { formatOf, formatLabel, isDismissible, homeOnly, noteHtml, formattedHtml, announcementLabel } from './format.js';
 import { pageTitle } from '../branding.js';
 import {
   isOutdated, legacyAnnouncements, isUnread, markAnnouncementsRead, refreshAnnouncementNotifications, unreadAnnouncementCount,
@@ -440,7 +441,7 @@ function personName(ctx, id, name) {
 }
 
 function adminSummary(a) {
-  const banner = a.banner ? `Banner · ${isDismissible(a) ? 'Closable' : 'Cannot be closed'}` : 'No banner';
+  const banner = a.banner ? `Banner · ${isDismissible(a) ? 'Closable' : 'Cannot be closed'}${homeOnly(a) ? ' · Home page only' : ''}` : 'No banner';
   return `<span>${esc(formatLabel(a))}</span><span>${esc(banner)}</span>`;
 }
 
@@ -476,6 +477,7 @@ function renderDetail(content, a, ctx) {
   ctx.media.mount(content, (a.blocks || []).map((b) => b.media));
   bindReactions(content, [a], ctx);
   if (ctx.admin) {
+    pinAdminHeader(content.parentElement);
     bindManagement(content, [a], ctx, async (action) => {
       if (action === 'delete') location.hash = adminAnnouncementLink();
       else await ctx.reload();
@@ -685,6 +687,7 @@ async function renderManage(content, ctx, status = '', page = 1) {
       <div class="community-actions">${managementActions(a)}</div>
     </article>`).join('') : '<div class="empty-state"><h2>No announcements here</h2><p>Create an announcement to share news with learners.</p></div>'}</div>
     ${pagination(data)}`;
+  if (ctx.admin) pinAdminHeader(content.parentElement);
   const reload = (nextStatus = status, nextPage = page) => renderManage(content, ctx, nextStatus, nextPage).catch(toastError);
   content.querySelector('[data-status]').onchange = (event) => reload(event.target.value, 1);
   content.querySelectorAll('[data-page]').forEach((button) => {
@@ -727,6 +730,7 @@ async function renderModeration(content, ctx, page = 1) {
       <button type="button" class="button button-quiet button-small" data-report-action="dismiss" data-id="${esc(r.id)}">Dismiss report</button></div>
     </article>`).join('') : '<div class="empty-state"><h2>No open reports</h2><p>Reported announcement comments and questions will appear here.</p></div>'}</div>
     ${pagination(data)}`;
+  if (ctx.admin) pinAdminHeader(content.parentElement);
   content.querySelectorAll('[data-page]').forEach((button) => {
     button.onclick = () => renderModeration(content, ctx, Number(button.dataset.page)).catch(toastError);
   });
@@ -758,6 +762,7 @@ async function renderLive(content, ctx, page = 1) {
       <div class="community-actions"><a class="button button-secondary button-small" href="${adminAnnouncementLink('view', a.id)}">Open</a></div>
     </article>`).join('') : '<div class="empty-state"><h2>No published announcements</h2><p>Announcements that learners can read will appear here.</p></div>'}</div>
     ${pagination(data)}`;
+  if (ctx.admin) pinAdminHeader(content.parentElement);
   content.querySelectorAll('[data-page]').forEach((button) => {
     button.onclick = () => renderLive(content, ctx, Number(button.dataset.page)).catch(toastError);
   });

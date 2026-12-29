@@ -1,4 +1,5 @@
 import { getAll } from '../db.js';
+import { bindDetails, bindViewSwitcher, detailsButton, detailsPanel, isExpanded, viewOf, viewSwitcher, viewTableHead } from '../views.js';
 import { getModule, listModules } from '../modules.js';
 import { getCommunityConnection as getConnection } from '../session.js';
 import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
@@ -232,22 +233,47 @@ function read(path) {
   return api(path, { anonymous: !user });
 }
 
+const tableHead = () => viewTableHead(['Challenge', 'Creator and level', 'Category', 'Activity']);
+
+function addViewSwitcher(content, place) {
+  content.dataset.view = viewOf('community');
+  if (!place) return;
+  place.querySelector(':scope > .view-switcher')?.remove();
+  place.insertAdjacentHTML('beforeend', viewSwitcher('community'));
+  bindViewSwitcher(place.lastElementChild, 'community', (view) => { content.dataset.view = view; });
+}
+
 function card(l) {
+  const key = `community:${l.id}`;
+  const entries = `${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}`;
+  const more = detailsPanel(key, esc(l.description || 'Open this challenge to preview its content.'), [
+    ['Creator', esc(l.creator.name)],
+    ['Category', esc(l.category || '')],
+    ['Level', esc(difficulty(l.difficulty))],
+    ['Language', esc(l.language || '')],
+    ['Contents', esc(entries)],
+    ['Updated', l.updatedAt ? esc(date(l.updatedAt)) : ''],
+    ['Activity', esc(`${l.likes} likes · Added by ${l.additions}${l.comments === undefined ? '' : ` · ${l.comments} comments`}`)],
+    ['Tags', (l.tags || []).map((tag) => `#${esc(tag)}`).join(' ')],
+  ], `<a class="button button-primary button-small" href="${link(l.id)}">Open challenge →</a>`);
   const copied = copiesOf(l.id).length > 0;
   const official = l.source === 'official';
-  return `<article class="community-card ${official ? 'community-card-official' : ''}" data-card="${esc(l.id)}" ${challengeTileAttributes(l.moduleId, official ? 'official' : 'community')}>
+  return `<article class="community-card ${official ? 'community-card-official' : ''}${isExpanded(key) ? ' is-expanded' : ''}" data-card="${esc(l.id)}" ${challengeTileAttributes(l.moduleId, official ? 'official' : 'community')}>
     <div class="community-card-top"><span class="eyebrow">${moduleIcon(l.moduleId)} ${esc(discipline(l.moduleId))}</span><span class="community-badges">${official ? '<span class="community-badge official">✓ Official · Learnium team</span>' : '<span class="community-badge is-community">Community</span>'}${l.featured ? '<span class="community-badge">Featured</span>' : ''}</span></div>
     <a class="community-card-open" href="${link(l.id)}"><h3>${esc(l.title)}</h3><p>${esc(l.description || 'Open this challenge to preview its content.')}</p></a>
     <p class="community-card-by">By ${esc(l.creator.name)} · ${esc(difficulty(l.difficulty))} · ${l.entryCount} ${l.entryCount === 1 ? 'entry' : 'entries'}</p>
+    <span class="view-cell">${esc(l.category || '—')}</span>
     ${l.tags?.length ? `<div class="community-tags">${l.tags.slice(0, 4).map((tag) => `<span>#${esc(tag)}</span>`).join('')}</div>` : ''}
     <div class="community-card-footer"><span>♡ ${l.likes} · Added by ${l.additions}</span>
-      <button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>
+      <span class="community-card-tools"><button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>${detailsButton(key, l.title)}</span>
     </div>
     ${copied ? '<div class="community-copied">✓ In this profile</div>' : ''}
+    ${more}
   </article>`;
 }
 
 function bindCards(container, items, changed) {
+  bindDetails(container, '.community-card');
   container.querySelectorAll('[data-favourite]').forEach((button) => {
     button.onclick = async () => {
       const listing = items.find((item) => item.id === button.dataset.favourite);
@@ -292,6 +318,7 @@ async function renderDiscover(content, alive, section = 'discover') {
     <div data-results aria-live="polite"></div>`;
   const form = content.querySelector('form');
   content.parentElement.querySelector(':scope > .page-sticky')?.append(form);
+  addViewSwitcher(content, form.querySelector('.community-search-row'));
   const results = content.querySelector('[data-results]');
   let request = 0;
   let timer;
@@ -359,7 +386,7 @@ async function renderDiscover(content, alive, section = 'discover') {
         paged = fixed === 'official' ? official : community;
         pagedSource = fixed;
         items = [...paged.items];
-        const body = `${items.length ? `<div class="community-grid" data-main-grid>${items.map(card).join('')}</div>` : empty(fixed)}${paged.hasMore ? moreButton : ''}`;
+        const body = `${items.length ? `<div class="community-grid" data-main-grid>${tableHead()}${items.map(card).join('')}</div>` : empty(fixed)}${paged.hasMore ? moreButton : ''}`;
         html = fixed === 'official'
           ? `<section class="community-section community-official-section" data-browse-section="official">${officialHeading(`<span class="small-muted">${count(paged.total)}</span>`)}${body}</section>`
           : `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><span class="small-muted">${count(paged.total)}</span></div>${body}</section>`;
@@ -370,11 +397,11 @@ async function renderDiscover(content, alive, section = 'discover') {
         const communityItems = (community?.items || []).slice(0, 6);
         items = [...officialItems, ...communityItems];
         if (officialItems.length) {
-          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${officialItems.map(card).join('')}</div></section>`;
+          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${tableHead()}${officialItems.map(card).join('')}</div></section>`;
         }
         if (community && (communityItems.length || !filtered)) {
           html += `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><div class="community-actions"><span class="small-muted">${count(community.total)}</span>${community.total > communityItems.length ? '<a href="#/community/challenges">View all community challenges →</a>' : ''}</div></div>
-            ${communityItems.length ? `<div class="community-grid" data-main-grid>${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
+            ${communityItems.length ? `<div class="community-grid" data-main-grid>${tableHead()}${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
         }
       }
       results.innerHTML = html;
@@ -449,8 +476,9 @@ async function renderFavourites(content, alive) {
   const available = items.filter((item) => item.available !== false);
   const unavailable = items.filter((item) => item.available === false);
   content.innerHTML = `<p class="small-muted">Your favourites are private to your Google account.</p>
-    <div class="community-grid">${available.map(card).join('')}</div>
+    <div class="community-grid">${available.length ? tableHead() : ''}${available.map(card).join('')}</div>
     ${unavailable.length ? `<section class="community-section"><h2>No longer available</h2><div class="community-admin-list">${unavailable.map((item) => `<article class="community-admin-row"><div class="community-admin-info"><h3>Challenge no longer available</h3><p class="small-muted">The creator or a moderator removed this challenge. Any copy you added is still in your challenges.</p></div><button type="button" class="button button-secondary button-small" data-remove-favourite="${esc(item.id)}">Remove favourite</button></article>`).join('')}</div></section>` : ''}`;
+  if (available.length) addViewSwitcher(content, content.firstElementChild);
   bindCards(content, available, (listing) => {
     if (!listing.favourited) renderFavourites(content, alive).catch(toastError);
   });

@@ -6,7 +6,7 @@ import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';
 import { startAnnouncementNotifications, refreshAnnouncementNotifications, isBannerDismissed, dismissBanner } from './announcements/notifications.js';
 import { startNotifications } from './notifications.js';
-import { formatOf, isDismissible, noteHtml, formattedHtml, announcementLabel } from './announcements/format.js';
+import { formatOf, isDismissible, homeOnly, noteHtml, formattedHtml, announcementLabel } from './announcements/format.js';
 
 let started = false;
 let state = { accountId: null, user: null };
@@ -175,12 +175,21 @@ function syncProfiles() {
 }
 
 let bannerHtml = '';
+let onHomePage = true;
+
+// Dashboard and My challenges count as the home page for banners limited to it.
+export function setBannerPage(home) {
+  if (home === onHomePage) return;
+  onHomePage = home;
+  if (announcements.some(homeOnly)) renderAnnouncements();
+}
 
 function renderAnnouncements() {
   let box = document.querySelector('#app-announcements');
   const time = Date.now();
   const current = announcements.filter((a) => {
     if (Date.parse(a.startsAt) > time || (a.endsAt && Date.parse(a.endsAt) <= time)) return false;
+    if (!onHomePage && homeOnly(a)) return false;
     if (a.audience === 'signed-in' && !state.accountId) return false;
     if (a.audience === 'signed-out' && state.accountId) return false;
     return !isDismissible(a) || !isBannerDismissed(a);
