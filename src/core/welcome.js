@@ -53,7 +53,7 @@ function showWelcome(message = '', retry = null) {
   root.innerHTML = `
     <header class="welcome-header">
       <div class="welcome-brand"><span class="brand-mark" aria-hidden="true">${esc(brandMark())}</span><span><strong>${esc(getBranding().name)}</strong><small>${esc(getBranding().tagline)}</small></span></div>
-      <a class="button button-secondary button-small" href="${base()}about.html">Help &amp; About</a>
+      <a href="${base()}about.html">Help &amp; About</a>
     </header>
     <main class="welcome-main">
       <section class="welcome-intro">
