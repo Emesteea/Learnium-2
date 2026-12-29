@@ -71,6 +71,7 @@ function addFile(metadata, content) {
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
       acceptDownloads: true,
     });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     let offline = false;
     const cookies = new Map();
 

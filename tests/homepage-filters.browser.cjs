@@ -9,6 +9,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin === new URL(BASE).origin) return route.continue();
@@ -82,6 +83,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.click('[data-challenge-tab=active]');
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#challenge-controls-toggle');
     await page.locator('[data-more-challenge-filters]').click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.selectOption('#challenge-filter-module', 'chess');

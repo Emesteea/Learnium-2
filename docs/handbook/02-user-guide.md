@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar. The owner can change the website name, tagline, and logo in **Admin → Settings**.
+On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar, and on tablets and phones the five main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
 A typical learning flow is:
 
@@ -19,13 +19,13 @@ A typical learning flow is:
 2. Open the challenge and divide it into Items, such as units or topics.
 3. Add or import lessons, notes, exercises, and other material.
 4. Study and practise, marking content complete as you go.
-5. Review your progress on the challenge dashboard and the homepage.
+5. Review your progress on the challenge dashboard and the **Dashboard** page.
 
 ## Create and manage challenges
 
 Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **Import challenge** beside it adds a challenge from an exported challenge file, a backup, or a module AI template. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
-The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
+The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. These controls stay at the top of the screen while you scroll. On phones, select **Filters** beside the search box to reach the filters, grouping, and sorting. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
 Use a challenge's actions menu to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
@@ -33,7 +33,7 @@ Use a challenge's actions menu to pin it, edit it, open its settings, export it,
 
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the button below the logo, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the button below the logo, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the button stays highlighted in the left rail while the explorer is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
@@ -102,7 +102,7 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 
 ## Disciplines
 
-Open **Modules** in the navigation rail or top bar to read about each available module and how to use it.
+Open **Modules** in the main navigation to read about each available module and how to use it.
 
 ### Build a challenge with an AI assistant
 
@@ -155,7 +155,7 @@ See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import
 
 ## Community
 
-Use **Community** in the navigation rail or top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
+Use **Community** in the main navigation to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
 
 - **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
 - Sign in with Google to favourite, like, comment, or report. These actions use your Learnium account and work without connecting Google Drive. Favourites are private to your Learnium account.
@@ -166,9 +166,19 @@ Use **Community** in the navigation rail or top bar to browse free official and 
 
 ## Track progress
 
-Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile, challenges and entries completed, and practice time in total and over the last 7 days.
+Each challenge has a dashboard showing progress and practice activity relevant to its discipline. It starts folded into a **Challenge progress** bar that shows the completion percentage. Select the bar to open or close the full overview.
 
-The homepage dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, it shows a single panel. With several, it adds each discipline's progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
+The **Dashboard** page covers the current profile:
+
+- **Overview:** overall progress, active and completed challenges, entries completed, practice sessions, and practice time in total and over the last 7 and 30 days.
+- **Practice activity:** a daily chart for the last 14 days, active days in the last 30, and your current and longest streaks. A streak continues until the end of the day after your last practice.
+- **Recent sessions:** your five latest sessions. Select one to open it.
+- **Needs attention:** active challenges past their target date, due within 14 days, or without activity for 14 days or more.
+- **Challenges:** a table of progress, entries, sessions, practice time, last activity, and target date. Select a row to open that challenge. On smaller screens the rows become cards.
+
+Charts and streaks count practice sessions only. Reading or completing an entry without a practice session does not add to them.
+
+The dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, the overview takes that discipline's name and colour. With several, **By module** shows each discipline's challenges, entries, practice time, and last use, with progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
 
 ### Challenge tiles
 

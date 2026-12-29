@@ -361,3 +361,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/studio.css` restyles the existing structure and class names. On wide screens the top bar becomes a side rail, and the file explorer opens beside that rail. `src/core/page-measure.js` treats a side rail as having no height above the page.
 - **Verification:** Unit tests, the frontend build, and browser checks of the homepage, explorer, modules, syllabus tools, Community, announcements, profiles, administration, and account reset. Dialogs stay above the synchronisation notice so their actions remain reachable.
 - **References:** Branch `cursor/036-full-layout-redesign-e681`, pull request [#36](https://github.com/Emesteea/Learnium-2/pull/36).
+
+## 2026-12-29 — Dashboard tab and lighter challenge list
+
+- **Changes:** Platform-wide progress moved to its own **Dashboard** tab, first in the navigation, with activity, streaks, recent sessions, module details, a challenge table, and challenges needing attention. **My challenges** has a shorter heading, one sticky control bar, and horizontal rows. The explorer button in the rail stays visible and closes the explorer. Challenge dashboards fold into a bar that shows the percentage. Phones get a bottom navigation bar, a single **Filters** button, smaller headings, and larger controls.
+- **Decisions and reasons:** The owner approved these adjustments to the layout experiment. The Dashboard uses only existing records, and trends use practice sessions because entries have no completion date. A profile without challenges still opens My challenges, where it can create one.
+- **Alternatives considered:** A collapsible menu for the five tabs on phones. A bottom bar keeps every tab one tap away.
+- **Techniques:** The Dashboard is a second page inside the `home` view, so synchronised changes still refresh it. `sessionStorage` remembers the chosen page in the browser tab. The collapsible challenge dashboard comes from `layout/new-layout-2` and lives in the shared syllabus.
+- **Verification:** Unit tests, the frontend build, and browser checks on desktop and phone sizes.
+- **References:** Branch `cursor/037-dashboard-tab-and-lighter-challenges-e681`, targeting `cursor/036-full-layout-redesign-e681`.

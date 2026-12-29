@@ -1,7 +1,14 @@
 // Shared steps for browser tests that use the welcome page and separate Google flows.
 const setupHandlers = new WeakSet();
 
-async function enterGuest(page) {
+// Tests of other features start on My challenges. tests/dashboard.browser.cjs covers the Dashboard start page.
+async function startOnChallenges(context) {
+  await context.addInitScript(() => {
+    try { sessionStorage.setItem('learnium2-home-page', 'challenges'); } catch { /* Pages without storage. */ }
+  });
+}
+
+async function enterGuest(page, { dashboard = false } = {}) {
   if (!setupHandlers.has(page)) {
     setupHandlers.add(page);
     // Regression tests for other features postpone the optional account setup.
@@ -13,7 +20,7 @@ async function enterGuest(page) {
   if (await page.locator('#learnium-welcome [data-welcome-guest]').count()) {
     await page.click('#learnium-welcome [data-welcome-guest]');
   }
-  await page.waitForSelector('#app-shell:not([hidden]) #new-challenge');
+  await page.waitForSelector(dashboard ? '#app-shell:not([hidden]) .home-page' : '#app-shell:not([hidden]) #new-challenge');
 }
 
 // Complete sign-in after clicking a sign-in button, then connect Drive through its settings.
@@ -56,4 +63,4 @@ async function signOut(page) {
   await page.waitForSelector('#learnium-welcome [data-welcome-guest]', { timeout: 30000 });
 }
 
-module.exports = { enterGuest, finishSignIn, signOut };
+module.exports = { startOnChallenges, enterGuest, finishSignIn, signOut };

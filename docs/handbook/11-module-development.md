@@ -180,7 +180,7 @@ Progress also accepts optional `summary` and `detail` text to replace the genera
 - Aim for three to five meaningful metrics in the main dashboard. This is a guideline, and Core displays every metric supplied in `metrics`. Put secondary statistics in `details`.
 - Show learning progress, activity, or achievement. Tools such as editors and viewers do not need their own statistics.
 - Every section is optional. Omit progress when a discipline is based on ongoing practice and has no meaningful completion measure. Omitted sections leave no empty placeholders.
-- Place the dashboard below the workspace heading. Core keeps progress first, followed by metrics, insights, and additional details. On narrow screens these sections stack.
+- Place the dashboard below the workspace heading. The shared syllabus folds it into a collapsible bar and reads the percentage for that bar from the rendered progress ring. Core keeps progress first, followed by metrics, insights, and additional details. On narrow screens these sections stack.
 - Use the shared renderer and its styles. `renderDashboardMetric(metric)` is also exported if a module needs the same metric presentation elsewhere. Keep specialised visualisations outside the main dashboard or scope any additional styles to the module.
 - Core escapes all supplied text, including icons. Pass plain values rather than HTML.
 

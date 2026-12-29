@@ -84,8 +84,8 @@ export function challengeFilterMarkup(challenges, filters, group) {
   return `<div class="challenge-filters" role="search" aria-label="Filter challenges">
     <div class="challenge-filter-row">
       <label class="challenge-search"><span class="visually-hidden">Search challenges</span><input type="search" id="challenge-filter-search" data-challenge-filter="search" placeholder="Search challenges…" value="${esc(filters.search)}"></label>
-      <label><span class="visually-hidden">Discipline</span><select id="challenge-filter-module" data-challenge-filter="module">${options(choices.module, filters.module)}</select></label>
-      <label><span class="visually-hidden">Group challenges</span><select id="challenge-group" data-challenge-group>${options([['', 'No grouping'], ['module', 'Group by discipline'], ['category', 'Group by category'], ['difficulty', 'Group by difficulty']], group)}</select></label>
+      <label class="challenge-filter-option"><span class="visually-hidden">Discipline</span><select id="challenge-filter-module" data-challenge-filter="module">${options(choices.module, filters.module)}</select></label>
+      <label class="challenge-filter-option"><span class="visually-hidden">Group challenges</span><select id="challenge-group" data-challenge-group>${options([['', 'No grouping'], ['module', 'Group by discipline'], ['category', 'Group by category'], ['difficulty', 'Group by difficulty']], group)}</select></label>
       <button type="button" class="button button-secondary challenge-more-filters" id="challenge-more-filters" data-more-challenge-filters aria-expanded="${filtersOpen}" aria-controls="challenge-advanced-filters">More filters${advanced ? ` (${advanced})` : ''}</button>
         <div class="challenge-advanced-filters" id="challenge-advanced-filters" ${filtersOpen ? '' : 'hidden'}>
           <label class="field"><span>Category</span><select id="challenge-filter-category" data-challenge-filter="category">${options(choices.category, filters.category)}</select></label>

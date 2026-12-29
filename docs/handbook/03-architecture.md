@@ -58,7 +58,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`. Reloading other views returns to the homepage. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
@@ -107,7 +107,7 @@ Learnium-2/
 | `modules.js` | Validates registered modules, lists available and planned disciplines, and looks up a challenge's module |
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
 | `module-data.js` | Saves one JSON document per module and challenge through `context.storage` |
-| `dashboard.js` | Calculates and renders platform-wide progress |
+| `dashboard.js` | Calculates and renders the Dashboard page from existing records |
 | `module-colors.js` | Holds the module and reserved colours, and identifies own, Community, and official challenges |
 | `branding.js` | Loads and applies the website name, tagline, and logo |
 | `challenge-import.js` | Imports a challenge from the homepage |
@@ -170,7 +170,7 @@ Learnium-2/
 
 `src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
 
-`src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page.
+`src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page. `--sticky-top` follows the lower edge of the top bar and announcement banner while scrolling.
 
 `src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

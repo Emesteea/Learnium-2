@@ -51,6 +51,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
       permissions: ['clipboard-read', 'clipboard-write'],
     });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     const cookies = new Map();
     const state = { denyPublishing: false };
     await context.addInitScript(() => {

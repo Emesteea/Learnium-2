@@ -31,6 +31,7 @@ const HOLD_STEP_MS = 70;
 const PRESS_EXPIRES_MS = 1000;
 
 const phone = window.matchMedia('(max-width: 860px)');
+const rail = window.matchMedia('(min-width: 981px)');
 const expanded = new Set();
 const state = {
   open: false,
@@ -248,7 +249,12 @@ export function refreshExplorer() {
   shell.classList.toggle('explorer-locked', isLocked());
   // On phones the panel covers the page, so keep the spacing to avoid a jump.
   shell.classList.toggle('has-explorer-button', isAvailable() && (!visible || phone.matches));
-  openButton.hidden = !isAvailable() || visible;
+  // Beside the navigation rail the button stays in place and also closes the explorer.
+  openButton.hidden = !isAvailable() || (visible && !rail.matches);
+  openButton.classList.toggle('is-open', visible);
+  openButton.setAttribute('aria-expanded', String(visible));
+  openButton.setAttribute('aria-label', visible ? 'Close file explorer' : 'Open file explorer');
+  openButton.title = visible ? 'Close file explorer' : 'Open file explorer (Ctrl+Shift+E)';
   panel.inert = !visible;
   updateContentsButtons();
   if (!visible) return;
@@ -453,10 +459,16 @@ export function startExplorer(options) {
   openButton.className = 'explorer-button';
   openButton.title = 'Open file explorer (Ctrl+Shift+E)';
   openButton.setAttribute('aria-label', 'Open file explorer');
+  openButton.setAttribute('aria-controls', panel.id);
   openButton.innerHTML = UI_ICONS.explorer;
   shell.querySelector('#app').before(openButton, backdrop, panel);
 
   openButton.addEventListener('click', () => {
+    // However the explorer was opened, a second click closes it.
+    if (isVisible()) {
+      toggleExplorer(state.scope);
+      return;
+    }
     toggleExplorer('full');
     panel.querySelector('[data-explorer-action="close"]')?.focus({ preventScroll: true });
   });
@@ -468,6 +480,7 @@ export function startExplorer(options) {
   });
   document.addEventListener('keydown', onShortcut);
   document.addEventListener('keydown', onJumpKey);
+  rail.addEventListener('change', refreshExplorer);
   phone.addEventListener('change', () => {
     if (phone.matches) state.open = false;
     refreshExplorer();

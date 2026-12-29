@@ -75,7 +75,7 @@ Mathematics and Music appear in the discipline list as under development and can
 
 The current application includes:
 
-- A homepage with platform-wide progress and challenge management.
+- A dashboard with platform-wide progress and a homepage for challenge management.
 - The four discipline modules listed above.
 - One default profile, with the option to create two more.
 - Optional Learnium accounts through Google sign-in, guest use with automatic transfer of guest data on sign-in, and synchronisation of all profiles through one separately connected Google Drive.

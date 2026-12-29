@@ -36,13 +36,24 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     const fits = async (label) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label} overflows`);
 
     await page.goto(BASE);
-    await enterGuest(page);
+    await enterGuest(page, { dashboard: true });
+    const nav = async (id) => { await page.click(`#nav-${id}`); await page.waitForSelector(`#nav-${id}.is-active`); };
     await page.waitForSelector('#empty-new-challenge');
     assert.equal(await page.locator('.global-dashboard').count(), 0, 'a blank profile has no statistics');
+    assert.equal(await page.locator('.main-navigation a').first().getAttribute('id'), 'nav-dashboard');
     await shot('01-blank');
+    await nav('dashboard');
+    await page.waitForSelector('[data-dashboard-create]');
+    await nav('my-challenges');
 
     await add([{ moduleId: 'chess', title: 'My chess' }]);
+    await page.waitForSelector(tile('My chess'));
+    assert.equal(await page.locator('.global-dashboard').count(), 0, 'My challenges has no dashboard');
+    // A fresh start with challenges opens the Dashboard.
+    await page.evaluate(() => sessionStorage.removeItem('learnium2-home-page'));
+    await page.reload();
     await page.waitForSelector('.global-dashboard.is-single');
+    assert.equal(await page.getAttribute('#nav-dashboard', 'aria-current'), 'page');
     assert.equal(await page.locator('.dashboard-module').count(), 0);
     assert.equal(await page.locator('.dashboard-ring:visible').count(), 1);
     await shot('02-single');
@@ -54,8 +65,8 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
 
     const copy = (source, name) => ({ listingId: `listing-${name}`, title: name, creatorName: name, version: 1, ...(source ? { source } : {}) });
     await add([
-      { moduleId: 'general-learning', title: 'My history', pinned: true },
-      { moduleId: 'web-development', title: 'My web' },
+      { moduleId: 'general-learning', title: 'My history', pinned: true, targetDate: '2020-01-01' },
+      { moduleId: 'web-development', title: 'My web', targetDate: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10) },
       { moduleId: 'rubiks-cube', title: 'My cube' },
       { moduleId: 'chess', title: 'Shared chess', community: copy('community', 'Ana') },
       { moduleId: 'rubiks-cube', title: 'Shared cube', community: copy('', 'Ben') },
@@ -64,10 +75,44 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
       { moduleId: 'chess', title: 'Finished official', completed: true, community: copy('official', 'Learnium') },
       { moduleId: 'web-development', title: 'Finished web', completed: true },
     ]);
-    await page.waitForSelector(tile('Older official'));
+    await page.evaluate(async (base) => {
+      const { getAll, put } = await import(/* @vite-ignore */ `${base}src/core/db.js`);
+      const owner = (await getAll('challenges')).find((row) => row.title === 'My history');
+      const entries = (await getAll('entries')).filter((row) => row.challengeId === owner.id);
+      const entry = entries.find((row) => row.type === 'quiz') || entries.find((row) => row.type !== 'item');
+      await put('entries', { ...entry, completed: true });
+      for (const [i, days] of [0, 0, 1, 2, 4, 5, 8, 9, 12].entries()) {
+        const at = new Date(Date.now() - days * 864e5 - 60000).toISOString();
+        await put('sessions', { id: `s${i}`, challengeId: owner.id, entryId: entry.id, kind: 'quiz', status: 'completed', startedAt: at, completedAt: at, durationSeconds: 300 + ((i * 7) % 5) * 420, total: 4, correct: 3, answers: [] });
+      }
+      window.dispatchEvent(new Event('learnium-storage-data-changed'));
+    }, new URL(BASE).pathname);
+    await page.waitForSelector('.dashboard-recent li');
+    assert.match(await page.textContent('.dashboard-activity'), /3 days/);
+    assert.equal(await page.locator('.dashboard-attention .is-overdue').count(), 1);
+    assert.equal(await page.locator('.dashboard-attention .is-upcoming').count(), 1);
+    assert.equal(await page.locator('[data-dashboard-row]').count(), 8);
+    await shot('04-dashboard');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await shot('04-dashboard-dark');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     assert.deepEqual((await names()).sort(), ['Chess', 'General', "Rubik's Cube", 'Web Development']);
     assert.equal(await page.locator('.dashboard-module .dashboard-ring:visible').count(), 4);
     assert.equal(await page.locator('.dashboard-module-bar:visible').count(), 0);
+
+    // A row opens its challenge with the overview folded, and going back returns to My challenges.
+    await page.locator('[data-dashboard-row]', { hasText: 'My history' }).locator('td').nth(2).click();
+    await page.waitForSelector('.syllabus-progress');
+    assert.equal(await page.locator('.module-dashboard').isVisible(), false);
+    assert.equal(await page.textContent('.compact-progress-value'), await page.textContent('.module-dashboard .dashboard-ring span'));
+    await shot('04-challenge-folded');
+    await page.click('.syllabus-progress > summary');
+    await page.waitForSelector('.module-dashboard');
+    await page.click('[data-mark]');
+    await page.waitForSelector('[data-mark].is-complete');
+    await page.waitForSelector('.syllabus-progress[open]');
+    await page.click('[data-back]');
+    await page.waitForSelector(tile('Older official'));
 
     assert.equal(await style(tile('My chess'), 'borderLeftColor'), 'rgb(184, 134, 11)');
     assert.equal(await style(tile('My web'), 'borderLeftColor'), 'rgb(204, 109, 31)');
@@ -86,11 +131,20 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
 
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
+      await nav('dashboard');
       const bars = await page.$$eval('.dashboard-module-bar', (nodes) => nodes.map((node) => node.getBoundingClientRect()).map((box) => ({ y: box.y, width: box.width })));
       assert.equal(bars.length, 4);
       assert.ok(bars.every((bar, i) => bar.width > width * 0.7 && (!i || bar.y > bars[i - 1].y)), JSON.stringify(bars));
       assert.equal(await page.locator('.dashboard-module .dashboard-ring:visible').count(), 0);
       await fits(`${width}px`);
+      assert.equal(await style('[data-dashboard-row]', 'display'), 'grid');
+      await shot(`06-dashboard-dark-${width}`);
+      await nav('my-challenges');
+      await fits(`challenges at ${width}px`);
+      assert.equal(await page.locator('#challenge-sort').isVisible(), false);
+      await page.click('#challenge-controls-toggle');
+      assert.equal(await page.locator('#challenge-sort').isVisible(), true);
+      await page.click('#challenge-controls-toggle');
       const rows = await page.$$eval('.challenge-card', (cards) => cards.map((card) => ['.eyebrow', '[data-challenge-menu]'].map((selector) => card.querySelector(selector).getBoundingClientRect())).map(([label, menu]) => label.top < menu.bottom && menu.top < label.bottom));
       assert.ok(rows.every(Boolean), `the menu left the title row at ${width}px`);
       await shot(`06-phone-dark-${width}`);
@@ -104,6 +158,10 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
 
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await page.waitForTimeout(100);
+    assert.ok(Math.abs((await page.locator('.challenge-controls').boundingBox()).y) < 1, 'controls stay at the top');
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.click('[data-challenge-tab="completed"]');
     await page.waitForSelector(tile('Finished official'));
     const green = await style(tile('Finished web'), 'backgroundColor');
@@ -111,6 +169,7 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     assert.equal(await style(tile('Finished official'), 'borderTopColor'), await style(tile('Finished web'), 'borderTopColor'));
     assert.equal(await page.locator(`${tile('Finished official')} .community-badge.official`).count(), 1);
     await shot('08-completed');
+    await nav('dashboard');
 
     // Challenges from modules this version does not have still count as used.
     await page.evaluate(async (base) => {

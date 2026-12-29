@@ -61,3 +61,26 @@ test('totals cover entries and practice time for current challenges only', () =>
   assert.deepEqual(summary.practice, { total: 1800, week: 600 });
   assert.equal(summary.percent, 50);
 });
+
+test('activity, streaks, and attention come from saved sessions and dates', () => {
+  const now = new Date(2026, 11, 28, 12).getTime();
+  const ago = (days) => new Date(2026, 11, 28 - days, 10).toISOString();
+  const summary = dashboardSummary([
+    challenge('late', 'general-learning', { targetDate: '2026-12-25', updatedAt: ago(1) }),
+    challenge('soon', 'chess', { targetDate: '2026-12-30', updatedAt: ago(40) }),
+    challenge('idle', 'chess', { updatedAt: ago(20) }),
+    challenge('done', 'chess', { completed: true, targetDate: '2026-01-01', updatedAt: ago(90) }),
+  ], data({
+    sessions: [1, 2, 10, 11, 12, 40].map((days) => ({ id: `s${days}`, challengeId: 'late', completedAt: ago(days), durationSeconds: 60 })),
+  }), now);
+  assert.equal(summary.activity.sessions, 6);
+  assert.equal(summary.activity.month, 300);
+  assert.equal(summary.activity.activeDays, 5);
+  assert.equal(summary.activity.streak, 2);
+  assert.equal(summary.activity.longestStreak, 3);
+  assert.equal(summary.activity.days.at(-2).sessions, 1);
+  assert.equal(summary.activity.recent.length, 5);
+  assert.deepEqual(summary.attention.map((row) => [row.id, row.kind]), [['late', 'overdue'], ['soon', 'upcoming'], ['idle', 'idle']]);
+  assert.equal(summary.challenges.at(-1).id, 'done');
+  assert.equal(summary.modules.find((module) => module.id === 'general-learning').practice, 360);
+});

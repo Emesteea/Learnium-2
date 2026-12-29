@@ -5,6 +5,14 @@ export function measurePage() {
   const app = shell.querySelector('#app');
   const root = document.documentElement.style;
 
+  // On the side-rail layout a banner can scroll away, so sticky controls follow its real edge.
+  const followBanner = () => {
+    const bottom = document.querySelector('#app-announcements')?.getBoundingClientRect().bottom || 0;
+    const topbar = parseFloat(root.getPropertyValue('--topbar-height')) || 0;
+    root.setProperty('--sticky-top', `${Math.max(topbar, Math.round(bottom))}px`);
+  };
+  window.addEventListener('scroll', followBanner, { passive: true });
+
   const measure = () => {
     const announcements = document.querySelector('#app-announcements');
     const headerBox = header.getBoundingClientRect();
@@ -13,6 +21,7 @@ export function measurePage() {
     root.setProperty('--topbar-height', `${sideRail || header.offsetHeight === 0 ? 0 : header.offsetHeight}px`);
     root.setProperty('--announcement-height', `${announcements?.offsetHeight || 0}px`);
     root.setProperty('--page-top', `${Math.round(app.getBoundingClientRect().top + window.scrollY)}px`);
+    followBanner();
   };
 
   if (typeof ResizeObserver !== 'undefined') {

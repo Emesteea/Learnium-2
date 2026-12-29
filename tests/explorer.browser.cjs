@@ -32,6 +32,7 @@ async function seed(page) {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : { args: ['--no-sandbox'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     let banner = true;
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -114,6 +115,7 @@ async function seed(page) {
     assert.deepEqual(scrolling, [true, true], 'separate scrolling');
     await page.evaluate(() => { document.querySelector('.explorer-body').scrollTop = 0; });
     await shot('02-home-open-expanded');
+    assert.equal(await page.getAttribute('#explorer-button', 'aria-expanded'), 'true');
     await action('collapse');
     assert.equal(await page.locator(`${PANEL} .explorer-row`).count(), 4);
 
@@ -155,6 +157,9 @@ async function seed(page) {
     await action('lock');
     assert.equal(await page.locator(`${PANEL} [data-explorer-action="close"]`).isDisabled(), true);
     await page.keyboard.press('Control+Shift+E');
+    assert.equal(await isOpen(), true);
+    await page.click('#explorer-button');
+    await page.locator('.toast', { hasText: 'Unlock it to close it' }).first().waitFor();
     assert.equal(await isOpen(), true);
     await page.reload();
     await page.waitForSelector('.challenge-card');
@@ -617,6 +622,13 @@ async function seed(page) {
     await action('close');
     await waitOpen(false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'explorer-button');
+    // The rail button closes the explorer however it was opened.
+    for (const opener of ['#explorer-button', '[data-tree-toggle]']) {
+      await page.click(opener);
+      await waitOpen(true);
+      await page.click('#explorer-button');
+      await waitOpen(false);
+    }
     for (const [name, title] of [['Chess tactics', line], ['Chess tactics', 'Before every move'], ['Web basics', tools[0]], ['Cube solving', 'Timed solves']]) {
       await page.click('#explorer-button');
       await waitOpen(true);

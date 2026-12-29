@@ -76,6 +76,8 @@ node tests/dashboard.browser.cjs
 
 `tests/accounts.browser.cjs` covers the welcome page, guest transfer, separate sign-in and Drive connections, multiple devices, storage cleanup and restore, disconnection, sign-out, and migration of existing users.
 
+Browser tests for other features call `startOnChallenges` from `tests/helpers/browser-account.cjs` so that the app opens on My challenges. `tests/dashboard.browser.cjs` covers the Dashboard start page.
+
 Set `PLAYWRIGHT_MODULE` to the Playwright module location, `CHROMIUM_PATH` to a browser executable, and `LEARNIUM_TEST_URL` to another app address if needed. If the development server uses a custom authentication service, set `LEARNIUM_TEST_AUTH_URL` for the synchronisation test.
 
 For interface changes, use the application in a browser and follow the affected flow from beginning to end. Check related screens that display the same data. Depending on the change, verify:

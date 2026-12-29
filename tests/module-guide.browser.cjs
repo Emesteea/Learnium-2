@@ -13,6 +13,7 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.addInitScript(() => {
       window.loadTestModule = (path) => {
         const matches = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => new URL(name).pathname === path);

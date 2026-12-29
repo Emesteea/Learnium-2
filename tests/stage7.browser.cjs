@@ -9,6 +9,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : { args: ['--no-sandbox'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await require('./helpers/browser-account.cjs').startOnChallenges(context);
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin === new URL(BASE).origin) return route.continue();
