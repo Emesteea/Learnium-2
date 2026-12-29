@@ -613,6 +613,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       }
       if (tab === 'activity') {
         await owner.page.click('[data-activity-category=comments]');
+        await owner.page.waitForSelector('#admin-panel [name=status]', { state: 'attached' });
+        await owner.page.click('.admin-filter-toggle');
         await owner.page.waitForSelector('#admin-panel [name=status]');
         await noOverflow(owner, 'admin comments mobile');
         await screenshot(owner, 'admin-comments-mobile');

@@ -104,6 +104,7 @@ Learnium-2/
 | --- | --- |
 | `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
 | `categories.js`, `category-manager.js` | List, check, rename, and delete personal challenge categories, and show the category manager |
+| `views.js` | Grid, list, and table view choices, the view switcher, and expandable card details |
 | `challenges.js` | Challenge creation form and discipline selection |
 | `modules.js` | Validates registered modules, lists available and planned disciplines, and looks up a challenge's module |
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
@@ -174,7 +175,9 @@ Learnium-2/
 
 `src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page. `--sticky-top` follows the lower edge of the top bar and announcement banner while scrolling.
 
-Main pages wrap their header in a `.page-sticky` element directly inside the page root. Community and Announcements move their search controls into it after binding them. `src/core/sticky-nav.js` measures pinned headers, adds the `is-compact` class to a syllabus `.sticky-row`, and builds the `.compact-bar` for other pages after `#app`. Controls in that bar forward their events to the original controls and copy none of their identifiers or `data-` attributes. It also sets the browser tab title, except on Announcements, which set their own. `src/core/location-path.js` renders the location path and fits it to the available width. The shared syllabus navigates through the same checks as the file explorer, so unfinished work is saved or confirmed first. Both are styled in `src/core/sticky-nav.css`.
+Cards and entries keep the same markup in every view, and `src/views.css` lays them out from the `data-view` attribute on their container.
+
+Main pages wrap their header in a `.page-sticky` element directly inside the page root. `src/core/community/admin-sticky.js` moves an administration page's own heading and controls into an `.admin-sticky` element. Community and Announcements move their search controls into it after binding them. `src/core/sticky-nav.js` measures pinned headers, adds the `is-compact` class to a syllabus `.sticky-row`, and builds the `.compact-bar` for other pages after `#app`. Controls in that bar forward their events to the original controls and copy none of their identifiers or `data-` attributes. It also sets the browser tab title, except on Announcements, which set their own. `src/core/location-path.js` renders the location path and fits it to the available width. The shared syllabus navigates through the same checks as the file explorer, so unfinished work is saved or confirmed first. Both are styled in `src/core/sticky-nav.css`.
 
 `src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

@@ -13,7 +13,7 @@ To run the application locally, see [Development and deployment](06-development-
 
 On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar, and on tablets and phones the five main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
-When you scroll down a long page, its main navigation and actions stay at the top. The main pages keep their own compact header there, and other pages show a slim bar until you scroll back up.
+When you scroll down a long page, its main navigation and actions stay at the top. The main pages and most Admin Panel pages keep their own compact header there, and other pages show a slim bar until you scroll back up.
 
 A typical learning flow is:
 
@@ -31,13 +31,15 @@ Choose a category from the **Category** list, or select **＋ New category…** 
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. All of these controls are shown together. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. These controls stay at the top of the screen while you scroll. On phones, select **Filters** beside the search box to reach the filters, grouping, and sorting. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
+Use the three view buttons beside the controls to show challenges as a **grid**, a **list**, or a **table**. The grid is the default and shows each challenge's discipline, title, and progress. Select a challenge to open it, or select its arrow to see its description, category, difficulty, dates, and activity. Community and syllabus pages have the same views, and each of these three areas remembers its own choice.
+
 Use a challenge's actions menu to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the small tab at the top edge of the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the tab moves to the edge of the open explorer and stays highlighted, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the small sidebar icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the icon stays in that corner while the explorer is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
@@ -80,6 +82,8 @@ At the top level of a challenge and inside every Item, use:
 In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an import to place content in the level where you started the import. To place it elsewhere, enter a path from the challenge root, such as `Basics > First layer`. Chess uses a workbook with separate sheets for its content types.
 
 You can sort entries, and manual order lets you drag entries to rearrange them within the same level. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+
+The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. On a wide screen, the panel beside the list summarises your progress and offers the next unfinished entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
 
 ### Tool groups
 

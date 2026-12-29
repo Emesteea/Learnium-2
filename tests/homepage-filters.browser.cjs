@@ -94,6 +94,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('#modal-root .dialog', { state: 'detached' });
     await page.reload();
     await page.waitForSelector('#new-challenge');
+    await page.click('[data-view-choice="list"]');
     assert.match(await page.locator('.challenge-card', { hasText: 'Daily reading' }).innerText(), /Books/);
 
     // Managing categories updates the challenges and the active filter.

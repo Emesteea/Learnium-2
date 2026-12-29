@@ -142,7 +142,7 @@ export function startStickyNav() {
       if (copy.matches('.challenge-tab')) continue;
       if (copy.matches('button')) {
         if (!copy.matches('.compact-back') && copy.textContent !== text(source)) copy.textContent = text(source);
-      else if (source === info.tabs) {
+      } else if (source === info.tabs) {
         [...source.querySelectorAll('.challenge-tab')].forEach((tab, i) => {
           const option = copy.options[i];
           if (option && option.text !== text(tab)) option.text = text(tab);

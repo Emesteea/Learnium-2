@@ -74,6 +74,8 @@ node tests/notifications.browser.cjs
 node tests/explorer.browser.cjs
 node tests/dashboard.browser.cjs
 node tests/sticky-nav.browser.cjs
+node tests/views.browser.cjs
+node tests/admin-headers.browser.cjs
 ```
 
 `tests/accounts.browser.cjs` covers the welcome page, guest transfer, separate sign-in and Drive connections, multiple devices, storage cleanup and restore, disconnection, sign-out, and migration of existing users.

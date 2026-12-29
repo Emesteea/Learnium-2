@@ -4,7 +4,7 @@ Community is a free section of Learnium 2 where learners discover, copy, and pub
 
 ## Browsing challenges
 
-Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. All filters are visible in the pinned header, except at 760 px and below, where **Filters** opens them. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
+Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. All filters are visible in the pinned header, except at 760 px and below, where **Filters** opens them and the keyboard's search key submits a search. The [view buttons](05-design-and-modules.md#views-and-the-syllabus-layout) beside search apply to Discover, both challenge tabs, and Favourites. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
 
 ## How it works
 
@@ -133,6 +133,8 @@ The owner has these additional sections:
 
 Usernames throughout the panel open the user details dialog for the owner, administrators, and moderators (`src/core/community/admin-users.js`). Anonymous names are linked only for the owner. The dialog offers **View activity**, **View comments**, and **Copy user ID**, plus **View feedback** and **Copy email** for the owner. Depending on permissions, it also offers **Change role**, **Suspend** or **Restore access**, **Hide all comments**, and **Remove all comments**.
 
+Most administration pages keep their title, actions, and filters in view while scrolling; see [Sticky navigation](05-design-and-modules.md#sticky-navigation-and-location-path).
+
 The panel also supports bulk moderation, CSV exports, and filtering the activity log.
 
 Usage statistics are collected by `src/core/analytics.js`. The browser sends general events and does not send learning content. Users can turn collection off in **Settings → Usage statistics**. Visitor and daily activity records expire after 90 days; aggregated daily counts expire after two years. The owner can clear usage statistics in **Admin → Settings** by typing **CLEAR**. This deletes the visit, visitor, and daily usage records. Users, Community challenges, comments, feedback, and account activity stay.
@@ -160,6 +162,8 @@ The format, the closable banner setting, and message formatting are stored in th
 Media and content announcements hold up to 12 elements: text, important notes, images with captions, vertical or landscape videos with captions, polls, questions and answers, downloadable attachments, and external links. Images must be PNG, JPEG, GIF, or WebP and no larger than 5 MB. Videos must be MP4 or WebM, about 60 seconds or shorter (the server allows up to 61 seconds), and no larger than 15 MB. Downloadable attachments, including PDFs, can be up to 15 MB and use supported document, data, image, or ZIP formats.
 
 Publishers can publish immediately or schedule a future date and time. An announcement remains available permanently unless an expiration date is set. Publishers can also pin it, choose its audience, turn comments on or off, show it as a banner, edit it, unpublish it, archive it, or delete it. Archived announcements can be restored as drafts. For Short note, Title and message, and Media and content announcements, the publisher can choose whether learners may close the banner. A banner that cannot be closed stays visible until the announcement expires or is unpublished, archived, or deleted.
+
+When a banner is on, **Where to show the banner** offers **Show across all pages**, the default, or **Show only on the home page**, which covers Dashboard and My challenges. The choice is stored in the `announcement_placements` table, and announcements without a record appear on all pages. The option needs the updated Worker.
 
 Banners stay fixed below the top bar while the page scrolls behind them. When several banners are shown, the banner area is limited in height and scrolls internally. Closing a banner hides only that banner and leaves the announcement unread. The closed state is tied to the announcement's last update, so editing the announcement shows the same banner again without changing whether it was read. Signed-in users' closed banners are stored in the `announcement_dismissals` table and apply across their devices; guests' closed banners are stored in their browser.
 

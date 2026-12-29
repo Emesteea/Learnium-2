@@ -455,6 +455,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
 
     step('home page, dark theme, and narrow screens');
     await bob.page.click('#nav-my-challenges');
+    await bob.page.click('[data-view-choice="list"]');
     await bob.page.waitForSelector('.challenge-community-source');
     assert.equal(new URL(bob.page.url()).hash, '');
     await screenshot(bob, 'home-mobile');

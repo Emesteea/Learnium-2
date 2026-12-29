@@ -26,6 +26,10 @@ function slimField(field) {
     field.title = name;
     return;
   }
+  if (control.matches('select') && field.parentElement.children.length === 1) {
+    field.classList.add('is-labelled');
+    return;
+  }
   label.classList.add('admin-field-extra');
   control.title = name;
   if (control.matches('input')) {

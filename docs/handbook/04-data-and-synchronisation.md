@@ -50,6 +50,8 @@ Modules use two main storage patterns:
 
 Each saved challenge category is one `settings` record with the key `challenge-category:<lowercase name>` and the name as its value. Separate records let categories added on different devices both survive synchronisation, and full backups include them. A challenge still stores its category name in `category`, and any name in use is listed even without a saved record. Creating, editing, or deleting a challenge saves its category, so the category remains after its last challenge leaves it. Renaming or deleting a category rewrites that field on its challenges.
 
+The chosen view for each area is a `settings` record with the key `view:challenges`, `view:community`, or `view:syllabus` and the value `grid`, `list`, or `table`. Without a record the default applies.
+
 Shared syllabus attachments are stored as base64 data in `settings` under `<moduleId>-asset:<challengeId>:<assetId>`. The stored content type for a Reference remains `material`, so existing Material entries, imports, and backups stay readable.
 
 Store persistent data as JSON-compatible values so that it can be exported. Use Core storage and call `scheduleAutomaticBackup()` after direct writes; the shared syllabus and `context.storage` already do this.

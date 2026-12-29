@@ -397,3 +397,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Each category is its own `settings` record, so backups and synchronisation carry it without a database or Worker change. Categories in use are listed even before they are saved. The explorer tab uses the page's left padding, and banners gained a little more.
 - **Verification:** Unit tests including `tests/categories.test.js`, the frontend build, and browser checks for filters, categories, sticky navigation, the explorer, Community, Announcements, and administration on desktop and phone sizes.
 - **References:** Branch `cursor/040-categories-and-sticky-headers-e681`, built from `cursor/039-admin-separation-and-notifications-e681`.
+
+## 2026-12-29 — Grid, list, and table views, compact syllabus, and pinned administration headers
+
+- **Changes:** Added grid, list, and table views with expandable details to My challenges, Community, and the syllabus. The syllabus gained compact rows, a connected tree, Expand all and Collapse all, previews, and a side panel. The file explorer button became a smaller, plainer icon fixed in the top-left corner. Administration pages now pin their full set of actions and filters. Announcement banners can be limited to the home page.
+- **Decisions and reasons:** The owner wanted a choice of layouts, a denser syllabus, and an explorer button that stays in place. The earlier slim bar in administration left out most filters, so those pages now pin their real controls. Settings, Service health, challenge pages, and the editor keep the slim bar. The home page for banners covers Dashboard and My challenges.
+- **Alternatives considered:** Separate markup for each view, and copying every administration filter into the slim bar.
+- **Techniques:** CSS lays out the same markup from `data-view`. Each view choice is a `settings` record. `admin-sticky.js` gathers existing administration controls into one pinned header. The new D1 table `announcement_placements` stores banner placement, and missing records mean all pages.
+- **Verification:** Unit tests, the frontend and Worker builds, and browser checks with `tests/views.browser.cjs`, `tests/admin-headers.browser.cjs`, and related tests on desktop and phone sizes. The administration check fills every list and activity tab with enough rows to scroll.
+- **References:** Branch `cursor/041-views-syllabus-and-admin-headers-e681`, built from `cursor/040-categories-and-sticky-headers-e681`.

@@ -158,6 +158,7 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
 
+    await page.click('[data-view-choice="list"]');
     await page.evaluate(() => window.scrollTo(0, 400));
     await page.waitForTimeout(100);
     assert.ok(Math.abs((await page.locator('.home-sticky').boundingBox()).y) < 1, 'controls stay at the top');
