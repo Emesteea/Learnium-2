@@ -2,6 +2,7 @@ import { escapeHtml, formatDate, naturalCompare } from './utils.js';
 import { duration } from './syllabus/utils/index.js';
 import { listDisciplines, getModule, getChallengeModuleId } from './modules.js';
 import { moduleColor, moduleIcon } from './module-colors.js';
+import { quickOpen } from './selection-nav.js';
 
 const MODULES_SHOWN = 6;
 const ROWS_SHOWN = 8;
@@ -229,6 +230,7 @@ function tableRow(row) {
     ${cell('Practice', practiceTime(row.practice))}
     ${cell('Last activity', shortDate(row.lastAt))}
     ${cell('Target date', escapeHtml(formatDate(row.targetDate)) || '—')}
+    <td class="dashboard-open">${quickOpen(row.title)}</td>
   </tr>`;
 }
 
@@ -270,6 +272,6 @@ export function globalDashboard(challenges, data, { showAll = false, showAllChal
     ${section('recent', 'Recent sessions', recent)}
     ${single ? '' : section('by-module', 'By module', `<ul class="dashboard-modules" aria-label="Progress by module">${shown.map(moduleMarkup).join('')}</ul>${summary.modules.length > MODULES_SHOWN ? toggle('dashboard-show-all', showAll, `Show all ${summary.modules.length} modules`) : ''}`)}
   </div>
-  ${section('challenges', 'Challenges', `<table class="dashboard-table"><thead><tr>${['Challenge', 'Progress', 'Entries', 'Sessions', 'Practice', 'Last activity', 'Target date'].map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${tableRows.map(tableRow).join('')}</tbody></table>${summary.challenges.length > ROWS_SHOWN ? toggle('dashboard-show-all-challenges', showAllChallenges, `Show all ${summary.challenges.length} challenges`) : ''}`, `<span>${summary.total}</span>`)}
+  ${section('challenges', 'Challenges', `<table class="dashboard-table"><thead><tr>${['Challenge', 'Progress', 'Entries', 'Sessions', 'Practice', 'Last activity', 'Target date'].map((name) => `<th scope="col">${name}</th>`).join('')}<th scope="col"><span class="visually-hidden">Open</span></th></tr></thead><tbody>${tableRows.map(tableRow).join('')}</tbody></table>${summary.challenges.length > ROWS_SHOWN ? toggle('dashboard-show-all-challenges', showAllChallenges, `Show all ${summary.challenges.length} challenges`) : ''}`, `<span>${summary.total}</span>`)}
   </div>`;
 }

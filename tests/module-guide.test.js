@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { browseModules } from '../src/core/module-guide/browse.js';
 import { COMMON_TYPES, PRACTICE_TYPES, isSharedType } from '../src/core/syllabus/utils/index.js';
 import { createSyllabusCommunity } from '../src/core/syllabus/data/community.js';
 import { challengePrompt, exampleChallenge, guideTools, SHARED_TOOLS, UNSUPPORTED_SHARED_TOOLS } from '../src/core/module-guide/template.js';
@@ -121,4 +122,18 @@ test('import fills defaults and explains problems', () => {
   fails(make([{ id: 'a', type: 'line', title: 'Bad', pgn: '1. e5' }], { moduleId: 'chess' }), /Entry 1 "Bad".*Illegal/, byId('chess'));
   fails(make([{ id: 'a', type: 'cube-algorithm', title: 'Bad', cube: { moves: 'Q' } }], { moduleId: 'rubiks-cube' }), /Entry 1 "Bad": cube/, byId('rubiks-cube'));
   fails(make([{ id: 'a', type: 'coding-workspace', title: 'Bad', web: { code: { files: [{ path: 'run.exe', content: '' }] } } }], { moduleId: 'web-development' }), /Entry 1 "Bad"/, byId('web-development'));
+});
+
+test('modules can be searched and sorted', () => {
+  const list = [
+    { id: 'b', name: 'Beta', guide: { summary: 'Second', tools: [{ label: 'Timer' }] } },
+    { id: 'a', name: 'Alpha', guide: { summary: 'First' } },
+    { id: 'c', name: 'Gamma', guide: { tools: [{ label: 'One' }, { label: 'Two' }] } },
+  ];
+  const ids = (options) => browseModules(list, options).map((m) => m.id).join('');
+  assert.equal(ids({}), 'bac');
+  assert.equal(ids({ search: 'timer' }), 'b');
+  assert.equal(ids({ sort: 'name-asc' }), 'abc');
+  assert.equal(ids({ sort: 'name-desc' }), 'cba');
+  assert.equal(ids({ sort: 'tools' }), 'cba');
 });

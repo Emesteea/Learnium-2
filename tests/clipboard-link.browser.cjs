@@ -172,7 +172,7 @@ const SHOTS = process.env.LINK_SHOTS;
     await onPage('a');
     await page.keyboard.press('ArrowRight');
     await page.waitForSelector('[data-tile="b"]');
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
     await onPage('b');
     await page.click('[data-expand="a"]');
     await gone(tree('b'));

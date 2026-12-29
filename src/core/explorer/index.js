@@ -11,7 +11,7 @@ import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
 } from './tree.js';
 import { jumpDirection, jumpTarget } from './jump.js';
-import { clipboardKey, MOD, nudge, reveal, showMenu } from '../selection.js';
+import { clipboardKey, MOD, nudge, reveal, showMenu, stepBack } from '../selection.js';
 import { nextIndex } from '../selection-nav.js';
 import { heldEntries, holdEntries, isCut, moveProblem, pasteEntries } from '../syllabus/features/transfer-ui.js';
 
@@ -491,20 +491,42 @@ function onTreeKey(event) {
   };
   const twist = () => { toggleExpanded(twisty.dataset.explorerToggle); rest(findLink(place)); };
   const fail = (error) => showToast(error.message, 'error');
+  const here = currentLocation();
+  const shared = here && place.challengeId === here.challengeId && linked()?.canSelect() ? linked() : null;
   switch (event.key) {
     case 'ArrowUp': case 'ArrowDown': case 'Home': case 'End': {
       const next = nextIndex(all, index, event.key);
+      // Above the first entry of the open level, the selection is cleared.
+      if (event.key === 'ArrowUp' && shared && place.entryId && shared.selected().length) {
+        const before = all[index - 1];
+        if (before && locationKey(placeOf(before)) === locationKey(here)) {
+          if (!event.repeat) { rest(before); void follow(here, true); }
+          break;
+        }
+      }
       if (next === index && event.key.startsWith('Arrow')) nudge(up ? -1 : 1, panel.querySelector('.explorer-body'));
       else go(all[next]);
       break;
     }
-    case 'ArrowRight':
-      if (twisty && !isOpen) twist();
-      else if (isOpen || (!twisty && row.classList.contains('is-challenge'))) go(row.parentElement.querySelector(':scope > ul .explorer-link'));
+    case 'ArrowRight': {
+      if (event.shiftKey) return;
+      if (event.repeat || following) break;
+      const isHere = locationKey(place) === locationKey(here);
+      if (isHere && shared) {
+        // The level is already open, so continue with its first entry.
+        const child = row.parentElement.querySelector(':scope > ul .explorer-link');
+        if (!child) { if (twisty && !isOpen) twist(); break; }
+        const to = placeOf(child);
+        rest(child);
+        if (entryById(to.entryId)?.type === 'item') { setExpanded([to.entryId], true); refreshExplorer(); void follow(to, false); }
+        else void openFromExplorer(to.challengeId, to.entryId);
+      } else if (twisty && !isOpen) twist();
+      else if (!isHere) void openFromExplorer(place.challengeId, place.entryId);
       break;
+    }
     case 'ArrowLeft':
-      if (isOpen) twist();
-      else go(row.parentElement.parentElement.closest('li')?.querySelector(':scope > .explorer-row .explorer-link'));
+      if (event.shiftKey) return;
+      if (!event.repeat) treeBack(row);
       break;
     case 'F2':
       if (place.entryId) entryAction('edit', place); else host.editChallenge?.(place.challengeId);
@@ -520,10 +542,91 @@ function onTreeKey(event) {
   event.preventDefault();
 }
 
-// Esc closes an explorer that covers the page or holds the keyboard focus.
+const restOn = (place) => {
+  const node = findLink(place);
+  if (!node) return;
+  node.focus({ preventScroll: true });
+  revealRow(node.parentElement, true);
+};
+
+// Collapses one container, then clears the selection, then goes back.
+function treeBack(row) {
+  if (following || openingEntry) return;
+  const place = placeOf(row.querySelector('.explorer-link'));
+  const here = currentLocation();
+  const shared = here && place.challengeId === here.challengeId && linked()?.canSelect() ? linked() : null;
+  const parentRow = row.parentElement.parentElement.closest('li')?.querySelector(':scope > .explorer-row');
+  const parent = parentRow && placeOf(parentRow.querySelector('.explorer-link'));
+  const isOpen = row.querySelector('[data-explorer-toggle]')?.classList.contains('is-open');
+  const collapse = (to) => {
+    setExpanded([to.entryId || challengeKey(to.challengeId)], false);
+    refreshExplorer();
+    restOn(to);
+  };
+
+  if (shared) {
+    const level = shared.level();
+    if (place.entryId && place.entryId !== level && sharedItems().has(place.entryId) && isOpen) { collapse(place); return; }
+    if (place.entryId && place.entryId !== level && parent?.entryId && parent.entryId !== level && sharedItems().has(parent.entryId)) {
+      setExpanded([parent.entryId], false);
+      refreshExplorer();
+      restOn(parent);
+      void follow(parent, true);
+      return;
+    }
+    if (shared.selected().length) { restOn(here); void follow(here, true); return; }
+    void backFromTree();
+    return;
+  }
+
+  const inActivity = here && place.challengeId === here.challengeId && linked();
+  if (inActivity && locationKey(place) === locationKey(here)) { void backFromTree(); return; }
+  // Top-level challenges stay expanded on the home page, so the next step closes the explorer.
+  const keepChallenges = host.getView().view === 'home';
+  if (isOpen && (place.entryId || !keepChallenges)) { collapse(place); return; }
+  if (parent && (parent.entryId || (state.scope === 'full' && !keepChallenges))) {
+    collapse(parent);
+    cursor = parent;
+    paintSelection();
+    return;
+  }
+  if (cursor && !row.classList.contains('is-current')) {
+    cursor = null;
+    paintSelection();
+    const marked = panel.querySelector('.explorer-row.is-current .explorer-link');
+    if (marked) restOn(placeOf(marked)); else document.querySelector('#app')?.focus({ preventScroll: true });
+    return;
+  }
+  void backFromTree();
+}
+
+async function backFromTree() {
+  const before = currentLocation();
+  if (!stepBack() || !before || !isVisible()) return;
+  // Keep the keyboard in the explorer on the row just left.
+  for (let i = 0; i < 20 && locationKey(currentLocation()) === locationKey(before); i += 1) {
+    if (document.querySelector('#modal-root .dialog')) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  if (locationKey(currentLocation()) === locationKey(before)) return;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  if (isVisible()) restOn(findLink(before) ? before : currentLocation() || before);
+}
+
+// Esc pressed inside the explorer follows the same steps as the left arrow.
 export function escapeExplorer(event) {
-  if (!panel || !isVisible() || isLocked()) return false;
-  if (!phone.matches && !panel.contains(event.target)) return false;
+  if (!panel || !isVisible()) return false;
+  // On phones the explorer covers the page.
+  if (phone.matches) { runAction('close'); return true; }
+  const row = event.target.closest?.('.explorer-row');
+  if (!row) return false;
+  treeBack(row);
+  return true;
+}
+
+// The last step back, available only on the home page.
+export function closeExplorerAtHome() {
+  if (!panel || !isVisible() || isLocked() || host.getView().view !== 'home') return false;
   runAction('close');
   return true;
 }

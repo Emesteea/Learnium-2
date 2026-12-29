@@ -1,7 +1,7 @@
 import './selection.css';
 import { appRoot, closeDialog, openDialog, showToast } from './dom.js';
 import { escapeHtml as esc } from './utils.js';
-import { nextIndex, rangeBetween, revealDelta } from './selection-nav.js';
+import { nextIndex, quickOpen, rangeBetween, revealDelta } from './selection-nav.js';
 
 // Shared selection for cards, rows, and tiles: click selects, double click or Enter opens,
 // right click shows options, and arrow keys move. Touch and narrow screens open with one tap.
@@ -19,7 +19,9 @@ let menu = null;
 let pointer = 'mouse';
 let overlayAtKey = null;
 let backHandler = null;
-let closeOverlay = null;
+let explorerKeys = {};
+// Set when → opens something, so that the next → continues from the first item there.
+let chaining = false;
 let pageKeys = null;
 
 const report = (error) => showToast(error?.message || 'That action could not be completed.', 'error');
@@ -172,13 +174,15 @@ export function rememberSelection(key, id) {
 /**
  * options: key, root, item (selector), id(el), handle (selector, or null when the item itself is the control),
  * open(id, el), grid(), changed(ids, api), menu(ids, el) -> items or (at) => void,
- * bulk(ids) -> items (enables multi-select), edit(id), remove(ids), tree(id, key) -> boolean | id,
+ * bulk(ids) -> items (enables multi-select), edit(id), remove(ids), expand(id) -> boolean, collapse(id) -> id of the collapsed container or null,
  * toolbar (element holding [data-select-toggle]), title(el).
  */
 export function bindSelection(options) {
   if (current) current.dispose();
   const { key, root, item, id: idOf, handle, bulk } = options;
   const saved = memory.get(key) || {};
+  let chain = chaining;
+  chaining = false;
   const state = { ids: new Set(saved.ids || []), anchor: saved.anchor || null, cursor: saved.cursor || null, multi: Boolean(bulk && saved.multi), auto: Boolean(bulk && saved.auto), scroll: saved.scroll ?? null };
   if (narrow.matches && !state.multi && state.ids.size < 2) state.ids.clear();
   const listeners = new AbortController();
@@ -233,6 +237,7 @@ export function bindSelection(options) {
     const present = new Set(all());
     for (const id of state.ids) if (!present.has(id)) state.ids.delete(id);
     const ids = selected();
+    if (ids.length || state.multi) chain = false;
     const boxes = Boolean(bulk) && (state.multi || ids.length > 1);
     root.classList.toggle('is-selecting', boxes);
     toggle?.setAttribute('aria-pressed', String(boxes));
@@ -308,6 +313,7 @@ export function bindSelection(options) {
     update();
   }
   function clear(release = false) {
+    chain = false;
     state.multi = state.auto = false;
     state.ids.clear();
     state.anchor = state.cursor = null;
@@ -323,6 +329,26 @@ export function bindSelection(options) {
     if (!narrow.matches) { state.ids = new Set([id]); state.anchor = id; state.multi = state.auto = false; }
     save();
     run(options.open, id, el);
+  }
+  // One step outwards: collapse a container, then clear the selection.
+  function stepOut() {
+    const ids = selected();
+    if (!ids.length && !state.multi) return false;
+    const collapsed = ids.length === 1 && !state.multi ? options.collapse?.(ids[0]) : null;
+    if (collapsed) {
+      state.ids = new Set([collapsed]);
+      state.anchor = state.cursor = collapsed;
+      save();
+      return true;
+    }
+    clear(true);
+    return true;
+  }
+  function stepIn(id) {
+    if (options.expand?.(id)) return;
+    chaining = true;
+    setTimeout(() => { chaining = false; }, 3000);
+    open(id);
   }
   function withSelect(items, id) {
     if (!bulk || state.multi || !find(id)) return items;
@@ -361,6 +387,13 @@ export function bindSelection(options) {
   });
   on('click', (event) => {
     const el = itemAt(event.target);
+    if (el && event.target.closest('[data-quick-open]')) {
+      if ((event.ctrlKey || event.metaKey || event.shiftKey) && event.target.closest('a[href]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      open(idOf(el));
+      return;
+    }
     if (!el || !onBody(el, event.target)) return;
     const id = idOf(el);
     const stop = () => { event.preventDefault(); event.stopPropagation(); };
@@ -423,24 +456,35 @@ export function bindSelection(options) {
 
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+      const grid = Boolean(options.grid?.());
+      const list = elements();
+      const index = list.findIndex((node) => idOf(node) === active);
+      if (sideways && !grid) {
+        if (event.shiftKey || narrow.matches || !freeForArrows(target)) return false;
+        if (event.key === 'ArrowLeft') return event.repeat || stepBack();
+        if (state.multi || ids.length > 1) return false;
+        const id = index >= 0 ? active : chain && list[0] ? idOf(list[0]) : null;
+        if (id == null) return false;
+        if (!event.repeat) {
+          if (index < 0) { select(id); focus(id); }
+          stepIn(id);
+        }
+        return true;
+      }
       if (inSide || elsewhere) {
         const side = inSide && target.closest('.syllabus-side');
         if (!vertical || event.shiftKey || (side && side.scrollHeight > side.clientHeight + 1)) return false;
       }
       if (idle && (narrow.matches || (event.key !== 'ArrowDown' && event.key !== 'Home' && !el))) return false;
-      const grid = Boolean(options.grid?.());
-      const list = elements();
-      const index = list.findIndex((node) => idOf(node) === active);
-      const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-      if (sideways && !grid) {
-        if (!options.tree || index < 0 || event.shiftKey) return false;
-        const result = options.tree(active, event.key);
-        if (typeof result === 'string') { if (state.multi) { state.cursor = result; save(); } else select(result); focus(result, true, event.key === 'ArrowLeft'); }
-        return Boolean(result);
-      }
       const next = nextIndex(list.map((node) => node.getBoundingClientRect()), index, event.key, grid);
       if (next < 0) return false;
-      if (vertical && next === index && (ids.length || state.multi)) { nudge(event.key === 'ArrowDown' ? 1 : -1); return true; }
+      if (vertical && next === index && (ids.length || state.multi)) {
+        // Above the first item the page returns to how it looked when opened.
+        if (event.key === 'ArrowUp' && !event.shiftKey && !state.multi && ids.length === 1) { if (!event.repeat) clear(true); }
+        else nudge(event.key === 'ArrowDown' ? 1 : -1);
+        return true;
+      }
       const id = idOf(list[next]);
       if (bulk && event.shiftKey) {
         state.anchor ??= active ?? id;
@@ -481,7 +525,7 @@ export function bindSelection(options) {
   }
 
   const api = {
-    root, key, keydown, select, clear, open, focus, show, pick, withSelect, refresh: update,
+    root, key, keydown, select, clear, stepOut, open, focus, show, pick, withSelect, refresh: update,
     get ids() { return selected(); },
     get active() { return state.multi || state.ids.size > 0; },
     get multi() { return state.multi || state.ids.size > 1; },
@@ -511,6 +555,8 @@ export function bindSelection(options) {
 }
 
 export const currentSelection = live;
+
+export { quickOpen };
 
 /* ---------- Lists that keep their own clicks, such as administration rows ---------- */
 
@@ -546,7 +592,7 @@ function rowKey(event) {
 
 export function showShortcuts() {
   const groups = [
-    ['Moving around', [['Click', 'Select and preview'], ['Double click or Enter', 'Open'], ['Right click or Shift+F10', 'Show options'], ['Arrow keys', 'Move the selection'], ['Home / End', 'First or last'], ['→ / ←', 'Expand, collapse, or go to the parent in a tree'], ['Esc', 'Close, clear the selection, then go back']]],
+    ['Moving around', [['Click', 'Select and preview'], ['Double click or Enter', 'Open'], ['Right click or Shift+F10', 'Show options'], ['↑ / ↓', 'Move the selection. ↑ above the first item clears it'], ['Home / End', 'First or last'], ['→', 'In lists and tables: expand, then open'], ['← / Esc', 'Collapse, clear the selection, then go back. On the home page, close the explorer'], ['← in an activity', 'Go back']]],
     ['Selecting several', [[`${MOD}+click`, 'Start selecting, or add or remove one'], ['Shift+click or Shift+arrow', 'Select a range'], [`${MOD}+A`, 'Select all'], ['Space', 'Toggle in selection mode']]],
     ['Actions', [['F2', 'Edit'], ['Delete', 'Delete the selection'], [`${MOD}+C / ${MOD}+X`, 'Copy or cut entries'], [`${MOD}+V`, 'Paste entries here'], ['Esc', 'Cancel a cut'], ['?', 'Show these shortcuts']]],
     ['Explorer', [['Ctrl+Shift+E', 'All challenges'], ['Shift+E', 'This challenge'], [`${MOD === '⌘' ? 'Option' : 'Ctrl'}+← / →`, 'Previous or next'], [`${MOD === '⌘' ? 'Option' : 'Ctrl'}+Shift+← / →`, 'Up or down a level']]],
@@ -572,16 +618,30 @@ function escape(event) {
   else if (kind === 'other') return;
   else {
     if (event.defaultPrevented || event.repeat || typing(event.target) || document.fullscreenElement) return;
-    if (closeOverlay?.(event)) { event.preventDefault(); return; }
-    if (pageKeys?.escape?.()) { event.preventDefault(); return; }
-    const selection = live();
-    if (selection?.active) { selection.clear(true); event.preventDefault(); return; }
-    if (backHandler) { run(backHandler); event.preventDefault(); return; }
-    const back = appRoot.querySelector('.community-back, .module-guide-back, [data-module-home]');
-    if (!back || appRoot.querySelector('.announcement-composer')) return;
-    back.click();
+    if (pageKeys?.escape?.() || explorerKeys.escape?.(event) || stepBack()) event.preventDefault();
+    return;
   }
   event.preventDefault();
+}
+
+// Shared by Esc and, in lists and tables, the left arrow.
+export function stepBack() {
+  chaining = false;
+  if (live()?.stepOut()) return true;
+  if (backHandler) { run(backHandler); return true; }
+  const back = appRoot.querySelector('.community-back, .module-guide-back, [data-module-home]');
+  if (back && !appRoot.querySelector('.announcement-composer')) { back.click(); return true; }
+  return Boolean(explorerKeys.close?.());
+}
+
+const freeForArrows = (target) => !target.closest?.(OWN_ARROWS) && !target.closest?.('[role="separator"], [role="spinbutton"]')
+  && (target === document.body || target === document.documentElement || Boolean(document.querySelector('#app-shell')?.contains(target)));
+
+// Pages without a list, such as an empty Item or an activity.
+function backKey(event) {
+  if (event.key !== 'ArrowLeft' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+  if (!pageKeys || live() || narrow.matches || !freeForArrows(event.target)) return false;
+  return event.repeat || stepBack();
 }
 
 // A page can supply its own Back step for Esc.
@@ -596,8 +656,8 @@ export function setPageKeys(handler) {
   return () => { if (pageKeys === handler) pageKeys = null; };
 }
 
-export function startSelection({ closeExplorer } = {}) {
-  closeOverlay = closeExplorer || null;
+export function startSelection({ explorer = {} } = {}) {
+  explorerKeys = explorer;
   window.addEventListener('pointerdown', (event) => {
     pointer = event.pointerType || 'mouse';
     if (menu && !menu.node.contains(event.target)) closeMenu();
@@ -617,7 +677,7 @@ export function startSelection({ closeExplorer } = {}) {
       showShortcuts();
       return;
     }
-    if (live()?.keydown(event) || pageKeys?.keydown?.(event) || rowKey(event)) event.preventDefault();
+    if (live()?.keydown(event) || pageKeys?.keydown?.(event) || backKey(event) || rowKey(event)) event.preventDefault();
   });
   document.addEventListener('contextmenu', (event) => {
     if (event.defaultPrevented || event.shiftKey) return;

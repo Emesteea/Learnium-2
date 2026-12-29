@@ -1,7 +1,7 @@
 import { getAll } from '../db.js';
 import { bindDetails, bindViewSwitcher, detailsButton, detailsPanel, isExpanded, viewOf, viewSwitcher, viewTableHead } from '../views.js';
 import { getModule, listModules } from '../modules.js';
-import { bindSelection, countBy, fillSide, selectButton, sideFacts, sideHead, withSide } from '../selection.js';
+import { bindSelection, countBy, fillSide, quickOpen, selectButton, sideFacts, sideHead, withSide } from '../selection.js';
 import { getCommunityConnection as getConnection } from '../session.js';
 import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
 import { identityFields, bindIdentity, readIdentity, applyIdentity, defaultProfileName } from './identity.js';
@@ -266,7 +266,7 @@ function card(l) {
     <span class="view-cell">${esc(l.category || '—')}</span>
     ${l.tags?.length ? `<div class="community-tags">${l.tags.slice(0, 4).map((tag) => `<span>#${esc(tag)}</span>`).join('')}</div>` : ''}
     <div class="community-card-footer"><span>♡ ${l.likes} · Added by ${l.additions}</span>
-      <span class="community-card-tools"><button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>${detailsButton(key, l.title)}</span>
+      <span class="community-card-tools">${quickOpen(l.title, link(l.id))}<button type="button" class="community-favourite ${l.favourited ? 'is-active' : ''}" data-favourite="${esc(l.id)}" aria-pressed="${Boolean(l.favourited)}" aria-label="${l.favourited ? 'Remove from favourites' : 'Add to favourites'}: ${esc(l.title)}">${l.favourited ? '★ Saved' : '☆ Save'}</button>${detailsButton(key, l.title)}</span>
     </div>
     ${copied ? '<div class="community-copied">✓ In this profile</div>' : ''}
     ${more}

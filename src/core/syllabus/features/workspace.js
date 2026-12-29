@@ -26,7 +26,7 @@ import { renderDocxPreview } from './material-viewer.js';
 import { createStorage } from '../data/storage.js';
 import { dashboardPanel as defaultDashboard } from '../dashboard.js';
 import { attachExplorerWorkspace, contentsButton, refreshExplorer, setDraggedEntries, syncExplorerSelection } from '../../explorer/index.js';
-import { bindSelection, clipboardKey, currentSelection, MOD, setPageKeys, showMenu, forgetSelections, rememberSelection, selectButton, setBackHandler, sideFacts, showShortcuts } from '../../selection.js';
+import { bindSelection, clipboardKey, currentSelection, MOD, setPageKeys, showMenu, forgetSelections, quickOpen, rememberSelection, selectButton, setBackHandler, sideFacts, showShortcuts } from '../../selection.js';
 import { collectBranch, fallbackType } from '../data/transfer.js';
 import { duplicateEntries, heldEntries, holdEntries, isCut, moveEntries, moveProblem, pasteEntries, registerSyllabus, releaseEntries, showMoveDialog } from './transfer-ui.js';
 import { registerEntryIcons } from '../../explorer/icons.js';
@@ -391,7 +391,7 @@ function entryTile(e, cid, i, depth) {
   const branch = expanded
     ? `<div class="entry-children"><div class="entry-level-toolbar"><strong><span class="entry-level-name">${esc(e.title)} · </span>${kids.length} ${kids.length === 1 ? 'entry' : 'entries'}</strong><div class="action-group"><button class="button button-quiet button-small" data-add-parent="${e.id}" aria-label="Add to ${esc(e.title)}">＋ Add</button><button class="button button-quiet button-small" data-import-parent="${e.id}" aria-label="Import into ${esc(e.title)}">⇧ Import</button></div><label class="sort-control"><select data-nested-sort="${e.id}" aria-label="Sort entries in ${esc(e.title)}" title="Sort">${sortOptions(mode)}</select></label></div>${kids.length ? renderLevel(cid, e.id, mode, depth + 1) : '<p class="entry-level-empty">No entries yet. Add or import content here.</p>'}</div>`
     : '';
-  return `<div class="entry-tree-node${expanded ? ' is-open' : ''}" style="--tree-depth:${depth}"><article class="entry-tile${e.type === 'item' ? ' is-container' : ''}${isCut(e.id) ? ' is-cut' : ''}" draggable="true" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}"><span>›</span></button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : e.type === 'item' ? '' : 'is-todo'}" title="${e.type === 'item' ? esc(childLabel(kids)) : status}">${e.completed ? '✓ ' : ''}${esc(status)}</span><span class="view-cell">${esc(shortDate(e.updatedAt) || '—')}</span></button></div><div class="entry-actions"><button class="icon-button" data-entry-preview="${e.id}" title="Preview" aria-label="Preview ${esc(e.title)}" aria-pressed="false">${PREVIEW_ICON}</button><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
+  return `<div class="entry-tree-node${expanded ? ' is-open' : ''}" style="--tree-depth:${depth}"><article class="entry-tile${e.type === 'item' ? ' is-container' : ''}${isCut(e.id) ? ' is-cut' : ''}" draggable="true" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}"><span>›</span></button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : e.type === 'item' ? '' : 'is-todo'}" title="${e.type === 'item' ? esc(childLabel(kids)) : status}">${e.completed ? '✓ ' : ''}${esc(status)}</span><span class="view-cell">${esc(shortDate(e.updatedAt) || '—')}</span></button></div><div class="entry-actions">${quickOpen(e.title)}<button class="icon-button" data-entry-preview="${e.id}" title="Preview" aria-label="Preview ${esc(e.title)}" aria-pressed="false">${PREVIEW_ICON}</button><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
 }
 
 let sideOverview = () => '';
@@ -670,17 +670,18 @@ function bindEntryActions(c, again) {
       bulk: bulkActions,
       edit: (id) => editEntry(id),
       remove: deleteEntries,
-      tree(id, key) {
+      expand(id) {
+        if (entry(id)?.type !== 'item' || state.expanded.has(id)) return false;
+        setExpanded(id, true).then(() => currentSelection()?.show(id));
+        return true;
+      },
+      // Collapses this Item, or the expanded Item that holds it.
+      collapse(id) {
         const e = entry(id);
-        if (!e) return false;
-        const isItem = e.type === 'item';
-        if (key === 'ArrowRight') {
-          if (!isItem) return false;
-          if (!state.expanded.has(id)) { setExpanded(id, true).then(() => currentSelection()?.show(id)); return true; }
-          return sortRows(children(c.id, id), state.nestedSorts[id] || 'manual')[0]?.id || true;
-        }
-        if (isItem && state.expanded.has(id)) { setExpanded(id, false); return true; }
-        return e.parentId && e.parentId !== state.parentId ? e.parentId : false;
+        const target = e?.type === 'item' && state.expanded.has(id) ? id : e?.parentId;
+        if (!target || target === state.parentId || !state.expanded.has(target)) return null;
+        setExpanded(target, false).then(() => currentSelection()?.focus(target, true, true));
+        return target;
       },
     });
     appRoot.querySelectorAll('[data-entry-preview]').forEach((b) => (b.onclick = () => {

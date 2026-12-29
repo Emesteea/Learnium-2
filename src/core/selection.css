@@ -25,8 +25,8 @@ html #app .syllabus-main .entry-tile.is-selected { border-color: var(--blue); ba
 html #app .syllabus-main .entry-tile.is-container.is-selected { background: color-mix(in srgb, var(--blue) 20%, var(--container-tint)); }
 html #app :is(.challenge-card, .community-card, .module-guide-tile).is-selected { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--blue) 9%, transparent); }
 html #app tr.is-selected { background: color-mix(in srgb, var(--blue) 16%, var(--panel)); box-shadow: inset 3px 0 0 var(--blue); }
-html #app .selectable :is(.entry-open-button, .challenge-card-open, .community-card-open):focus:not(:focus-visible),
-html #app .selectable.is-selected :is(.entry-open-button, .challenge-card-open, .community-card-open):focus { outline: none; box-shadow: none; }
+html #app .selectable :is(.entry-open-button, .challenge-card-open, .community-card-open, .module-guide-open):focus:not(:focus-visible),
+html #app .selectable.is-selected :is(.entry-open-button, .challenge-card-open, .community-card-open, .module-guide-open):focus { outline: none; box-shadow: none; }
 
 /* Checkboxes in selection mode. */
 .select-box { flex: 0 0 18px; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 4px; background: var(--panel); cursor: pointer; }

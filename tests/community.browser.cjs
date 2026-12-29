@@ -231,6 +231,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await alice.page.check('[data-select="general-lesson"]');
     assert.equal(await alice.page.locator('[data-select="general-learning-topic"]').isChecked(), true);
     assert.equal(await alice.page.locator('[data-select="general-learning-private"]').isChecked(), false);
+    await alice.page.click('[data-all]');
+    assert.equal(await alice.page.locator('[data-select]:not(:checked)').count(), 0, 'Select all includes notes');
     await alice.page.click('[data-default]');
     await screenshot(alice, 'publishing-content');
     await alice.page.click('.community-wizard button[type=submit]');
@@ -290,6 +292,11 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(alice, '#/community');
     await alice.page.waitForSelector('.community-card');
     await screenshot(alice, 'discover-desktop');
+    for (const view of ['list', 'table', 'grid']) {
+      await alice.page.click(`[data-view-choice="${view}"]`);
+      assert.equal(await alice.page.locator('.community-card [data-quick-open]').first().isVisible(), true);
+      if (view !== 'grid') await screenshot(alice, `discover-${view}`);
+    }
     assert.equal(await alice.page.locator('.community-search [name=category]').isVisible(), true);
     assert.equal(await bob.page.locator('.community-search [name=module]').isVisible(), false);
     await bob.page.click('[data-toggle-filters]');
@@ -297,7 +304,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 2);
     await bob.page.fill('.community-search [name=q]', 'fundamentals');
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 1);
-    await bob.page.dblclick('.community-card-open');
+    await bob.page.click('.community-card [data-quick-open]');
     await bob.page.waitForSelector('.community-detail');
 
     step('preview and add without signing in');

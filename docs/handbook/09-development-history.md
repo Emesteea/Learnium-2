@@ -424,3 +424,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The syllabus exposes a `link` interface to the explorer. The clipboard lives in memory and reuses the transactional transfer plans. `revealDelta()` computes scrolling for both the page and the explorer. Administration sections are reachable with Tab.
 - **Verification:** Unit tests, the frontend build, and browser checks with `tests/clipboard-link.browser.cjs` and related tests.
 - **References:** Branch `cursor/043-explorer-link-and-clipboard-e681`, built from `cursor/042-selection-previews-and-moving-e681`.
+
+## 2026-12-29 — Stepwise keyboard navigation, Open buttons, and module browsing
+
+- **Changes:** Right now expands and then opens in lists and tables. Left and Esc collapse, clear the selection, go back, and finally close an unlocked explorer on the home page. Up above the first item clears the selection, and Left leaves an activity. Every openable item has a small Open button. Modules gained search, sorting, views, and a side panel. Publishing gained Select all.
+- **Decisions and reasons:** The owner wanted consistent, stepwise keyboard navigation and a direct way to open items. Chess analysis keeps Left and Right for stepping through moves. On phones Esc still closes the explorer first because it covers the page.
+- **Alternatives considered:** Going back immediately without clearing the selection, and moving move-stepping in Chess analysis to other keys.
+- **Techniques:** `stepBack()` in `src/core/selection.js` serves both Esc and Left. `quickOpen()` builds the shared button, and `src/core/module-guide/browse.js` filters and sorts modules.
+- **Verification:** Unit tests, the frontend build, and browser checks with `tests/navigation.browser.cjs` and related tests.
+- **References:** Branch `cursor/044-navigation-modules-and-open-buttons-e681`, built from `cursor/043-explorer-link-and-clipboard-e681`.

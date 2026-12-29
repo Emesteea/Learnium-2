@@ -44,16 +44,19 @@ On a computer, My challenges, the syllabus, Community, the Dashboard table, and 
 | Action | Result |
 | --- | --- |
 | Click | Select the item and preview it in the side panel |
-| Double-click or **Enter** | Open it |
+| **Open**, double-click, or **Enter** | Open it. Every item has a small **Open** button in every view |
 | Right-click or **Shift+F10** | Show its options |
-| Arrow keys | Move the selection. With nothing selected, Down selects the first item. Up and down work in lists and tables, and all four directions work in grids. Past the first or last item, Up and Down scroll |
+| **Up** / **Down** | Move the selection, passing through expanded contents. With nothing selected, Down selects the first item. Up above the first item or row clears the selection and shows the overview. Down past the end scrolls |
 | **Home** / **End** | First or last item |
-| **Right** / **Left** in a tree | Expand or enter, and collapse or go to the parent |
+| **Right** / **Left** in a grid | Move sideways and continue on the next or previous row, stopping at the ends |
+| **Right** in a list or table | Expand a collapsed container, then open it. Other items open at once. After opening a container this way, Right continues with its first item |
+| **Left** in a list or table | The same steps as Esc |
+| **Left** in an activity | Go back one level. Right does nothing. In Chess **Analyse** mode these keys step through moves, so use Esc |
 | **F2** / **Delete** | Edit or delete the selection |
-| **Esc** | Close a menu or dialog, then clear the selection, then go back one level |
+| **Esc** | One step per press: close a menu or dialog, cancel a cut, collapse the selected container or the one holding the selection, clear the selection, then go back one level. On Dashboard and My challenges, the last step closes an unlocked explorer |
 | **?** | Show the keyboard shortcuts, also available in **Settings** |
 
-On wide screens, a side panel appears in every view of My challenges, the syllabus, and Community. With nothing selected it summarises what is shown, following your filters. Select one item to preview it or several to see a summary. The last button in the view switcher hides or shows the panel, and Learnium remembers that choice. When you go back to a list, Learnium keeps your selection and scroll position until the app reloads.
+On wide screens, a side panel appears in every view of My challenges, the syllabus, Community, and Modules. With nothing selected it summarises what is shown, following your filters. Select one item to preview it or several to see a summary. The last button in the view switcher hides or shows the panel, and Learnium remembers that choice. When you go back to a list, Learnium keeps your selection and scroll position until the app reloads.
 
 To act on one or several items, select **Select** and tick them, choose **Select** from an item's menu, or **Ctrl+click** an item (**⌘+click** on a Mac). Further Ctrl+clicks add or remove items. You can also use **Shift+click** or **Shift** with an arrow key for a range, and **Ctrl+A** for all. The bar at the bottom offers:
 
@@ -74,7 +77,7 @@ The file explorer lists challenges with all their nested contents. Open it with 
 
 Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use **This challenge** and **All challenges** to switch. Press the same shortcut again to close an unlocked explorer. Shortcuts do nothing while you are typing.
 
-One click opens a row. Arrow keys move through the tree, and right-clicking a row shows its options. You can also drag syllabus entries onto an Item or challenge in the explorer.
+One click opens a row. The arrow keys and Esc follow the rules for lists, and on the home page top-level challenges stay expanded so the next step closes the explorer. Right-clicking a row shows its options. You can also drag syllabus entries onto an Item or challenge in the explorer.
 
 Opening another entry saves your changes, or asks first if practice is in progress. On a phone, the explorer slides over the page, closes after you open an entry, and has no lock.
 
@@ -143,7 +146,7 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 
 ## Disciplines
 
-Open **Modules** in the main navigation to read about each available module and how to use it.
+Open **Modules** in the main navigation to read about each available module and how to use it. Search by name, description, or tool, sort by name or number of Specialised Tools, and choose a grid, list, or table.
 
 ### Build a challenge with an AI assistant
 
@@ -200,7 +203,7 @@ Use **Community** in the main navigation to browse free official and community c
 
 - **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
 - Sign in with Google to favourite, like, comment, or report. These actions use your Learnium account and work without connecting Google Drive. Favourites are private to your Learnium account.
-- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. Publishing requires a connected Google Drive to store the published challenge.
+- **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. **Select all** includes everything, notes too. Publishing requires a connected Google Drive to store the published challenge.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
 - The **Notifications** bell near your profile tells you about comments, likes, replies, answers, moderation decisions, account changes, and feedback replies. Select an item to open it, or use **Mark all as read**.

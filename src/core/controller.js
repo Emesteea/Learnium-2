@@ -30,8 +30,8 @@ import { startAppServices, setBannerPage } from './app-services.js';
 import { measurePage } from './page-measure.js';
 import { startStickyNav } from './sticky-nav.js';
 import { finishProfileSwitch } from './profile-transition.js';
-import { escapeExplorer, refreshExplorer, startExplorer } from './explorer/index.js';
-import { bindSelection, countBy, currentSelection, fillSide, selectButton, showMenu, showShortcuts, sideFacts, sideHead, sideProgress, startSelection, withSide } from './selection.js';
+import { closeExplorerAtHome, escapeExplorer, refreshExplorer, startExplorer } from './explorer/index.js';
+import { bindSelection, countBy, currentSelection, fillSide, quickOpen, selectButton, showMenu, showShortcuts, sideFacts, sideHead, sideProgress, startSelection, withSide } from './selection.js';
 
 const state = {
   view: 'home',
@@ -110,8 +110,8 @@ function challengeCard(challenge) {
     </div>
     <span class="view-cell">${category || '—'}</span><span class="view-cell">${level || '—'}</span><span class="view-cell">${target || '—'}</span>
     <div class="challenge-card-meta"><span class="progress-pill">${escapeHtml(details.progress)}</span><span class="challenge-card-track" aria-hidden="true"><i style="width:${percent}%"></i></span>${completionDate}${range ? `<span>${escapeHtml(range)}</span>` : ''}</div>
-    <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span><button type="button" class="text-button" data-open-challenge="${challenge.id}">Open challenge →</button></div>
-    <div class="card-top-actions">${detailsButton(key, challenge.title)}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div>
+    <div class="challenge-card-footer"><span>${escapeHtml(details.activity)}</span>${quickOpen(challenge.title)}</div>
+    <div class="card-top-actions">${quickOpen(challenge.title)}${detailsButton(key, challenge.title)}${state.challengeSort === 'manual' && !state.challengeGroup ? `<button type="button" class="drag-handle" draggable="true" data-challenge-drag="${challenge.id}" title="Drag to reorder" aria-label="Drag to reorder">⠿</button>` : ''}<button type="button" class="icon-button" data-challenge-menu="${challenge.id}" aria-label="Challenge actions">•••</button></div>
     ${more}
   </article>`;
 }
@@ -1128,7 +1128,7 @@ export async function startApp(modules = []) {
     });
     measurePage();
     startStickyNav();
-    startSelection({ closeExplorer: escapeExplorer });
+    startSelection({ explorer: { escape: escapeExplorer, close: closeExplorerAtHome } });
     startExplorer({
       challengeActions, editChallenge, deleteChallenge,
       refreshData: async () => { await reloadData(); render(); },

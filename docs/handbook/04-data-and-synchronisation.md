@@ -50,7 +50,7 @@ Modules use two main storage patterns:
 
 Each saved challenge category is one `settings` record with the key `challenge-category:<lowercase name>` and the name as its value. Separate records let categories added on different devices both survive synchronisation, and full backups include them. A challenge still stores its category name in `category`, and any name in use is listed even without a saved record. Creating, editing, or deleting a challenge saves its category, so the category remains after its last challenge leaves it. Renaming or deleting a category rewrites that field on its challenges.
 
-The chosen view for each area is a `settings` record with the key `view:challenges`, `view:community`, or `view:syllabus` and the value `grid`, `list`, or `table`. Without a record the default applies. `view:side-panel` holds `false` when the side panel is hidden.
+The chosen view for each area is a `settings` record with the key `view:challenges`, `view:community`, `view:syllabus`, or `view:modules` and the value `grid`, `list`, or `table`. Without a record the default applies. `view:side-panel` holds `false` when the side panel is hidden.
 
 Moving or duplicating entries saves all affected records in one transaction. A move to another challenge updates `challengeId`, `moduleId`, and `systemId` on the branch, including soft-deleted descendants, and carries its sessions, annotations, and attachments, whose keys change to the destination. Types outside the shared tools can move only within the same module. Copies and duplicates receive new identifiers and no sessions. A duplicated challenge also copies its module document and omits `pinned`, `communityPublication`, and import records.
 

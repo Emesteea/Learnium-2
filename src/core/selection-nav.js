@@ -1,3 +1,5 @@
+import { escapeHtml as esc } from './utils.js';
+
 // Finds the next item for an arrow key. `boxes` are rectangles in reading order.
 export function nextIndex(boxes, index, key, grid = false) {
   const last = boxes.length - 1;
@@ -43,3 +45,10 @@ export function revealDelta({ top, bottom, extent = bottom }, view, margin = 0) 
   if (wanted <= lower) return 0;
   return Math.min(wanted - lower, top - upper);
 }
+
+// A small button that opens its item with one click.
+export const quickOpen = (title, href = '') => {
+  const label = `class="quick-open" data-quick-open title="Open" aria-label="Open ${esc(title || '')}"`;
+  const body = '<span>Open</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg>';
+  return href ? `<a ${label} href="${href}">${body}</a>` : `<button type="button" ${label}>${body}</button>`;
+};
