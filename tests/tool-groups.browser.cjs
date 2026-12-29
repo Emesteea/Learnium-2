@@ -39,7 +39,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
     };
     const openChallenge = async (id) => {
       await home();
-      await page.locator(`[data-open-challenge="${id}"]`).first().click();
+      await page.locator(`[data-open-challenge="${id}"]`).first().dblclick();
       await page.waitForSelector('[data-add]');
     };
     const menu = async (selector) => {
@@ -104,7 +104,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
       await page.fill('#modal-root [name=title]', 'Written task');
       await page.fill('#modal-root [name=instructions]', 'Explain the idea.');
       await submit();
-      await page.locator('[data-open]', { hasText: 'Written task' }).click();
+      await page.locator('[data-open]', { hasText: 'Written task' }).dblclick();
       await page.click('[data-start]');
       await page.fill('[data-exercise-response]', 'My answer');
       await page.click('[data-finish-exercise]');
@@ -190,7 +190,7 @@ const PRACTICE = ['quiz', 'flashcards', 'exercise'];
     assert(!(await read('sessions')).some((row) => row.id === 'old-attempt'));
 
     await openChallenge('web-development');
-    await page.locator('[data-open]', { hasText: 'Old exercise' }).click();
+    await page.locator('[data-open]', { hasText: 'Old exercise' }).dblclick();
     await page.waitForSelector('[data-start]');
 
     // Nested menus and mobile layout.

@@ -41,6 +41,7 @@ The project owner decides product direction and major architectural changes. Imp
 | New discipline | `templates/module/`, then `src/modules/registry.js` |
 | Common syllabus content or behaviour | `src/core/syllabus/` |
 | Discipline-specific tool | The relevant `src/modules/<id>/` folder |
+| Selection, context menus, and shortcuts | `src/core/selection.js`, `src/core/selection.css` |
 | Shared appearance | `src/styles.css` |
 | Profiles and profile capacity | `src/core/profiles.js`, `src/core/profile-ui.js` |
 | Backup and restore | `src/core/backup.js`, `src/core/profile-backup-ui.js` |
@@ -75,6 +76,7 @@ node tests/explorer.browser.cjs
 node tests/dashboard.browser.cjs
 node tests/sticky-nav.browser.cjs
 node tests/views.browser.cjs
+node tests/selection.browser.cjs
 node tests/admin-headers.browser.cjs
 ```
 

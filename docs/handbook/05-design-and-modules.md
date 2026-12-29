@@ -10,7 +10,7 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 - **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** directly below it. The template is almost as tall as the window, and the import area keeps its full height, so the page scrolls to reach it. On smaller screens, the template and import area appear below the instructions.
 - **Dashboard** shows the [platform-wide statistics](02-user-guide.md#track-progress), styled in `src/core/dashboard.css`. Its table becomes stacked cards when the page is narrow.
 - The homepage has a short heading with **Import challenge** and **New Challenge** above one bar of controls. Tabs and search fill the first row, and every filter, grouping, and sorting fill the second. The gear for managing categories is attached to the category filter. Heading and controls stick together below any announcement banner. Below them are the current profile's challenges in the chosen [view](#views-and-the-syllabus-layout). At 760 px and below, the bar shows the tabs, search, a **Filters** button, and the view buttons. Module progress appears as circles, and as full-width bars at 620 px and below.
-- The file explorer is 212 px wide with 22 px rows. On wide screens it opens beside the navigation rail, and the page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. Its button is on every other page. Beside the rail it is a small, plain sidebar icon fixed in the top-left corner of the page area. It does not move when the explorer opens, so it then sits in the explorer's own top-left corner. Elsewhere it sits below the logo and is hidden while the explorer is open. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
+- The file explorer is 212 px wide with 22 px rows. On wide screens it opens beside the navigation rail, and the page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. Its button is on every other page. Beside the rail it is a small book icon, which opens and closes with a short animation, fixed in the top-left corner of the page area. It does not move when the explorer opens, so it then sits in the explorer's own top-left corner. Elsewhere it sits below the logo and is hidden while the explorer is open. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
 - Opening a challenge shows its syllabus. The challenge root places the module dashboard below the workspace heading inside a **Challenge progress** bar. The bar starts closed each time a challenge is opened and shows the percentage from the dashboard's progress ring. The [jump shortcuts](02-user-guide.md#jump-shortcuts) are handled by Core, so modules must not use Ctrl or Option with the arrow keys.
 - A location path and a back link show where the user is and allow them to return to a higher level. See [Sticky navigation and location path](#sticky-navigation-and-location-path).
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
@@ -25,13 +25,19 @@ Use `eyebrow` for a short label above a title, `page-lede` for introductory text
 
 ### Views and the syllabus layout
 
-My challenges, Community, and the syllabus offer grid, list, and table views. My challenges and Community start in the grid and the syllabus in the list. Selecting an item opens it, and a separate button shows its details. Tables drop secondary columns as space narrows.
+My challenges, Community, and the syllabus offer grid, list, and table views. My challenges and Community start in the grid and the syllabus in the list. A separate button shows an item's details. Tables drop secondary columns as space narrows.
 
 - Grid cards on My challenges show only the discipline, title, and progress. The list is a single column with the title on the left and progress and actions on the right.
 - Syllabus rows are about 42 px tall with normal-sized text. Nested entries are indented and joined by lines, and each level has a slim toolbar with **Add**, **Import**, and sorting.
-- In the list view at 1100 px and wider, the syllabus is at most 760 px wide with a sticky side panel for an overview, the next unfinished entry, and previews. Between 1100 and 1280 px the panel gives way to an open explorer. Elsewhere the syllabus uses the full width and previews open below the entry.
+- At 1100 px and wider, every view of these three areas has a sticky side panel for an overview, the selected item, or a summary of several. The learner can hide it. Beside the panel, the syllabus list is at most 760 px wide. Between 1100 and 1280 px the panel gives way to an open explorer. Without the panel, the syllabus uses the full width and previews open below the entry.
+- Items use a slate-blue tint so that containers stand apart from content.
+- Menus always appear above sticky toolbars.
 - In the grid view, the contents of an open Item span the full row below its card.
 - At 760 px and below, syllabus rows are taller and **Edit** and **Delete** are in the preview.
+
+### Selection and keyboard navigation
+
+Use `bindSelection()` from `src/core/selection.js` for collections of items that open. With a mouse, one click selects, a double click or Enter opens, and a right click shows options. Touch input and screens of 760 px or less open with one tap. Arrow keys follow the current view, and Ctrl combinations remain [jump shortcuts](02-user-guide.md#jump-shortcuts). Esc closes the topmost menu or dialog, then clears the selection, then goes back one level. Offer multi-selection through both a **Select** button and Ctrl and Shift clicks. The file explorer opens with one click because it only navigates. Lists that keep their own controls, such as administration rows, get arrow keys and a context menu built from their existing actions.
 
 ### Sticky navigation and location path
 
@@ -102,6 +108,7 @@ The shared syllabus provides:
 - **Add** and **Import** at the challenge root and inside every Item.
 - Common Tools and Quiz & Practice Tools, described below.
 - Grid, list, and table views, previews, and **Expand all** and **Collapse all**.
+- Multi-selection, moving entries between Items and challenges, and duplicating entries.
 - Excel templates, import previews, sorting, completion controls, attachments, and a default dashboard.
 - Storage scoped to the current challenge.
 

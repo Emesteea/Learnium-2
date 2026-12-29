@@ -39,6 +39,7 @@ Before registering a module, confirm that:
 - [ ] `types` lists only Specialised Tools, and none reuses a shared tool's identifier.
 - [ ] The module does not copy, restyle, or change the forms, views, or import templates of shared tools.
 - [ ] Entries the module creates for a shared tool, such as a saved Note, use only the shared fields.
+- [ ] Data for an entry lives on the entry or its attachments, so that it follows the entry when moved or duplicated.
 - [ ] **Add** and **Import** show Common Tools, Specialised Tools, and Quiz & Practice Tools in that order. General shows only Common Tools and Quiz & Practice Tools.
 - [ ] Discipline-specific features are Specialised Tools.
 - [ ] The `community` adapter lists the module's Specialised Tools.
@@ -102,6 +103,7 @@ The default export of each module's `index.js` contains:
 - `toggleChallengeComplete()`: changes the challenge's completion state through Core.
 - `storage.load()` and `storage.save(value)`: load and save a JSON document belonging to this module and challenge. Saving automatically schedules a Core backup.
 - `ui`: shared `setAppContent`, `openDialog`, `closeDialog`, `confirmAction`, and `showToast` functions.
+- `refreshData()`: reloads Core's records and re-renders the module. The shared syllabus uses it after moving or duplicating entries.
 - `shared`: Core's in-memory state and helpers. Chess uses it to preserve the original Chess Notebook's in-memory data and rendering, and the shared syllabus uses it internally. New modules should use the standard context services.
 
 ### Community publishing

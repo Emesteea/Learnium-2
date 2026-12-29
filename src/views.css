@@ -77,7 +77,7 @@ html #app [data-view="table"] .challenge-card-meta { gap: 3px; }
   html #app .community-filter-row > :is(.field, .community-sort) { flex-basis: 100px; min-width: 96px; }
 }
 [data-community-content][data-view] { container: community / inline-size; }
-[data-community-content] > p:has(> .view-switcher) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+[data-community-content] > p:has(.view-switcher) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .community-card-tools { display: inline-flex; align-items: center; gap: 4px; }
 html #app .community-card .view-expand { width: 30px; height: 30px; }
 html #app .community-card.is-expanded .community-card-open p { display: none; }
@@ -124,25 +124,27 @@ html #app .tree-tools .button { min-height: 34px; padding-inline: 8px; white-spa
 .syllabus-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .syllabus-main { min-width: 0; container: syllabus / inline-size; }
 .syllabus-side { display: none; }
+.page-main { min-width: 0; }
+html #app .view-switcher .side-toggle { display: none; }
 @media (min-width: 1100px) {
-  html #app [data-view="list"] .syllabus-layout { grid-template-columns: minmax(0, 760px) minmax(260px, 1fr); }
-  html #app [data-view="list"] .syllabus-side {
+  html #app .view-switcher .side-toggle { display: grid; }
+  html:not(.side-hidden) #app .syllabus-layout { grid-template-columns: minmax(0, 1fr) 290px; }
+  html:not(.side-hidden) #app .contents-page[data-view="list"] .syllabus-layout { grid-template-columns: minmax(0, 760px) minmax(260px, 1fr); }
+  html:not(.side-hidden) #app .syllabus-side {
     display: block; position: sticky; top: calc(var(--sticky-covered, 100px) + 10px);
     max-height: calc(100dvh - var(--sticky-covered, 100px) - 24px); overflow-y: auto;
     padding: 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-size: 13px;
   }
 }
 @media (min-width: 1100px) and (max-width: 1280px) {
-  html #app-shell.explorer-open [data-view="list"] .syllabus-layout { grid-template-columns: minmax(0, 1fr); }
-  html #app-shell.explorer-open [data-view="list"] .syllabus-side { display: none; }
+  html:not(.side-hidden) #app-shell.explorer-open #app > * .syllabus-layout, html:not(.side-hidden) #app-shell.explorer-open #app .contents-page[data-view] .syllabus-layout { grid-template-columns: minmax(0, 1fr); }
+  html #app-shell.explorer-open #app :is(.syllabus-side, .view-switcher .side-toggle) { display: none; }
 }
 .syllabus-side h2 { margin: 0 0 12px; font-size: 19px; overflow-wrap: anywhere; }
 .syllabus-side h3 { margin: 16px 0 6px; font-size: 14px; }
 :is(.syllabus-side, .entry-inline-preview) p { margin: 0 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .side-progress { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; color: var(--muted); }
 .side-progress strong { color: var(--ink); font-size: 24px; }
-.side-next { display: flex; flex-direction: column; gap: 3px; margin: 16px 0; padding: 12px; border-radius: 4px; background: var(--bg); overflow-wrap: anywhere; }
-.side-next .button { margin-top: 8px; }
 .syllabus-side .side-facts { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
 .syllabus-side .side-facts > div { display: flex; justify-content: space-between; gap: 12px; }
 .syllabus-side .side-facts dt { font-size: 13px; }
@@ -152,14 +154,13 @@ html #app .tree-tools .button { min-height: 34px; padding-inline: 8px; white-spa
 .side-kids button { width: 100%; padding: 5px 6px; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: left; font-size: 13px; }
 .side-kids button:hover { background: var(--blue-light); }
 .side-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-html #app .side-actions :is([data-side-edit], [data-side-delete]) { display: none; }
 .entry-inline-preview { padding: 12px 14px; border: 1px solid var(--line); border-top: 0; background: color-mix(in srgb, var(--panel) 70%, var(--bg)); font-size: 13px; }
 
 /* Compact rows */
 html #app .syllabus-main .entry-list { gap: 3px; margin-top: 0; }
 html #app .syllabus-main .entry-tile { flex-wrap: nowrap; align-items: center; gap: 6px; min-height: 42px; padding: 3px 6px; }
 html #app .syllabus-main .entry-tile:hover { border-color: color-mix(in srgb, var(--blue) 50%, var(--line)); }
-html #app .syllabus-main .entry-tile:is(.is-previewed, .drop-target) { border-color: var(--blue); background: var(--blue-light); }
+html #app .syllabus-main .entry-tile.drop-target { border-color: var(--blue); background: var(--blue-light); }
 html #app .syllabus-main .entry-main { flex: 1 1 0; gap: 6px; }
 html #app .syllabus-main :is(.item-expand-button, .entry-tree-spacer) { flex: 0 0 22px; width: 22px; }
 html #app .syllabus-main .item-expand-button { height: 30px; min-height: 0; padding: 0; border-radius: 4px; background: transparent; color: var(--muted); }
@@ -245,7 +246,6 @@ html #app [data-view="table"] .syllabus-main .entry-actions { width: var(--actio
   html #app > .contents-page > .contents-toolbar > .contents-tools { display: contents; }
   html #app > .contents-page > .contents-toolbar .sort-control { order: 2; flex: 1 1 140px; min-width: 0; }
   html #app > .contents-page > .contents-toolbar .view-switcher { order: 3; margin-left: auto; }
-  html #app .side-actions [data-side-edit], html #app .side-actions [data-side-delete] { display: inline-flex; }
   html #app .tree-tools .button { min-height: 34px; padding-inline: 6px; font-size: 12px; }
   html #app > .contents-page > .contents-toolbar select { width: 100%; min-width: 0; max-width: none; min-height: 40px; }
   /* Edit and Delete move into the preview so each row fits on one line. */

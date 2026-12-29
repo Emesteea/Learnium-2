@@ -104,7 +104,8 @@ Learnium-2/
 | --- | --- |
 | `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
 | `categories.js`, `category-manager.js` | List, check, rename, and delete personal challenge categories, and show the category manager |
-| `views.js` | Grid, list, and table view choices, the view switcher, and expandable card details |
+| `views.js` | Grid, list, and table view choices, the view switcher, the side panel toggle, and expandable card details |
+| `selection.js`, `selection-nav.js`, `selection.css` | Selection, context menus, bulk action bar, side panel helpers, and global keyboard handling |
 | `challenges.js` | Challenge creation form and discipline selection |
 | `modules.js` | Validates registered modules, lists available and planned disciplines, and looks up a challenge's module |
 | `db.js` | Opens the current profile's IndexedDB database and provides read, write, batch, and restore operations |
@@ -147,6 +148,8 @@ Learnium-2/
 | `components/forms.js` | Forms for common content types and rich-text editing |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
+| `data/transfer.js` | Plans for moving and duplicating entries across Items and challenges |
+| `features/transfer-ui.js` | Saves those plans and shows the **Move to…** dialog |
 | `features/importer.js` | Excel template generation, workbook reading, and import preview |
 | `features/material-viewer.js` | Preview of uploaded documents |
 | `dashboard.js` | Default progress and dashboard calculations |

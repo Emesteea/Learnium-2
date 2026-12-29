@@ -297,7 +297,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 2);
     await bob.page.fill('.community-search [name=q]', 'fundamentals');
     await bob.page.waitForFunction(() => document.querySelectorAll('.community-card').length === 1);
-    await bob.page.click('.community-card-open');
+    await bob.page.dblclick('.community-card-open');
     await bob.page.waitForSelector('.community-detail');
 
     step('preview and add without signing in');
@@ -396,7 +396,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await publishThroughUI(alice, { title: 'Chess fundamentals, second edition' });
     await go(bob, '#/community/favourites');
     await bob.page.waitForSelector('.community-card');
-    await bob.page.click('.community-card-open');
+    await bob.page.dblclick('.community-card-open');
     await bob.page.getByText('A newer version is available.').waitFor();
 
     step('report and moderate');

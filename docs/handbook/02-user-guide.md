@@ -31,21 +31,49 @@ Choose a category from the **Category** list, or select **＋ New category…** 
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. All of these controls are shown together. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. These controls stay at the top of the screen while you scroll. On phones, select **Filters** beside the search box to reach the filters, grouping, and sorting. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
-Use the three view buttons beside the controls to show challenges as a **grid**, a **list**, or a **table**. The grid is the default and shows each challenge's discipline, title, and progress. Select a challenge to open it, or select its arrow to see its description, category, difficulty, dates, and activity. Community and syllabus pages have the same views, and each of these three areas remembers its own choice.
+Use the three view buttons beside the controls to show challenges as a **grid**, a **list**, or a **table**. The grid is the default and shows each challenge's discipline, title, and progress. Double-click a challenge to open it (tap once on a phone), or select its arrow to see its description, category, difficulty, dates, and activity. Community and syllabus pages have the same views, and each of these three areas remembers its own choice.
 
-Use a challenge's actions menu to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
+Use a challenge's actions menu, or right-click the challenge, to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
+### Selecting and opening
+
+On a computer, My challenges, the syllabus, Community, the Dashboard table, and Modules work like a file manager. On phones and touch screens, one tap opens an item.
+
+| Action | Result |
+| --- | --- |
+| Click | Select the item and preview it in the side panel |
+| Double-click or **Enter** | Open it |
+| Right-click or **Shift+F10** | Show its options |
+| Arrow keys | Move the selection. Up and down work in lists and tables, and all four directions work in grids |
+| **Home** / **End** | First or last item |
+| **Right** / **Left** in a tree | Expand or enter, and collapse or go to the parent |
+| **F2** / **Delete** | Edit or delete the selection |
+| **Esc** | Close a menu or dialog, then clear the selection, then go back one level |
+| **?** | Show the keyboard shortcuts, also available in **Settings** |
+
+On wide screens, a side panel appears in every view of My challenges, the syllabus, and Community. With nothing selected it summarises what is shown, following your filters. Select one item to preview it or several to see a summary. The last button in the view switcher hides or shows the panel, and Learnium remembers that choice. When you go back to a list, Learnium keeps your selection and scroll position until the app reloads.
+
+To act on several items, select **Select** and tick them. You can also use **Ctrl+click** (**⌘+click** on a Mac) to add or remove one, **Shift+click** or **Shift** with an arrow key for a range, and **Ctrl+A** for all. The bar at the bottom offers:
+
+- **Challenges:** pin, unpin, change category, mark complete, reopen, and delete.
+- **Syllabus entries:** mark complete or incomplete, move, duplicate, and delete.
+- **Community favourites:** remove from favourites.
+
+In administration lists, the up and down arrows move between rows and right-clicking a row shows its actions.
+
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the small sidebar icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the icon stays in that corner while the explorer is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the small book icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the icon stays in that corner while the explorer is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
 - **Lock** keeps the explorer open on that device, even after Learnium is closed and reopened. It cannot be closed until it is unlocked. An unlocked explorer stays open between pages and starts closed the next time Learnium loads.
 
 Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use **This challenge** and **All challenges** to switch. Press the same shortcut again to close an unlocked explorer. Shortcuts do nothing while you are typing.
+
+One click opens a row. Arrow keys move through the tree, and right-clicking a row shows its options. You can also drag syllabus entries onto an Item or challenge in the explorer.
 
 Opening another entry saves your changes, or asks first if practice is in progress. On a phone, the explorer slides over the page, closes after you open an entry, and has no lock.
 
@@ -81,9 +109,11 @@ At the top level of a challenge and inside every Item, use:
 
 In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an import to place content in the level where you started the import. To place it elsewhere, enter a path from the challenge root, such as `Basics > First layer`. Chess uses a workbook with separate sheets for its content types.
 
-You can sort entries, and manual order lets you drag entries to rearrange them within the same level. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+You can sort entries, and manual order lets you drag entries to rearrange them within the same level. To rearrange beside an Item, drop near its edge.
 
-The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. On a wide screen, the panel beside the list summarises your progress and offers the next unfinished entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
+To move entries, choose **Move to…** from the right-click menu or the selection bar and pick any Item or challenge. You can also drag entries onto the middle of an Item. Contents, attachments, and practice history move with them. Common Tools and Quiz & Practice Tools can move between disciplines. Specialised Tools, and Items that contain them, can move only within the same discipline, and the dialog explains why other destinations are unavailable. **Duplicate** places a copy after the original, including its contents and attachments. The copy starts incomplete and without practice history. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+
+The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. Items have a tinted background to distinguish them from the content they hold. On a wide screen, the side panel summarises your progress until you select an entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
 
 ### Tool groups
 
@@ -183,7 +213,7 @@ The **Dashboard** page covers the current profile:
 - **Practice activity:** a daily chart for the last 14 days, active days in the last 30, and your current and longest streaks. A streak continues until the end of the day after your last practice.
 - **Recent sessions:** your five latest sessions. Select one to open it.
 - **Needs attention:** active challenges past their target date, due within 14 days, or without activity for 14 days or more.
-- **Challenges:** a table of progress, entries, sessions, practice time, last activity, and target date. Select a row to open that challenge. On smaller screens the rows become cards.
+- **Challenges:** a table of progress, entries, sessions, practice time, last activity, and target date. Double-click a row to open that challenge. On smaller screens the rows become cards.
 
 Charts and streaks count practice sessions only. Reading or completing an entry without a practice session does not add to them.
 

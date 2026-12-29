@@ -393,7 +393,7 @@ function addFile(metadata, content) {
 
     for (const moduleId of modules) {
       const card = b.page.locator('.challenge-card').filter({ has: b.page.locator('h2', { hasText: new RegExp(`^Test ${moduleId}$`) }) });
-      await card.locator('[data-open-challenge]').first().click();
+      await card.locator('[data-open-challenge]').first().dblclick();
       await b.page.waitForTimeout(500);
       assert.equal(await b.page.locator('.challenge-grid').count(), 0);
       const text = await b.page.locator('#app').innerText();

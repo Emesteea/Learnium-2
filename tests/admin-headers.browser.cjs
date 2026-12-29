@@ -264,7 +264,21 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await p.waitForSelector('[data-community-content] .view-switcher');
     assert.equal(await p.getAttribute('[data-community-content]', 'data-view'), 'table');
     await shot(owner, 'community-favourites');
-    await p.click(`[data-card="${course.id}"] .community-card-open`);
+    await card.locator('.community-card-open').click();
+    await p.waitForSelector('.syllabus-side [data-side="open"]');
+    await shot(owner, 'community-selected');
+    await card.locator('.community-card-open').click({ button: 'right' });
+    await p.locator('.context-menu', { hasText: 'Copy link' }).waitFor();
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.context-menu', { state: 'detached' });
+    await p.click('[data-select-toggle]');
+    await p.keyboard.press('Control+a');
+    await p.click('[data-bar="remove"]');
+    await p.waitForSelector('#modal-root .dialog');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('#modal-root .dialog', { state: 'detached' });
+    await p.click('[data-bar="done"]');
+    await p.dblclick(`[data-card="${course.id}"] .community-card-open`);
     await p.waitForSelector('.community-detail');
 
     step('banner limited to the home page');
@@ -330,6 +344,20 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     ];
     await go(owner, '#/admin');
     await p.waitForSelector('#admin-panel');
+    step('admin keyboard and context menu');
+    for (const id of ['listings', 'users', 'feedback', 'audit']) {
+      await tab(id);
+      const rows = p.locator('#admin-panel :is(.community-admin-row, .admin-feedback)');
+      await rows.first().waitFor();
+      await p.evaluate(() => document.activeElement?.blur());
+      await p.keyboard.press('ArrowDown');
+      await p.waitForSelector('.is-key-row');
+      await p.keyboard.press('Shift+F10');
+      await p.waitForSelector('.context-menu');
+      if (id === 'listings') await shot(owner, 'admin-context-menu');
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.context-menu', { state: 'detached' });
+    }
     for (const [width, height] of [[1280, 720], [390, 844]]) {
       step(`admin headers at ${width}px`);
       await p.setViewportSize({ width, height });

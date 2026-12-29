@@ -13,6 +13,7 @@ const VIEWS = [
   ['table', 'Table view', icon('<rect x="2" y="2.5" width="12" height="11" rx="1"/><path d="M2 6.5h12M2 10h12M6.5 6.5v7"/>')],
 ];
 export const DETAILS_ICON = icon('<path d="m4 6 4 4 4-4"/>');
+const PANEL_ICON = icon('<rect x="1.8" y="2.5" width="12.4" height="11" rx="1.2"/><path d="M10 2.5v11"/>');
 export const PREVIEW_ICON = icon('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>');
 
 const chosen = {};
@@ -24,13 +25,33 @@ export function loadViews(settings) {
     const value = settings.find((row) => row.key === `view:${area}`)?.value;
     chosen[area] = valid(value) ? value : DEFAULTS[area];
   }
+  applyPanel(settings.find((row) => row.key === 'view:side-panel')?.value !== false);
+}
+
+// One remembered choice shows or hides the side panel everywhere.
+let panelShown = true;
+function applyPanel(shown) {
+  panelShown = shown;
+  document.documentElement.classList.toggle('side-hidden', !shown);
+  document.querySelectorAll('[data-side-toggle]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(shown));
+    button.title = shown ? 'Hide side panel' : 'Show side panel';
+  });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('[data-side-toggle]')) return;
+    applyPanel(!panelShown);
+    document.dispatchEvent(new Event('learnium-side-panel'));
+    setSetting('view:side-panel', panelShown).then(() => scheduleAutomaticBackup()).catch(() => {});
+  });
 }
 
 export const viewOf = (area) => chosen[area] || DEFAULTS[area];
 
 export function viewSwitcher(area) {
   return `<div class="view-switcher" role="group" aria-label="View">${VIEWS.map(([id, label, svg]) =>
-    `<button type="button" data-view-choice="${id}" title="${label}" aria-label="${label}" aria-pressed="${viewOf(area) === id}">${svg}</button>`).join('')}</div>`;
+    `<button type="button" data-view-choice="${id}" title="${label}" aria-label="${label}" aria-pressed="${viewOf(area) === id}">${svg}</button>`).join('')}<button type="button" class="side-toggle" data-side-toggle title="${panelShown ? 'Hide side panel' : 'Show side panel'}" aria-label="Side panel" aria-pressed="${panelShown}">${PANEL_ICON}</button></div>`;
 }
 
 export function bindViewSwitcher(root, area, changed) {

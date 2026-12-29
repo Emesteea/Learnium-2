@@ -45,7 +45,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('.challenge-card h2');
     assert.equal(await page.locator('.challenge-card h2', { hasText: 'Imported notes' }).count(), 1);
 
-    await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').click();
+    await page.locator('.challenge-card', { hasText: 'Imported notes' }).locator('.challenge-card-open').dblclick();
     await page.click('[data-tree-toggle]');
     await page.waitForSelector('.explorer-open');
     await page.click('[data-explorer-entry="unit-1"]');

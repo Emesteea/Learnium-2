@@ -1,6 +1,7 @@
 import { getAll } from '../db.js';
 import { bindDetails, bindViewSwitcher, detailsButton, detailsPanel, isExpanded, viewOf, viewSwitcher, viewTableHead } from '../views.js';
 import { getModule, listModules } from '../modules.js';
+import { bindSelection, countBy, fillSide, selectButton, sideFacts, sideHead, withSide } from '../selection.js';
 import { getCommunityConnection as getConnection } from '../session.js';
 import { getCurrentProfile, getCurrentProfileId, getProfile, listProfiles, validateProfileName } from '../profiles.js';
 import { identityFields, bindIdentity, readIdentity, applyIdentity, defaultProfileName } from './identity.js';
@@ -295,6 +296,59 @@ function bindCards(container, items, changed) {
   });
 }
 
+function bindCardSelection(container, items, { key, title, removeMany }) {
+  const main = container.querySelector('.page-main');
+  if (!main) return null;
+  const side = container.querySelector('.syllabus-side');
+  const find = (id) => items.find((item) => item.id === id);
+  const cardOf = (id) => [...main.querySelectorAll('[data-card]')].find((node) => node.dataset.card === id);
+  const favourite = (id) => cardOf(id)?.querySelector('[data-favourite]')?.click();
+  const groups = (rows) => `<h3>Disciplines</h3>${sideFacts(countBy(rows, (l) => discipline(l.moduleId)).map(([name, n]) => [name, String(n)]))}
+    <h3>Levels</h3>${sideFacts(countBy(rows, (l) => difficulty(l.difficulty)).map(([name, n]) => [name, String(n)]))}`;
+  const selection = bindSelection({
+    key: `community:${key}`, root: main, toolbar: container, item: '[data-card]', id: (el) => el.dataset.card, handle: '.community-card-open',
+    title: (el) => find(el.dataset.card)?.title,
+    arrowsFromPage: true,
+    grid: () => viewOf('community') === 'grid',
+    open: (id) => navigate(link(id)),
+    menu: (id) => {
+      const l = find(id);
+      return [
+        { label: 'Open', key: 'Enter', run: () => selection.open(id) },
+        { label: 'Open in new tab', run: () => { window.open(link(id), '_blank', 'noopener'); } },
+        { label: 'Copy link', run: async () => { await navigator.clipboard.writeText(new URL(link(id), location.href).href); showToast('Link copied.'); } },
+        '-',
+        { label: l.favourited ? 'Remove from favourites' : 'Add to favourites', run: () => favourite(id) },
+      ];
+    },
+    bulk: removeMany && ((ids) => [{ id: 'remove', label: 'Remove from favourites', key: 'Delete', danger: true, run: () => removeMany(ids) }]),
+    remove: removeMany,
+    changed(ids) {
+      const chosen = ids.map(find).filter(Boolean);
+      if (chosen.length === 1) {
+        const l = chosen[0];
+        fillSide(side, `${sideHead(`${moduleIcon(l.moduleId)} ${esc(discipline(l.moduleId))}`)}<h2>${esc(l.title)}</h2>
+          ${l.description ? `<p class="side-text">${esc(l.description)}</p>` : ''}
+          ${sideFacts([
+            ['Creator', l.creator.name], ['Source', l.source === 'official' ? 'Official' : 'Community'], ['Category', l.category],
+            ['Level', difficulty(l.difficulty)], ['Language', l.language], ['Entries', String(l.entryCount ?? 0)],
+            ['Likes', String(l.likes ?? 0)], ['Added by', String(l.additions ?? 0)], ['Comments', l.comments === undefined ? '' : String(l.comments)],
+            ['Updated', l.updatedAt ? date(l.updatedAt) : ''], ['In this profile', copiesOf(l.id).length ? 'Yes' : ''],
+            ['Tags', (l.tags || []).map((tag) => `#${tag}`).join(' ')],
+          ])}
+          <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button><button type="button" class="button button-secondary button-small" data-side="save">${l.favourited ? '★ Saved' : '☆ Save'}</button></div>`,
+        { open: () => selection.open(l.id), save: () => favourite(l.id) });
+      } else if (chosen.length > 1) {
+        fillSide(side, `${sideHead('Selection')}<h2>${chosen.length} favourites selected</h2>${groups(chosen)}`);
+      } else {
+        const official = items.filter((l) => l.source === 'official').length;
+        fillSide(side, `<h2>${esc(title)}</h2><p>${items.length} ${items.length === 1 ? 'challenge' : 'challenges'} shown</p>${sideFacts([['Official', official ? String(official) : ''], ['In this profile', String(items.filter((l) => copiesOf(l.id).length).length)]])}${groups(items)}`);
+      }
+    },
+  });
+  return selection;
+}
+
 function hasFilters() {
   return Boolean(filters.q || filters.module || filters.difficulty || filters.category || filters.language || filters.source || filters.tag);
 }
@@ -404,8 +458,10 @@ async function renderDiscover(content, alive, section = 'discover') {
             ${communityItems.length ? `<div class="community-grid" data-main-grid>${tableHead()}${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
         }
       }
-      results.innerHTML = html;
-      bindCards(results, items);
+      results.innerHTML = items.length ? withSide(html) : html;
+      const selection = bindCardSelection(results, items, { key: section, title: filtered ? 'Search results' : fixed === 'official' ? 'Official challenges' : fixed ? 'Community challenges' : 'Discover' });
+      const refreshed = () => selection?.refresh();
+      bindCards(results, items, refreshed);
       results.querySelector('[data-publish]')?.addEventListener('click', () => ctx.publish());
       results.querySelector('[data-reset]')?.addEventListener('click', reset);
       let page = 1;
@@ -422,8 +478,9 @@ async function renderDiscover(content, alive, section = 'discover') {
           const template = document.createElement('template');
           template.innerHTML = fresh.map(card).join('');
           const fragment = template.content;
-          bindCards(fragment, items);
+          bindCards(fragment, items, refreshed);
           grid.append(fragment);
+          refreshed();
           if (!next.hasMore) more.parentElement.remove();
         } catch (error) { toastError(error); }
         finally { more.disabled = false; }
@@ -476,11 +533,32 @@ async function renderFavourites(content, alive) {
   const available = items.filter((item) => item.available !== false);
   const unavailable = items.filter((item) => item.available === false);
   content.innerHTML = `<p class="small-muted">Your favourites are private to your Google account.</p>
-    <div class="community-grid">${available.length ? tableHead() : ''}${available.map(card).join('')}</div>
+    ${available.length ? withSide(`<div class="community-grid">${tableHead()}${available.map(card).join('')}</div>`) : '<div class="community-grid"></div>'}
     ${unavailable.length ? `<section class="community-section"><h2>No longer available</h2><div class="community-admin-list">${unavailable.map((item) => `<article class="community-admin-row"><div class="community-admin-info"><h3>Challenge no longer available</h3><p class="small-muted">The creator or a moderator removed this challenge. Any copy you added is still in your challenges.</p></div><button type="button" class="button button-secondary button-small" data-remove-favourite="${esc(item.id)}">Remove favourite</button></article>`).join('')}</div></section>` : ''}`;
-  if (available.length) addViewSwitcher(content, content.firstElementChild);
+  if (available.length) {
+    addViewSwitcher(content, content.firstElementChild);
+    const tools = document.createElement('span');
+    tools.className = 'list-tools';
+    tools.innerHTML = selectButton();
+    tools.append(content.firstElementChild.querySelector('.view-switcher'));
+    content.firstElementChild.append(tools);
+  }
+  const selection = bindCardSelection(content, available, {
+    key: 'favourites', title: 'Favourites',
+    async removeMany(ids) {
+      const what = ids.length === 1 ? 'this favourite' : `${ids.length} favourites`;
+      if (!(await confirmAction({ title: `Remove ${what}?`, message: 'Any copies you added stay in your challenges.', confirmText: 'Remove' }))) return;
+      let removed = 0;
+      try {
+        for (const id of ids) { await post(`${listingPath(id)}/favourite`, { active: false }); removed += 1; }
+        showToast(`${removed} ${removed === 1 ? 'favourite' : 'favourites'} removed.`);
+      } catch (error) { toastError(error); }
+      if (alive()) await renderFavourites(content, alive);
+    },
+  });
   bindCards(content, available, (listing) => {
     if (!listing.favourited) renderFavourites(content, alive).catch(toastError);
+    else selection?.refresh();
   });
   content.querySelectorAll('[data-remove-favourite]').forEach((button) => {
     button.onclick = async () => {

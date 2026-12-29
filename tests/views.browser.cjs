@@ -74,10 +74,10 @@ const SHOTS = process.env.VIEW_SHOTS;
     await choose('grid');
 
     // The syllabus.
-    await card.locator('.challenge-card-open').click();
-    await page.waitForSelector('.syllabus-side [data-side-open]');
+    await card.locator('.challenge-card-open').dblclick();
+    await page.waitForSelector('.syllabus-side');
     assert.equal(await page.getAttribute('.contents-page', 'data-view'), 'list');
-    assert.match(await page.textContent('.side-next'), /The Republic/);
+    assert.equal(await page.locator('.side-next').count(), 0);
     await page.click('[data-tree="expand"]');
     await page.waitForSelector('[data-open="c"]');
     const row = await page.locator('[data-tile="a"]').boundingBox();
@@ -90,16 +90,18 @@ const SHOTS = process.env.VIEW_SHOTS;
     for (const view of ['grid', 'table']) {
       await choose(view);
       await page.click('[data-entry-preview="d"]');
-      await page.waitForSelector('.entry-inline-preview');
+      await page.waitForSelector('.syllabus-side [data-side-open="d"]');
+      assert.equal(await page.locator('.entry-inline-preview').count(), 0);
       await fits(`syllabus ${view}`);
       await shot(`06-syllabus-${view}`);
-      await page.click('[data-entry-preview="d"]');
+      await page.click('[data-side-close]');
     }
     await page.click('[data-tree="collapse"]');
     await page.waitForSelector('[data-open="c"]', { state: 'detached' });
     await choose('list');
-    await page.click('.side-next [data-side-open]');
-    await heading('The Republic');
+    await page.click('[data-open="a"]');
+    await page.click('.side-actions [data-side-open="a"]');
+    await page.waitForSelector('[data-open="a"]', { state: 'detached' });
     await page.locator('.location-step.is-challenge button').click();
     await heading('World history');
 

@@ -101,7 +101,7 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     assert.equal(await page.locator('.dashboard-module-bar:visible').count(), 0);
 
     // A row opens its challenge with the overview folded, and going back returns to My challenges.
-    await page.locator('[data-dashboard-row]', { hasText: 'My history' }).locator('td').nth(2).click();
+    await page.locator('[data-dashboard-row]', { hasText: 'My history' }).locator('td').nth(2).dblclick();
     await page.waitForSelector('.syllabus-progress');
     assert.equal(await page.locator('.module-dashboard').isVisible(), false);
     assert.equal(await page.textContent('.compact-progress-value'), await page.textContent('.module-dashboard .dashboard-ring span'));

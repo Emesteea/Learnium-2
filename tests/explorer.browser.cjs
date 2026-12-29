@@ -63,7 +63,7 @@ async function seed(page) {
     const action = (name) => page.click(`${PANEL} [data-explorer-action="${name}"]`);
     const heading = (text) => page.waitForFunction((value) => document.querySelector('#app h1')?.textContent === value, text);
     const challengeNames = () => page.locator(`${PANEL} .is-challenge .explorer-label`).allTextContents();
-    const openChallenge = (title) => page.locator('.challenge-card', { hasText: title }).locator('.challenge-card-open').click();
+    const openChallenge = (title) => page.locator('.challenge-card', { hasText: title }).locator('.challenge-card-open').dblclick();
     const expand = (title) => page.locator(`${PANEL} [aria-label="Expand ${title}"]`).click();
     const openEntry = (title) => page.locator(`${PANEL} .explorer-link[title="${title}"]`).first().click();
     const entryTitle = (challenge, type) => page.evaluate(async ([base, name, id]) => {

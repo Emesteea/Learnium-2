@@ -63,6 +63,7 @@ export function treeMarkup({ challenges, childrenOf, sortFor, moduleIdOf, challe
       return `<li>${row({
         depth, open, title: entry.title || 'Untitled',
         key: isItem ? entry.id : '',
+        className: isItem ? 'is-container' : '',
         icon: entryIcon(moduleIdOf(challenge), entry.type),
         target: `data-explorer-challenge="${esc(challenge.id)}" data-explorer-entry="${esc(entry.id)}"`,
         active: current?.challengeId === challenge.id && current.entryId === entry.id,

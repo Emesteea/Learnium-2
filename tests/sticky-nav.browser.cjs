@@ -53,10 +53,10 @@ const SHOTS = process.env.STICKY_SHOTS;
       window.dispatchEvent(new Event('learnium-storage-data-changed'));
     }, new URL(BASE).pathname);
 
-    await page.locator('.challenge-card-open').click();
+    await page.locator('.challenge-card-open').dblclick();
     await page.waitForSelector('.location-current');
     assert.equal(await page.locator('.quick-actions').isVisible(), false);
-    for (const id of ['a', 'b', 'c']) await page.click(`[data-open="${id}"]`);
+    for (const id of ['a', 'b', 'c']) await page.dblclick(`[data-open="${id}"]`);
     await heading('Advanced Combinations');
     await scroll(0);
     assert.match(await page.title(), /^Advanced Combinations · Chess Thinking and Tactical Awareness · /);
@@ -88,12 +88,12 @@ const SHOTS = process.env.STICKY_SHOTS;
     await page.waitForSelector('.sticky-row:not(.is-compact)');
 
     // Every step of the path works inside activities, including chess.
-    await page.click('[data-open="nt"]');
+    await page.dblclick('[data-open="nt"]');
     await heading('Reading notes');
     await shot('05-note');
     await page.locator('.location-step.is-challenge button').click();
     await heading('Chess Thinking and Tactical Awareness');
-    for (const id of ['a', 'b', 'c', 'pz']) await page.click(`[data-open="${id}"]`);
+    for (const id of ['a', 'b', 'c', 'pz']) await page.dblclick(`[data-open="${id}"]`);
     await page.waitForSelector('.board-square');
     await page.click('.activity-info-panel .location-compact');
     assert.equal(await page.locator('.location-menu [data-location]').count(), 5);
@@ -153,7 +153,7 @@ const SHOTS = process.env.STICKY_SHOTS;
       assert.equal(await page.locator('.compact-bar').count(), 0);
       await scroll(0);
     }
-    await page.click('[data-module-tile="chess"]');
+    await page.dblclick('[data-module-tile="chess"]');
     await page.waitForSelector('.module-guide-back');
     assert.equal(await page.locator('.compact-bar').count(), 0);
     await scroll(600);

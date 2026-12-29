@@ -11,6 +11,9 @@ import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
 } from './tree.js';
 import { jumpDirection, jumpTarget } from './jump.js';
+import { showMenu } from '../selection.js';
+import { nextIndex } from '../selection-nav.js';
+import { moveProblem } from '../syllabus/features/transfer-ui.js';
 
 const PREFERENCES_KEY = 'learnium2-explorer';
 const SORTS = [
@@ -59,6 +62,8 @@ const pressed = [];
 let jumping = false;
 let lastJumpAt = 0;
 let lastTracked = '';
+let dragged = null;
+let keepFocus = null;
 
 function readPreferences() {
   try {
@@ -228,7 +233,145 @@ function renderBody(current) {
   if (focused?.explorerToggle) {
     [...body.querySelectorAll('[data-explorer-toggle]')].find((node) => node.dataset.explorerToggle === focused.explorerToggle)?.focus({ preventScroll: true });
   }
+  const link = focused?.explorerChallenge ? { challengeId: focused.explorerChallenge, entryId: focused.explorerEntry || null } : keepFocus;
+  if (link) findLink(link)?.focus({ preventScroll: true });
   if (revealed) body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+}
+
+const placeOf = (link) => ({ challengeId: link.dataset.explorerChallenge, entryId: link.dataset.explorerEntry || null });
+const links = () => [...panel.querySelectorAll('.explorer-link')];
+const findLink = ({ challengeId, entryId }) => links().find((node) => node.dataset.explorerChallenge === challengeId && (node.dataset.explorerEntry || null) === (entryId || null));
+const entryById = (id) => host.getData().entries.find((row) => row.id === id && !row.deletedAt);
+
+// Entries dragged from the syllabus can be dropped on a challenge or Item here.
+export function setDraggedEntries(ids) {
+  dragged = ids;
+  panel?.querySelectorAll('.drop-into, .drop-refused').forEach((node) => node.classList.remove('drop-into', 'drop-refused'));
+}
+
+function dropTarget(event) {
+  const row = event.target.closest?.('.explorer-row');
+  if (!dragged || !row || !workspace?.drop) return null;
+  const { challengeId, entryId } = placeOf(row.querySelector('.explorer-link'));
+  if (entryId && entryById(entryId)?.type !== 'item') return null;
+  const destination = { challengeId, parentId: entryId };
+  return { row, destination, problem: moveProblem(host.getData(), dragged, destination) };
+}
+
+function onDragOver(event) {
+  if (!dragged) return;
+  const target = dropTarget(event);
+  panel.querySelectorAll('.drop-into, .drop-refused').forEach((node) => { if (node !== target?.row) node.classList.remove('drop-into', 'drop-refused'); });
+  const body = panel.querySelector('.explorer-body');
+  const box = body.getBoundingClientRect();
+  if (event.clientY < box.top + 30) body.scrollTop -= 8;
+  else if (event.clientY > box.bottom - 30) body.scrollTop += 8;
+  if (!target) return;
+  // Refused destinations still accept the drop so that the reason can be shown.
+  event.preventDefault();
+  target.row.classList.toggle('drop-into', !target.problem);
+  target.row.classList.toggle('drop-refused', Boolean(target.problem));
+}
+
+function onDrop(event) {
+  const target = dropTarget(event);
+  if (!target) return;
+  event.preventDefault();
+  const ids = dragged;
+  setDraggedEntries(null);
+  if (target.problem) { showToast(target.problem, 'info'); return; }
+  expanded.add(target.destination.parentId || challengeKey(target.destination.challengeId));
+  workspace.drop(ids, target.destination).catch((error) => showToast(error.message, 'error'));
+}
+
+// Entry actions run inside the entry's own challenge.
+async function entryAction(action, { challengeId, entryId }) {
+  try {
+    if (currentLocation()?.challengeId !== challengeId) {
+      if (workspace && !(await workspace.leave())) return;
+      openingEntry = true;
+      try { await host.openChallenge(challengeId, entryById(entryId)?.parentId || null); } finally { openingEntry = false; refreshExplorer(); }
+    }
+    if (phone.matches) { state.open = false; refreshExplorer(); }
+    await workspace?.act?.(action, entryId);
+  } catch (error) { showToast(error.message || 'That action could not be completed.', 'error'); }
+}
+
+async function removeChallenge(id) {
+  if (currentLocation()?.challengeId === id && workspace && !(await workspace.leave())) return;
+  await host.deleteChallenge?.(id);
+}
+
+function showRowMenu(row, at) {
+  const place = placeOf(row.querySelector('.explorer-link'));
+  const twisty = row.querySelector('[data-explorer-toggle]');
+  const first = [
+    { label: 'Open', key: 'Enter', run: () => openFromExplorer(place.challengeId, place.entryId) },
+    twisty && { label: twisty.classList.contains('is-open') ? 'Collapse' : 'Expand', run: () => toggleExpanded(twisty.dataset.explorerToggle) },
+    '-',
+  ];
+  if (!place.entryId) {
+    const actions = (host.challengeActions?.(place.challengeId) || []).filter(Boolean).map((action) => (action.danger ? { ...action, run: () => removeChallenge(place.challengeId) } : action));
+    showMenu([...first, ...actions], at);
+    return;
+  }
+  const entry = entryById(place.entryId);
+  if (!entry) return;
+  const act = (action) => () => entryAction(action, place);
+  showMenu([...first,
+    { label: 'Edit', key: 'F2', run: act('edit') },
+    { label: entry.completed ? 'Mark incomplete' : 'Mark complete', run: act('complete') },
+    { label: 'Move to…', run: act('move') },
+    { label: 'Duplicate', run: act('duplicate') },
+    '-',
+    { label: 'Delete', key: 'Delete', danger: true, run: act('delete') },
+  ], at);
+}
+
+function onTreeKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  const row = event.target.closest?.('.explorer-row');
+  if (!row) return;
+  const link = row.querySelector('.explorer-link');
+  const place = placeOf(link);
+  const twisty = row.querySelector('[data-explorer-toggle]');
+  const isOpen = twisty?.classList.contains('is-open');
+  const all = links();
+  const index = all.indexOf(link);
+  const go = (node) => { if (node) { node.focus({ preventScroll: true }); node.scrollIntoView({ block: 'nearest' }); } };
+  const twist = () => { toggleExpanded(twisty.dataset.explorerToggle); go(findLink(place)); };
+  const fail = (error) => showToast(error.message, 'error');
+  switch (event.key) {
+    case 'ArrowUp': case 'ArrowDown': case 'Home': case 'End':
+      go(all[nextIndex(all, index, event.key)]); break;
+    case 'ArrowRight':
+      if (twisty && !isOpen) twist();
+      else if (isOpen || (!twisty && row.classList.contains('is-challenge'))) go(row.parentElement.querySelector(':scope > ul .explorer-link'));
+      break;
+    case 'ArrowLeft':
+      if (isOpen) twist();
+      else go(row.parentElement.parentElement.closest('li')?.querySelector(':scope > .explorer-row .explorer-link'));
+      break;
+    case 'F2':
+      if (place.entryId) entryAction('edit', place); else host.editChallenge?.(place.challengeId);
+      break;
+    case 'Delete':
+      if (place.entryId) entryAction('delete', place); else removeChallenge(place.challengeId).catch(fail);
+      break;
+    case 'ContextMenu': case 'F10':
+      if (event.key === 'F10' && !event.shiftKey) return;
+      showRowMenu(row, link); break;
+    default: return;
+  }
+  event.preventDefault();
+}
+
+// Esc closes an explorer that covers the page or holds the keyboard focus.
+export function escapeExplorer(event) {
+  if (!panel || !isVisible() || isLocked()) return false;
+  if (!phone.matches && !panel.contains(event.target)) return false;
+  runAction('close');
+  return true;
 }
 
 export function refreshExplorer() {
@@ -279,6 +422,9 @@ async function openFromExplorer(challengeId, entryId) {
     return;
   }
   openingEntry = true;
+  // Keyboard users stay in the tree after opening something.
+  const focusedLink = document.activeElement?.closest?.('.explorer-link');
+  if (focusedLink && focusedLink.matches(':focus-visible')) keepFocus = { challengeId, entryId };
   try {
     if (sameChallenge && workspace) {
       if (!(await workspace.open(entryId || 'root'))) return;
@@ -293,6 +439,7 @@ async function openFromExplorer(challengeId, entryId) {
   } finally {
     openingEntry = false;
     refreshExplorer();
+    keepFocus = null;
   }
 }
 
@@ -475,6 +622,18 @@ export function startExplorer(options) {
   backdrop.addEventListener('click', () => runAction('close'));
   panel.addEventListener('click', onPanelClick);
   panel.addEventListener('input', onPanelInput);
+  panel.addEventListener('keydown', onTreeKey);
+  panel.addEventListener('contextmenu', (event) => {
+    const row = event.target.closest('.explorer-row');
+    if (!row || event.shiftKey) return;
+    event.preventDefault();
+    showRowMenu(row, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : row);
+  });
+  panel.addEventListener('dragover', onDragOver);
+  panel.addEventListener('drop', onDrop);
+  panel.addEventListener('dragleave', (event) => {
+    if (!panel.contains(event.relatedTarget)) panel.querySelectorAll('.drop-into, .drop-refused').forEach((node) => node.classList.remove('drop-into', 'drop-refused'));
+  });
   document.addEventListener('click', (event) => {
     if (event.target.closest?.('[data-tree-toggle]')) toggleExplorer('challenge');
   });

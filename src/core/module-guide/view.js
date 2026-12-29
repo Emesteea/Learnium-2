@@ -4,6 +4,7 @@ import { getModule, listDisciplines } from '../modules.js';
 import { getCurrentProfile } from '../profiles.js';
 import { escapeHtml as esc } from '../utils.js';
 import { moduleColor } from '../module-colors.js';
+import { bindSelection } from '../selection.js';
 import { prepareChallengeImport, saveChallengeImport } from './import.js';
 import { challengePrompt, guideGroups } from './template.js';
 
@@ -220,6 +221,19 @@ export function renderModules(host) {
   root = host.root.querySelector('.module-guide-page');
   if (!module?.guide) {
     root.innerHTML = `${id ? '<p class="module-guide-note" role="status">That module is not available.</p>' : ''}${listMarkup()}`;
+    const selection = bindSelection({
+      key: 'modules', root: root.querySelector('.module-guide-grid'), item: '[data-module-tile]', id: (el) => el.dataset.moduleTile,
+      grid: () => true, arrowsFromPage: true,
+      open: (moduleId) => { location.hash = `#/modules/${moduleId}`; },
+      menu: (moduleId) => [
+        { label: 'Open', key: 'Enter', run: () => selection.open(moduleId) },
+        { label: 'Open in new tab', run: () => { window.open(`#/modules/${moduleId}`, '_blank', 'noopener'); } },
+        { label: 'Copy AI template', run: async () => {
+          if (await copy(challengePrompt(getModule(moduleId)))) showToast('Template copied.');
+          else showToast('Could not copy the template. Open the module to copy it there.', 'error');
+        } },
+      ],
+    });
     return;
   }
   const prompt = challengePrompt(module);
