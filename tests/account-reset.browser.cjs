@@ -327,7 +327,8 @@ function addFile(metadata, content) {
     const before = await titles(g);
     const last = before.at(-1);
     await menu(g, last);
-    assert.equal((await g.page.locator('.floating-menu button').first().innerText()).trim(), 'Pin challenge');
+    assert.match(await g.page.locator('.floating-menu button').first().innerText(), /Select/);
+    assert.equal((await g.page.locator('.floating-menu button').nth(1).innerText()).trim(), 'Pin challenge');
     await shot(g, 'menu-mobile');
     await g.page.click('.floating-menu [data-pin]');
     await g.page.locator('.challenge-card.is-pinned').waitFor();

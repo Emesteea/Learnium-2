@@ -433,3 +433,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `stepBack()` in `src/core/selection.js` serves both Esc and Left. `quickOpen()` builds the shared button, and `src/core/module-guide/browse.js` filters and sorts modules.
 - **Verification:** Unit tests, the frontend build, and browser checks with `tests/navigation.browser.cjs` and related tests.
 - **References:** Branch `cursor/044-navigation-modules-and-open-buttons-e681`, built from `cursor/043-explorer-link-and-clipboard-e681`.
+
+## 2026-12-29 — Combined redesign and saved versions
+
+- **Changes:** The nine redesign steps from 036 to 044 were gathered into one pull request into `main`. Each step and the state of `main` before them received a Git tag, listed under [Saved versions](06-development-and-deployment.md#saved-versions).
+- **Decisions and reasons:** The owner accepted the layout experiment and wanted one merge while keeping every intermediate version easy to revisit.
+- **Alternatives considered:** Merging the nine pull requests one at a time, and squash merging, which would fold the steps into a single commit.
+- **Techniques:** Annotated Git tags point to the last commit of each step. The combined branch keeps all of those commits for a merge commit. `tests/account-reset.browser.cjs` now expects the Select item in the challenge menu.
+- **Verification:** Unit tests, the frontend and Worker builds, and the full set of browser tests.
+- **References:** Branch `cursor/045-combined-redesign-e681`, built from `cursor/044-navigation-modules-and-open-buttons-e681`.

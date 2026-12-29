@@ -54,7 +54,7 @@ Every page inside a challenge shows the same path from **Challenges** through th
 
 ### Visual style
 
-`src/styles.css` defines the shared appearance, and `src/studio.css` applies the current experiment layout and surfaces. The font stack uses Segoe UI, Aptos, and Arial for controls, and Palatino, Georgia, or another available serif for titles. Use CSS variables so that components work in both light and dark themes:
+`src/styles.css` defines the shared appearance, and `src/studio.css` applies the current layout and surfaces. The font stack uses Segoe UI, Aptos, and Arial for controls, and Palatino, Georgia, or another available serif for titles. Use CSS variables so that components work in both light and dark themes:
 
 | Variable | Use |
 | --- | --- |
