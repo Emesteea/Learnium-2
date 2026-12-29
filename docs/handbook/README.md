@@ -8,7 +8,7 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 
 | Document | What it covers |
 | --- | --- |
-| [1. Product overview](01-product-overview.md) | Purpose, main concepts, product principles, available disciplines, and current scope |
+| [1. Product overview](01-product-overview.md) | Purpose, main concepts, product principles including the Book Philosophy, available disciplines, and current scope |
 | [2. User guide](02-user-guide.md) | How to create challenges, study, use each discipline, manage profiles, synchronise, and back up data |
 | [3. Architecture](03-architecture.md) | Technical structure, startup and navigation, and the responsibility of each main folder and file |
 | [4. Data and synchronisation](04-data-and-synchronisation.md) | Data model, local storage, Learnium accounts, profiles, guest data, Google sign-in, synchronisation, storage cleanup, backups, and restore |

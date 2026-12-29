@@ -4,6 +4,65 @@
 
 Learnium should be simple enough for a beginner to start a challenge and build a syllabus without instructions. Every discipline follows the same basic layout and interaction patterns, so learning to use one module teaches the user how to use the others. Specialised tools add what a discipline needs within that familiar structure.
 
+Tools and study flows should also follow [the Book Philosophy](01-product-overview.md#the-book-philosophy).
+
+## Future direction: separate Study and Prepare modes
+
+**Status:** This is the owner's agreed direction for the future mobile design. It has not been implemented. The current interface still combines studying and preparing on the same pages, and existing features should keep working on phones until this redesign is built. Confirm the details with the owner before starting.
+
+### The idea
+
+Today, learners prepare lessons and study them on the same screens. Combining both makes the interface complex, especially on a phone. The future design separates these two jobs into modes with their own pages, and lets the user switch between them:
+
+- **Study** is for learning, practising, and revising. Phones are designed around this mode.
+- **Prepare** is for creating, importing, editing, organising, and deleting challenges and their content.
+
+"Study" and "Prepare" are working names. The owner had not chosen final names.
+
+### Why
+
+- Study screens can be simple and focused, which suits short sessions on a phone.
+- Preparation tools no longer need to be squeezed onto a small screen.
+- The switch keeps preparation available to people who only have a phone.
+- Optional Google Drive synchronisation already lets a learner prepare on a computer and study on a phone.
+
+### Design principles
+
+- Study pages show only what helps the learner study. Authoring controls live on Prepare pages.
+- Both modes use the same challenges, content, and progress.
+- Keep one application. Build the modes in Core and the shared syllabus (`src/core/syllabus/`), which every module uses, and reuse the existing activities.
+- When adding a feature now, keep authoring controls distinct from study controls so that they are easy to separate later.
+
+### Suggestions to confirm with the owner
+
+- Phones open in Study by default. Each device remembers its own choice of mode.
+- Switching modes keeps the learner on the same challenge or entry.
+- Study navigation is short, with a home page for continuing recent work, a clean course outline, and focused activity pages with Previous, Complete, and Next.
+- A quick review session could gather flashcards or quiz questions from a challenge.
+- Changes made while studying stay in Study, such as completion, pinning, writing code in a Coding Workspace, ticking Project tasks, turning a cube, and chess analysis.
+- An empty Study page points to Community challenges, sign-in, and Prepare mode.
+
+### Open questions
+
+- Should the split also replace the combined interface on desktop?
+- Which mode should tablets use by default?
+- Should learners be able to write quick notes in Study?
+
+## Future direction: the interactive book
+
+**Status:** These are suggestions for carrying [the Book Philosophy](01-product-overview.md#the-book-philosophy) further. None is implemented or approved. Confirm them with the owner before starting.
+
+The two directions fit together: Study could become the interactive book, and Prepare the place where it is written. A challenge corresponds to a book, an Item to a chapter, and the ordered entries inside it to the chapter's text, diagrams, and exercises.
+
+Possible steps, keeping entries stored as they are so that existing challenges, transfers, backups, and Community sharing continue to work:
+
+1. **Continuous flow.** Let Next continue into the following Item. Today it moves only between entries in the same Item and skips nested Items.
+2. **Reading view.** Show an Item's entries one after another on a single page, with each activity as a compact card.
+3. **Embedded activities.** Run activities inside that page. Some tools, especially the chess trainer in `src/modules/chess/trainer.js`, currently take over the whole page.
+4. **Notes and revision.** Add notes attached to a passage, a remembered reading place, chapter recaps, and review built from earlier mistakes.
+
+Richer lesson content, such as tables, code blocks, and tip boxes, and single quick-check questions are further possibilities. Long-running tools such as a coding project or a solve timer may still need a full page, and heavy activities should load only when needed.
+
 ## Interface structure
 
 - On screens wider than 980 px, a persistent left rail provides the website logo and name, **Dashboard**, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, notifications, and Settings. On smaller screens those controls use a top bar. At 860 px and below, the navigation links move to a fixed bottom bar with icons, and fixed notices sit above it. At 760 px and below, headings are smaller and the main controls on the home and syllabus pages are about 40 px tall. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).

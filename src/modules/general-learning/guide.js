@@ -22,6 +22,15 @@ export const generalGuide = {
     'Write lessons that teach the subject directly: definitions, explanations, a worked example, and a short recap.',
     'Put each topic in its own nested Item, then place the lesson, notes, and practice for that topic inside it.',
   ],
+  studyFlow: 'a lesson with a worked example, a short quiz, an exercise that applies the idea, then a note and flashcards to revise.',
+  exampleFlow: [
+    'lesson', 'note', 'quiz',
+    { type: 'lesson', title: 'Remembering what you studied', content: '<h2>Review over several days</h2><p>You have learned how to study a topic once. To keep it, recall it again after a gap, and make each gap longer than the last.</p><h3>Example</h3><p>Review new vocabulary tomorrow, again in three days, and again in a week.</p>' },
+    { type: 'quiz', title: 'Quick check: spaced review', instructions: 'Answer before moving on.', questions: [
+      { kind: 'truefalse', prompt: 'Reviewing over several days helps you remember for longer.', answer: 'true', explanation: 'Recalling after a gap strengthens the memory more than rereading everything at once.' },
+    ] },
+    'exercise', 'flashcards',
+  ],
   examples: {
     lesson: { title: 'How to study a new topic', content: '<h2>Start with the main idea</h2><p>A useful lesson names the idea, explains it in plain language, and shows one example. Then it says what to practise.</p><h3>Key points</h3><ul><li>Read the explanation once without taking notes.</li><li>Write the main idea in your own words.</li><li>Check your understanding with the practice that follows.</li></ul><h3>Example</h3><p>If the topic is photosynthesis, the lesson should explain that plants use light to make food, give one simple example, and then ask you to recall the steps.</p>' },
     note: { title: 'Study reminder', content: '<p>After each lesson, close the page and write the main idea from memory. Then open the lesson again and correct anything you missed.</p>' },

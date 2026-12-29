@@ -114,6 +114,14 @@ export const webGuide = {
     'Write lessons that explain the idea, show a short code example in the lesson text, and say what the learner should notice. Put a Coding Workspace after the lesson so the learner can try the same idea.',
     'Place a Project in its own Item, with tasks that follow the lessons already taught.',
   ],
+  studyFlow: 'a lesson with a short code example, a Coding Workspace to try the same idea, a short quiz, then an exercise. A larger Project follows the topics it builds on.',
+  exampleFlow: [
+    'lesson', 'quiz',
+    { type: 'lesson', title: 'Responding to a click', content: '<h2>Making a page respond</h2><p>JavaScript can listen for a click and then update the page.</p><h3>Example</h3><p>A counter keeps a number in a variable, adds one on each click, and writes the new value into the page. Try it in the workspace that follows.</p>' },
+    'coding-workspace', 'note',
+    { type: 'lesson', title: 'Storing data as JSON', content: '<h2>JSON</h2><p>JSON is a text format for data, written as names and values inside braces. Formatting it on separate lines makes it easier to read.</p>' },
+    'developer-utility', 'exercise', 'project', 'flashcards',
+  ],
   examples: {
     lesson: { title: 'How a web page works', content: '<h2>Three languages</h2><p>A page in the browser is built from three languages that work together.</p><ul><li><strong>HTML</strong> gives the page its structure, such as headings, paragraphs, and buttons.</li><li><strong>CSS</strong> styles that structure: colours, spacing, and layout.</li><li><strong>JavaScript</strong> makes the page respond, for example when someone clicks a button.</li></ul><h3>Example</h3><p>A heading written as h1 is structure. A rule that makes that heading blue is style. A script that changes the heading text after a click is behaviour.</p>' },
     note: { title: 'Debugging tip', content: '<p>Read the first error in the console before changing your code. Fix that error, reload, and only then look at the next one.</p>' },

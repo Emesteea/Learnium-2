@@ -196,3 +196,31 @@ test('lenient challenge import and topic import', async () => {
   assert.throws(() => prepareTopicImport(source, general, 'c1'), /whole challenges/);
   assert.throws(() => prepareTopicImport(file([], 'chess'), general, 'c1'), /module "chess"/);
 });
+
+test('AI templates follow the Book Philosophy', async () => {
+  const { buildPrompt, exampleTopic } = await import('../src/core/module-guide/template.js');
+  const starter = { studyFlow: 'a lesson, then a puzzle.', tools: chessGuide.tools };
+  for (const module of [...modules, { id: 'starter', name: 'Starter', guide: starter }]) {
+    const { guide } = module;
+    assert.ok(guide.studyFlow, `${module.id} guide needs studyFlow.`);
+    const flow = exampleTopic(module).data.entries.slice(1, -1);
+    assert.ok(flow.every((entry) => entry.type !== 'item'));
+    const challenge = exampleChallenge(module).data.entries;
+    const first = challenge.find((entry) => entry.type === 'item' && entry.parentId);
+    assert.deepEqual(challenge.filter((entry) => entry.parentId === first.id).map((entry) => entry.title), flow.map((entry) => entry.title));
+    if (guide.exampleFlow) assert.equal(flow.length, guide.exampleFlow.length, `${module.id} exampleFlow must place every example once.`);
+    const kinds = flow.map((entry) => entry.type);
+    const lastLesson = kinds.lastIndexOf('lesson');
+    assert.ok(lastLesson > 0 && kinds.slice(0, lastLesson).some((type) => type !== 'lesson' && type !== 'note'), `${module.id} example must interleave lessons and activities.`);
+    for (const scope of ['challenge', 'topic']) {
+      const prompt = buildPrompt(module, { scope });
+      assert.match(prompt, /Book Philosophy/);
+      assert.match(prompt, /never group entries by tool type/);
+      assert.ok(prompt.includes(guide.studyFlow));
+      const reading = buildPrompt(module, { scope, choice: { preset: 'custom', values: { practice: 'none' } } });
+      assert.match(reading, /Leave out quizzes/);
+      assert.ok(!reading.includes(guide.studyFlow));
+    }
+  }
+  assert.match(challengePrompt(modules[0], { choice: { preset: 'outline' } }), /Book Philosophy/);
+});

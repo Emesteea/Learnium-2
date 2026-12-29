@@ -151,7 +151,7 @@ Open **Modules** in the main navigation to read about each available module and 
 ### Build a challenge with an AI assistant
 
 1. Open a module on the **Modules** page. Keep the **Standard** template, pick another ready-made one, or choose **Customise manually…** to set purpose, approach, depth, size, practice, and tone in order and then choose **Generate**. Options that conflict with earlier choices are unavailable. **Outline only** asks for the course structure alone. **Details** adds your topic, level, goal, and language. Copy or download the template.
-2. Give the template to an AI assistant of your choice. It is asked to research reliable sources. In **Guided** mode it proposes an outline and waits for your approval; in **Quick** mode it replies with the JSON at once.
+2. Give the template to an AI assistant of your choice. It is asked to research reliable sources. It is also asked to arrange the material like a textbook, following each idea with its own examples and practice. In **Guided** mode it proposes an outline and waits for your approval; in **Quick** mode it replies with the JSON at once.
 3. Paste the assistant's response into **Import a challenge**, which sits directly under the AI template, or upload it as a file. Use **Clear** to empty the paste area.
 4. Choose **Preview challenge**. The creation form opens with the details filled in, so you can adjust them before choosing **Create challenge**. The challenge is added to the current profile. Pasting a module's own AI template also previews its example challenge.
 5. Open the challenge and follow its **Next steps** entry to add any images or Reference files yourself.

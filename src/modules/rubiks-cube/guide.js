@@ -72,6 +72,14 @@ export const cubeGuide = {
     'Use well-known algorithms and check that each sequence is correct.',
     'Write lessons that explain the idea, show the moves, and say what the cube should look like afterwards. Put the matching Interactive Cube, Algorithm, or Exercise in the same Item as the lesson.',
   ],
+  studyFlow: 'a lesson on one step, an Interactive Cube or Algorithm that demonstrates it, a Cube Exercise on the same step, then a short review. Use a Solve Timer once I can complete solves.',
+  exampleFlow: [
+    'lesson', 'interactive-cube', 'quiz', 'note', 'cube-exercise',
+    { type: 'lesson', title: 'Orienting the last layer corners', content: '<h2>The Sune algorithm</h2><p>Sune uses the same R and U turns you just practised. It turns the corners of the last layer so that their top colour faces up.</p><h3>What to look for</h3><p>One corner on the top face already shows the top colour, and the other three do not.</p>' },
+    'cube-algorithm', 'cube-exercise',
+    { type: 'lesson', title: 'Starting a full solve', content: '<h2>The white cross</h2><p>A beginner solve starts with a white cross. Each white edge sits beside the white centre, and its other colour matches the centre on its side.</p>' },
+    'exercise', 'flashcards', 'cube-timer',
+  ],
   examples: {
     lesson: { title: 'Cube notation', content: '<h2>Reading moves</h2><p>Each letter names a face of the cube. A plain letter turns that face clockwise as you look at it. An apostrophe turns it anticlockwise, and a 2 turns it halfway.</p><h3>Key points</h3><ul><li>R turns the right face clockwise.</li><li>R\' turns the right face anticlockwise.</li><li>R2 turns the right face halfway, in either direction.</li></ul><h3>Example</h3><p>The sequence R U R\' U\' turns the right face, then the top, then undoes those turns in reverse order. Watch each face before you turn the next one.</p>' },
     note: { title: 'Practice tip', content: '<p>Turn slowly and accurately before trying to go faster. Say each move out loud until the notation feels familiar.</p>' },

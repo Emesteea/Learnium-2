@@ -30,7 +30,7 @@ const SHOTS = process.env.LINK_SHOTS;
     await enterGuest(page);
     const ids = await page.evaluate(async (base) => {
       const load = (path) => import(/* @vite-ignore */ `${base}src/${path}`);
-      const { exampleChallenge } = await load('core/module-guide/template.js');
+      const { exampleChallenge } = await load('../tests/helpers/sample-challenge.mjs');
       const { prepareChallengeImport, saveChallengeImport } = await load('core/module-guide/import.js');
       const { default: modules } = await load('modules/registry.js');
       const { put, getAll } = await load('core/db.js');

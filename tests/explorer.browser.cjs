@@ -12,7 +12,7 @@ const PANEL = '#file-explorer';
 async function seed(page) {
   await page.evaluate(async (base) => {
     const load = (path) => import(/* @vite-ignore */ `${base}src/${path}`);
-    const { exampleChallenge } = await load('core/module-guide/template.js');
+    const { exampleChallenge } = await load('../tests/helpers/sample-challenge.mjs');
     const { prepareChallengeImport, saveChallengeImport } = await load('core/module-guide/import.js');
     const { default: modules } = await load('modules/registry.js');
     const { put } = await load('core/db.js');
