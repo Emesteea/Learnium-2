@@ -17,7 +17,11 @@ export async function importChallengeFile(file) {
   try { parsed = JSON.parse(text); } catch { parsed = null; }
 
   if (parsed?.format === ITEM_FORMAT) throw new Error(ITEM_ELSEWHERE);
-  const backup = parsed && ['chess-notebook-backup', 'learnium-2-profiles-backup'].includes(parsed.format);
+  // Files written from the AI template carry none of the marks Learnium adds to its own exports.
+  const rows = parsed?.data?.challenges;
+  const generated = parsed?.format === 'chess-notebook-backup' && !parsed.appVersion && !parsed.createdAt && !parsed.profile
+    && Array.isArray(rows) && rows.length === 1 && rows[0]?.moduleId && !rows[0].createdAt && !parsed.data.sessions;
+  const backup = parsed && !generated && ['chess-notebook-backup', 'learnium-2-profiles-backup'].includes(parsed.format);
   if (backup) {
     try {
       const result = await restoreExportedFile(new File([text], file.name || 'challenge.json', { type: 'application/json' }));

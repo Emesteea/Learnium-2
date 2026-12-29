@@ -3299,3 +3299,7 @@ h3 {
 :root[data-theme="dark"] .dashboard-ring-module {
   background: conic-gradient(var(--module-color) var(--progress), color-mix(in srgb, var(--module-color) 28%, #344358) 0);
 }
+
+.empty-add-anchor { flex-wrap: wrap; gap: 8px; }
+.type-menu .type-menu-item-import { margin-bottom: 6px; border: 1px solid var(--line); background: var(--blue-light); }
+.type-menu-item-import small { margin-left: auto; color: var(--muted); }

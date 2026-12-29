@@ -137,3 +137,62 @@ test('modules can be searched and sorted', () => {
   assert.equal(ids({ sort: 'name-desc' }), 'cba');
   assert.equal(ids({ sort: 'tools' }), 'cba');
 });
+
+test('every template preset is valid and its example imports', async () => {
+  const { presetsFor, resolveChoice, SETTINGS, PRESETS } = await import('../src/core/module-guide/preferences.js');
+  const { buildPrompt } = await import('../src/core/module-guide/template.js');
+  const { prepareTopicImport } = await import('../src/core/module-guide/import.js');
+  for (const module of modules) {
+    for (const scope of ['challenge', 'topic']) {
+      for (const row of presetsFor(scope)) {
+        const choice = resolveChoice({ preset: row.id }, scope);
+        assert.equal(choice.preset, row.id);
+        const wanted = { ...row.values, ...(scope === 'topic' ? row.topic : {}) };
+        for (const [id, value] of Object.entries(choice.values)) assert.equal(value, wanted[id], `${row.id} ${id}`);
+        for (const workflow of ['guided', 'quick']) {
+          const prompt = buildPrompt(module, { scope, choice: { preset: row.id, workflow }, details: { topic: 'Optics' }, context: { title: 'Physics', covered: ['Waves'] } });
+          assert.match(prompt, /Topic: Optics/);
+          if (scope === 'topic') {
+            assert.match(prompt, /exactly ONE main "item"/);
+            assert.match(prompt, /Waves/);
+            const topic = prepareTopicImport(prompt, module, 'c1');
+            assert.equal(topic.needsWrap, false);
+            topic.entries.forEach((entry) => module.validate?.(entry));
+          } else prepareChallengeImport(prompt, module);
+        }
+      }
+    }
+  }
+  assert.ok(PRESETS.length >= 5 && SETTINGS.length === 6);
+});
+
+test('conflicting and invalid preferences are replaced', async () => {
+  const { resolveChoice, resolveValues } = await import('../src/core/module-guide/preferences.js');
+  assert.equal(resolveValues({ purpose: 'exam', practice: 'none' }).practice, 'moderate');
+  assert.equal(resolveValues({ depth: 'comprehensive', size: 'long' }).size, 'medium');
+  assert.equal(resolveValues({ depth: 'comprehensive', size: 'long' }, 'topic').size, 'long');
+  assert.equal(resolveChoice({ preset: 'outline' }, 'topic').preset, 'standard');
+  assert.equal(resolveChoice('junk').workflow, 'guided');
+});
+
+test('lenient challenge import and topic import', async () => {
+  const { prepareTopicImport, withChallengeDetails, wrapInItem } = await import('../src/core/module-guide/import.js');
+  const general = byId('general-learning');
+  const source = exampleChallenge(general);
+  Object.assign(source.data.challenges[0], { title: '', difficulty: 'hard', startDate: 'soon' });
+  assert.throws(() => prepareChallengeImport(source, general));
+  const prepared = prepareChallengeImport(source, general, { lenient: true });
+  assert.deepEqual(prepared.warnings.sort(), ['difficulty', 'name', 'start date']);
+  const fixed = withChallengeDetails(prepared, { title: ' Fixed ', category: '' }).data.challenges[0];
+  assert.equal(fixed.title, 'Fixed');
+  assert.equal('category' in fixed, false);
+  const file = (entries, moduleId = 'general-learning') => ({ format: 'learnium-2-item', formatVersion: 1, kind: 'generated', moduleId, data: { entries } });
+  const loose = file([{ id: 1, type: 'note', title: 'A', content: 'x' }, { id: 2, type: 'item', title: 'B' }]);
+  const topic = prepareTopicImport(loose, general, 'c1');
+  assert.equal(topic.needsWrap, true);
+  const wrapped = wrapInItem(topic.entries, general, 'Main');
+  assert.deepEqual(wrapped.filter((e) => !e.parentId).map((e) => e.title), ['Main']);
+  assert.throws(() => prepareChallengeImport(loose, general), /single Item/);
+  assert.throws(() => prepareTopicImport(source, general, 'c1'), /whole challenges/);
+  assert.throws(() => prepareTopicImport(file([], 'chess'), general, 'c1'), /module "chess"/);
+});

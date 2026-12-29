@@ -44,10 +44,12 @@ function challengeJson(text) {
   return start !== -1 && end > start ? text.slice(start, end + 1) : text;
 }
 
-export function parseChallengeText(input) {
+export const MAX_ITEM_LENGTH = 15 * 1024 * 1024;
+
+export function parseChallengeText(input, limit = MAX_LENGTH) {
   const text = String(input || '').trim();
   if (!text) fail('Paste the challenge JSON or choose a file first.');
-  if (text.length > MAX_LENGTH) fail('This challenge is too large to import.');
+  if (text.length > limit) fail(limit === MAX_LENGTH ? 'This challenge is too large to import.' : 'This Item is too large to import.');
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   const body = challengeJson(fenced ? fenced[1].trim() : text);
   try {
@@ -146,7 +148,7 @@ export function withChallengeDetails(prepared, fields) {
 
 // Reads the envelope of an Item file.
 export function readItemFile(input) {
-  const source = typeof input === 'string' ? parseChallengeText(input) : input;
+  const source = typeof input === 'string' ? parseChallengeText(input, MAX_ITEM_LENGTH) : input;
   if (!isObject(source)) fail('The Item must be a JSON object.');
   checkJson(source);
   if (source.format === EXPORT_FORMAT || source.format === 'learnium-2-profiles-backup') fail('This file contains whole challenges. Use Import challenge on My challenges, or ask the AI for a single topic.');

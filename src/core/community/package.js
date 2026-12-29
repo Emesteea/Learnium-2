@@ -361,3 +361,38 @@ export async function savePackage(input, listing, { allowDuplicate = false, guar
   scheduleAutomaticBackup();
   return challenge;
 }
+
+// One Item and its contents, cleaned like a Community package but for personal transfer.
+export async function exportBranch(loaded, branch) {
+  const { challenge, module, data } = loaded;
+  const root = branch.roots[0];
+  const document = data.settings.find((row) => row.key === `module:${module.id}:${challenge.id}`)?.value;
+  const ordered = [{ ...root, parentId: null, sortOrder: 0, originalOrder: 0 }];
+  const visit = (parent) => {
+    const mode = document?.sorts?.[parent] || data.settings.find((row) => row.key === `sort:${challenge.id}:${parent}`)?.value || 'manual';
+    sortEntries(branch.all.filter((entry) => entry.parentId === parent && entry.id !== root.id), typeof mode === 'string' ? mode : 'manual').forEach((entry, index) => {
+      ordered.push({ ...entry, sortOrder: index, originalOrder: index });
+      visit(entry.id);
+    });
+  };
+  visit(root.id);
+  const wanted = new Set(ordered.map((entry) => entry.assetId).filter(Boolean));
+  const assets = data.settings.filter((row) => /^[a-z][a-z0-9-]*-asset:/.test(row.key) && row.value?.challengeId === challenge.id && wanted.has(row.value.id)).map((row) => row.value);
+  const options = Object.fromEntries((module.community.options || []).map((option) => [option.id, true]));
+  const { entries, assets: files, annotations } = await normalize({
+    format: PACKAGE_FORMAT, formatVersion: 1, moduleId: module.id, challenge: { title: '' },
+    entries: ordered, assets, annotations: data.annotations.filter((row) => branch.ids.has(row.entryId)),
+  }, { exporting: true, options });
+  return { entries, assets: files, annotations };
+}
+
+export async function importBranch(moduleId, { entries, assets, annotations }, challengeId) {
+  const module = communityModule(moduleId);
+  const cleaned = await normalize({ format: PACKAGE_FORMAT, formatVersion: 1, moduleId, challenge: { title: '' }, entries, assets, annotations });
+  const now = dateNow();
+  return {
+    entries: cleaned.entries.map((entry) => ({ ...entry, ...(module.community.identify?.(entry) || { moduleId }), challengeId, completed: false, createdAt: now, updatedAt: now, version: 1 })),
+    annotations: cleaned.annotations.map((row) => ({ ...row, id: uid(), challengeId, createdAt: now, updatedAt: now })),
+    settings: cleaned.assets.map((asset) => ({ key: `${moduleId}-asset:${encodeURIComponent(challengeId)}:${encodeURIComponent(asset.id)}`, value: { ...asset, challengeId, createdAt: now } })),
+  };
+}

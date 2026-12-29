@@ -434,6 +434,7 @@ function showRowMenu(row, at) {
     { label: 'Move to…', run: act('move') },
     { label: 'Copy to…', run: act('copy') },
     { label: 'Duplicate', run: act('duplicate') },
+    entry.type === 'item' && { label: 'Export item', run: act('export') },
     '-',
     { label: 'Delete', key: 'Delete', danger: true, run: act('delete') },
   ], at);

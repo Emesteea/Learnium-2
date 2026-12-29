@@ -28,6 +28,7 @@ import { dashboardPanel as defaultDashboard } from '../dashboard.js';
 import { attachExplorerWorkspace, contentsButton, refreshExplorer, setDraggedEntries, syncExplorerSelection } from '../../explorer/index.js';
 import { bindSelection, clipboardKey, currentSelection, MOD, setPageKeys, showMenu, forgetSelections, quickOpen, rememberSelection, selectButton, setBackHandler, sideFacts, showShortcuts } from '../../selection.js';
 import { collectBranch, fallbackType } from '../data/transfer.js';
+import { getModule } from '../../modules.js';
 import { duplicateEntries, heldEntries, holdEntries, isCut, moveEntries, moveProblem, pasteEntries, registerSyllabus, releaseEntries, showMoveDialog } from './transfer-ui.js';
 import { registerEntryIcons } from '../../explorer/icons.js';
 import { locationPath, watchLocationPath } from '../../location-path.js';
@@ -249,7 +250,7 @@ async function renderList() {
   const groups = scope.filter((e) => e.type === 'item');
   const treeTools = groups.length ? '<span class="tree-tools"><button type="button" class="button button-quiet button-small" data-tree="expand">Expand all</button><button type="button" class="button button-quiet button-small" data-tree="collapse">Collapse all</button></span>' : '';
   renderPage(
-    `<section class="contents-page general-learning" data-view="${viewOf('syllabus')}"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small legacy-import" data-legacy-import>Import from General Learning Notebook</button>'}${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div><div class="contents-tools">${treeTools}<label class="sort-control"><span>Sort</span><select id="list-sort" aria-label="Sort entries"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label>${rows.length ? selectButton() : ''}${viewSwitcher('syllabus')}</div></div>${rows.length ? `<div class="syllabus-layout"><div class="syllabus-main">${viewTableHead(['Entry', 'Type', 'Status', 'Modified', ''])}${renderLevel(c.id, state.parentId, state.listSort)}</div><aside class="syllabus-side" aria-label="Overview and preview"></aside></div>` : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning" data-view="${viewOf('syllabus')}"><div class="contents-navigation sticky-row"><button class="back-link back-link-strong" data-back aria-label="${parent ? 'Back' : 'All challenges'}">←<span class="back-label"> ${parent ? 'Back' : 'All challenges'}</span></button>${contentsButton()}${crumbs}${quick}</div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small legacy-import" data-legacy-import>Import from General Learning Notebook</button>'}${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${progressBar}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div><div class="contents-tools">${treeTools}<label class="sort-control"><span>Sort</span><select id="list-sort" aria-label="Sort entries"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label>${rows.length ? selectButton() : ''}${viewSwitcher('syllabus')}</div></div>${rows.length ? `<div class="syllabus-layout"><div class="syllabus-main">${viewTableHead(['Entry', 'Type', 'Status', 'Modified', ''])}${renderLevel(c.id, state.parentId, state.listSort)}</div><aside class="syllabus-side" aria-label="Overview and preview"></aside></div>` : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button>${!parent && canImportItem() ? '<button type="button" class="button button-secondary" data-empty-item>Create with AI or import an Item</button>' : ''}</div></div>`}</section>`,
   );
   appRoot.querySelector('.syllabus-progress')?.addEventListener('toggle', (event) => {
     state.dashboardExpanded = event.currentTarget.open;
@@ -287,6 +288,7 @@ async function renderList() {
   appRoot
     .querySelector('[data-empty-add]')
     ?.addEventListener('click', (e) => showTypeMenu('add', e.currentTarget, state.parentId));
+  appRoot.querySelector('[data-empty-item]')?.addEventListener('click', () => importItem().catch(reportError));
   appRoot
     .querySelector('[data-import]')
     ?.addEventListener('click', (e) => showTypeMenu('import', e.currentTarget, state.parentId));
@@ -618,6 +620,7 @@ function entryMenu(id) {
     { label: 'Move to…', run: () => moveTo([id]) },
     { label: 'Copy to…', run: () => copyTo([id]) },
     { label: 'Duplicate', run: () => duplicate([id]) },
+    e.type === 'item' && { label: 'Export item', run: () => exportOne(id) },
     '-',
     { label: 'Delete', key: 'Delete', danger: true, run: () => deleteEntry(id) },
   ];
@@ -786,11 +789,43 @@ function bindManualDrag() {
   });
 }
 
+const canImportItem = () => Boolean(getModule(moduleId)?.guide);
+
+async function importItem() {
+  if (!(await flushExtension())) return;
+  const { showItemImport } = await import('./item-import.js');
+  const c = challenge();
+  showItemImport(c, state.data.entries, async (parentId, id) => {
+    if (!active || state.challengeId !== c.id) return;
+    state.parentId = parentId;
+    state.view = 'list';
+    state.listSort = (await getSetting(`sort:${c.id}:${parentId || 'root'}`)) || 'manual';
+    rememberSelection(levelKey(), id);
+    await afterTransfer();
+  });
+}
+
+async function exportOne(id) {
+  if (!(await flushExtension())) return;
+  const { exportItem } = await import('../data/item-transfer.js');
+  await exportItem(state.challengeId, id);
+  showToast('Item exported.');
+}
+
 function showTypeMenu(action, anchor, pid) {
   document.querySelectorAll('.floating-menu').forEach((x) => x.remove());
   const menu = document.createElement('div');
   menu.className = `floating-menu type-menu type-menu-${action}`;
   menu.innerHTML = typeMenuMarkup(TYPES, action);
+  if (action === 'import' && !pid && canImportItem()) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'type-menu-item-import';
+    item.dataset.itemImport = '';
+    item.innerHTML = '<span>✦</span><strong>Import item</strong><small>AI topic or exported Item</small>';
+    item.onclick = () => { menu.remove(); importItem().catch(reportError); };
+    menu.querySelector('.type-menu-heading').after(item);
+  }
   anchor.parentElement.append(menu);
   const anchorBounds = anchor.parentElement.getBoundingClientRect();
   const placed = menu.getBoundingClientRect();
@@ -1924,6 +1959,7 @@ async function explorerAction(action, id) {
     appRoot.querySelector('[data-toggle], [data-complete]')?.click();
     return;
   }
+  if (action === 'export') { await exportOne(id); return; }
   if (state.view === 'activity' && !(await goTree(e.parentId || 'root'))) return;
   if (action === 'edit') await editEntry(id);
   else if (action === 'complete') await toggleCompletion(entry(id), 'entries');
