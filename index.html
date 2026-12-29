@@ -3,28 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4f6fa" />
+    <meta name="theme-color" content="#f4f3ed" />
     <title>Learnium 2</title>
     <style>#app-shell[hidden] { display: none !important; }</style>
   </head>
   <body>
-    <div id="app-shell" data-layout="compact" hidden>
+    <div id="app-shell" data-layout="workspace" hidden>
+      <aside class="workspace-sidebar" aria-label="Workspace">
+        <div class="workspace-sidebar-identity">
+          <span class="workspace-sidebar-mark" aria-hidden="true">L</span>
+          <span>LEARNING SPACE</span>
+        </div>
+        <p class="workspace-sidebar-label">Navigate</p>
+        <nav class="main-navigation" id="main-navigation" aria-label="Main navigation">
+          <a href="./" id="nav-my-challenges" class="is-active" aria-current="page" aria-label="My challenges"><span>My challenges</span></a>
+          <a href="#/modules" id="nav-modules" aria-label="Modules"><span>Modules</span></a>
+          <a href="#/community" id="nav-community" aria-label="Community"><span>Community</span></a>
+          <a href="#/announcements" id="nav-announcements" aria-label="Announcements"><span>Announcements</span></a>
+        </nav>
+        <div class="workspace-sidebar-note">
+          <span>YOUR STUDY DESK</span>
+          <p>Plan a little. Practise often. See your progress.</p>
+        </div>
+      </aside>
 
       <header class="topbar">
         <button class="brand" id="home-button" type="button" aria-label="Go to challenges">
           <span class="brand-mark" aria-hidden="true">L</span>
           <span><strong>Learnium 2</strong><small>Multi-Learning Platform</small></span>
         </button>
-        <nav class="main-navigation" id="main-navigation" aria-label="Main navigation">
-          <a href="./" id="nav-my-challenges" class="is-active" aria-current="page">My challenges</a>
-          <a href="#/modules" id="nav-modules">Modules</a>
-          <a href="#/community" id="nav-community">Community</a>
-          <a href="#/announcements" id="nav-announcements">Announcements</a>
-        </nav>
         <div class="topbar-actions">
           <a class="button button-quiet help-link" id="help-button" href="/Learnium-2/about.html" target="_blank" rel="noopener" aria-label="Help &amp; About (opens in a new tab)" title="Help &amp; About"><span class="help-label-full">Help &amp; About</span><span class="help-label-short" aria-hidden="true">Help</span></a>
-          <button class="button button-quiet" id="settings-button" type="button">Settings</button>
-          <button class="button button-quiet mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+          <button class="button button-quiet" id="settings-button" type="button"><span>Settings</span></button>
         </div>
       </header>
       <main id="app" tabindex="-1"></main>

@@ -123,37 +123,6 @@ function updateMainNavigation() {
   refreshExplorer();
 }
 
-function bindMobileNavigation() {
-  const toggle = document.querySelector('#mobile-nav-toggle');
-  const navigation = document.querySelector('#main-navigation');
-  if (!toggle || !navigation) return;
-
-  const close = (restoreFocus = false) => {
-    navigation.classList.remove('is-open');
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-label', 'Open navigation');
-    if (restoreFocus) toggle.focus({ preventScroll: true });
-  };
-  const open = () => {
-    navigation.classList.add('is-open');
-    toggle.setAttribute('aria-expanded', 'true');
-    toggle.setAttribute('aria-label', 'Close navigation');
-  };
-
-  toggle.addEventListener('click', () => {
-    if (navigation.classList.contains('is-open')) close();
-    else open();
-  });
-  navigation.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => close()));
-  document.addEventListener('click', (event) => {
-    if (!navigation.contains(event.target) && !toggle.contains(event.target)) close();
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && navigation.classList.contains('is-open')) close(true);
-  });
-  window.addEventListener('hashchange', () => close());
-}
-
 function clearCommunityHash() {
   communityNavigation += 1;
   communityModule?.closeCommunity();
@@ -866,7 +835,6 @@ export async function startApp(modules = []) {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
     measurePage();
-    bindMobileNavigation();
     startExplorer({
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),

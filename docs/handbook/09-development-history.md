@@ -361,3 +361,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Layout-only rules are scoped by `data-layout="compact"` and loaded from a dedicated stylesheet. The mobile menu uses the existing navigation links and preserves their routes; homepage and challenge-root dashboards use native disclosure markup. Module guide shortcuts scroll to the existing Overview, AI template, and Import sections without changing the route.
 - **Verification:** All 75 automated tests passed and the production build succeeded. Browser checks covered compact Modules cards, mobile navigation, syllabus actions, and module-guide section jumps; viewport widths of 320, 390, 768, and 1440 pixels had no horizontal overflow on the Modules page.
 - **References:** Local branch `layout/new-layout-2`; no pull request.
+
+## 2026-12-29 — Workspace layout preview
+
+- **Changes:** Local branch `layout/new-layout-3` replaces the compact-header experiment with a desktop workspace sidebar and a fixed mobile bottom navigation bar. Shared page surfaces, cards, forms, syllabus rows, dialogs, and colour tokens receive a coordinated redesign. Existing navigation destinations and learning actions remain in place.
+- **Decisions and reasons:** This version uses persistent desktop navigation and phone thumb-zone navigation to separate it from the compact dropdown approach in layout 2 and reduce repeated page scrolling.
+- **Alternatives considered:** Repeating layout 2's hamburger menu was rejected so the next preview tests a genuinely different navigation structure.
+- **Techniques:** The layout is isolated behind `data-layout="workspace"` and a dedicated stylesheet. It changes no database, storage, synchronisation, backup, or restore code.
+- **Verification:** All 75 automated tests passed and the production build succeeded. Browser checks covered the main navigation, profile menu, challenge creation and syllabus entry persistence, challenge removal, Import challenge picker, Settings and backup controls, Explorer, themes, and the checked Modules, Community, Announcements, admin, home, and syllabus views. No horizontal overflow was observed on checked pages from 320 to 1440 px. The temporary test challenge was removed.
+- **References:** Local branch `layout/new-layout-3`; no pull request.

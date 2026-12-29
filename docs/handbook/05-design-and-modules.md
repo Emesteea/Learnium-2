@@ -18,6 +18,8 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 The local `layout/new-layout-2` branch previews a compact, mobile-first presentation without changing learning, storage, or navigation destinations. Its narrow-screen header places the existing main links in a dismissible menu instead of reserving a second permanent navigation row. The homepage and challenge-root progress dashboards can be expanded on demand. Challenge cards, syllabus entries, module tiles, Community cards, and settings sections use less vertical padding. Module guides include section shortcuts for Overview, AI template, and Import challenge. Tool workspaces retain their specialised layouts. This is an experiment for local review, not a replacement for the established layout until the owner approves it.
 
+The local `layout/new-layout-3` branch explores a different workspace model. Desktop navigation moves to a persistent left rail; phone navigation becomes a bottom bar, leaving Settings and profile controls in the top bar. The branch also applies a new colour system and shared card, form, syllabus, and dialog styling. It keeps existing routes, actions, module workspaces, Core services, and data formats; it does not change storage, synchronisation, or backup behaviour. This is an independent preview, not a replacement for the established layout until the owner approves it.
+
 ### Page layout
 
 Start a workspace with `section.contents-page`, which provides the standard centred width and responsive padding. Use one `h1` for the page title, `h2` for sections, and `h3` for smaller groups.

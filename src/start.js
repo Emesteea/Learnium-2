@@ -2,7 +2,7 @@ import './styles.css';
 import './profile.css';
 import './community.css';
 import './challenge-tiles.css';
-import './compact-layout.css';
+import './workspace-layout.css';
 import './core/info-links.js';
 import { loadBranding } from './core/branding.js';
 

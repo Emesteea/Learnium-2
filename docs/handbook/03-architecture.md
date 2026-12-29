@@ -50,7 +50,7 @@ A few existing details reflect this history:
 
 ## Startup and navigation
 
-1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
+1. `index.html` defines the application shell: workspace navigation, the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`. The `layout/new-layout-3` experiment places the existing main navigation in a sidebar on desktop and a bottom bar on phones.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
 4. `src/start.js` loads global styles, applies the public website branding, and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.

@@ -1,0 +1,1127 @@
+:root:has(#app-shell[data-layout="workspace"]) {
+  --bg: #f4f3ed;
+  --panel: #ffffff;
+  --ink: #172a29;
+  --muted: #647573;
+  --line: #dce5df;
+  --navy: #245c55;
+  --blue: #287c72;
+  --blue-light: #e4f2ee;
+  --green: #2d825f;
+  --shadow: 0 16px 42px rgba(27, 55, 48, 0.1);
+}
+
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) {
+  --bg: #101a1b;
+  --panel: #172526;
+  --ink: #e5eeea;
+  --muted: #a4b4ae;
+  --line: #304342;
+  --navy: #83b9aa;
+  --blue: #8ed3c3;
+  --blue-light: #203a37;
+  --green: #79c49b;
+}
+
+#app-shell[data-layout="workspace"] {
+  --workspace-sidebar-width: 236px;
+  --workspace-explorer-width: 250px;
+  --explorer-width: var(--workspace-explorer-width);
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar {
+  position: fixed;
+  z-index: 21;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: var(--workspace-sidebar-width);
+  flex-direction: column;
+  padding: 23px 15px 16px;
+  overflow: auto;
+  background: #173d3a;
+  color: #f2f7f3;
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-identity {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  color: #bdd8cf;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 11px;
+  background: #2b655c;
+  color: #fff;
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-label {
+  margin: 28px 10px 9px;
+  color: #94b9ad;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+#app-shell[data-layout="workspace"] .main-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#app-shell[data-layout="workspace"] .main-navigation a {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #d5e5de;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+#app-shell[data-layout="workspace"] .main-navigation a::before {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  place-items: center;
+  color: #a9cec1;
+  font-size: 17px;
+  line-height: 1;
+}
+
+#app-shell[data-layout="workspace"] #nav-my-challenges::before { content: "⌂"; }
+#app-shell[data-layout="workspace"] #nav-modules::before { content: "▦"; }
+#app-shell[data-layout="workspace"] #nav-community::before { content: "◉"; }
+#app-shell[data-layout="workspace"] #nav-announcements::before { content: "▤"; }
+
+#app-shell[data-layout="workspace"] .main-navigation a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+#app-shell[data-layout="workspace"] .main-navigation a.is-active {
+  border-color: rgba(180, 226, 211, 0.16);
+  background: #2a5b53;
+  color: #fff;
+  box-shadow: inset 3px 0 #e4b66c;
+}
+
+#app-shell[data-layout="workspace"] .main-navigation a.is-active::before {
+  color: #f0c77d;
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-note {
+  margin: auto 4px 0;
+  padding: 15px 13px;
+  border: 1px solid rgba(218, 237, 228, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-note > span {
+  color: #a8c9bc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+#app-shell[data-layout="workspace"] .workspace-sidebar-note p {
+  margin: 7px 0 0;
+  color: #eef5f1;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#app-shell[data-layout="workspace"] > header.topbar {
+  width: calc(100% - var(--workspace-sidebar-width));
+  height: 72px;
+  margin-left: var(--workspace-sidebar-width);
+  padding: 0 clamp(20px, 3.2vw, 46px);
+  border-bottom-color: var(--line);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 3px 14px rgba(28, 56, 49, 0.035);
+}
+
+#app-shell[data-layout="workspace"] .topbar .brand {
+  gap: 10px;
+}
+
+#app-shell[data-layout="workspace"] .topbar .brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #245c55;
+  font-size: 22px;
+}
+
+#app-shell[data-layout="workspace"] .topbar .brand strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+#app-shell[data-layout="workspace"] .topbar .brand small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.09em;
+}
+
+#app-shell[data-layout="workspace"] .topbar-actions {
+  gap: 7px;
+}
+
+#app-shell[data-layout="workspace"] .topbar-actions > .button,
+#app-shell[data-layout="workspace"] .topbar .profile-button {
+  min-height: 40px;
+  border-radius: 12px;
+}
+
+#app-shell[data-layout="workspace"] .topbar .profile-button {
+  padding-inline: 5px 11px;
+}
+
+#app-shell[data-layout="workspace"] > #app {
+  width: calc(100% - var(--workspace-sidebar-width) - var(--explorer-space, 0px));
+  min-height: calc(100vh - var(--topbar-height, 72px));
+  margin-left: calc(var(--workspace-sidebar-width) + var(--explorer-space, 0px));
+  transition: width 180ms ease-out, margin-left 180ms ease-out;
+}
+
+#app-shell[data-layout="workspace"] > .app-announcements,
+#app-shell[data-layout="workspace"] > .drive-warning-banner {
+  width: calc(100% - var(--workspace-sidebar-width) - var(--explorer-space, 0px));
+  margin-left: calc(var(--workspace-sidebar-width) + var(--explorer-space, 0px));
+  transition: width 180ms ease-out, margin-left 180ms ease-out;
+}
+
+#app-shell[data-layout="workspace"] > .app-announcements {
+  padding-right: clamp(18px, 3vw, 42px);
+  padding-left: clamp(18px, 3vw, 42px);
+}
+
+#app-shell[data-layout="workspace"] > .drive-warning-banner {
+  justify-content: space-between;
+  padding: 12px clamp(18px, 3vw, 42px);
+}
+
+#app-shell[data-layout="workspace"].explorer-open {
+  --explorer-space: var(--workspace-explorer-width);
+}
+
+#app-shell[data-layout="workspace"] > .file-explorer {
+  left: var(--workspace-sidebar-width);
+  width: var(--workspace-explorer-width);
+}
+
+#app-shell[data-layout="workspace"] > .explorer-button {
+  left: calc(var(--workspace-sidebar-width) + 14px);
+  border-radius: 11px;
+  box-shadow: 0 5px 16px rgba(27, 55, 48, 0.08);
+}
+
+#app-shell[data-layout="workspace"] .button-label-compact,
+#app-shell[data-layout="workspace"] .heading-action-compact {
+  display: none;
+}
+
+#app-shell[data-layout="workspace"] .button-label-full,
+#app-shell[data-layout="workspace"] .heading-action-full {
+  display: inline;
+}
+
+#app-shell[data-layout="workspace"].explorer-open > .file-explorer {
+  box-shadow: 12px 0 32px rgba(13, 30, 26, 0.16);
+}
+
+#app-shell[data-layout="workspace"] #app .home-page,
+#app-shell[data-layout="workspace"] #app .contents-page,
+#app-shell[data-layout="workspace"] #app .activity-page {
+  max-width: 1440px;
+  padding: 36px clamp(22px, 4vw, 54px) 76px;
+}
+
+#app-shell[data-layout="workspace"] #app .home-page > .page-heading-row,
+#app-shell[data-layout="workspace"] #app .contents-page > .page-heading-row {
+  margin-bottom: 24px;
+}
+
+#app-shell[data-layout="workspace"] #app h1 {
+  color: var(--ink);
+  font-size: clamp(28px, 3vw, 38px);
+  letter-spacing: -0.035em;
+  line-height: 1.13;
+}
+
+#app-shell[data-layout="workspace"] #app .eyebrow {
+  color: #3a8274;
+  letter-spacing: 0.11em;
+}
+
+#app-shell[data-layout="workspace"] #app .page-lede {
+  max-width: 760px;
+  margin-top: 9px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+#app-shell[data-layout="workspace"] #app .page-heading-row {
+  align-items: center;
+}
+
+#app-shell[data-layout="workspace"] .button {
+  min-height: 40px;
+  border-radius: 11px;
+  font-weight: 700;
+  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+#app-shell[data-layout="workspace"] .button-primary {
+  border-color: #245c55;
+  background: #245c55;
+  box-shadow: 0 5px 14px rgba(36, 92, 85, 0.18);
+}
+
+#app-shell[data-layout="workspace"] .button-primary:hover:not(:disabled) {
+  background: #1c4d47;
+  box-shadow: 0 8px 18px rgba(36, 92, 85, 0.22);
+  transform: translateY(-1px);
+}
+
+#app-shell[data-layout="workspace"] .button-secondary {
+  border-color: color-mix(in srgb, var(--blue) 25%, var(--line));
+  background: color-mix(in srgb, var(--panel) 90%, var(--blue-light));
+  color: var(--ink);
+}
+
+#app-shell[data-layout="workspace"] .button-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  background: color-mix(in srgb, var(--panel) 72%, var(--blue-light));
+}
+
+#app-shell[data-layout="workspace"] .button-quiet {
+  border-color: transparent;
+}
+
+#app-shell[data-layout="workspace"] .button:focus-visible,
+#app-shell[data-layout="workspace"] .main-navigation a:focus-visible {
+  outline: 3px solid #e4b66c;
+  outline-offset: 3px;
+}
+
+#app-shell[data-layout="workspace"] .compact-progress {
+  margin: -4px 0 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 78%, var(--blue-light));
+}
+
+#app-shell[data-layout="workspace"] .compact-progress > summary {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 750;
+  list-style: none;
+}
+
+#app-shell[data-layout="workspace"] .compact-progress > summary::-webkit-details-marker {
+  display: none;
+}
+
+#app-shell[data-layout="workspace"] .compact-progress > summary::after {
+  content: "＋";
+  color: var(--blue);
+  font-size: 18px;
+}
+
+#app-shell[data-layout="workspace"] .compact-progress[open] > summary::after {
+  content: "−";
+}
+
+#app-shell[data-layout="workspace"] .compact-progress-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+#app-shell[data-layout="workspace"] .compact-progress .dashboard-panel {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#app-shell[data-layout="workspace"] .challenge-tabs {
+  margin: 8px 0 16px;
+  border-color: var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel) 72%, var(--bg));
+}
+
+#app-shell[data-layout="workspace"] .challenge-tab {
+  min-height: 38px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+#app-shell[data-layout="workspace"] .challenge-tab.is-active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(24, 59, 52, 0.09);
+}
+
+#app-shell[data-layout="workspace"] .challenge-filter-row {
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+#app-shell[data-layout="workspace"] .challenge-filter-row input,
+#app-shell[data-layout="workspace"] .challenge-filter-row select,
+#app-shell[data-layout="workspace"] .sort-control select {
+  min-height: 42px;
+  border-color: var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#app-shell[data-layout="workspace"] .list-toolbar,
+#app-shell[data-layout="workspace"] .contents-toolbar {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-color: var(--line);
+}
+
+#app-shell[data-layout="workspace"] .list-toolbar h2,
+#app-shell[data-layout="workspace"] .contents-toolbar strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+#app-shell[data-layout="workspace"] .challenge-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 15px;
+}
+
+#app-shell[data-layout="workspace"] .challenge-card {
+  min-height: 192px;
+  padding: 19px 20px 15px;
+  border-color: var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 5px 16px rgba(24, 59, 52, 0.045);
+}
+
+#app-shell[data-layout="workspace"] .challenge-card:hover {
+  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+  box-shadow: 0 13px 28px rgba(24, 59, 52, 0.1);
+  transform: translateY(-2px);
+}
+
+#app-shell[data-layout="workspace"] .challenge-card.is-completed {
+  border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+  background: color-mix(in srgb, var(--panel) 90%, var(--green));
+}
+
+#app-shell[data-layout="workspace"] .challenge-card-open h2 {
+  color: var(--ink);
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+#app-shell[data-layout="workspace"] .challenge-card-open p {
+  color: var(--muted);
+}
+
+#app-shell[data-layout="workspace"] .challenge-card-footer {
+  border-color: var(--line);
+}
+
+#app-shell[data-layout="workspace"] .progress-pill {
+  background: var(--blue-light);
+  color: var(--navy);
+}
+
+#app-shell[data-layout="workspace"] .empty-state {
+  border-color: color-mix(in srgb, var(--blue) 30%, var(--line));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--blue-light));
+}
+
+#app-shell[data-layout="workspace"] .contents-navigation {
+  position: sticky;
+  z-index: 8;
+  top: var(--topbar-height, 72px);
+  margin: 0 0 18px;
+  padding: 10px 0;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+#app-shell[data-layout="workspace"] .back-link-strong {
+  min-height: 38px;
+  border-radius: 10px;
+  color: var(--navy);
+}
+
+#app-shell[data-layout="workspace"] .contents-toolbar {
+  position: sticky;
+  z-index: 6;
+  top: calc(var(--topbar-height, 72px) + 57px);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+#app-shell[data-layout="workspace"] .entry-list {
+  gap: 7px;
+  margin-top: 12px;
+}
+
+#app-shell[data-layout="workspace"] .entry-tile {
+  min-height: 68px;
+  padding: 10px 14px;
+  border-color: var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 3px 10px rgba(24, 59, 52, 0.035);
+}
+
+#app-shell[data-layout="workspace"] .entry-tile:hover {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  background: color-mix(in srgb, var(--panel) 94%, var(--blue-light));
+}
+
+#app-shell[data-layout="workspace"] .entry-preview {
+  color: var(--muted);
+}
+
+#app-shell[data-layout="workspace"] .module-guide-page .module-guide-layout {
+  gap: 20px 28px;
+}
+
+#app-shell[data-layout="workspace"] .module-guide-page .module-guide-tile,
+#app-shell[data-layout="workspace"] .community-card,
+#app-shell[data-layout="workspace"] .announcement-card,
+#app-shell[data-layout="workspace"] .announcement-panel {
+  border-radius: 17px;
+  box-shadow: 0 5px 16px rgba(24, 59, 52, 0.045);
+}
+
+#app-shell[data-layout="workspace"] .module-guide-shortcuts {
+  position: sticky;
+  z-index: 9;
+  top: calc(var(--topbar-height, 72px) + 8px);
+  display: flex;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 5px 15px rgba(24, 59, 52, 0.06);
+  backdrop-filter: blur(12px);
+}
+
+#app-shell[data-layout="workspace"] .module-guide-shortcuts button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#app-shell[data-layout="workspace"] .module-guide-shortcuts button:hover {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+#app-shell[data-layout="workspace"] .module-guide-content [id],
+#app-shell[data-layout="workspace"] #module-template-title,
+#app-shell[data-layout="workspace"] #module-import-title {
+  scroll-margin-top: calc(var(--topbar-height, 72px) + 70px);
+}
+
+#app-shell[data-layout="workspace"] .community-tabs {
+  gap: 5px;
+  padding-bottom: 10px;
+}
+
+#app-shell[data-layout="workspace"] .community-section {
+  margin-top: 25px;
+}
+
+#app-shell[data-layout="workspace"] .settings-section {
+  border-color: var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+#app-shell[data-layout="workspace"] .dialog {
+  border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(10, 24, 21, 0.28);
+}
+
+#app-shell[data-layout="workspace"] .dialog-header {
+  padding: 18px 22px;
+}
+
+#app-shell[data-layout="workspace"] .dialog-content {
+  padding: 20px 22px;
+}
+
+#app-shell[data-layout="workspace"] :is(input, textarea, select):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 28%, transparent);
+  outline-offset: 1px;
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-page {
+  background:
+    radial-gradient(circle at 10% 12%, color-mix(in srgb, var(--blue) 14%, transparent), transparent 36%),
+    var(--bg);
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-header {
+  width: min(1240px, 100%);
+  padding-inline: clamp(18px, 4vw, 42px);
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-card {
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(17, 58, 49, 0.13);
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-card-mark {
+  border-radius: 13px;
+  background: #245c55;
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-eyebrow {
+  border-color: color-mix(in srgb, var(--blue) 26%, var(--line));
+  background: var(--blue-light);
+  color: var(--navy);
+}
+
+:root:has(#app-shell[data-layout="workspace"]) .welcome-benefits li > span {
+  border-radius: 9px;
+}
+
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .topbar,
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .dashboard-panel,
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .challenge-card,
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .entry-tile,
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .dialog,
+:root[data-theme="dark"]:has(#app-shell[data-layout="workspace"]) #app-shell .settings-section {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+:root:has(.admin-shell) #app-shell[data-layout="workspace"] {
+  --workspace-sidebar-width: 0px;
+}
+
+:root:has(.admin-shell) #app-shell[data-layout="workspace"] .workspace-sidebar {
+  display: none;
+}
+
+@media (min-width: 861px) and (max-width: 1180px) {
+  #app-shell[data-layout="workspace"] {
+    --workspace-sidebar-width: 204px;
+  }
+
+  #app-shell[data-layout="workspace"] .workspace-sidebar {
+    padding-inline: 12px;
+  }
+
+  #app-shell[data-layout="workspace"] > header.topbar {
+    padding-inline: 22px;
+  }
+
+  #app-shell[data-layout="workspace"] .workspace-sidebar-note {
+    padding: 12px 10px;
+  }
+}
+
+@media (max-width: 860px) {
+  #app-shell[data-layout="workspace"] {
+    --workspace-sidebar-width: 0px;
+    --workspace-explorer-width: min(280px, calc(100vw - 48px));
+  }
+
+  #app-shell[data-layout="workspace"] .workspace-sidebar {
+    position: static;
+    z-index: auto;
+    width: 0;
+    height: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  #app-shell[data-layout="workspace"] .workspace-sidebar-identity,
+  #app-shell[data-layout="workspace"] .workspace-sidebar-label,
+  #app-shell[data-layout="workspace"] .workspace-sidebar-note {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] > header.topbar {
+    position: sticky;
+    z-index: 22;
+    width: 100%;
+    height: 64px;
+    margin-left: 0;
+    padding: 0 18px;
+  }
+
+  #app-shell[data-layout="workspace"] > #app {
+    width: 100%;
+    min-height: calc(100vh - 64px);
+    margin-left: 0;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  #app-shell[data-layout="workspace"] > .app-announcements,
+  #app-shell[data-layout="workspace"] > .drive-warning-banner {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  #app-shell[data-layout="workspace"] > .app-announcements {
+    top: 64px;
+    padding: 8px 14px;
+  }
+
+  #app-shell[data-layout="workspace"] > .drive-warning-banner {
+    padding: 10px 14px;
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation {
+    position: fixed;
+    z-index: 40;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    box-shadow: 0 -8px 28px rgba(19, 47, 42, 0.1);
+    backdrop-filter: blur(16px);
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation a {
+    min-width: 0;
+    min-height: 54px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 2px;
+    border-radius: 11px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 650;
+    text-align: center;
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation a::before {
+    width: 21px;
+    height: 21px;
+    flex-basis: 21px;
+    color: var(--muted);
+    font-size: 17px;
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation a.is-active {
+    border-color: transparent;
+    background: var(--blue-light);
+    color: var(--navy);
+    box-shadow: none;
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation a.is-active::before {
+    color: var(--navy);
+  }
+
+  #app-shell[data-layout="workspace"] #app .home-page,
+  #app-shell[data-layout="workspace"] #app .contents-page,
+  #app-shell[data-layout="workspace"] #app .activity-page {
+    padding: 24px 18px 60px;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-navigation {
+    top: 64px;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-toolbar {
+    top: calc(64px + 55px);
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-shortcuts {
+    top: 70px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-grid {
+    gap: 9px;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-tile {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 11px 13px;
+    border-radius: 14px;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-icon {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-tile h2 {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-tile p {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-page .module-guide-meta {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #app-shell[data-layout="workspace"] .module-guide-shortcuts::-webkit-scrollbar {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] > .file-explorer {
+    left: 0;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  #app-shell[data-layout="workspace"] > .explorer-button {
+    left: 14px;
+  }
+
+  #app-shell[data-layout="workspace"] > .explorer-backdrop {
+    inset: 64px 0 calc(68px + env(safe-area-inset-bottom));
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 11px;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-card {
+    min-height: 172px;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 620px) {
+  #app-shell[data-layout="workspace"] > header.topbar {
+    height: 60px;
+    padding-inline: 12px;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar .brand {
+    gap: 7px;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 19px;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar .brand strong {
+    font-size: 13px;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar .brand small,
+  #app-shell[data-layout="workspace"] .topbar .help-link {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar-actions {
+    gap: 4px;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar-actions > .button {
+    min-height: 36px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  #app-shell[data-layout="workspace"] #app .home-page,
+  #app-shell[data-layout="workspace"] #app .contents-page,
+  #app-shell[data-layout="workspace"] #app .activity-page {
+    padding: 20px 14px 48px;
+  }
+
+  #app-shell[data-layout="workspace"] #app h1 {
+    font-size: clamp(25px, 7vw, 32px);
+  }
+
+  #app-shell[data-layout="workspace"] #app .page-heading-row {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  #app-shell[data-layout="workspace"] .home-page:not(.admin-shell) > .page-heading-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #app-shell[data-layout="workspace"] .home-page:not(.admin-shell) > .page-heading-row .eyebrow,
+  #app-shell[data-layout="workspace"] .home-page:not(.admin-shell) > .page-heading-row .page-lede {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] .home-heading-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    width: auto;
+  }
+
+  #app-shell[data-layout="workspace"] .home-heading-actions .button {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-filter-row > .challenge-search,
+  #app-shell[data-layout="workspace"] .challenge-filter-row > .challenge-more-filters {
+    grid-column: 1 / -1;
+  }
+
+  #app-shell[data-layout="workspace"] .button-label-full,
+  #app-shell[data-layout="workspace"] .heading-action-full {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] .button-label-compact,
+  #app-shell[data-layout="workspace"] .heading-action-compact {
+    display: inline;
+  }
+
+  #app-shell[data-layout="workspace"] .compact-progress {
+    margin-bottom: 16px;
+  }
+
+  #app-shell[data-layout="workspace"] .compact-progress > summary {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  #app-shell[data-layout="workspace"] .compact-progress .dashboard-panel {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 13px;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-filter-row {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  #app-shell[data-layout="workspace"] .list-toolbar,
+  #app-shell[data-layout="workspace"] .contents-toolbar {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-navigation {
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-heading .heading-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-heading .heading-actions > * {
+    flex: 1 1 auto;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-heading .heading-actions [data-challenge-settings] {
+    width: 42px;
+    min-width: 42px;
+    flex: 0 0 42px;
+    padding: 0;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-heading .heading-actions .action-group {
+    flex: 1 1 100%;
+    justify-content: stretch;
+  }
+
+  #app-shell[data-layout="workspace"] .challenge-heading .action-group .button {
+    flex: 1;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-toolbar {
+    flex-wrap: wrap;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-toolbar .sort-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #app-shell[data-layout="workspace"] .contents-toolbar .sort-control select {
+    max-width: 65%;
+  }
+
+  #app-shell[data-layout="workspace"] .entry-tile {
+    min-height: 60px;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  #app-shell[data-layout="workspace"] .entry-actions {
+    gap: 2px;
+  }
+
+  #app-shell[data-layout="workspace"] .entry-actions .icon-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  #app-shell[data-layout="workspace"] .community-card,
+  #app-shell[data-layout="workspace"] .announcement-card,
+  #app-shell[data-layout="workspace"] .announcement-panel {
+    padding: 15px;
+  }
+
+  #app-shell[data-layout="workspace"] .settings-section {
+    padding: 14px;
+  }
+
+  :root:has(#app-shell[data-layout="workspace"]) .welcome-header {
+    padding: 18px 16px;
+  }
+
+  :root:has(#app-shell[data-layout="workspace"]) .welcome-card {
+    border-radius: 18px;
+  }
+
+  #app-shell[data-layout="workspace"] .dialog {
+    width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 17px;
+  }
+
+  #app-shell[data-layout="workspace"] .dialog-header,
+  #app-shell[data-layout="workspace"] .dialog-content {
+    padding: 15px;
+  }
+
+  #app-shell[data-layout="workspace"] > .drive-warning-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.35;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  #app-shell[data-layout="workspace"] > .drive-warning-banner .button {
+    min-height: 34px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  :root:has(#app-shell[data-layout="workspace"]) body {
+    min-width: 0;
+  }
+
+  #app-shell[data-layout="workspace"] .topbar .brand > span:last-child {
+    display: none;
+  }
+
+  #app-shell[data-layout="workspace"] .main-navigation a > span {
+    font-size: 9px;
+  }
+
+  #app-shell[data-layout="workspace"] .home-page:not(.admin-shell) > .page-heading-row {
+    grid-template-columns: 1fr;
+  }
+
+  #app-shell[data-layout="workspace"] .home-heading-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-shell[data-layout="workspace"] *,
+  #app-shell[data-layout="workspace"] *::before,
+  #app-shell[data-layout="workspace"] *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
