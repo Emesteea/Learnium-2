@@ -360,4 +360,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** The earlier compact homepage experiment was not reused. A sticky side column of homepage controls was also left out.
 - **Techniques:** `src/studio.css` restyles the existing structure and class names. On wide screens the top bar becomes a side rail, and the file explorer opens beside that rail. `src/core/page-measure.js` treats a side rail as having no height above the page.
 - **Verification:** Unit tests, the frontend build, and browser checks of the homepage, explorer, modules, syllabus tools, Community, announcements, profiles, administration, and account reset. Dialogs stay above the synchronisation notice so their actions remain reachable.
-- **References:** Branch `cursor/036-full-layout-redesign-e681`.
+- **References:** Branch `cursor/036-full-layout-redesign-e681`, pull request [#36](https://github.com/Emesteea/Learnium-2/pull/36).
