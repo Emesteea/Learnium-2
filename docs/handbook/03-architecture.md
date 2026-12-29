@@ -50,7 +50,7 @@ A few existing details reflect this history:
 
 ## Startup and navigation
 
-1. `index.html` defines the application shell: the top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
+1. `index.html` defines the application shell: the navigation rail or top bar, the main `#app` element, `#modal-root` for dialogs, and `#toast-region` for notifications. It loads `src/main.js`.
 2. `src/core/profiles.js` determines the workspace and profile for the page. This selection remains fixed until the page reloads.
 3. For a normal page, `src/main.js` loads `src/start.js`. For a hidden background profile frame, it starts only `src/core/profile-bridge.js`.
 4. `src/start.js` loads global styles, applies the public website branding, and calls `openSessionGate()` in `src/core/welcome.js`. This completes any returning Google authorisation, migrates an earlier Drive connection, resumes an unfinished guest transfer, and loads account information. Without an account or guest session, it shows the welcome page; a direct Community link opens as a guest. Once a session is available, it loads the modules and calls `startApp(modules)` in `src/core/controller.js`.
@@ -170,7 +170,7 @@ Learnium-2/
 
 `src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
 
-`src/core/page-measure.js` measures the top bar and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`.
+`src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page.
 
 `src/core/module-guide/` contains the Modules pages, the shared AI template, and challenge import. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

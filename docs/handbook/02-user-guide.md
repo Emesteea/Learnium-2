@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-The top bar contains the website logo and name, which return to the homepage, the profile menu, **Help & About**, and **Settings**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
+On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
 A typical learning flow is:
 
@@ -102,7 +102,7 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 
 ## Disciplines
 
-Open **Modules** in the top bar to read about each available module and how to use it.
+Open **Modules** in the navigation rail or top bar to read about each available module and how to use it.
 
 ### Build a challenge with an AI assistant
 
@@ -155,7 +155,7 @@ See the [Rubik's Cube guide](../../src/modules/rubiks-cube/README.md) for import
 
 ## Community
 
-Use **Community** in the top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
+Use **Community** in the navigation rail or top bar to browse free official and community challenges. Search and filter by discipline, level, category, language, or source. Open a challenge to preview its syllabus and read comments.
 
 - **Add to my challenges** creates an independent copy in the chosen profile. The learner keeps this copy if the creator removes the original. A newer published version can be added as a separate copy.
 - Sign in with Google to favourite, like, comment, or report. These actions use your Learnium account and work without connecting Google Drive. Favourites are private to your Learnium account.
@@ -183,7 +183,7 @@ Overall progress is the average of all challenges, with each challenge carrying 
 
 ## Profiles
 
-Learnium starts with one profile named **My profile**. Open the profile menu in the top bar and choose **Create new profile** to add another. You can have up to three profiles in total, including the default one.
+Learnium starts with one profile named **My profile**. Open the profile menu in the navigation rail or top bar and choose **Create new profile** to add another. You can have up to three profiles in total, including the default one.
 
 Each profile has separate challenges, content, progress, and preferences. Profile names must be unique within the account, ignoring capitalisation, and can contain up to 40 characters.
 

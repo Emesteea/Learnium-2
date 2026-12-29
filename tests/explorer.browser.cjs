@@ -81,7 +81,8 @@ async function seed(page) {
     const button = await box('#explorer-button');
     const card = await box('.app-announcement');
     const header = await box('.topbar');
-    assert.ok(button.y >= header.y + header.height, 'button sits below the logo');
+    const brand = await box('.topbar .brand');
+    assert.ok(button.y >= brand.y + brand.height - 1, 'button sits below the logo');
     assert.ok(card.x >= button.x + button.width, 'banner leaves room for the button');
     await page.keyboard.press('Shift+E');
     assert.equal(await isOpen(), false, 'Shift+E does nothing on the homepage');
@@ -93,9 +94,10 @@ async function seed(page) {
     await settle();
     const panel = await box(PANEL);
     assert.ok(panel.width <= 215, 'compact width');
+    assert.ok(Math.abs(panel.x - header.width) < 1, 'explorer opens beside the navigation rail');
     for (const selector of ['#app-announcements', '#app']) {
       const area = await box(selector);
-      assert.ok(Math.abs(area.x - panel.width) < 1 && Math.abs(area.x + area.width - 1440) < 1, `${selector} shares the width`);
+      assert.ok(Math.abs(area.x - (header.width + panel.width)) < 1 && Math.abs(area.x + area.width - 1440) < 1, `${selector} shares the width`);
     }
     assert.equal((await box(`${PANEL} .explorer-row`)).height, 22);
     assert.deepEqual((await challengeNames()).sort(), ['Chess tactics', 'Cube solving', 'Web basics', 'World history']);

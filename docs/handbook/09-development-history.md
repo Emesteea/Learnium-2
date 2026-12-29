@@ -352,3 +352,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The layout merge was reverted. The earlier handbook description of the homepage and buttons was restored, and the experiment's history entry was kept.
 - **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
 - **References:** Branch `cursor/restore-homepage-layout-e681`, pull request [#35](https://github.com/Emesteea/Learnium-2/pull/35).
+
+## 2026-12-29 — Full layout and interface experiment
+
+- **Changes:** The application uses a new layout and visual system. Wide screens place navigation in a left rail, and smaller screens keep a restyled top bar. The homepage lists challenges as a single column of rows. Pages, dialogs, the welcome screen, help pages, and module learning views share the same paper surfaces, serif titles, and square controls. Existing challenge, syllabus, explorer, profile, Community, announcement, and module actions remain available.
+- **Decisions and reasons:** The owner asked for a different interface experiment that keeps every current capability and leaves storage, backup, and synchronisation unchanged. This branch is for review and can be left unmerged. Deploying `main` restores the previous site.
+- **Alternatives considered:** The earlier compact homepage experiment was not reused. A sticky side column of homepage controls was also left out.
+- **Techniques:** `src/studio.css` restyles the existing structure and class names. On wide screens the top bar becomes a side rail, and the file explorer opens beside that rail. `src/core/page-measure.js` treats a side rail as having no height above the page.
+- **Verification:** Unit tests, the frontend build, and browser checks of the homepage, explorer, modules, syllabus tools, Community, announcements, profiles, administration, and account reset. Dialogs stay above the synchronisation notice so their actions remain reachable.
+- **References:** Branch `cursor/036-full-layout-redesign-e681`.

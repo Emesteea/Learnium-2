@@ -139,11 +139,12 @@ const MODULES = ['general-learning', 'chess', 'rubiks-cube', 'web-development'];
       await page.waitForSelector('[data-module-tile]');
       const nav = await page.$$eval('.main-navigation a', (nodes) => nodes.map((node) => {
         const box = node.getBoundingClientRect();
-        return { left: box.left, right: box.right, overflow: node.scrollWidth > node.clientWidth + 1 };
+        return { left: box.left, right: box.right, bottom: box.bottom, overflow: node.scrollWidth > node.clientWidth + 1 };
       }));
       assert(nav.every((item) => !item.overflow && item.right <= width), `${width} ${JSON.stringify(nav)}`);
       const actions = await page.locator('.topbar-actions').boundingBox();
-      if (width > 860) assert(nav.at(-1).right <= actions.x, `${width} nav overlaps actions`);
+      if (width > 980) assert(nav.at(-1).bottom <= actions.y, `${width} nav overlaps actions`);
+      else if (width > 860) assert(nav.at(-1).right <= actions.x, `${width} nav overlaps actions`);
       await page.screenshot({ path: `${SHOTS}/list-${width}.png` });
       await page.click('[data-module-tile="web-development"]');
       await page.waitForSelector('[data-template]');

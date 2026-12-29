@@ -6,17 +6,17 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 ## Interface structure
 
-- The persistent top bar provides the website logo and name, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. The owner can change the name, tagline, and logo in **Admin → Settings**. On smaller screens, the navigation links appear on a second row. The top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
+- On screens wider than 980 px, a persistent left rail provides the website logo and name, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, and Settings. On smaller screens those controls use a top bar, and the navigation links appear on a second row. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
 - **Modules** lists the available modules as tiles. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** directly below it. The template is almost as tall as the window, and the import area keeps its full height, so the page scrolls to reach it. On smaller screens, the template and import area appear below the instructions.
-- The homepage shows **Import challenge**, a dashboard limited to the [disciplines in use](02-user-guide.md#track-progress), and the current profile's challenges. Module progress appears as circles, and as full-width bars at 620 px and below.
-- The file explorer slides in from the left, 212 px wide with 22 px rows. The page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. While it is closed, its button sits below the logo on every other page. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
+- The homepage shows **Import challenge**, a dashboard limited to the [disciplines in use](02-user-guide.md#track-progress), and the current profile's challenges as a single column of rows. Module progress appears as circles, and as full-width bars at 620 px and below.
+- The file explorer is 212 px wide with 22 px rows. On wide screens it opens beside the navigation rail, and the page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. While it is closed, its button sits below the logo on every other page. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
 - Opening a challenge shows its syllabus. The challenge root displays the module dashboard below the workspace heading. The [jump shortcuts](02-user-guide.md#jump-shortcuts) are handled by Core, so modules must not use Ctrl or Option with the arrow keys.
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
 
 ### Page layout
 
-Start a workspace with `section.contents-page`, which provides the standard centred width and responsive padding. Use one `h1` for the page title, `h2` for sections, and `h3` for smaller groups.
+Start a workspace with `section.contents-page`, which provides the standard page width and responsive padding. Use one `h1` for the page title, `h2` for sections, and `h3` for smaller groups.
 
 Place the back link and breadcrumbs in `contents-navigation`; the first breadcrumb returns to Challenges. Use `page-heading-row` with the title on the left and `heading-actions` on the right. Give the main task one primary action. Keep specialised tools, such as a chessboard or code editor, within this overall structure; a tool that needs more space can use a wide activity layout. Size a full-height tool with `calc(100dvh - var(--page-top, 72px))` so that it fits below any banners, and size its contents from their container instead of the window.
 
@@ -24,7 +24,7 @@ Use `eyebrow` for a short label above a title, `page-lede` for introductory text
 
 ### Visual style
 
-`src/styles.css` defines the shared appearance. The font stack uses Segoe UI, Aptos, and Arial. Use CSS variables so that components work in both light and dark themes:
+`src/styles.css` defines the shared appearance, and `src/studio.css` applies the current experiment layout and surfaces. The font stack uses Segoe UI, Aptos, and Arial for controls, and Palatino, Georgia, or another available serif for titles. Use CSS variables so that components work in both light and dark themes:
 
 | Variable | Use |
 | --- | --- |

@@ -105,7 +105,7 @@ Signed-in users send feedback directly to the Community database, whether or not
 
 ## Administration tools
 
-The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel has its own top-level `#/admin` route and uses the existing sign-in and permission checks. Earlier `#/community/admin` addresses redirect there.
+The administration panel uses its own colour theme and a sidebar layout defined in `src/admin-theme.css`. While the panel is open, the main top bar, announcement banners, and Google Drive warning banners are hidden. The panel's navigation provides **Profile**, **App settings**, and **Sync status** shortcuts that open the same controls as the navigation rail or top bar (`src/core/community/admin-shortcuts.js`). **Back to Learnium** returns to the main application. The panel has its own top-level `#/admin` route and uses the existing sign-in and permission checks. Earlier `#/community/admin` addresses redirect there.
 
 **Overview** includes a **＋ Announcement** shortcut that opens the new announcement form.
 

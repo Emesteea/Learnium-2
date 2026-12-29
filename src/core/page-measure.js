@@ -7,7 +7,10 @@ export function measurePage() {
 
   const measure = () => {
     const announcements = document.querySelector('#app-announcements');
-    root.setProperty('--topbar-height', `${header.offsetHeight}px`);
+    const headerBox = header.getBoundingClientRect();
+    const appBox = app.getBoundingClientRect();
+    const sideRail = headerBox.height > 160 && headerBox.right <= appBox.left + 2;
+    root.setProperty('--topbar-height', `${sideRail || header.offsetHeight === 0 ? 0 : header.offsetHeight}px`);
     root.setProperty('--announcement-height', `${announcements?.offsetHeight || 0}px`);
     root.setProperty('--page-top', `${Math.round(app.getBoundingClientRect().top + window.scrollY)}px`);
   };
