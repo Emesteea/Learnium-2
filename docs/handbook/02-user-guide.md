@@ -23,7 +23,7 @@ A typical learning flow is:
 
 ## Create and manage challenges
 
-Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **Import challenge** adds a challenge from an exported challenge file, a backup, or a module AI template. On a wide screen, these controls, search, filters, sort, and progress stay in a side column while the challenge list scrolls. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
+Select **New Challenge** on the homepage. Choose a discipline and enter a challenge name. **Import challenge** beside it adds a challenge from an exported challenge file, a backup, or a module AI template. **General** is selected by default and appears first; the other disciplines follow in alphabetical order. You can also add a main objective, start date, target date, category, difficulty, and description. The discipline is fixed when the challenge is created.
 
 The homepage separates challenges into **Active** and **Completed** tabs. Search for a challenge or filter by discipline, category, difficulty, target date, or Community origin. Challenges can be grouped by discipline, category, or difficulty. Existing challenges without a category appear under **Uncategorised**. You can sort challenges by title, modification date, completion date, or creation order. In manual order with no grouping, drag the handle on a card to rearrange challenges.
 
@@ -168,7 +168,7 @@ Use **Community** in the top bar to browse free official and community challenge
 
 Each challenge has a dashboard showing progress and practice activity relevant to its discipline. The homepage shows overall progress across the current profile, challenges and entries completed, and practice time in total and over the last 7 days.
 
-The homepage dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, it shows a single panel. With several, the homepage side column shows each discipline's progress as a bar. On a narrower screen the progress uses circles, and phones use bars. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
+The homepage dashboard includes only the disciplines in which you have at least one challenge, active or completed. With one discipline, it shows a single panel. With several, it adds each discipline's progress as a circle, or as a bar on phones. With seven or more, it shows the six used most recently, and **Show all** displays the rest. A profile without challenges shows no statistics.
 
 ### Challenge tiles
 

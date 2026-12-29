@@ -343,3 +343,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The side column is sticky below the top bar and announcement banners. It is short enough to stay fully on screen at the end of the page, and it scrolls inside itself when its controls do not fit. New Challenge, search, filters, and sort stay at the top of that column. The column stacks above the list when the window is narrower than 1240 px or the explorer is open, so three cards still fit beside it.
 - **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
 - **References:** Branch `cursor/compact-layout-e681`, pull request [#33](https://github.com/Emesteea/Learnium-2/pull/33).
+
+## 2026-12-29 — Previous homepage layout restored
+
+- **Changes:** The compact layout experiment is removed. New Challenge, Import, progress, search, filters, and sort are back above the challenge list. Cards, text actions, and the earlier page spacing are restored. Jump shortcuts still wrap from the last entry to the first.
+- **Decisions and reasons:** After reviewing the experiment, the owner did not find the compact layout better. The jump wrap stays because it was meant to be permanent.
+- **Alternatives considered:** Keeping only the smaller cards or only the side column was not requested. The whole experiment was withdrawn.
+- **Techniques:** The layout merge was reverted. The earlier handbook description of the homepage and buttons was restored, and the experiment's history entry was kept.
+- **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
+- **References:** Branch `cursor/restore-homepage-layout-e681`.
