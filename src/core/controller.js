@@ -25,6 +25,7 @@ import { prepareSync, startSync, showSyncDialog, showUpdateBanner, hideUpdateBan
 import { track, statisticsEnabled, setStatisticsEnabled } from './analytics.js';
 import { startAppServices } from './app-services.js';
 import { measurePage } from './page-measure.js';
+import { startStickyNav } from './sticky-nav.js';
 import { finishProfileSwitch } from './profile-transition.js';
 import { refreshExplorer, startExplorer } from './explorer/index.js';
 
@@ -268,14 +269,16 @@ function renderHome() {
   const completedChallenges = challenges.filter((item) => item.completed).length;
   const controlCount = ['module', 'category', 'difficulty', 'dates'].filter((key) => state.challengeFilters[key]).length + (state.challengeGroup ? 1 : 0);
   setAppContent(`<section class="home-page">
+    <div class="home-sticky">
     <div class="page-heading-row home-heading"><h1>Challenges</h1><div class="home-heading-actions"><button type="button" class="button button-secondary" id="import-challenge">Import challenge</button><button type="button" class="button button-primary" id="new-challenge">＋ New Challenge</button></div></div>
-    <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
     <div class="challenge-controls${state.controlsOpen ? ' is-open' : ''}">
       <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
       ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
       <div class="list-toolbar"><div class="section-title"><h2 class="visually-hidden">${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite"${filtering ? '' : ' class="visually-hidden"'}>${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span class="visually-hidden">Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
       ${challenges.length ? `<button type="button" class="button button-secondary challenge-controls-toggle" id="challenge-controls-toggle" aria-expanded="${state.controlsOpen}">Filters${controlCount ? ` (${controlCount})` : ''}</button>` : ''}
     </div>
+    </div>
+    <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
     ${ordered.length ? groupedChallengesMarkup(ordered, state.challengeGroup, challengeCard) : filtering && visibleChallenges.length ? `<div class="empty-state compact-empty"><h3>No matching challenges</h3><p>Try another search or clear the filters.</p><button type="button" class="button button-secondary" data-clear-challenge-filters>Clear filters</button></div>` : state.challengeTab === 'completed' ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>No completed challenges yet</h2><p>When you mark a challenge complete, it will be kept here with its completion date.</p></div>` : challenges.length ? `<div class="empty-state compact-empty"><div class="empty-icon">✓</div><h2>All challenges are completed</h2><p>Your completed challenges are in the Completed tab.</p><button type="button" class="button button-secondary" data-challenge-tab="completed">View completed challenges</button></div>` : `<div class="empty-state"><div class="empty-icon">＋</div><h2>Start with a challenge</h2><p>Create a learning challenge and add content to organise your studies and track your progress.</p><button type="button" class="button button-primary" id="empty-new-challenge">Create your first challenge</button></div>`}
     ${siteFooter()}
   </section>`);
@@ -425,7 +428,7 @@ function showChallengeMenu(id, anchor) {
   menu.innerHTML = `<button type="button" data-pin>${PIN_ICON} ${getChallengeFrom(id)?.pinned ? 'Unpin challenge' : 'Pin challenge'}</button><button type="button" data-edit>✎ Edit challenge</button><button type="button" data-settings>⚙ Challenge settings</button><button type="button" data-export>⤓ Export challenge</button><button type="button" data-complete>${getChallengeFrom(id)?.completed ? '↻ Reopen challenge' : '✓ Mark complete'}</button>${getModule(getChallengeModuleId(getChallengeFrom(id)))?.community ? '<button type="button" data-publish-community>↗ Publish to Community</button>' : ''}<button type="button" class="menu-danger" data-delete>⌫ Delete challenge</button>`;
   anchor.parentElement.append(menu);
   const bounds = menu.getBoundingClientRect();
-  const top = appRoot.querySelector('.challenge-controls')?.getBoundingClientRect().bottom || 0;
+  const top = appRoot.querySelector('.home-sticky')?.getBoundingClientRect().bottom || 0;
   if (bounds.bottom > innerHeight - 8 && anchor.getBoundingClientRect().top - bounds.height - 8 > top) {
     menu.style.top = 'auto';
     menu.style.bottom = 'calc(100% + 6px)';
@@ -896,6 +899,7 @@ export async function startApp(modules = []) {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
     measurePage();
+    startStickyNav();
     startExplorer({
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),

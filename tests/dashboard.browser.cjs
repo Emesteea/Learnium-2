@@ -160,7 +160,8 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
 
     await page.evaluate(() => window.scrollTo(0, 400));
     await page.waitForTimeout(100);
-    assert.ok(Math.abs((await page.locator('.challenge-controls').boundingBox()).y) < 1, 'controls stay at the top');
+    assert.ok(Math.abs((await page.locator('.home-sticky').boundingBox()).y) < 1, 'controls stay at the top');
+    assert.ok((await page.locator('#new-challenge').boundingBox()).y >= 0, 'the heading stays with the controls');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.click('[data-challenge-tab="completed"]');
     await page.waitForSelector(tile('Finished official'));

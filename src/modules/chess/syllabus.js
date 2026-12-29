@@ -82,7 +82,8 @@ function chessActivity(entry, api) {
       const index = siblings.findIndex((row) => row.id === entry.id);
       openActivity(entry, {
         onOpen: (controls) => { board = controls; },
-        breadcrumb: api.context.challenge.title,
+        locationPath: api.locationPath(entry.id),
+        onRendered: api.watchLocationPath,
         previousSibling: index > 0 ? siblings[index - 1] : null,
         nextSibling: index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null,
         siblingPosition: index + 1,

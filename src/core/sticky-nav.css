@@ -1,0 +1,218 @@
+/* Navigation that stays in reach while scrolling, and the path to the current place. */
+
+/* My challenges: heading and controls stick together. */
+html .home-sticky {
+  position: sticky; top: var(--sticky-top, 0px); z-index: 16;
+  margin: -8px 0 12px; padding-top: 8px; background: var(--bg);
+}
+html .home-sticky .home-heading { margin-bottom: 4px; }
+html .home-sticky .challenge-controls { position: static; margin: 0; }
+
+/* Syllabus and activity navigation. */
+html #app > .contents-page > .sticky-row {
+  position: sticky; top: var(--sticky-top, 0px); z-index: 16;
+  flex-wrap: nowrap; gap: 8px; min-height: 52px;
+  margin-top: -8px; padding: 6px 0;
+  background: var(--bg);
+}
+html #app .sticky-row.is-stuck { box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .35); }
+.back-label, .compact-back-label { white-space: pre; }
+/* Keep content that is scrolled into view clear of the sticky bar. */
+html #app :is(.sticky-row, .home-sticky) ~ * { scroll-margin-top: calc(var(--sticky-covered, 0px) + 8px); }
+html #app .sticky-row > :is(.back-link, [data-tree-toggle], .activity-topline-start) { flex: none; white-space: nowrap; }
+
+.quick-actions, .quick-group { position: relative; display: none; align-items: center; gap: 6px; flex: none; }
+.sticky-row.is-compact .quick-actions { display: flex; }
+.quick-group { display: flex; }
+html #app .quick-actions .button { min-height: 34px; white-space: nowrap; }
+html #app .quick-actions .quick-more { display: none; }
+.quick-menu { top: calc(100% + 4px); min-width: 200px; }
+.quick-menu select { width: 100%; margin-top: 6px; }
+
+.compact-select, .compact-search input {
+  min-width: 0; height: 34px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font-size: 13px;
+}
+.quick-actions > .compact-select { width: 130px; }
+
+/* The location path. */
+.location-path { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.3; }
+.location-steps { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; white-space: nowrap; }
+.location-step { display: flex; flex: none; align-items: center; min-width: 0; }
+.location-step[hidden] { display: none; }
+.location-step + .location-step::before { content: "›"; flex: none; margin: 0 5px; color: var(--muted); font-size: 16px; }
+.location-link, .location-current {
+  display: inline-flex; align-items: center; gap: 3px; min-width: 0; min-height: 30px; padding: 0 5px;
+  border: 0; border-radius: 4px; background: none; color: var(--blue); font-weight: 600; white-space: nowrap;
+}
+.location-link > span:last-child, .location-current > span:last-child { overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
+.location-current > span:last-child { max-width: 36ch; }
+.location-link:hover { background: var(--blue-light); text-decoration: underline; }
+.location-link:focus-visible, .location-compact:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.location-path .is-challenge .location-link, .location-menu .location-link:has(.module-icon) { color: var(--module-ink); font-weight: 700; }
+.location-current { color: var(--ink); font-weight: 800; cursor: default; }
+.location-current .module-icon { color: var(--module-ink); }
+.location-more .location-link { padding-inline: 8px; border: 1px solid var(--line); min-height: 26px; }
+.location-path.is-tight .location-step:is(.is-challenge, .is-current) { flex: 0 1 auto; }
+.location-path.is-tight .location-step.is-challenge:not(.is-current) { flex-shrink: 8; min-width: 80px; }
+
+.location-compact { display: none; }
+.location-path.is-narrow .location-steps { display: none; }
+.location-path.is-narrow .location-compact { display: flex; }
+.location-menu {
+  position: fixed; z-index: 60; display: grid; min-width: 200px; max-width: min(360px, calc(100vw - 16px));
+  padding: 6px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel); box-shadow: 0 10px 28px rgba(0, 0, 0, .2); font-size: 14px;
+}
+.location-menu > * { display: flex; min-height: 38px; padding: 6px 10px; text-align: left; white-space: normal; }
+.location-menu > * > span:last-child { max-width: none; overflow-wrap: anywhere; }
+
+/* Beside a chessboard the path uses one compact line in the side panel, so the board keeps its size. */
+.activity-info-panel .location-path { font-size: 13px; }
+.activity-info-panel .location-steps { display: none; }
+.activity-info-panel .location-compact { display: flex; min-height: 26px; }
+html .activity-info-panel .activity-topline:has(> .location-path) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-bottom: 6px; padding-bottom: 6px; }
+html .activity-info-panel .activity-topline:has(> .location-path) :is(.back-link, .button) { padding-inline: 6px; white-space: nowrap; }
+html .activity-info-panel .activity-topline > .location-path { order: 3; flex: 1 0 100%; }
+
+.location-compact {
+  align-items: center; gap: 6px; width: 100%; min-width: 0; min-height: 32px; padding: 0 8px;
+  border: 1px solid var(--line); border-left: 3px solid var(--module-color); border-radius: 4px;
+  background: var(--panel); color: var(--ink); text-align: left; white-space: nowrap;
+}
+.location-parent { flex: 0 1000 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 600; }
+.location-parent:has(.module-icon) { color: var(--module-ink); }
+.location-compact strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.location-sep, .location-caret { flex: none; color: var(--muted); }
+.location-caret { margin-left: auto; }
+
+/* The slim bar for Community, Announcements, Modules, Dashboard, and administration. */
+.compact-bar {
+  position: fixed; z-index: 17; padding-block: 8px;
+  border-bottom: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
+}
+.compact-bar-inner { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.compact-title { flex: 1 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 18px Palatino, "Palatino Linotype", Georgia, serif; }
+.compact-bar .button { flex: none; white-space: nowrap; min-height: 34px; }
+.compact-bar .button[hidden] { display: none; }
+:root:has(.admin-shell) .compact-title { font-family: inherit; }
+.compact-bar .compact-select { flex: 0 1 170px; }
+.compact-search { flex: 1 1 220px; min-width: 100px; max-width: 360px; }
+.compact-search input { width: 100%; }
+.compact-narrow { display: none; }
+
+@media (min-width: 861px) {
+  /* A sticky grid item stays inside its own row, so the header shares one row with the rest. */
+  html .admin-shell .admin-panel-root { grid-template-rows: 1fr; }
+  html .admin-shell .admin-panel-root > * { grid-row: 1; }
+  html .admin-shell .admin-header { position: sticky; top: 0; z-index: 18; align-self: start; }
+  html .admin-shell .admin-panel-root > .admin-navigation { grid-column: 1; margin-top: var(--admin-header, 70px); }
+  html .admin-shell .admin-panel-root > :not(.admin-header, .admin-navigation) { grid-column: 2; margin-top: var(--admin-header, 70px); }
+  html .admin-nav-inner { top: calc(var(--admin-header, 64px) + 16px); max-height: calc(100vh - var(--admin-header, 64px) - 32px); }
+  /* Fixed-height activities already keep their navigation in view. */
+  html #app > .activity-page:not(.syllabus-wide-activity) > .sticky-row { position: relative; top: 0; min-height: 0; margin-top: 0; padding-top: 0; }
+}
+
+/* Narrow rows, for example beside an open explorer, gather secondary actions in the menu. */
+html #app > .contents-page > .contents-navigation.sticky-row { container: sticky-row / inline-size; }
+@container sticky-row (max-width: 900px) {
+  html #app .quick-actions > :is([data-quick="complete"], .compact-select), html #app .quick-actions [data-quick="import"] { display: none; }
+  html #app .quick-actions .quick-more { display: inline-grid; }
+}
+.compact-bar { container: compact-bar / inline-size; }
+@container compact-bar (max-width: 900px) {
+  .compact-bar-inner:has(.compact-tabs):has(.compact-search) .compact-wide { display: none; }
+  .compact-bar-inner:has(.compact-tabs):has(.compact-action) .compact-back-label { display: none; }
+}
+
+@media (max-width: 860px) {
+  html .admin-shell .admin-header { position: sticky; top: 0; z-index: 18; flex-wrap: nowrap; padding: 8px 12px; }
+  html .admin-shell .admin-header-kicker { display: none; }
+  html .admin-shell .admin-header-title > div { min-width: 0; }
+  html .admin-shell .admin-header-title .admin-role { display: block; padding: 0; border: 0; }
+  :root:has(.admin-shell) .admin-shell .admin-header h1 { margin: 0; font-size: 17px; }
+  html .admin-shell .admin-header-actions { flex: none; flex-wrap: nowrap; }
+
+  .location-steps { display: none; }
+  .location-compact { display: flex; min-height: 40px; }
+  html #app > .contents-page > .activity-topline.sticky-row { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  html #app > .contents-page > .activity-topline.sticky-row .location-path { order: 3; flex: 1 0 100%; }
+  html #app > .contents-page > .activity-topline.sticky-row .activity-top-actions { margin-left: auto; }
+  html #app > .contents-page > .activity-topline.sticky-row .button { white-space: nowrap; }
+
+  /* On phones the chessboard's navigation sticks to the top of the whole page. */
+  html .activity-page:has(> .activity-layout .location-path) :is(.activity-right-column, .activity-info-panel) { display: contents; }
+  html .activity-page:has(> .activity-layout .location-path) .activity-info-panel > .activity-topline {
+    position: sticky; top: var(--sticky-top, 0px); z-index: 16; order: -1;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 0; padding: 6px 0; background: var(--bg);
+  }
+  html .activity-page:has(> .activity-layout .location-path) > .activity-layout { display: flex; flex-direction: column; gap: 12px; }
+  html .activity-page:has(> .activity-layout .location-path) .activity-info-panel .location-compact { min-height: 40px; }
+
+  html .home-sticky .home-heading { flex-wrap: nowrap; gap: 6px; }
+  html .home-sticky .home-heading h1 { font-size: 21px; }
+  html .home-sticky .home-heading-actions { flex-wrap: nowrap; gap: 6px; }
+  html .home-sticky .home-heading .button { padding-inline: 8px; font-size: 12px; white-space: nowrap; }
+  html .home-sticky .challenge-controls.is-open { max-height: calc(100dvh - var(--sticky-top, 60px) - var(--bottom-nav, 0px) - 130px); }
+
+  .compact-wide { display: none !important; }
+  .compact-narrow { display: block; }
+  .compact-bar .compact-narrow { flex: 1 1 auto; }
+  .compact-bar :is(.compact-select, .compact-search input) { height: 40px; font-size: 16px; }
+  .compact-bar .button { min-height: 40px; }
+  .compact-bar-inner:has(.compact-search) .compact-title { display: none; }
+  .compact-bar-inner:has(.compact-search) .compact-tabs { flex: 0 1 110px; }
+  .compact-bar-inner:has(.compact-search) .compact-action { display: none; }
+  .compact-bar-inner:has(.compact-tabs, .compact-action) .compact-back-label { display: none; }
+  .compact-bar-inner:has(.compact-tabs) .compact-title { display: none; }
+  .compact-bar-inner:not(:has(.compact-tabs)):has(.compact-search) select.compact-wide { display: block !important; flex: 0 1 120px; }
+  .compact-bar .compact-action { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .compact-bar .compact-narrow { min-width: 110px; }
+  .compact-search { max-width: none; }
+}
+
+@media (max-width: 760px) {
+  html #app .contents-page > .contents-navigation.sticky-row { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  html #app .contents-navigation.sticky-row .location-path { order: 3; flex: 1 0 100%; }
+  html #app .contents-navigation.sticky-row .quick-actions { margin-left: auto; }
+  html #app .quick-actions > :is([data-quick="complete"], .compact-select), html #app .quick-actions [data-quick="import"] { display: none; }
+  html #app .quick-actions .quick-more { display: inline-grid; }
+  html #app .quick-actions .button { min-height: 40px; }
+  html #app .contents-navigation.is-compact > [data-tree-toggle] { display: none; }
+  /* One slim row: Back, the current place, Add, and the menu. */
+  html #app .contents-page > .contents-navigation.sticky-row.is-compact { flex-wrap: nowrap; gap: 6px; }
+  html #app .contents-navigation.is-compact > [data-back] { justify-content: center; width: 40px; min-width: 40px; padding: 0; font-size: 18px; }
+  html #app .contents-navigation.is-compact :is(.back-label, .location-parent, .location-sep) { display: none; }
+  html #app .contents-navigation.sticky-row.is-compact .location-path { order: 0; flex: 1 1 0; }
+  html #app .contents-navigation.is-compact .quick-actions .button { padding-inline: 10px; }
+  html .home-sticky .challenge-tab { min-height: 32px; }
+}
+@media (max-width: 420px) {
+  html .home-sticky .home-heading { gap: 4px; }
+  html .home-sticky .home-heading h1 { font-size: 18px; }
+  html .home-sticky .home-heading-actions { gap: 4px; }
+  html .home-sticky .home-heading .button { padding-inline: 6px; font-size: 11px; }
+}
+@media (max-width: 370px) {
+  html .admin-shell .admin-header-mark { display: none; }
+  .compact-back-label { display: none; }
+  html #app .activity-topline:has(.location-path) { column-gap: 2px; }
+  html #app .activity-topline:has(.location-path) :is(.back-link, .button) { padding-inline: 5px; font-size: 12px; }
+  html #app .activity-topline:has(.location-path) .icon-button { width: 30px; min-width: 30px; }
+  html .home-sticky .home-heading { flex-wrap: wrap; }
+  html .home-sticky .home-heading-actions { flex: 1 0 100%; }
+  html .home-sticky .home-heading .button { flex: 1; min-height: 34px; font-size: 12px; }
+}
+/* Very narrow activity rows give the path its own line. */
+@media (min-width: 861px) {
+  html #app > .contents-page > .activity-topline.sticky-row { container: sticky-row / inline-size; }
+  @container sticky-row (max-width: 600px) {
+    html #app > .contents-page > .activity-topline.sticky-row .location-path { grid-column: 1 / -1; grid-row: 2; }
+    html #app > .contents-page > .activity-topline.sticky-row .activity-top-actions { grid-column: 3; grid-row: 1; }
+  }
+}
+@media (max-width: 370px) {
+  html #app .activity-topline:has(.location-path) .back-label { display: none; }
+  html #app .activity-topline:has(.location-path) .back-link { justify-content: center; width: 36px; min-width: 36px; padding: 0; font-size: 18px; }
+}

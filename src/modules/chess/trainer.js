@@ -226,8 +226,8 @@ export async function openActivity(entry, handlers = {}) {
     const activityMarkup = noteLayout
       ? `
         <div class="activity-topline">
-          <div class="activity-topline-start"><button class="back-link" type="button" data-back>← Back</button>${contentsButton()}</div>
-          <div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>
+          <div class="activity-topline-start"><button class="back-link" type="button" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>
+          ${handlers.locationPath || `<div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>`}
           <div class="activity-top-actions">
             <button class="button ${entry.completed ? "button-complete" : "button-quiet"} button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
             <button class="icon-button" type="button" data-edit aria-label="Edit">✎</button>
@@ -255,8 +255,8 @@ export async function openActivity(entry, handlers = {}) {
           <div class="activity-right-column">
             <div class="activity-info-panel">
               <div class="activity-topline">
-                <div class="activity-topline-start"><button class="back-link" type="button" data-back>← Back</button>${contentsButton()}</div>
-                <div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>
+                <div class="activity-topline-start"><button class="back-link" type="button" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>
+                ${handlers.locationPath || `<div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>`}
                 <div class="activity-top-actions">
                   <button class="button button-quiet button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
                   <button class="icon-button" type="button" data-edit aria-label="Edit">✎</button>
@@ -275,6 +275,7 @@ export async function openActivity(entry, handlers = {}) {
         <div class="completion-strip" data-result-strip></div>`;
     appRoot.innerHTML = `
       <section class="activity-page${noteLayout ? " chess-note-viewer" : ""}" data-mode="${escapeHtml(mode)}" data-entry-type="${escapeHtml(entry.type)}">${activityMarkup}</section>`;
+    handlers.onRendered?.();
     appRoot.querySelector("[data-back]").addEventListener("click", async () => {
       if (
         !(await leaveTrainingIfNeeded(

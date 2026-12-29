@@ -13,6 +13,8 @@ To run the application locally, see [Development and deployment](06-development-
 
 On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar, and on tablets and phones the five main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
+When you scroll down a long page, its main navigation and actions stay at the top in a slim bar. Scroll back up to see the full header again.
+
 A typical learning flow is:
 
 1. Create a challenge and choose a discipline.
@@ -75,7 +77,7 @@ At the top level of a challenge and inside every Item, use:
 
 In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an import to place content in the level where you started the import. To place it elsewhere, enter a path from the challenge root, such as `Basics > First layer`. Chess uses a workbook with separate sheets for its content types.
 
-You can sort entries, and manual order lets you drag entries to rearrange them within the same level. Breadcrumbs take you back to higher levels. When viewing content, previous and next controls move between neighbouring entries.
+You can sort entries, and manual order lets you drag entries to rearrange them within the same level. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
 
 ### Tool groups
 

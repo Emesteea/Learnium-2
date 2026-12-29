@@ -370,3 +370,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The Dashboard is a second page inside the `home` view, so synchronised changes still refresh it. `sessionStorage` remembers the chosen page in the browser tab. The collapsible challenge dashboard comes from `layout/new-layout-2` and lives in the shared syllabus.
 - **Verification:** Unit tests, the frontend build, and browser checks on desktop and phone sizes.
 - **References:** Branch `cursor/037-dashboard-tab-and-lighter-challenges-e681`, targeting `cursor/036-full-layout-redesign-e681`.
+
+## 2026-12-29 — Sticky navigation and location path
+
+- **Changes:** The My challenges heading sticks with its controls. Syllabus pages, activities, Dashboard, Modules, Community, Announcements, and administration keep their main navigation and actions in a slim bar while scrolling. Every page inside a challenge, including chess activities, shows a clearer, clickable location path, and the browser tab title names the current page.
+- **Decisions and reasons:** The owner wanted Back and other useful controls to stay reachable and always to know where they are. Full headers remain at the top of each page and shrink only after scrolling, because the full syllabus header was too tall to pin.
+- **Alternatives considered:** A permanently compact header. Shrinking on scroll keeps the spacious header.
+- **Techniques:** `src/core/sticky-nav.js` and `src/core/location-path.js` in Core. The slim bar for general pages forwards events to the original controls. Path links use the file explorer's checks before leaving an activity.
+- **Verification:** Unit tests, the frontend build, the new `tests/sticky-nav.browser.cjs`, and browser checks on desktop and phone sizes.
+- **References:** Branch `cursor/038-sticky-navigation-and-location-path-e681`, built from `cursor/037-dashboard-tab-and-lighter-challenges-e681`.
