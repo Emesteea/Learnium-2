@@ -77,6 +77,7 @@ node tests/dashboard.browser.cjs
 node tests/sticky-nav.browser.cjs
 node tests/views.browser.cjs
 node tests/selection.browser.cjs
+node tests/clipboard-link.browser.cjs
 node tests/admin-headers.browser.cjs
 ```
 

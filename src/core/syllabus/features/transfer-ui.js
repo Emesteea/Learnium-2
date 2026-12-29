@@ -6,7 +6,7 @@ import { disciplineName } from '../../challenge-filters.js';
 import { entryIcon } from '../../explorer/icons.js';
 import { indexEntries, orderChallenges } from '../../explorer/tree.js';
 import { commit } from '../data/storage.js';
-import { collectBranch, destinationProblem, fallbackType, incompatibility, planDuplicate, planMove } from '../data/transfer.js';
+import { collectBranch, destinationProblem, fallbackType, incompatibility, planChallengeDuplicate, planCopy, planDuplicate, planMove } from '../data/transfer.js';
 import { esc, sortRows, TYPES } from '../utils/index.js';
 
 const syllabi = new Map();
@@ -63,12 +63,68 @@ export async function duplicateEntries(ids) {
   return plan;
 }
 
-export async function showMoveDialog(ids, done) {
+export async function copyEntries(ids, destination) {
+  const data = await loadAll();
+  const branch = collectBranch(data.entries, ids);
+  const source = data.challenges.find((row) => row.id === branch.roots[0]?.challengeId);
+  const plan = planCopy(data, ids, destination, rulesFor(source));
+  await apply(plan);
+  const place = destination.parentId ? data.entries.find((row) => row.id === destination.parentId) : data.challenges.find((row) => row.id === destination.challengeId);
+  showToast(`Copied ${describe(branch.roots)} to “${place?.title || 'Untitled'}”.`);
+  return plan;
+}
+
+export async function duplicateChallenges(ids) {
+  const plan = planChallengeDuplicate(await loadAll(), ids);
+  await apply(plan);
+  showToast(plan.created.length === 1 ? 'Challenge duplicated.' : `${plan.created.length} challenges duplicated.`);
+  return plan;
+}
+
+/* ---------- Clipboard for entries ---------- */
+
+// Held in memory only. Cut entries stay where they are until a paste succeeds.
+let clipboard = null;
+let pasting = false;
+const announce = () => document.dispatchEvent(new Event('learnium-clipboard'));
+
+export const heldEntries = () => clipboard;
+export const isCut = (id) => clipboard?.mode === 'cut' && clipboard.ids.includes(id);
+
+export function holdEntries(mode, entries, ids) {
+  const { roots } = collectBranch(entries, ids);
+  if (!roots.length) return;
+  clipboard = { mode, ids: roots.map((row) => row.id), label: describe(roots) };
+  announce();
+  showToast(`${mode === 'cut' ? 'Cut' : 'Copied'} ${clipboard.label}. Paste in another Item or challenge.`);
+}
+
+export function releaseEntries() {
+  if (!clipboard) return;
+  clipboard = null;
+  announce();
+}
+
+// Returns the ids now at the destination. A refused paste leaves the clipboard as it was.
+export async function pasteEntries(destination) {
+  const held = clipboard;
+  if (!held || pasting) return null;
+  pasting = true;
+  try {
+    if (held.mode === 'copy') return (await copyEntries(held.ids, destination)).created;
+    const { moved } = await moveEntries(held.ids, destination);
+    if (clipboard === held) releaseEntries();
+    return moved;
+  } finally { pasting = false; }
+}
+
+export async function showMoveDialog(ids, done, { copy = false } = {}) {
   const data = await loadAll();
   const branch = collectBranch(data.entries, ids);
   const source = data.challenges.find((row) => row.id === branch.roots[0]?.challengeId);
   if (!source) return;
-  const rules = rulesFor(source);
+  const rules = { ...rulesFor(source), copy };
+  const verb = copy ? 'Copy' : 'Move';
   const childrenOf = indexEntries(data.entries);
   const others = orderChallenges(data.challenges.filter((row) => !row.deletedAt && row.id !== source.id), 'manual');
   const open = new Set([source.id]);
@@ -77,17 +133,19 @@ export async function showMoveDialog(ids, done) {
   let chosen = null;
 
   const body = openDialog({
-    title: 'Move to…',
-    body: `<p class="dialog-copy">Choose where to put ${esc(describe(branch.roots))}. Contents, attachments, and practice history move with ${branch.roots.length === 1 ? 'it' : 'them'}.</p>
+    title: `${verb} to…`,
+    body: `<p class="dialog-copy">${copy
+      ? `Choose where to put a copy of ${esc(describe(branch.roots))}. Copies include contents and attachments and start incomplete.`
+      : `Choose where to put ${esc(describe(branch.roots))}. Contents, attachments, and practice history move with ${branch.roots.length === 1 ? 'it' : 'them'}.`}</p>
       <input type="search" class="move-search" placeholder="Find a challenge or Item…" aria-label="Find a destination">
       <div class="move-tree" role="radiogroup" aria-label="Destination"></div>
       <div class="form-error" data-error role="alert"></div>
-      <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-primary" data-move disabled>Move here</button></div>`,
+      <div class="dialog-actions"><button type="button" class="button button-quiet" data-cancel>Cancel</button><button type="button" class="button button-primary" data-move disabled>${verb} here</button></div>`,
   });
   const tree = body.querySelector('.move-tree');
   const search = body.querySelector('.move-search');
   const confirm = body.querySelector('[data-move]');
-  const items = (challengeId, parentId) => sortRows(childrenOf(challengeId, parentId).filter((row) => row.type === 'item' && !branch.ids.has(row.id)), 'manual');
+  const items = (challengeId, parentId) => sortRows(childrenOf(challengeId, parentId).filter((row) => row.type === 'item' && (copy || !branch.ids.has(row.id))), 'manual');
 
   function draw() {
     const query = search.value.trim().toLocaleLowerCase();
@@ -135,15 +193,16 @@ export async function showMoveDialog(ids, done) {
   confirm.onclick = async () => {
     if (!chosen) return;
     confirm.disabled = true;
+    let plan;
     try {
-      await moveEntries(ids, chosen);
+      plan = await (copy ? copyEntries : moveEntries)(ids, chosen);
     } catch (error) {
-      body.querySelector('[data-error]').textContent = error.message || 'Could not move these entries.';
+      body.querySelector('[data-error]').textContent = error.message || `Could not ${verb.toLowerCase()} these entries.`;
       confirm.disabled = false;
       return;
     }
     closeDialog();
-    await done?.(chosen);
+    await done?.(chosen, plan);
   };
   draw();
   search.focus({ preventScroll: true });

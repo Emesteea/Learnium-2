@@ -29,3 +29,17 @@ export function rangeBetween(ids, from, to) {
   if (a < 0) return [to];
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
+
+// How far to scroll so that an item sits clear of the edges of the visible area.
+// `extent` is the bottom of anything shown beneath the item, such as expanded contents.
+// The item itself always stays in view.
+export function revealDelta({ top, bottom, extent = bottom }, view, margin = 0) {
+  const room = view.bottom - view.top;
+  const pad = Math.max(0, Math.min(margin, (room - (bottom - top)) / 2));
+  const upper = view.top + pad;
+  const lower = view.bottom - pad;
+  if (top < upper) return top - upper;
+  const wanted = Math.max(bottom, extent);
+  if (wanted <= lower) return 0;
+  return Math.min(wanted - lower, top - upper);
+}

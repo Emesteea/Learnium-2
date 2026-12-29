@@ -148,8 +148,8 @@ Learnium-2/
 | `components/forms.js` | Forms for common content types and rich-text editing |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
-| `data/transfer.js` | Plans for moving and duplicating entries across Items and challenges |
-| `features/transfer-ui.js` | Saves those plans and shows the **Move to…** dialog |
+| `data/transfer.js` | Plans for moving, copying, and duplicating entries, and duplicating challenges |
+| `features/transfer-ui.js` | Saves those plans, holds the entry clipboard in memory, and shows the **Move to…** and **Copy to…** dialogs |
 | `features/importer.js` | Excel template generation, workbook reading, and import preview |
 | `features/material-viewer.js` | Preview of uploaded documents |
 | `dashboard.js` | Default progress and dashboard calculations |
@@ -174,7 +174,7 @@ Learnium-2/
 
 ### Modules section
 
-`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. The lock and sort order are stored in the browser under `learnium2-explorer`.
+`src/core/explorer/` contains the file explorer. `index.js` manages the panel, shortcuts, lock, link, and filters; `tree.js` builds the tree; `jump.js` decides where each jump shortcut leads; and `icons.js` supplies the entry icons, using each module's `types` for Specialised Tools. The panel sits beside `#app` in the application shell, so views can replace `#app` without removing it, and opening or closing it changes only the layout and never re-renders the current tool. The open syllabus registers itself with `attachExplorerWorkspace()` so that unsaved work is handled before another entry opens. Its `link` interface shares selection and expansion with the explorer. The lock, link, and sort order are stored in the browser under `learnium2-explorer`.
 
 `src/core/page-measure.js` measures the navigation chrome and every banner and sets `--topbar-height`, `--announcement-height`, and `--page-top`, the distance from the top of the document to `#app`. When the navigation is a side rail, `--topbar-height` is `0` because the rail does not sit above the page. `--sticky-top` follows the lower edge of the top bar and announcement banner while scrolling.
 

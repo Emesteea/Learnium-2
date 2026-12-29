@@ -12,7 +12,8 @@ export const UI_ICONS = {
   collapse: svg('<rect x="2" y="4.5" width="9.5" height="9.5" rx="1"/><path d="M5 2h8a1 1 0 0 1 1 1v8"/><path d="M4.3 9.2h5"/>'),
   locked: svg('<rect x="3" y="7" width="10" height="7" rx="1.2" fill="currentColor"/><path d="M5.2 7V4.9a2.8 2.8 0 0 1 5.6 0V7"/>'),
   unlocked: svg('<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V4.6a2.8 2.8 0 0 1 5.4-1"/>'),
-  close: svg('<path d="m4 4 8 8M12 4l-8 8"/>'),
+  linked: svg('<path d="M6.8 9.2a3 3 0 0 0 4.3.2l2-2a3 3 0 0 0-4.3-4.3l-1 1"/><path d="M9.2 6.8a3 3 0 0 0-4.3-.2l-2 2a3 3 0 0 0 4.3 4.3l1-1"/>'),
+  unlinked: svg('<path d="m9.6 10 3.5-2.6a3 3 0 0 0-4.3-4.3L7.6 4.4"/><path d="M6.4 6 2.9 8.6a3 3 0 0 0 4.3 4.3l1.2-1.3"/><path d="M2.5 2.5l11 11"/>'),
   chevron: svg('<path d="m6 4 4 4-4 4"/>'),
 };
 

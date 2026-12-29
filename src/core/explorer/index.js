@@ -11,9 +11,9 @@ import {
   challengeKey, entryPath, expandableKeys, indexEntries, orderChallenges, savedSort, treeMarkup,
 } from './tree.js';
 import { jumpDirection, jumpTarget } from './jump.js';
-import { showMenu } from '../selection.js';
+import { clipboardKey, MOD, nudge, reveal, showMenu } from '../selection.js';
 import { nextIndex } from '../selection-nav.js';
-import { moveProblem } from '../syllabus/features/transfer-ui.js';
+import { heldEntries, holdEntries, isCut, moveProblem, pasteEntries } from '../syllabus/features/transfer-ui.js';
 
 const PREFERENCES_KEY = 'learnium2-explorer';
 const SORTS = [
@@ -34,7 +34,6 @@ const HOLD_STEP_MS = 70;
 const PRESS_EXPIRES_MS = 1000;
 
 const phone = window.matchMedia('(max-width: 860px)');
-const rail = window.matchMedia('(min-width: 981px)');
 const expanded = new Set();
 const state = {
   open: false,
@@ -64,22 +63,29 @@ let lastJumpAt = 0;
 let lastTracked = '';
 let dragged = null;
 let keepFocus = null;
+// The row the arrow keys rest on when it cannot be selected on the page.
+let cursor = null;
+let centreNext = false;
+let following = false;
+let followNext = null;
+let upward = false;
 
 function readPreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}');
     return {
       locked: saved.locked === true,
+      linked: saved.linked !== false,
       sort: SORTS.some(([id]) => id === saved.sort) ? saved.sort : 'manual',
     };
   } catch {
-    return { locked: false, sort: 'manual' };
+    return { locked: false, linked: true, sort: 'manual' };
   }
 }
 
 function savePreferences() {
   try {
-    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locked: state.locked, sort: state.sort }));
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locked: state.locked, linked: state.linked, sort: state.sort }));
   } catch { /* The choice still applies until the app closes. */ }
 }
 
@@ -122,6 +128,7 @@ function toggleExplorer(scope) {
     state.open = true;
     state.scope = scope;
     lastCurrent = '';
+    centreNext = true;
   }
   refreshExplorer();
 }
@@ -147,6 +154,7 @@ function revealCurrent(current) {
   if (!current) return false;
   // Moving the highlight past a challenge does not expand it.
   if (current.highlight) return true;
+  if (!state.linked) return false;
   expanded.add(challengeKey(current.challengeId));
   for (const id of entryPath(host.getData().entries, current.entryId)) expanded.add(id);
   return true;
@@ -168,7 +176,7 @@ function renderHead(inChallenge) {
         ${tool('expand', 'expand', 'Expand all')}
         ${tool('collapse', 'collapse', 'Collapse all')}
         ${phone.matches ? '' : tool('lock', state.locked ? 'locked' : 'unlocked', state.locked ? 'Unlock explorer' : 'Lock explorer open', `aria-pressed="${state.locked}"`)}
-        ${tool('close', 'close', isLocked() ? 'Unlock the explorer to close it' : 'Close explorer', isLocked() ? 'disabled' : '')}
+        ${tool('link', state.linked ? 'linked' : 'unlinked', state.linked ? 'Linked with the open challenge (click to unlink)' : 'Link with the open challenge', `aria-pressed="${state.linked}"`)}
       </div>
     </div>
     ${inChallenge ? `<div class="explorer-scope" role="group" aria-label="Explorer contents">
@@ -209,16 +217,83 @@ function visibleChallenges() {
   return listedChallenges();
 }
 
+const linked = () => (state.linked && workspace?.link && host.getView().challengeId ? workspace.link : null);
+
+// Items the open page can show. Their expansion is shared while linked.
+function sharedItems(childrenOf = indexEntries(host.getData().entries)) {
+  const shared = new Set();
+  const { challengeId } = host.getView();
+  const visit = (parentId) => {
+    for (const entry of childrenOf(challengeId, parentId)) {
+      if (entry.type !== 'item' || shared.has(entry.id)) continue;
+      shared.add(entry.id);
+      visit(entry.id);
+    }
+  };
+  if (linked()) visit(linked().level());
+  return shared;
+}
+
+function revealRow(row, up = false) {
+  if (!row) return;
+  const below = up ? null : row.parentElement.lastElementChild;
+  reveal(row, { below: below === row ? null : below, scroller: panel.querySelector('.explorer-body') });
+}
+
+function centre(area, row) {
+  const body = panel.querySelector('.explorer-body');
+  const view = body.getBoundingClientRect();
+  let box = area.getBoundingClientRect();
+  // A tree taller than the explorer centres on the marked row, or starts at its top.
+  if (box.height > view.height - 16) {
+    const mark = row?.getBoundingClientRect();
+    if (mark && mark.bottom - box.top > view.height / 2) box = mark;
+    else { body.scrollTop += box.top - view.top - 8; return; }
+  }
+  body.scrollTop += box.top + box.height / 2 - (view.top + view.height / 2);
+}
+
+// Marks the entries selected on the page. Without a selection the open place stays marked.
+function paintSelection(scroll = false) {
+  const shared = linked();
+  const ids = new Set(shared ? shared.selected() : []);
+  const lead = shared?.lead();
+  let target = null;
+  for (const node of links()) {
+    const row = node.parentElement;
+    const on = ids.has(node.dataset.explorerEntry);
+    row.classList.toggle('is-selected', on);
+    row.classList.toggle('is-cursor', Boolean(cursor) && !on && locationKey(placeOf(node)) === locationKey(cursor));
+    if (on && node.dataset.explorerEntry === lead) target = row;
+  }
+  panel.classList.toggle('has-selection', ids.size > 0);
+  if (scroll) revealRow(target);
+}
+
+export function syncExplorerSelection() {
+  if (following || !panel || !isVisible() || !linked()) return;
+  cursor = null;
+  paintSelection(true);
+}
+
 function renderBody(current) {
   const data = host.getData();
   const revealed = revealCurrent(current);
   const challenges = visibleChallenges();
+  const childrenOf = indexEntries(data.entries);
+  const shared = linked();
+  if (shared) {
+    const open = shared.expanded();
+    for (const id of sharedItems(childrenOf)) {
+      if (open.has(id)) expanded.add(id); else expanded.delete(id);
+    }
+  }
   const body = panel.querySelector('.explorer-body');
   const scroll = body.scrollTop;
   const focused = body.contains(document.activeElement) ? document.activeElement.dataset : null;
   body.innerHTML = challenges.length ? treeMarkup({
     challenges,
-    childrenOf: indexEntries(data.entries),
+    childrenOf,
     sortFor: (challenge, parentId) => savedSort(data.moduleData, getChallengeModuleId(challenge), challenge.id, parentId),
     moduleIdOf: getChallengeModuleId,
     challengeIcon: (challenge) => {
@@ -228,6 +303,8 @@ function renderBody(current) {
     expanded,
     current,
     single: state.scope === 'challenge',
+    linked: shared && state.scope === 'full' ? current?.challengeId : null,
+    isCut,
   }) : `<p class="explorer-empty">${hasChallengeFilters(state.filters) ? 'No matching challenges.' : 'No active challenges.'}</p>`;
   body.scrollTop = scroll;
   if (focused?.explorerToggle) {
@@ -235,7 +312,12 @@ function renderBody(current) {
   }
   const link = focused?.explorerChallenge ? { challengeId: focused.explorerChallenge, entryId: focused.explorerEntry || null } : keepFocus;
   if (link) findLink(link)?.focus({ preventScroll: true });
-  if (revealed) body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+  paintSelection();
+  const row = body.querySelector('.is-selected') || body.querySelector('.is-current');
+  const area = body.querySelector('li.is-linked');
+  if (area && centreNext) centre(area, row);
+  else if (revealed && !following) revealRow(row, upward);
+  if (!current || current.highlight || workspace) centreNext = false;
 }
 
 const placeOf = (link) => ({ challengeId: link.dataset.explorerChallenge, entryId: link.dataset.explorerEntry || null });
@@ -280,8 +362,31 @@ function onDrop(event) {
   const ids = dragged;
   setDraggedEntries(null);
   if (target.problem) { showToast(target.problem, 'info'); return; }
-  expanded.add(target.destination.parentId || challengeKey(target.destination.challengeId));
+  openBranch(target.destination);
   workspace.drop(ids, target.destination).catch((error) => showToast(error.message, 'error'));
+}
+
+function openBranch({ challengeId, parentId }) {
+  expanded.add(parentId || challengeKey(challengeId));
+  if (parentId && challengeId === host.getView().challengeId) linked()?.expand([parentId], true, false);
+}
+
+const hold = (mode, id) => holdEntries(mode, host.getData().entries, [id]);
+const pasteTarget = ({ challengeId, entryId }) => {
+  const entry = entryId && entryById(entryId);
+  return { challengeId, parentId: !entry ? null : entry.type === 'item' ? entry.id : entry.parentId || null };
+};
+
+async function pasteAt(place) {
+  const destination = pasteTarget(place);
+  try {
+    if (workspace?.paste) await workspace.paste(destination, () => openBranch(destination));
+    else if (await pasteEntries(destination)) {
+      openBranch(destination);
+      await host.refreshData?.();
+    }
+    refreshExplorer();
+  } catch (error) { showToast(error.message, 'error'); }
 }
 
 // Entry actions run inside the entry's own challenge.
@@ -312,7 +417,7 @@ function showRowMenu(row, at) {
   ];
   if (!place.entryId) {
     const actions = (host.challengeActions?.(place.challengeId) || []).filter(Boolean).map((action) => (action.danger ? { ...action, run: () => removeChallenge(place.challengeId) } : action));
-    showMenu([...first, ...actions], at);
+    showMenu([...first, heldEntries() && { label: 'Paste', key: `${MOD}+V`, run: () => pasteAt(place) }, heldEntries() && '-', ...actions], at);
     return;
   }
   const entry = entryById(place.entryId);
@@ -321,29 +426,78 @@ function showRowMenu(row, at) {
   showMenu([...first,
     { label: 'Edit', key: 'F2', run: act('edit') },
     { label: entry.completed ? 'Mark incomplete' : 'Mark complete', run: act('complete') },
+    '-',
+    { label: 'Cut', key: `${MOD}+X`, run: () => hold('cut', place.entryId) },
+    { label: 'Copy', key: `${MOD}+C`, run: () => hold('copy', place.entryId) },
+    heldEntries() && { label: entry.type === 'item' ? 'Paste inside' : 'Paste here', key: `${MOD}+V`, run: () => pasteAt(place) },
+    '-',
     { label: 'Move to…', run: act('move') },
+    { label: 'Copy to…', run: act('copy') },
     { label: 'Duplicate', run: act('duplicate') },
     '-',
     { label: 'Delete', key: 'Delete', danger: true, run: act('delete') },
   ], at);
 }
 
+// Selects the row on the linked page. Only the latest of several quick moves is followed.
+async function follow(place, up) {
+  followNext = { place, up };
+  if (following) return;
+  following = true;
+  try {
+    while (followNext) {
+      const next = followNext;
+      followNext = null;
+      keepFocus = next.place;
+      await linked()?.select(next.place.entryId, next.up);
+    }
+  } catch (error) { showToast(error.message, 'error'); }
+  finally { following = false; keepFocus = null; paintSelection(); }
+}
+
 function onTreeKey(event) {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  if (event.defaultPrevented) return;
   const row = event.target.closest?.('.explorer-row');
   if (!row) return;
+  const clip = clipboardKey(event);
+  if (clip) {
+    const at = placeOf(row.querySelector('.explorer-link'));
+    if (clip === 'v' ? !heldEntries() : !at.entryId) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (clip === 'v') void pasteAt(at); else hold(clip === 'c' ? 'copy' : 'cut', at.entryId);
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const link = row.querySelector('.explorer-link');
   const place = placeOf(link);
   const twisty = row.querySelector('[data-explorer-toggle]');
   const isOpen = twisty?.classList.contains('is-open');
   const all = links();
   const index = all.indexOf(link);
-  const go = (node) => { if (node) { node.focus({ preventScroll: true }); node.scrollIntoView({ block: 'nearest' }); } };
-  const twist = () => { toggleExpanded(twisty.dataset.explorerToggle); go(findLink(place)); };
+  const up = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+  const rest = (node) => { if (node) { node.focus({ preventScroll: true }); revealRow(node.parentElement, up); } };
+  const go = (node) => {
+    if (!node) return;
+    rest(node);
+    const to = placeOf(node);
+    if (linked()?.canSelect() && to.challengeId === host.getView().challengeId) {
+      cursor = null;
+      void follow(to, up);
+    } else {
+      cursor = to;
+      paintSelection();
+    }
+  };
+  const twist = () => { toggleExpanded(twisty.dataset.explorerToggle); rest(findLink(place)); };
   const fail = (error) => showToast(error.message, 'error');
   switch (event.key) {
-    case 'ArrowUp': case 'ArrowDown': case 'Home': case 'End':
-      go(all[nextIndex(all, index, event.key)]); break;
+    case 'ArrowUp': case 'ArrowDown': case 'Home': case 'End': {
+      const next = nextIndex(all, index, event.key);
+      if (next === index && event.key.startsWith('Arrow')) nudge(up ? -1 : 1, panel.querySelector('.explorer-body'));
+      else go(all[next]);
+      break;
+    }
     case 'ArrowRight':
       if (twisty && !isOpen) twist();
       else if (isOpen || (!twisty && row.classList.contains('is-challenge'))) go(row.parentElement.querySelector(':scope > ul .explorer-link'));
@@ -384,16 +538,19 @@ export function refreshExplorer() {
       highlighted = lastChallengeId;
     } else if (!openingEntry) state.scope = 'challenge';
     lastChallengeId = challengeId;
+    centreNext = true;
+    cursor = null;
   }
   const current = currentLocation();
+  if (locationKey(current) !== lastTracked && !following) cursor = null;
   trackLocation(current);
   const visible = isVisible();
   shell.classList.toggle('explorer-open', visible);
   shell.classList.toggle('explorer-locked', isLocked());
   // On phones the panel covers the page, so keep the spacing to avoid a jump.
   shell.classList.toggle('has-explorer-button', isAvailable() && (!visible || phone.matches));
-  // Beside the navigation rail the button stays in place and also closes the explorer.
-  openButton.hidden = !isAvailable() || (visible && !rail.matches);
+  // Except on phones, the button stays in place and also closes the explorer.
+  openButton.hidden = !isAvailable() || (visible && phone.matches);
   openButton.classList.toggle('is-open', visible);
   openButton.setAttribute('aria-expanded', String(visible));
   openButton.setAttribute('aria-label', visible ? 'Close file explorer' : 'Open file explorer');
@@ -406,9 +563,15 @@ export function refreshExplorer() {
 }
 
 function toggleExpanded(key) {
-  if (expanded.has(key)) expanded.delete(key);
-  else expanded.add(key);
+  setExpanded([key], !expanded.has(key));
   refreshExplorer();
+}
+
+function setExpanded(keys, open) {
+  const shared = sharedItems();
+  const mine = keys.filter((key) => shared.has(key));
+  for (const key of keys) { if (open) expanded.add(key); else expanded.delete(key); }
+  if (mine.length) linked().expand(mine, open);
 }
 
 async function openFromExplorer(challengeId, entryId) {
@@ -449,14 +612,16 @@ function runAction(action) {
     state.locked = !state.locked;
     state.open = true;
     savePreferences();
+  } else if (action === 'link') {
+    state.linked = !state.linked;
+    savePreferences();
+    cursor = null;
+    if (state.linked) { lastCurrent = ''; centreNext = true; }
   } else if (action === 'filter' || action === 'sort') {
     state.panel = state.panel === action ? '' : action;
   } else if (action === 'clear') state.filters = emptyChallengeFilters();
   else if (action === 'expand' || action === 'collapse') {
-    for (const key of expandableKeys(visibleChallenges(), indexEntries(host.getData().entries))) {
-      if (action === 'expand') expanded.add(key);
-      else expanded.delete(key);
-    }
+    setExpanded(expandableKeys(visibleChallenges(), indexEntries(host.getData().entries)), action === 'expand');
   }
   refreshExplorer();
   const search = panel.querySelector('[data-explorer-filter="search"]');
@@ -476,6 +641,7 @@ function onPanelClick(event) {
     if (state.scope === explorerScope) return;
     state.scope = explorerScope;
     lastCurrent = '';
+    centreNext = true;
     refreshExplorer();
   } else if (explorerToggle) toggleExpanded(explorerToggle);
   else if (explorerChallenge) void openFromExplorer(explorerChallenge, explorerEntry || null);
@@ -523,6 +689,11 @@ async function jump(direction) {
     lastVisited,
   });
   if (!target) return;
+  upward = direction === 'previous' || direction === 'up';
+  try { await arrive(target); } finally { upward = false; }
+}
+
+async function arrive(target) {
   if (target.open) await openFromExplorer(target.open, target.entryId);
   else if (target.home) {
     openingEntry = true;
@@ -617,7 +788,7 @@ export function startExplorer(options) {
       return;
     }
     toggleExplorer('full');
-    panel.querySelector('[data-explorer-action="close"]')?.focus({ preventScroll: true });
+    (panel.querySelector('.explorer-row.is-current .explorer-link') || panel.querySelector('.explorer-link') || panel.querySelector('[data-explorer-action="link"]'))?.focus({ preventScroll: true });
   });
   backdrop.addEventListener('click', () => runAction('close'));
   panel.addEventListener('click', onPanelClick);
@@ -639,7 +810,7 @@ export function startExplorer(options) {
   });
   document.addEventListener('keydown', onShortcut);
   document.addEventListener('keydown', onJumpKey);
-  rail.addEventListener('change', refreshExplorer);
+  document.addEventListener('learnium-clipboard', refreshExplorer);
   phone.addEventListener('change', () => {
     if (phone.matches) state.open = false;
     refreshExplorer();

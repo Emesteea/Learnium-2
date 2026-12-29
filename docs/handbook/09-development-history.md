@@ -415,3 +415,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/core/selection.js` provides shared selection behaviour. `transfer.js` plans each move or duplication and saves it in one transaction, carrying soft-deleted descendants so that backups stay valid. No database or Worker changes were needed.
 - **Verification:** Unit tests including `tests/selection.test.js`, the frontend build, and browser checks with `tests/selection.browser.cjs` and related tests on desktop and phone sizes.
 - **References:** Branch `cursor/042-selection-previews-and-moving-e681`, built from `cursor/041-views-syllabus-and-admin-headers-e681`.
+
+## 2026-12-29 — Linked explorer, clipboard for entries, and keyboard refinements
+
+- **Changes:** Replaced the explorer's close button with a link toggle that shares selection, movement, and expansion with the open challenge and highlights its tree. Added Copy to… and cut, copy, and paste for entries, and Duplicate for challenges. Ctrl+click and a new Select menu item start selection mode with one item. Jump shortcuts stop at the ends, Down reliably selects the first item, keyboard movement scrolls further at the edges, arrows past either end scroll, and Esc no longer leaves an outline. Removed arrow-key navigation from administration.
+- **Decisions and reasons:** The owner wanted the explorer and syllabus to work together when needed and to have both dialogs and clipboard commands. Cut entries are not changed until a paste succeeds, so abandoning a cut loses nothing. Duplicated challenges start fresh like duplicated entries. Arrow movement in the explorer does not leave an open activity or switch challenges, to avoid interrupting practice. The work focused on desktop and kept the basics working on phones.
+- **Alternatives considered:** Removing cut entries immediately, and centring the linked tree again after every jump.
+- **Techniques:** The syllabus exposes a `link` interface to the explorer. The clipboard lives in memory and reuses the transactional transfer plans. `revealDelta()` computes scrolling for both the page and the explorer. Administration sections are reachable with Tab.
+- **Verification:** Unit tests, the frontend build, and browser checks with `tests/clipboard-link.browser.cjs` and related tests.
+- **References:** Branch `cursor/043-explorer-link-and-clipboard-e681`, built from `cursor/042-selection-previews-and-moving-e681`.

@@ -25,7 +25,6 @@ html #app .syllabus-main .entry-tile.is-selected { border-color: var(--blue); ba
 html #app .syllabus-main .entry-tile.is-container.is-selected { background: color-mix(in srgb, var(--blue) 20%, var(--container-tint)); }
 html #app :is(.challenge-card, .community-card, .module-guide-tile).is-selected { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--blue) 9%, transparent); }
 html #app tr.is-selected { background: color-mix(in srgb, var(--blue) 16%, var(--panel)); box-shadow: inset 3px 0 0 var(--blue); }
-html #app .is-key-row { outline: 2px solid var(--blue); outline-offset: -2px; }
 html #app .selectable :is(.entry-open-button, .challenge-card-open, .community-card-open):focus:not(:focus-visible),
 html #app .selectable.is-selected :is(.entry-open-button, .challenge-card-open, .community-card-open):focus { outline: none; box-shadow: none; }
 
@@ -146,4 +145,27 @@ html #app-shell .explorer-button .book-icon { width: 18px; height: 18px; }
   html.has-selection-bar .toast-region { bottom: calc(var(--bottom-nav, 0px) + 180px); }
   .context-menu button { min-height: 42px; font-size: 14px; }
   .context-menu button[data-shortcut]::after { content: none; }
+}
+
+/* Clipboard. */
+html #app .syllabus-main .entry-tile.is-cut, .explorer-row.is-cut { opacity: .45; }
+html #app .syllabus-main .entry-tile.is-cut { border-style: dashed; }
+.clipboard-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--blue); border-radius: 4px; background: color-mix(in srgb, var(--blue) 7%, var(--panel)); font-size: 13px; }
+.clipboard-strip > span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.context-menu button { padding-block: 6px; }
+
+/* The linked explorer. */
+.explorer-tool[data-explorer-action="link"][aria-pressed="true"] { background: var(--blue-light); color: var(--blue); }
+.explorer-body li.is-linked { margin: 3px 0; background: color-mix(in srgb, var(--blue) 9%, var(--panel)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 35%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--blue) 35%, transparent); }
+.file-explorer.has-selection .explorer-row.is-current { background: transparent; box-shadow: inset 3px 0 0 var(--blue); }
+.file-explorer.has-selection .explorer-row.is-current .explorer-label { font-weight: 700; }
+.file-explorer .explorer-row.is-selected, .explorer-body li.is-linked .explorer-row.is-current:where(:not(.has-selection *)) { background: color-mix(in srgb, var(--blue) 34%, var(--panel)); box-shadow: inset 3px 0 0 var(--blue); }
+.file-explorer .explorer-row.is-cursor { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.file-explorer .explorer-row.is-selected .explorer-link:focus-visible { outline: none; }
+@media (min-width: 861px) and (max-width: 980px) {
+  html .explorer-button.is-open { top: calc(var(--topbar-height, 72px) + 3px); left: 4px; width: 24px; height: 24px; border-color: transparent; background: transparent; color: var(--blue); }
+  html #app-shell .explorer-button.is-open .book-icon { width: 17px; height: 17px; }
+  html .explorer-bar { padding: 0 2px 0 30px; }
+  html .explorer-bar > strong { font-size: 10.5px; }
+  html .explorer-tool { width: 21px; }
 }

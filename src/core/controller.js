@@ -337,7 +337,7 @@ function bindChallengeSelection(rows, total, filtering) {
   const selection = bindSelection({
     key: `challenges:${state.challengeTab}`, root: main, item: '[data-challenge]', id: (el) => el.dataset.challenge, handle: '.challenge-card-open',
     title: (el) => getChallengeFrom(el.dataset.challenge)?.title,
-    refocus: true, arrowsFromPage: true,
+    refocus: true,
     grid: () => viewOf('challenges') === 'grid',
     open: (id) => openChallenge(id),
     menu: (id) => [{ label: 'Open', key: 'Enter', run: () => selection.open(id) }, '-', ...challengeActions(id)],
@@ -384,6 +384,7 @@ function challengeBulkActions(ids) {
     (!rows.length || rows.some((row) => !row.pinned)) && { id: 'pin', label: 'Pin', run: () => { const changed = rows.filter((row) => !row.pinned).map((row) => ({ ...bump(row), pinned: true })); return saveChallenges(changed, `${challengesText(changed.length)} pinned.`); } },
     rows.some((row) => row.pinned) && { id: 'unpin', label: 'Unpin', run: () => { const changed = rows.filter((row) => row.pinned).map((row) => { const next = bump(row); delete next.pinned; return next; }); return saveChallenges(changed, `${challengesText(changed.length)} unpinned.`); } },
     { id: 'category', label: 'Category…', run: () => changeChallengesCategory(rows) },
+    { id: 'duplicate', label: 'Duplicate', run: () => duplicateChallengeRows(ids) },
     done ? { id: 'reopen', label: 'Reopen', run: () => complete(false) } : { id: 'complete', label: 'Mark complete', run: () => complete(true) },
     { id: 'delete', label: 'Delete', key: 'Delete', danger: true, run: () => deleteChallenges(ids) },
   ];
@@ -631,6 +632,7 @@ function challengeActions(id) {
     { attr: 'data-pin', icon: PIN_ICON, label: challenge.pinned ? 'Unpin challenge' : 'Pin challenge', run: () => toggleChallengePin(id) },
     { attr: 'data-edit', icon: '✎', label: 'Edit challenge', key: 'F2', run: () => editChallenge(id) },
     { attr: 'data-settings', icon: '⚙', label: 'Challenge settings', run: () => showChallengeSettings(id) },
+    { attr: 'data-duplicate', icon: '⧉', label: 'Duplicate challenge', run: () => duplicateChallengeRows([id]) },
     { attr: 'data-export', icon: '⤓', label: 'Export challenge', run: async () => {
       const { exportChallenge } = await import('./storage-manager.js');
       await exportChallenge(getChallengeFrom(id) || challenge);
@@ -643,7 +645,29 @@ function challengeActions(id) {
 }
 
 function showChallengeMenu(id, anchor) {
-  showMenu(challengeActions(id), anchor, { label: 'Challenge actions' });
+  const actions = challengeActions(id);
+  showMenu(currentSelection()?.withSelect(actions, id) || actions, anchor, { label: 'Challenge actions' });
+}
+
+async function reloadData() {
+  const fresh = await loadData();
+  const open = activeContext?.challenge;
+  if (open) fresh.challenges = fresh.challenges.map((item) => (item.id === open.id ? Object.assign(open, item) : item));
+  state.appData = fresh;
+}
+
+async function duplicateChallengeRows(ids) {
+  if (activeModule?.flush && (await activeModule.flush()) === false) return;
+  const { duplicateChallenges } = await import('./syllabus/features/transfer-ui.js');
+  const fromCompleted = ids.some((id) => getChallengeFrom(id)?.completed);
+  const { created } = await duplicateChallenges(ids);
+  await reloadData();
+  if (state.view !== 'home') { refreshExplorer(); return; }
+  // Duplicates start incomplete, so they are listed under Active.
+  if (fromCompleted) state.challengeTab = 'active';
+  renderHome();
+  const selection = currentSelection();
+  if (selection && state.homePage === 'challenges') { selection.set(created); selection.show(created[0]); }
 }
 
 function getChallengeFrom(id) { return state.appData.challenges.find((item) => item.id === id); }
@@ -1107,6 +1131,7 @@ export async function startApp(modules = []) {
     startSelection({ closeExplorer: escapeExplorer });
     startExplorer({
       challengeActions, editChallenge, deleteChallenge,
+      refreshData: async () => { await reloadData(); render(); },
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),
       openChallenge,

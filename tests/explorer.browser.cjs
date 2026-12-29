@@ -60,7 +60,7 @@ async function seed(page) {
       await Promise.all(document.getAnimations().filter((item) => item instanceof CSSTransition).map((item) => item.finished.catch(() => {})));
       await frame();
     });
-    const action = (name) => page.click(`${PANEL} [data-explorer-action="${name}"]`);
+    const action = (name) => page.click(name === 'close' ? '#explorer-button' : `${PANEL} [data-explorer-action="${name}"]`);
     const heading = (text) => page.waitForFunction((value) => document.querySelector('#app h1')?.textContent === value, text);
     const challengeNames = () => page.locator(`${PANEL} .is-challenge .explorer-label`).allTextContents();
     const openChallenge = (title) => page.locator('.challenge-card', { hasText: title }).locator('.challenge-card-open').dblclick();
@@ -155,7 +155,6 @@ async function seed(page) {
     // Locked: cannot be closed and survives a refresh and a new tab.
     await page.keyboard.press('Control+Shift+E');
     await action('lock');
-    assert.equal(await page.locator(`${PANEL} [data-explorer-action="close"]`).isDisabled(), true);
     await page.keyboard.press('Control+Shift+E');
     assert.equal(await isOpen(), true);
     await page.click('#explorer-button');
@@ -364,11 +363,8 @@ async function seed(page) {
     await until('Chess tactics');
     assert.equal(await page.locator(`${PANEL} .explorer-row`).count(), 4, 'passing a challenge does not expand it');
     await jump('ArrowRight');
-    await until('World history');
-    assert.deepEqual(await marked(), ['World history'], 'the last challenge continues at the first');
-    await jump('ArrowLeft');
-    await until('Chess tactics');
-    assert.deepEqual(await marked(), ['Chess tactics'], 'the first challenge continues at the last');
+    await page.waitForTimeout(150);
+    assert.deepEqual(await marked(), ['Chess tactics'], 'the last challenge stops there');
     await page.locator('#challenge-filter-search').focus();
     await jump('ArrowLeft');
     assert.deepEqual(await marked(), ['Chess tactics'], 'jumps are ignored while typing');
@@ -379,6 +375,9 @@ async function seed(page) {
     await until('Web basics');
     await jump('ArrowLeft');
     await until('World history');
+    await jump('ArrowLeft');
+    await page.waitForTimeout(150);
+    assert.deepEqual(await marked(), ['World history'], 'the first challenge stops there');
     await jump('Shift+ArrowRight');
     await heading('World history');
     assert.equal((await challengeNames()).length, 4, 'the full explorer stays in place');
@@ -418,7 +417,7 @@ async function seed(page) {
     }, { key, count, repeat, shiftKey });
     await press('ArrowRight', 2);
     await heading('Chess tactics');
-    // Holding the keys keeps moving and steps at a readable pace. The last challenge continues at the first.
+    // Holding the keys keeps moving and steps at a readable pace.
     await press('ArrowLeft', 4, true);
     await page.waitForTimeout(400);
     const paused = await page.textContent('#app h1');
@@ -426,9 +425,8 @@ async function seed(page) {
     for (let step = 0; step < 3 && (await page.textContent('#app h1')) !== 'World history'; step += 1) await jump('ArrowLeft');
     await heading('World history');
     await jump('ArrowLeft');
-    await heading('Chess tactics');
-    await jump('ArrowRight');
-    await heading('World history');
+    await page.waitForTimeout(200);
+    assert.equal(await page.textContent('#app h1'), 'World history');
     await press('ArrowRight', 40, true, true);
     assert.equal(await page.evaluate(() => Boolean(document.querySelector('.activity-page'))), true, 'holding down reaches an entry');
     await press('ArrowLeft', 60, true, true);
@@ -442,7 +440,7 @@ async function seed(page) {
     await until('Chess tactics');
     await press('ArrowLeft', 4, true);
     await page.waitForTimeout(200);
-    await jump('ArrowRight');
+    for (let i = 0; i < 3; i += 1) await jump('ArrowRight');
     await until('Chess tactics');
     await jump('ArrowLeft');
     await until('Cube solving');
@@ -464,8 +462,8 @@ async function seed(page) {
     await jump('ArrowRight');
     await heading(tools[2]);
     await jump('ArrowRight');
-    await heading(tools[0]);
     await page.waitForTimeout(500);
+    await heading(tools[2]);
     assert.equal(await page.locator('#app > .activity-page').count(), 1);
     for (let i = 0; i < 3; i += 1) await jump('Shift+ArrowLeft');
     await heading('Web basics');

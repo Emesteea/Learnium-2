@@ -1,7 +1,7 @@
 import './selection.css';
 import { appRoot, closeDialog, openDialog, showToast } from './dom.js';
 import { escapeHtml as esc } from './utils.js';
-import { nextIndex, rangeBetween } from './selection-nav.js';
+import { nextIndex, rangeBetween, revealDelta } from './selection-nav.js';
 
 // Shared selection for cards, rows, and tiles: click selects, double click or Enter opens,
 // right click shows options, and arrow keys move. Touch and narrow screens open with one tap.
@@ -9,7 +9,9 @@ import { nextIndex, rangeBetween } from './selection-nav.js';
 const narrow = window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)');
 const CONTROLS = 'a, button, input, select, textarea, label, summary, [contenteditable="true"], [role="button"], .view-details, .floating-menu';
 const TYPING = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"]), textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
-const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+// Places whose controls use the arrow keys themselves.
+const OWN_ARROWS = '#file-explorer, #profile-menu, .notification-panel, .location-menu, [role="menu"], [role="listbox"], [role="slider"], input[type="radio"], input[type="range"], video, audio';
 
 const memory = new Map();
 let current = null;
@@ -18,6 +20,7 @@ let pointer = 'mouse';
 let overlayAtKey = null;
 let backHandler = null;
 let closeOverlay = null;
+let pageKeys = null;
 
 const report = (error) => showToast(error?.message || 'That action could not be completed.', 'error');
 const run = (action, ...args) => { try { Promise.resolve(action(...args)).catch(report); } catch (error) { report(error); } };
@@ -118,6 +121,41 @@ export function fillSide(side, html, actions = {}) {
   side.querySelectorAll('[data-side]').forEach((button) => button.addEventListener('click', () => run(actions[button.dataset.side], button.dataset.sideId)));
 }
 
+/* ---------- Scrolling ---------- */
+
+const cssPx = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+
+// Scrolls `scroller`, or the page, so that `el` and the contents below it are comfortably visible.
+export function reveal(el, { below = null, scroller = null } = {}) {
+  if (!el?.isConnected) return;
+  const box = el.getBoundingClientRect();
+  let view;
+  if (scroller) view = scroller.getBoundingClientRect();
+  else {
+    const bar = document.querySelector('.selection-bar');
+    view = { top: cssPx('--sticky-covered'), bottom: bar ? bar.getBoundingClientRect().top : innerHeight - cssPx('--bottom-nav') };
+  }
+  const extent = below ? below.getBoundingClientRect().bottom : box.bottom;
+  const margin = Math.min(scroller ? 66 : 96, (view.bottom - view.top) * 0.15);
+  const delta = revealDelta({ top: box.top, bottom: box.bottom, extent }, view, margin);
+  if (Math.abs(delta) < 1) return;
+  (scroller || window).scrollBy({ top: delta, behavior: 'instant' });
+}
+
+// Past the first or last item, the arrow keys scroll instead.
+export function nudge(direction, scroller = null) {
+  (scroller || window).scrollBy({ top: direction * 60, behavior: 'instant' });
+}
+
+// 'c', 'x', or 'v' for the clipboard shortcuts, whatever the keyboard layout.
+export function clipboardKey(event) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return null;
+  const key = /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : (event.code || '').replace('Key', '').toLowerCase();
+  if (!['c', 'x', 'v'].includes(key)) return null;
+  if (key !== 'v' && window.getSelection()?.toString()) return null;
+  return key;
+}
+
 /* ---------- Selection ---------- */
 
 export function forgetSelections(prefix) {
@@ -141,7 +179,7 @@ export function bindSelection(options) {
   if (current) current.dispose();
   const { key, root, item, id: idOf, handle, bulk } = options;
   const saved = memory.get(key) || {};
-  const state = { ids: new Set(saved.ids || []), anchor: saved.anchor || null, cursor: saved.cursor || null, multi: Boolean(bulk && saved.multi), scroll: saved.scroll ?? null };
+  const state = { ids: new Set(saved.ids || []), anchor: saved.anchor || null, cursor: saved.cursor || null, multi: Boolean(bulk && saved.multi), auto: Boolean(bulk && saved.auto), scroll: saved.scroll ?? null };
   if (narrow.matches && !state.multi && state.ids.size < 2) state.ids.clear();
   const listeners = new AbortController();
   const on = (type, fn, capture = false) => root.addEventListener(type, fn, { capture, signal: listeners.signal });
@@ -150,7 +188,7 @@ export function bindSelection(options) {
   const find = (id) => elements().find((el) => idOf(el) === id) || null;
   const control = (el) => (handle ? el.querySelector(handle) || el : el);
   const selected = () => all().filter((id) => state.ids.has(id));
-  const save = () => memory.set(key, { ids: [...state.ids], anchor: state.anchor, cursor: state.cursor, multi: state.multi, scroll: state.scroll });
+  const save = () => memory.set(key, { ids: [...state.ids], anchor: state.anchor, cursor: state.cursor, multi: state.multi, auto: state.auto, scroll: state.scroll });
   const toggle = bulk ? (options.toolbar || appRoot).querySelector('[data-select-toggle]') : null;
   let bar = null;
   let busy = false;
@@ -218,20 +256,42 @@ export function bindSelection(options) {
     options.changed?.(ids, api);
   }
 
-  function focus(id, scroll = true) {
+  function show(id, upward = false) {
+    const el = find(id);
+    if (!el) return;
+    const below = upward ? null : options.below?.(el);
+    reveal(el, { below });
+    // Sticky bars can grow once the page has moved.
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (state.cursor === id) reveal(el, { below }); }));
+  }
+  function focus(id, scroll = true, upward = false) {
     const el = find(id);
     if (!el) return;
     control(el).focus({ preventScroll: true });
-    if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (scroll) show(id, upward);
+  }
+  // Selection mode started from one item ends when that last item is deselected.
+  function hold() {
+    if (state.multi) return;
+    state.multi = true;
+    state.auto = true;
+  }
+  function pick(id) {
+    hold();
+    state.ids.add(id);
+    state.anchor = state.cursor = id;
+    update();
   }
   function select(id) {
     state.ids = new Set(id == null ? [] : [id]);
     state.anchor = state.cursor = id;
+    if (state.auto) state.multi = state.auto = false;
     update();
   }
   function flip(id) {
     if (state.ids.has(id)) state.ids.delete(id); else state.ids.add(id);
     state.anchor = state.cursor = id;
+    if (state.auto && !state.ids.size) state.multi = state.auto = false;
     update();
   }
   function extend(id, keep = false) {
@@ -247,22 +307,29 @@ export function bindSelection(options) {
     state.anchor ??= state.cursor;
     update();
   }
-  function clear(refocus = false) {
-    const last = state.cursor;
-    state.multi = false;
+  function clear(release = false) {
+    state.multi = state.auto = false;
     state.ids.clear();
-    state.anchor = null;
+    state.anchor = state.cursor = null;
     update();
-    if (refocus && last) focus(last, false);
+    // Leaving focus on the item would draw an outline inside it.
+    if (release && appRoot.contains(document.activeElement)) appRoot.focus({ preventScroll: true });
   }
   function open(id) {
     const el = find(id);
     if (!el) return;
     state.scroll = window.scrollY;
     state.cursor = id;
-    if (!narrow.matches) { state.ids = new Set([id]); state.anchor = id; state.multi = false; }
+    if (!narrow.matches) { state.ids = new Set([id]); state.anchor = id; state.multi = state.auto = false; }
     save();
     run(options.open, id, el);
+  }
+  function withSelect(items, id) {
+    if (!bulk || state.multi || !find(id)) return items;
+    const rows = items.filter(Boolean);
+    const at = rows.findIndex((row) => row.key === 'Enter') + 1;
+    rows.splice(at, 0, { label: 'Select', attr: 'data-select-item', icon: rows[0]?.icon ? '☑' : '', key: `${MOD}+click`, run: () => pick(id) });
+    return rows;
   }
   function showOptions(el, at) {
     if (!options.menu) return;
@@ -273,7 +340,7 @@ export function bindSelection(options) {
     const ids = selected();
     if (ids.length > 1 && bulk) { showMenu(bulk(ids), at); return; }
     const items = options.menu(id, el, at);
-    if (Array.isArray(items)) showMenu(items, at);
+    if (Array.isArray(items)) showMenu(withSelect(items, id), at);
   }
 
   const itemAt = (target) => {
@@ -299,7 +366,7 @@ export function bindSelection(options) {
     const stop = () => { event.preventDefault(); event.stopPropagation(); };
     const mod = event.ctrlKey || event.metaKey;
     if (bulk && event.shiftKey && (state.ids.size || state.multi || !narrow.matches)) { stop(); extend(id, mod || state.multi); return; }
-    if (bulk && (mod || state.multi || state.ids.size > 1)) { stop(); flip(id); return; }
+    if (bulk && (mod || state.multi || state.ids.size > 1)) { stop(); hold(); flip(id); return; }
     // Keyboard and assistive activation, touch, and narrow screens open at once.
     if (event.detail === 0 || pointer === 'touch' || narrow.matches) {
       if (event.detail !== 0 && (mod || event.shiftKey)) return;
@@ -323,7 +390,7 @@ export function bindSelection(options) {
   });
   if (toggle) toggle.onclick = () => {
     if (state.multi || state.ids.size > 1) clear();
-    else { state.multi = true; update(); }
+    else { state.multi = true; state.auto = false; update(); }
   };
 
   function keydown(event) {
@@ -331,20 +398,36 @@ export function bindSelection(options) {
     const el = itemAt(target);
     const neutral = target === document.body || target === appRoot || target === document.documentElement;
     const inSide = Boolean(target.closest?.('.syllabus-side'));
-    if (!el && !neutral && !inSide) return false;
+    const ids = selected();
+    const idle = !ids.length && !state.multi;
+    // Focus left on a tab, link, or toolbar button does not keep the arrows from the list.
+    const elsewhere = !el && !neutral && !inSide;
+    if (elsewhere && (target.closest?.(OWN_ARROWS) || !document.querySelector('#app-shell')?.contains(target))) return false;
     const onControl = !el || target === el || target === control(el);
     const mod = event.ctrlKey || event.metaKey;
-    const ids = selected();
-    const active = el ? idOf(el) : state.cursor;
+    const active = idle ? null : el ? idOf(el) : state.cursor;
 
     if (mod) {
+      if (elsewhere) return false;
       if (bulk && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'a' && !inSide) { selectAll(); return true; }
+      const clip = options.clipboard && clipboardKey(event);
+      if (clip === 'c' || clip === 'x') {
+        const chosen = ids.length ? ids : el ? [idOf(el)] : [];
+        if (!chosen.length) return false;
+        if (!event.repeat) run(options.clipboard, clip === 'c' ? 'copy' : 'cut', chosen);
+        return true;
+      }
       return false;
     }
     if (event.altKey) return false;
 
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-      if (inSide || (neutral && !ids.length && !state.multi && !options.arrowsFromPage)) return false;
+      const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      if (inSide || elsewhere) {
+        const side = inSide && target.closest('.syllabus-side');
+        if (!vertical || event.shiftKey || (side && side.scrollHeight > side.clientHeight + 1)) return false;
+      }
+      if (idle && (narrow.matches || (event.key !== 'ArrowDown' && event.key !== 'Home' && !el))) return false;
       const grid = Boolean(options.grid?.());
       const list = elements();
       const index = list.findIndex((node) => idOf(node) === active);
@@ -352,11 +435,12 @@ export function bindSelection(options) {
       if (sideways && !grid) {
         if (!options.tree || index < 0 || event.shiftKey) return false;
         const result = options.tree(active, event.key);
-        if (typeof result === 'string') { select(result); focus(result); }
+        if (typeof result === 'string') { if (state.multi) { state.cursor = result; save(); } else select(result); focus(result, true, event.key === 'ArrowLeft'); }
         return Boolean(result);
       }
       const next = nextIndex(list.map((node) => node.getBoundingClientRect()), index, event.key, grid);
       if (next < 0) return false;
+      if (vertical && next === index && (ids.length || state.multi)) { nudge(event.key === 'ArrowDown' ? 1 : -1); return true; }
       const id = idOf(list[next]);
       if (bulk && event.shiftKey) {
         state.anchor ??= active ?? id;
@@ -365,9 +449,10 @@ export function bindSelection(options) {
         state.cursor = id;
         save();
       } else select(id);
-      focus(id);
+      focus(id, true, event.key === 'ArrowUp');
       return true;
     }
+    if (elsewhere) return false;
     if (event.key === ' ' && bulk && (state.multi || ids.length > 1) && el && onControl) { flip(active); return true; }
     if (event.key === 'Enter' && !event.shiftKey && onControl && !inSide) {
       const id = el ? active : ids.length === 1 ? ids[0] : null;
@@ -396,11 +481,12 @@ export function bindSelection(options) {
   }
 
   const api = {
-    root, key, keydown, select, clear, open, focus, refresh: update,
+    root, key, keydown, select, clear, open, focus, show, pick, withSelect, refresh: update,
     get ids() { return selected(); },
     get active() { return state.multi || state.ids.size > 0; },
     get multi() { return state.multi || state.ids.size > 1; },
-    set(ids) { state.ids = new Set(ids); state.anchor = state.cursor = ids[0] ?? null; update(); },
+    get cursor() { return state.ids.has(state.cursor) ? state.cursor : selected()[0] ?? null; },
+    set(ids) { state.ids = new Set(ids); state.anchor = state.cursor = ids[0] ?? null; if (state.auto && !ids.length) state.multi = state.auto = false; update(); },
     remember() { state.scroll = window.scrollY; save(); },
     dispose() {
       listeners.abort();
@@ -419,8 +505,8 @@ export function bindSelection(options) {
     save();
     window.scrollTo(0, top);
     requestAnimationFrame(() => { if (root.isConnected) window.scrollTo(0, top); });
-    if (state.cursor && state.ids.has(state.cursor)) focus(state.cursor, false);
-  } else if ((hadFocus || saved.reveal) && state.cursor && state.ids.has(state.cursor)) focus(state.cursor, Boolean(saved.reveal));
+    if (!options.quiet && state.cursor && state.ids.has(state.cursor)) focus(state.cursor, false);
+  } else if (!options.quiet && (hadFocus || saved.reveal) && state.cursor && state.ids.has(state.cursor)) focus(state.cursor, Boolean(saved.reveal));
   return api;
 }
 
@@ -447,27 +533,12 @@ function rowMenu(row, at) {
   ], at);
 }
 
-function focusRow(row) {
-  const target = rowLink(row) || rowActions(row)[0] || row.querySelector('a[href], button, input');
-  document.querySelectorAll('.is-key-row').forEach((node) => node.classList.remove('is-key-row'));
-  row.classList.add('is-key-row');
-  if (target) target.focus({ preventScroll: true });
-  else { row.tabIndex = -1; row.focus({ preventScroll: true }); }
-  row.scrollIntoView({ block: 'nearest' });
-}
-
+// These rows keep the browser's own arrow-key scrolling.
 function rowKey(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
-  const target = event.target;
-  const row = target.closest?.(ROW);
-  if (row && (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) { rowMenu(row, target); return true; }
-  if (event.shiftKey || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return false;
-  if (target.matches?.('input[type="radio"], input[type="range"], [role="tab"]')) return false;
-  const neutral = target === document.body || target === appRoot;
-  if (!row && !neutral) return false;
-  const rows = [...appRoot.querySelectorAll(ROW)].filter((node) => node.offsetParent);
-  if (!rows.length) return false;
-  focusRow(rows[nextIndex(rows, rows.indexOf(row), event.key)]);
+  const row = event.target.closest?.(ROW);
+  if (!row || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) return false;
+  rowMenu(row, event.target);
   return true;
 }
 
@@ -476,8 +547,8 @@ function rowKey(event) {
 export function showShortcuts() {
   const groups = [
     ['Moving around', [['Click', 'Select and preview'], ['Double click or Enter', 'Open'], ['Right click or Shift+F10', 'Show options'], ['Arrow keys', 'Move the selection'], ['Home / End', 'First or last'], ['→ / ←', 'Expand, collapse, or go to the parent in a tree'], ['Esc', 'Close, clear the selection, then go back']]],
-    ['Selecting several', [[`${MOD}+click`, 'Add or remove one'], ['Shift+click or Shift+arrow', 'Select a range'], [`${MOD}+A`, 'Select all'], ['Space', 'Toggle in selection mode']]],
-    ['Actions', [['F2', 'Edit'], ['Delete', 'Delete the selection'], ['?', 'Show these shortcuts']]],
+    ['Selecting several', [[`${MOD}+click`, 'Start selecting, or add or remove one'], ['Shift+click or Shift+arrow', 'Select a range'], [`${MOD}+A`, 'Select all'], ['Space', 'Toggle in selection mode']]],
+    ['Actions', [['F2', 'Edit'], ['Delete', 'Delete the selection'], [`${MOD}+C / ${MOD}+X`, 'Copy or cut entries'], [`${MOD}+V`, 'Paste entries here'], ['Esc', 'Cancel a cut'], ['?', 'Show these shortcuts']]],
     ['Explorer', [['Ctrl+Shift+E', 'All challenges'], ['Shift+E', 'This challenge'], [`${MOD === '⌘' ? 'Option' : 'Ctrl'}+← / →`, 'Previous or next'], [`${MOD === '⌘' ? 'Option' : 'Ctrl'}+Shift+← / →`, 'Up or down a level']]],
   ];
   openDialog({ title: 'Keyboard shortcuts', body: `<div class="shortcut-help">${groups.map(([title, rows]) => `<h3>${title}</h3><dl>${rows.map(([keys, what]) => `<div><dt><kbd>${esc(keys)}</kbd></dt><dd>${esc(what)}</dd></div>`).join('')}</dl>`).join('')}</div>` });
@@ -502,6 +573,7 @@ function escape(event) {
   else {
     if (event.defaultPrevented || event.repeat || typing(event.target) || document.fullscreenElement) return;
     if (closeOverlay?.(event)) { event.preventDefault(); return; }
+    if (pageKeys?.escape?.()) { event.preventDefault(); return; }
     const selection = live();
     if (selection?.active) { selection.clear(true); event.preventDefault(); return; }
     if (backHandler) { run(backHandler); event.preventDefault(); return; }
@@ -518,12 +590,17 @@ export function setBackHandler(handler) {
   return () => { if (backHandler === handler) backHandler = null; };
 }
 
+// A page can handle keys that do not depend on a list being shown, such as pasting into an empty Item.
+export function setPageKeys(handler) {
+  pageKeys = handler;
+  return () => { if (pageKeys === handler) pageKeys = null; };
+}
+
 export function startSelection({ closeExplorer } = {}) {
   closeOverlay = closeExplorer || null;
   window.addEventListener('pointerdown', (event) => {
     pointer = event.pointerType || 'mouse';
     if (menu && !menu.node.contains(event.target)) closeMenu();
-    if (!event.target.closest?.(ROW)) document.querySelectorAll('.is-key-row').forEach((node) => node.classList.remove('is-key-row'));
   }, true);
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') overlayAtKey = overlay(); }, true);
   window.addEventListener('keydown', (event) => {
@@ -540,7 +617,7 @@ export function startSelection({ closeExplorer } = {}) {
       showShortcuts();
       return;
     }
-    if (live()?.keydown(event) || rowKey(event)) event.preventDefault();
+    if (live()?.keydown(event) || pageKeys?.keydown?.(event) || rowKey(event)) event.preventDefault();
   });
   document.addEventListener('contextmenu', (event) => {
     if (event.defaultPrevented || event.shiftKey) return;

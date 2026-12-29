@@ -433,7 +433,7 @@ export async function renderAdmin(ctx, container, alive) {
       <div class="admin-nav-inner">
       <p class="admin-nav-label">Sections</p>
       <div class="community-admin-tabs admin-tabs" role="tablist" aria-orientation="vertical" aria-label="Administration">${tabs.map(([id, label]) =>
-        `<button type="button" role="tab" id="admin-tab-${id}" aria-controls="admin-panel" tabindex="${id === tab ? '0' : '-1'}" aria-selected="${id === tab}" class="challenge-tab ${id === tab ? 'is-active' : ''}" data-admin-tab="${id}">${esc(label)}${id === 'feedback' ? `<span class="admin-count" data-feedback-badge aria-label="${count} new feedback messages" ${count > 0 ? '' : 'hidden'}>${count > 99 ? '99+' : count}</span>` : ''}</button>`).join('')}</div>
+        `<button type="button" role="tab" id="admin-tab-${id}" aria-controls="admin-panel" aria-selected="${id === tab}" class="challenge-tab ${id === tab ? 'is-active' : ''}" data-admin-tab="${id}">${esc(label)}${id === 'feedback' ? `<span class="admin-count" data-feedback-badge aria-label="${count} new feedback messages" ${count > 0 ? '' : 'hidden'}>${count > 99 ? '99+' : count}</span>` : ''}</button>`).join('')}</div>
       <label class="field admin-mobile-nav"><span>Administration section</span><select data-admin-mobile>${tabs.map(([id, label]) =>
         `<option value="${id}" ${id === tab ? 'selected' : ''}>${esc(label)}${id === 'feedback' && count > 0 ? ` (${count} new)` : ''}</option>`).join('')}</select></label>
       ${shortcutsHtml()}
@@ -450,18 +450,6 @@ export async function renderAdmin(ctx, container, alive) {
         await go(b.dataset.adminTab);
         const selected = container.querySelector(`[data-admin-tab="${CSS.escape(state.tab)}"]`);
         if (selected && document.activeElement === document.body) selected.focus({ preventScroll: true });
-      };
-      b.onkeydown = async (event) => {
-        const index = tabs.findIndex(([id]) => id === b.dataset.adminTab);
-        let next = -1;
-        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % tabs.length;
-        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
-        else if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = tabs.length - 1;
-        if (next < 0) return;
-        event.preventDefault();
-        await go(tabs[next][0]);
-        container.querySelector(`[data-admin-tab="${CSS.escape(tabs[next][0])}"]`)?.focus({ preventScroll: true });
       };
     });
     container.querySelector('[data-admin-mobile]').onchange = (event) => go(event.target.value);

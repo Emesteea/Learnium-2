@@ -223,7 +223,7 @@ export function renderModules(host) {
     root.innerHTML = `${id ? '<p class="module-guide-note" role="status">That module is not available.</p>' : ''}${listMarkup()}`;
     const selection = bindSelection({
       key: 'modules', root: root.querySelector('.module-guide-grid'), item: '[data-module-tile]', id: (el) => el.dataset.moduleTile,
-      grid: () => true, arrowsFromPage: true,
+      grid: () => true,
       open: (moduleId) => { location.hash = `#/modules/${moduleId}`; },
       menu: (moduleId) => [
         { label: 'Open', key: 'Enter', run: () => selection.open(moduleId) },

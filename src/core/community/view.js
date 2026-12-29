@@ -308,7 +308,7 @@ function bindCardSelection(container, items, { key, title, removeMany }) {
   const selection = bindSelection({
     key: `community:${key}`, root: main, toolbar: container, item: '[data-card]', id: (el) => el.dataset.card, handle: '.community-card-open',
     title: (el) => find(el.dataset.card)?.title,
-    arrowsFromPage: true,
+   
     grid: () => viewOf('community') === 'grid',
     open: (id) => navigate(link(id)),
     menu: (id) => {

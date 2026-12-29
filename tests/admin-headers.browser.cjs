@@ -350,8 +350,8 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       const rows = p.locator('#admin-panel :is(.community-admin-row, .admin-feedback)');
       await rows.first().waitFor();
       await p.evaluate(() => document.activeElement?.blur());
-      await p.keyboard.press('ArrowDown');
-      await p.waitForSelector('.is-key-row');
+      assert.equal(await p.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))), true, 'arrows scroll in administration');
+      await rows.first().locator('.community-actions :is(button, a), :scope > :is(button, a), [data-admin-user]').first().focus();
       await p.keyboard.press('Shift+F10');
       await p.waitForSelector('.context-menu');
       if (id === 'listings') await shot(owner, 'admin-context-menu');

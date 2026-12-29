@@ -33,7 +33,7 @@ The homepage separates challenges into **Active** and **Completed** tabs. Search
 
 Use the three view buttons beside the controls to show challenges as a **grid**, a **list**, or a **table**. The grid is the default and shows each challenge's discipline, title, and progress. Double-click a challenge to open it (tap once on a phone), or select its arrow to see its description, category, difficulty, dates, and activity. Community and syllabus pages have the same views, and each of these three areas remembers its own choice.
 
-Use a challenge's actions menu, or right-click the challenge, to pin it, edit it, open its settings, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. Deleting a challenge removes it and its contents from active lists and retains past training history.
+Use a challenge's actions menu, or right-click the challenge, to pin it, edit it, open its settings, duplicate it, export it, mark it complete or reopen it, or delete it. Pinned challenges show a **Pinned** mark and appear first in their list or group. The pin is saved with the challenge and synchronises with it. **Export challenge** downloads that challenge and its content in the same format as the storage manager, so you can restore it from **Settings → Backup & data**. **Duplicate challenge** creates an independent copy with the same contents, attachments, and settings. The copy starts incomplete and unpinned, without practice history or a link to the original's Community publication. Deleting a challenge removes it and its contents from active lists and retains past training history.
 
 **Challenge settings** shows the challenge's practice sessions, practice time, and completed entries. There you can reset completion marks or clear practice history for that challenge while keeping its study content. **Settings → Progress records** provides the same reset actions for the whole current profile.
 
@@ -46,7 +46,7 @@ On a computer, My challenges, the syllabus, Community, the Dashboard table, and 
 | Click | Select the item and preview it in the side panel |
 | Double-click or **Enter** | Open it |
 | Right-click or **Shift+F10** | Show its options |
-| Arrow keys | Move the selection. Up and down work in lists and tables, and all four directions work in grids |
+| Arrow keys | Move the selection. With nothing selected, Down selects the first item. Up and down work in lists and tables, and all four directions work in grids. Past the first or last item, Up and Down scroll |
 | **Home** / **End** | First or last item |
 | **Right** / **Left** in a tree | Expand or enter, and collapse or go to the parent |
 | **F2** / **Delete** | Edit or delete the selection |
@@ -55,20 +55,21 @@ On a computer, My challenges, the syllabus, Community, the Dashboard table, and 
 
 On wide screens, a side panel appears in every view of My challenges, the syllabus, and Community. With nothing selected it summarises what is shown, following your filters. Select one item to preview it or several to see a summary. The last button in the view switcher hides or shows the panel, and Learnium remembers that choice. When you go back to a list, Learnium keeps your selection and scroll position until the app reloads.
 
-To act on several items, select **Select** and tick them. You can also use **Ctrl+click** (**⌘+click** on a Mac) to add or remove one, **Shift+click** or **Shift** with an arrow key for a range, and **Ctrl+A** for all. The bar at the bottom offers:
+To act on one or several items, select **Select** and tick them, choose **Select** from an item's menu, or **Ctrl+click** an item (**⌘+click** on a Mac). Further Ctrl+clicks add or remove items. You can also use **Shift+click** or **Shift** with an arrow key for a range, and **Ctrl+A** for all. The bar at the bottom offers:
 
-- **Challenges:** pin, unpin, change category, mark complete, reopen, and delete.
-- **Syllabus entries:** mark complete or incomplete, move, duplicate, and delete.
+- **Challenges:** pin, unpin, change category, duplicate, mark complete, reopen, and delete.
+- **Syllabus entries:** mark complete or incomplete, cut, copy, move, copy to another place, duplicate, and delete.
 - **Community favourites:** remove from favourites.
 
-In administration lists, the up and down arrows move between rows and right-clicking a row shows its actions.
+In administration lists, right-clicking a row shows its actions and the arrow keys scroll the page.
 
 ### File explorer
 
-The file explorer lists challenges with all their nested contents. Open it with the small book icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. On wide screens the icon stays in that corner while the explorer is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
+The file explorer lists challenges with all their nested contents. Open it with the small book icon in the top-left corner beside the left rail, or the button below the logo on smaller screens, or press **Ctrl+Shift+E**. Both work on every page except the Admin Panel. Except on phones, the icon stays in the explorer's top-left corner while it is open, and selecting it again closes the explorer, even if you opened it with **Contents**. It shows every active challenge and has these controls:
 
 - **Filter** and **Sort** change only the explorer, not the homepage. The sort order is remembered on the device; filters clear when Learnium reloads. Pinned challenges stay first.
 - **Expand all** and **Collapse all** open or close every listed level.
+- **Link** connects the explorer with the open challenge in both **This challenge** and **All challenges**. Selection, movement, expanding, and collapsing are shared in both directions. Moving to an entry outside the level on the page shows the level that contains it. In **All challenges**, the open challenge's tree is tinted and centred. While you are inside an activity, or on another challenge's rows, the arrow keys move only in the explorer. Turn the link off to use the two sides independently. The link starts on and the choice is remembered on the device.
 - **Lock** keeps the explorer open on that device, even after Learnium is closed and reopened. It cannot be closed until it is unlocked. An unlocked explorer stays open between pages and starts closed the next time Learnium loads.
 
 Inside a challenge, **Contents** or **Shift+E** shows only that challenge. Use **This challenge** and **All challenges** to switch. Press the same shortcut again to close an unlocked explorer. Shortcuts do nothing while you are typing.
@@ -85,7 +86,7 @@ Opening another entry saves your changes, or asks first if practice is in progre
 | **Ctrl+Shift+Left** | Up one level. From the top of a challenge, returns to the homepage with the full explorer open and that challenge highlighted. |
 | **Ctrl+Shift+Right** | Down one level, to the entry you last opened there, or the first one. |
 
-Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. From the last entry, the next move continues at the first entry, and from the first entry the previous move continues at the last. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
+Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. Movement stops at the first and last entry. The explorer scrolls to keep some space around the current row and to show the contents of an expanded container. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
 
 ## Build a syllabus
 
@@ -111,7 +112,9 @@ In General, Web Development, and Rubik's Cube, leave **Parent Path** empty in an
 
 You can sort entries, and manual order lets you drag entries to rearrange them within the same level. To rearrange beside an Item, drop near its edge.
 
-To move entries, choose **Move to…** from the right-click menu or the selection bar and pick any Item or challenge. You can also drag entries onto the middle of an Item. Contents, attachments, and practice history move with them. Common Tools and Quiz & Practice Tools can move between disciplines. Specialised Tools, and Items that contain them, can move only within the same discipline, and the dialog explains why other destinations are unavailable. **Duplicate** places a copy after the original, including its contents and attachments. The copy starts incomplete and without practice history. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+To move entries, choose **Move to…** from the right-click menu or the selection bar and pick any Item or challenge. You can also drag entries onto the middle of an Item. Contents, attachments, and practice history move with them. Common Tools and Quiz & Practice Tools can move between disciplines. Specialised Tools, and Items that contain them, can move only within the same discipline, and the dialog explains why other destinations are unavailable. **Duplicate** places a copy after the original, including its contents and attachments. The copy starts incomplete and without practice history. **Copy to…** puts such a copy, under the original name, in any Item or challenge that could accept a move.
+
+You can also **Cut** (**Ctrl+X**) or **Copy** (**Ctrl+C**) entries and **Paste** (**Ctrl+V**) them in the level you are viewing. These commands are in the right-click menus and the selection bar, and a strip above the entries offers **Paste here**. Right-click an Item and choose **Paste inside** to paste into it. A copy can be pasted repeatedly. Cut entries look faded and stay in place until a paste succeeds, so cancelling with **Esc**, a refused paste, or reloading leaves them where they were. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
 
 The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. Items have a tinted background to distinguish them from the content they hold. On a wide screen, the side panel summarises your progress until you select an entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
 

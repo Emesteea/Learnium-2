@@ -52,7 +52,7 @@ Each saved challenge category is one `settings` record with the key `challenge-c
 
 The chosen view for each area is a `settings` record with the key `view:challenges`, `view:community`, or `view:syllabus` and the value `grid`, `list`, or `table`. Without a record the default applies. `view:side-panel` holds `false` when the side panel is hidden.
 
-Moving or duplicating entries saves all affected records in one transaction. A move to another challenge updates `challengeId`, `moduleId`, and `systemId` on the branch, including soft-deleted descendants, and carries its sessions, annotations, and attachments, whose keys change to the destination. Types outside the shared tools can move only within the same module. Duplicates receive new identifiers and no sessions.
+Moving or duplicating entries saves all affected records in one transaction. A move to another challenge updates `challengeId`, `moduleId`, and `systemId` on the branch, including soft-deleted descendants, and carries its sessions, annotations, and attachments, whose keys change to the destination. Types outside the shared tools can move only within the same module. Copies and duplicates receive new identifiers and no sessions. A duplicated challenge also copies its module document and omits `pinned`, `communityPublication`, and import records.
 
 Shared syllabus attachments are stored as base64 data in `settings` under `<moduleId>-asset:<challengeId>:<assetId>`. The stored content type for a Reference remains `material`, so existing Material entries, imports, and backups stay readable.
 

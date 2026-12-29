@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextIndex, rangeBetween } from '../src/core/selection-nav.js';
-import { collectBranch, fallbackType, planDuplicate, planMove } from '../src/core/syllabus/data/transfer.js';
+import { nextIndex, rangeBetween, revealDelta } from '../src/core/selection-nav.js';
+import { collectBranch, fallbackType, planChallengeDuplicate, planCopy, planDuplicate, planMove } from '../src/core/syllabus/data/transfer.js';
 
 const entry = (id, type, challengeId, parentId = null, extra = {}) => ({ id, type, challengeId, parentId, title: id, sortOrder: 0, originalOrder: 0, ...extra });
 const data = {
@@ -67,4 +67,45 @@ test('duplicates get new identities and start incomplete', () => {
 test('unknown types get readable labels', () => {
   assert.equal(fallbackType('study_task').label, 'Study task');
   assert.equal(fallbackType('activity').plural, 'Activities');
+});
+
+test('copies go to another challenge under the same rules as moves', () => {
+  const plan = planCopy(data, ['folder-001'], { challengeId: 'g1', parentId: 'target-001' });
+  const [root, child] = plan.writes.entries;
+  assert.ok(!root.title.includes('(copy)'));
+  assert.equal(root.parentId, 'target-001');
+  assert.equal(child.challengeId, 'g1');
+  assert.equal(child.moduleId, 'general-learning');
+  assert.equal(child.completed, false);
+  assert.match(plan.writes.settings[0].key, /^general-learning-asset:g1:/);
+  assert.equal(plan.writes.annotations[0].challengeId, 'g1');
+  assert.throws(() => planCopy(data, ['folder-002'], { challengeId: 'g1' }), /only works in chess/);
+  assert.equal(planCopy(data, ['folder-001'], { challengeId: 'c1' }).created.length, 1);
+});
+
+test('a duplicated challenge starts fresh and independent', () => {
+  const source = {
+    ...data,
+    challenges: [{ id: 'c1', moduleId: 'chess', title: 'Openings', pinned: true, completed: true, completedAt: 'x', communityPublication: { listingId: 'l' }, sortOrder: 0 }],
+    settings: [...data.settings, { key: 'module:chess:c1', value: { version: 1, sorts: { root: 'manual', 'folder-001': 'title-asc' } } }],
+  };
+  const plan = planChallengeDuplicate(source, ['c1']);
+  const twin = plan.writes.challenges[0];
+  assert.equal(twin.title, 'Openings (copy)');
+  assert.equal(twin.completed, false);
+  assert.ok(!twin.pinned && !twin.communityPublication && !twin.completedAt);
+  assert.equal(plan.writes.entries.length, 4);
+  assert.ok(plan.writes.entries.every((e) => e.challengeId === twin.id && !e.completed));
+  const doc = plan.writes.settings.find((row) => row.key === `module:chess:${twin.id}`);
+  assert.equal(doc.value.sorts[plan.writes.entries[0].id], 'title-asc');
+  assert.equal(plan.writes.sessions, undefined);
+});
+
+test('revealing leaves room at the edges and shows contents', () => {
+  const view = { top: 0, bottom: 500 };
+  assert.equal(revealDelta({ top: 100, bottom: 140 }, view, 50), 0);
+  assert.equal(revealDelta({ top: 440, bottom: 480 }, view, 50), 30);
+  assert.equal(revealDelta({ top: 20, bottom: 60 }, view, 50), -30);
+  assert.equal(revealDelta({ top: 300, bottom: 340, extent: 500 }, view, 50), 50);
+  assert.equal(revealDelta({ top: 300, bottom: 340, extent: 2000 }, view, 50), 250);
 });

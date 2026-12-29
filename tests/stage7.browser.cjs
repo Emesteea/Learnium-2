@@ -65,7 +65,7 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.waitForSelector('[data-tree-toggle]');
     await page.click('[data-tree-toggle]');
     await page.waitForSelector('.explorer-open');
-    await page.click('[data-explorer-action="close"]');
+    await page.mouse.click(370, 600);
     await page.waitForSelector('#app-shell:not(.explorer-open)');
     await page.click('#home-button');
     await page.waitForSelector('#import-challenge');

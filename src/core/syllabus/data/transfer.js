@@ -68,6 +68,7 @@ export function incompatibility(branch, source, target, { moduleName = (id) => i
 }
 
 export function destinationProblem(branch, entries, source, target, parentId, rules) {
+  const copying = Boolean(rules?.copy);
   if (!branch.roots.length) return 'These entries are no longer available.';
   if (!target || target.deletedAt) return 'That challenge is no longer available.';
   if (source.id !== target.id) {
@@ -75,11 +76,11 @@ export function destinationProblem(branch, entries, source, target, parentId, ru
     if (reason) return reason;
   }
   if (parentId) {
-    if (branch.ids.has(parentId)) return 'An Item cannot be moved inside itself.';
+    if (!copying && branch.ids.has(parentId)) return 'An Item cannot be moved inside itself.';
     const parent = entries.find((entry) => entry.id === parentId);
     if (!parent || parent.deletedAt || parent.type !== 'item' || parent.challengeId !== target.id) return 'That Item is no longer available.';
   }
-  if (source.id === target.id && branch.roots.every((entry) => (entry.parentId || null) === (parentId || null))) return 'Already here.';
+  if (!copying && source.id === target.id && branch.roots.every((entry) => (entry.parentId || null) === (parentId || null))) return 'Already here.';
   return '';
 }
 
@@ -157,22 +158,38 @@ function remapper(mapping) {
   return walk;
 }
 
-// Copies entries with their contents, attachments, and annotations. Copies start incomplete
+// New copies of a branch with its attachments and annotations. Copies start incomplete
 // and leave practice history with the originals.
-export function planDuplicate(data, ids) {
-  const entries = data.entries || [];
-  const branch = collectBranch(entries, ids);
-  if (!branch.roots.length) throw new Error('These entries are no longer available.');
-  const challengeId = branch.roots[0].challengeId;
-  const assets = (data.settings || []).filter((row) => isAsset(row) && row.value.challengeId === challengeId && branch.ids.has(row.value.entryId));
+function copyBranch(data, branch, challengeId, identity = {}) {
+  const sourceId = branch.roots[0].challengeId;
+  const crossing = sourceId !== challengeId;
+  const assets = (data.settings || []).filter((row) => isAsset(row) && row.value.challengeId === sourceId && branch.ids.has(row.value.entryId));
   const annotations = (data.annotations || []).filter((row) => branch.ids.has(row.entryId));
   const mapping = new Map();
   for (const row of [...branch.all, ...assets.map((row) => row.value), ...annotations]) mapping.set(row.id, uid());
   const copy = remapper(mapping);
   const now = dateNow();
+  const copies = new Map(branch.all.map((entry) => [entry.id, { ...copy(entry), challengeId, ...identity, completed: false, createdAt: now, updatedAt: now, version: 1 }]));
+  return {
+    mapping, copies,
+    annotations: annotations.map((row) => ({ ...copy(row), ...(row.challengeId ? { challengeId } : {}) })),
+    settings: assets.map((row) => {
+      const { base64, ...rest } = row.value;
+      const value = { ...copy(rest), challengeId, ...(base64 === undefined ? {} : { base64 }) };
+      const prefix = crossing && identity.moduleId ? `${identity.moduleId}-asset:` : ASSET_KEY.exec(row.key)[0];
+      return { key: `${prefix}${encodeURIComponent(challengeId)}:${encodeURIComponent(value.id)}`, value };
+    }),
+  };
+}
 
-  const writes = { entries: [], annotations: [], settings: [] };
-  const copies = new Map(branch.all.map((entry) => [entry.id, { ...copy(entry), challengeId, completed: false, createdAt: now, updatedAt: now, version: 1 }]));
+// Duplicates sit right after their originals.
+export function planDuplicate(data, ids) {
+  const entries = data.entries || [];
+  const branch = collectBranch(entries, ids);
+  if (!branch.roots.length) throw new Error('These entries are no longer available.');
+  const challengeId = branch.roots[0].challengeId;
+  const { mapping, copies, annotations, settings } = copyBranch(data, branch, challengeId);
+  const writes = { entries: [], annotations, settings };
   const parents = new Set(branch.roots.map((entry) => entry.parentId || null));
   for (const parentId of parents) {
     const level = sortEntries(entries.filter((entry) => entry.challengeId === challengeId && (entry.parentId || null) === parentId && !entry.deletedAt), 'manual');
@@ -186,11 +203,74 @@ export function planDuplicate(data, ids) {
     }
   }
   writes.entries.push(...copies.values());
-  writes.annotations = annotations.map((row) => ({ ...copy(row), ...(row.challengeId ? { challengeId } : {}) }));
-  writes.settings = assets.map((row) => {
-    const { base64, ...rest } = row.value;
-    const value = { ...copy(rest), challengeId, ...(base64 === undefined ? {} : { base64 }) };
-    return { key: `${ASSET_KEY.exec(row.key)[0]}${encodeURIComponent(challengeId)}:${encodeURIComponent(value.id)}`, value };
-  });
   return { writes, deletes: {}, created: branch.roots.map((entry) => mapping.get(entry.id)) };
+}
+
+// Copies go to the end of the chosen level and keep their titles.
+export function planCopy(data, ids, { challengeId, parentId = null }, rules = {}) {
+  const entries = data.entries || [];
+  const branch = collectBranch(entries, ids);
+  const source = data.challenges.find((row) => row.id === branch.roots[0]?.challengeId);
+  const target = data.challenges.find((row) => row.id === challengeId);
+  if (!source) throw new Error('These entries are no longer available.');
+  if (branch.roots.some((entry) => entry.challengeId !== source.id)) throw new Error('Copy entries from one challenge at a time.');
+  const problem = destinationProblem(branch, entries, source, target, parentId, { ...rules, copy: true });
+  if (problem) throw new Error(problem);
+  const moduleId = moduleOf(target);
+  const identity = source.id !== target.id ? { moduleId, systemId: rules.systemId?.(moduleId) || moduleId } : {};
+  const { mapping, copies, annotations, settings } = copyBranch(data, branch, target.id, identity);
+  const siblings = entries.filter((entry) => entry.challengeId === target.id && (entry.parentId || null) === (parentId || null) && !entry.deletedAt);
+  const order = nextOrder(siblings, 'sortOrder');
+  const original = nextOrder(siblings, 'originalOrder');
+  branch.roots.forEach((entry, index) => Object.assign(copies.get(entry.id), { parentId: parentId || null, sortOrder: order + index, originalOrder: original + index }));
+  const from = (data.settings || []).find((row) => row.key === `module:${moduleOf(source)}:${source.id}`)?.value?.sorts || {};
+  const kept = Object.entries(from).filter(([id]) => branch.ids.has(id)).map(([id, mode]) => [mapping.get(id), mode]);
+  const key = `module:${moduleId}:${target.id}`;
+  const to = (data.settings || []).find((row) => row.key === key);
+  if (kept.length && to?.value && typeof to.value === 'object') {
+    settings.push({ key, value: { ...to.value, sorts: { ...(to.value.sorts || {}), ...Object.fromEntries(kept) } } });
+  }
+  return { writes: { entries: [...copies.values()], annotations, settings }, deletes: {}, created: branch.roots.map((entry) => mapping.get(entry.id)) };
+}
+
+// Fresh copies of whole challenges, each placed after its original.
+export function planChallengeDuplicate(data, ids) {
+  const challenges = (data.challenges || []).filter((row) => !row.deletedAt);
+  const chosen = new Set(ids);
+  const sources = challenges.filter((row) => chosen.has(row.id));
+  if (!sources.length) throw new Error('These challenges are no longer available.');
+  const entries = data.entries || [];
+  const settings = data.settings || [];
+  const now = dateNow();
+  const writes = { challenges: [], entries: [], annotations: [], settings: [] };
+  const created = new Map();
+  for (const source of sources) {
+    const id = uid();
+    const roots = entries.filter((entry) => entry.challengeId === source.id && !entry.parentId && !entry.deletedAt).map((entry) => entry.id);
+    const branch = collectBranch(entries, roots);
+    const copied = roots.length ? copyBranch(data, branch, id) : { mapping: new Map(), copies: new Map(), annotations: [], settings: [] };
+    const remap = remapper(new Map([...copied.mapping, [source.id, id]]));
+    const twin = { ...remap(source), id, title: `${source.title || 'Untitled'} (copy)`, completed: false, completedAt: null, createdAt: now, updatedAt: now, version: 1 };
+    delete twin.pinned;
+    delete twin.communityPublication;
+    created.set(source.id, twin);
+    writes.entries.push(...copied.copies.values());
+    writes.annotations.push(...copied.annotations);
+    writes.settings.push(...copied.settings);
+    for (const row of settings) {
+      const doc = /^module:[^:]+:/.exec(row.key);
+      const legacy = `sort:${source.id}:`;
+      if (doc && row.key.slice(doc[0].length) === source.id) writes.settings.push({ key: `${doc[0]}${id}`, value: remap(row.value) });
+      else if (row.key.startsWith(legacy)) writes.settings.push({ key: `sort:${id}:${remap(row.key.slice(legacy.length))}`, value: row.value });
+    }
+  }
+  let original = nextOrder(challenges, 'originalOrder');
+  let index = 0;
+  for (const row of [...challenges].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))) {
+    if (row.sortOrder !== index) writes.challenges.push({ ...row, sortOrder: index });
+    index += 1;
+    const twin = created.get(row.id);
+    if (twin) writes.challenges.push({ ...twin, sortOrder: index++, originalOrder: original++ });
+  }
+  return { writes, deletes: {}, created: [...created.values()].map((row) => row.id) };
 }

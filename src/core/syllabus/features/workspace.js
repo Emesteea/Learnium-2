@@ -25,10 +25,10 @@ import {
 import { renderDocxPreview } from './material-viewer.js';
 import { createStorage } from '../data/storage.js';
 import { dashboardPanel as defaultDashboard } from '../dashboard.js';
-import { attachExplorerWorkspace, contentsButton, refreshExplorer, setDraggedEntries } from '../../explorer/index.js';
-import { bindSelection, currentSelection, forgetSelections, rememberSelection, selectButton, setBackHandler, sideFacts, showShortcuts } from '../../selection.js';
+import { attachExplorerWorkspace, contentsButton, refreshExplorer, setDraggedEntries, syncExplorerSelection } from '../../explorer/index.js';
+import { bindSelection, clipboardKey, currentSelection, MOD, setPageKeys, showMenu, forgetSelections, rememberSelection, selectButton, setBackHandler, sideFacts, showShortcuts } from '../../selection.js';
 import { collectBranch, fallbackType } from '../data/transfer.js';
-import { duplicateEntries, moveEntries, moveProblem, registerSyllabus, showMoveDialog } from './transfer-ui.js';
+import { duplicateEntries, heldEntries, holdEntries, isCut, moveEntries, moveProblem, pasteEntries, registerSyllabus, releaseEntries, showMoveDialog } from './transfer-ui.js';
 import { registerEntryIcons } from '../../explorer/icons.js';
 import { locationPath, watchLocationPath } from '../../location-path.js';
 import { bindViewSwitcher, PREVIEW_ICON, viewOf, viewSwitcher, viewTableHead } from '../../views.js';
@@ -52,6 +52,8 @@ let extensionCleanup = null;
 let extensionLeave = null;
 let detachExplorer = null;
 let detachBack = null;
+let detachKeys = null;
+let quietRender = false;
 let renderedKey = null;
 let inlinePreview = null;
 
@@ -267,6 +269,7 @@ async function renderList() {
     ['Import', (anchor) => showTypeMenu('import', anchor, state.parentId)],
     [done ? 'Mark incomplete' : 'Mark complete', () => toggleCompletion(parent || c, parent ? 'entries' : 'challenges')],
     ...(appRoot.querySelector('[data-tree-toggle]')?.offsetWidth ? [] : [[appRoot.querySelector('[data-tree-toggle]')?.textContent || 'Contents', () => appRoot.querySelector('[data-tree-toggle]')?.click()]]),
+    ...(heldEntries() ? [['Paste', () => pasteHere().catch(reportError)]] : []),
     ...(parent ? [] : [['Challenge settings', () => context.showChallengeSettings()]]),
     ['Keyboard shortcuts', showShortcuts],
   ]);
@@ -307,6 +310,8 @@ async function renderList() {
   renderedKey = key;
   sideOverview = () => overviewMarkup(c, parent, scope, sessions, dashboardPercent);
   bindEntryActions(c, again);
+  showClipboard();
+  syncExplorerSelection();
   bindViewSwitcher(appRoot, 'syllabus', (view) => {
     appRoot.querySelector('.contents-page').dataset.view = view;
     showPreview(state.previewId);
@@ -386,7 +391,7 @@ function entryTile(e, cid, i, depth) {
   const branch = expanded
     ? `<div class="entry-children"><div class="entry-level-toolbar"><strong><span class="entry-level-name">${esc(e.title)} · </span>${kids.length} ${kids.length === 1 ? 'entry' : 'entries'}</strong><div class="action-group"><button class="button button-quiet button-small" data-add-parent="${e.id}" aria-label="Add to ${esc(e.title)}">＋ Add</button><button class="button button-quiet button-small" data-import-parent="${e.id}" aria-label="Import into ${esc(e.title)}">⇧ Import</button></div><label class="sort-control"><select data-nested-sort="${e.id}" aria-label="Sort entries in ${esc(e.title)}" title="Sort">${sortOptions(mode)}</select></label></div>${kids.length ? renderLevel(cid, e.id, mode, depth + 1) : '<p class="entry-level-empty">No entries yet. Add or import content here.</p>'}</div>`
     : '';
-  return `<div class="entry-tree-node${expanded ? ' is-open' : ''}" style="--tree-depth:${depth}"><article class="entry-tile${e.type === 'item' ? ' is-container' : ''}" draggable="true" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}"><span>›</span></button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : e.type === 'item' ? '' : 'is-todo'}" title="${e.type === 'item' ? esc(childLabel(kids)) : status}">${e.completed ? '✓ ' : ''}${esc(status)}</span><span class="view-cell">${esc(shortDate(e.updatedAt) || '—')}</span></button></div><div class="entry-actions"><button class="icon-button" data-entry-preview="${e.id}" title="Preview" aria-label="Preview ${esc(e.title)}" aria-pressed="false">${PREVIEW_ICON}</button><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
+  return `<div class="entry-tree-node${expanded ? ' is-open' : ''}" style="--tree-depth:${depth}"><article class="entry-tile${e.type === 'item' ? ' is-container' : ''}${isCut(e.id) ? ' is-cut' : ''}" draggable="true" data-tile="${e.id}"><div class="entry-main">${e.type === 'item' ? `<button class="item-expand-button ${expanded ? 'is-expanded' : ''}" data-expand="${esc(e.id)}" aria-label="${expanded ? 'Collapse' : 'Expand'} ${esc(e.title)}" aria-expanded="${expanded}"><span>›</span></button>` : '<span class="entry-tree-spacer"></span>'}<span class="type-icon type-${e.type}">${meta(e.type).icon}</span><button class="entry-open-button" data-open="${e.id}"><span class="entry-copy"><span class="entry-title-row"><strong>${esc(e.title)}</strong><span class="type-label">${meta(e.type).label}</span></span>${previewText ? `<span class="entry-preview">${esc(previewText)}</span>` : ''}</span><span class="entry-status ${e.completed ? 'is-complete' : e.type === 'item' ? '' : 'is-todo'}" title="${e.type === 'item' ? esc(childLabel(kids)) : status}">${e.completed ? '✓ ' : ''}${esc(status)}</span><span class="view-cell">${esc(shortDate(e.updatedAt) || '—')}</span></button></div><div class="entry-actions"><button class="icon-button" data-entry-preview="${e.id}" title="Preview" aria-label="Preview ${esc(e.title)}" aria-pressed="false">${PREVIEW_ICON}</button><button class="icon-button" data-edit="${e.id}" title="Edit" aria-label="Edit ${esc(e.title)}">✎</button><button class="icon-button ${e.completed ? 'is-complete' : ''}" data-mark="${e.id}" title="Toggle completion" aria-label="Toggle completion for ${esc(e.title)}">✓</button><button class="icon-button danger-icon" data-delete="${e.id}" title="Delete" aria-label="Delete ${esc(e.title)}">⌫</button></div></article>${branch}</div>`;
 }
 
 let sideOverview = () => '';
@@ -484,6 +489,76 @@ async function moveTo(ids) {
   await showMoveDialog(ids, afterTransfer);
 }
 
+async function copyTo(ids) {
+  if (!(await flushExtension())) return;
+  await showMoveDialog(ids, async (destination, plan) => {
+    if (destination.challengeId === state.challengeId && destination.parentId) state.expanded.add(destination.parentId);
+    await afterTransfer();
+    if (active) currentSelection()?.set(plan.created);
+  }, { copy: true });
+}
+
+function hold(mode, ids) {
+  holdEntries(mode, api.entries, ids);
+  if (currentSelection()?.multi) currentSelection().clear(true);
+}
+
+const pasteHere = () => paste({ challengeId: state.challengeId, parentId: state.parentId || null });
+
+async function paste(destination, before) {
+  if (!(await flushExtension())) return;
+  let placed;
+  try {
+    placed = await pasteEntries(destination);
+  } catch (error) {
+    reportError(error);
+    return;
+  }
+  if (!placed) return;
+  before?.();
+  if (destination.challengeId === state.challengeId && destination.parentId && destination.parentId !== state.parentId) state.expanded.add(destination.parentId);
+  await afterTransfer();
+  const selection = active && state.view === 'list' ? currentSelection() : null;
+  if (selection) { selection.set(placed); selection.show(placed[0]); }
+}
+
+// A strip above the entries offers Paste while something is held.
+function showClipboard() {
+  const page = appRoot.querySelector('.contents-page');
+  if (!active || state.view !== 'list' || !page) return;
+  page.querySelector('.clipboard-strip')?.remove();
+  page.querySelectorAll('[data-tile]').forEach((tile) => tile.classList.toggle('is-cut', isCut(tile.dataset.tile)));
+  const held = heldEntries();
+  if (!held) return;
+  page.querySelector('.contents-toolbar')?.insertAdjacentHTML('afterend', `<div class="clipboard-strip" role="status"><span>${held.mode === 'cut' ? 'Cut' : 'Copied'} ${esc(held.label)}</span><button type="button" class="button button-secondary button-small" data-paste title="${MOD}+V">Paste here</button><button type="button" class="button button-quiet button-small" data-release>${held.mode === 'cut' ? 'Cancel' : 'Clear'}</button></div>`);
+  page.querySelector('[data-paste]').onclick = () => pasteHere().catch(reportError);
+  page.querySelector('[data-release]').onclick = releaseEntries;
+}
+
+function onListMenu(event) {
+  if (event.defaultPrevented || event.shiftKey || !heldEntries() || state.view !== 'list') return;
+  if (!event.target.closest('.contents-page') || event.target.closest('a, button, input, select, textarea, .syllabus-side, .syllabus-progress') || window.getSelection()?.toString()) return;
+  event.preventDefault();
+  const parentId = event.target.closest('[data-level]')?.dataset.parent || state.parentId || null;
+  showMenu([
+    { label: 'Paste', key: `${MOD}+V`, run: () => paste({ challengeId: state.challengeId, parentId }) },
+    { label: heldEntries().mode === 'cut' ? 'Cancel cut' : 'Clear clipboard', run: releaseEntries },
+  ], { x: event.clientX, y: event.clientY });
+}
+
+const listKeys = {
+  keydown(event) {
+    if (state.view !== 'list' || !heldEntries() || clipboardKey(event) !== 'v') return false;
+    if (!event.repeat) pasteHere().catch(reportError);
+    return true;
+  },
+  escape() {
+    if (heldEntries()?.mode !== 'cut') return false;
+    releaseEntries();
+    return true;
+  },
+};
+
 async function dropInto(ids, destination) {
   if (!(await flushExtension())) return;
   try {
@@ -517,7 +592,10 @@ function bulkActions(ids) {
   return [
     (!rows.length || rows.some((e) => !e.completed)) && { id: 'complete', label: 'Mark complete', run: () => setCompleted(ids, true) },
     rows.some((e) => e.completed) && { id: 'incomplete', label: 'Mark incomplete', run: () => setCompleted(ids, false) },
+    { id: 'cut', label: 'Cut', key: `${MOD}+X`, run: () => hold('cut', ids) },
+    { id: 'clip', label: 'Copy', key: `${MOD}+C`, run: () => hold('copy', ids) },
     { id: 'move', label: 'Move to…', run: () => moveTo(ids) },
+    { id: 'copy', label: 'Copy to…', run: () => copyTo(ids) },
     { id: 'duplicate', label: 'Duplicate', run: () => duplicate(ids) },
     { id: 'delete', label: 'Delete', key: 'Delete', danger: true, run: () => deleteEntries(ids) },
   ];
@@ -532,7 +610,13 @@ function entryMenu(id) {
     '-',
     { label: 'Edit', key: 'F2', run: () => editEntry(id) },
     { label: e.completed ? 'Mark incomplete' : 'Mark complete', run: () => toggleCompletion(entry(id), 'entries') },
+    '-',
+    { label: 'Cut', key: `${MOD}+X`, run: () => hold('cut', [id]) },
+    { label: 'Copy', key: `${MOD}+C`, run: () => hold('copy', [id]) },
+    heldEntries() && { label: e.type === 'item' ? 'Paste inside' : 'Paste here', key: e.type === 'item' ? '' : `${MOD}+V`, run: () => paste({ challengeId: state.challengeId, parentId: e.type === 'item' ? id : e.parentId || null }) },
+    '-',
     { label: 'Move to…', run: () => moveTo([id]) },
+    { label: 'Copy to…', run: () => copyTo([id]) },
     { label: 'Duplicate', run: () => duplicate([id]) },
     '-',
     { label: 'Delete', key: 'Delete', danger: true, run: () => deleteEntry(id) },
@@ -575,10 +659,13 @@ function bindEntryActions(c, again) {
       handle: '[data-open]',
       title: (el) => entry(el.dataset.tile)?.title,
       refocus: again,
-      arrowsFromPage: true,
+      quiet: quietRender,
+     
       grid: () => viewOf('syllabus') === 'grid',
       open: (id) => openEntry(id),
-      changed: (ids) => showPreview(ids.length === 1 ? ids[0] : null),
+      changed: (ids) => { showPreview(ids.length === 1 ? ids[0] : null); syncExplorerSelection(); },
+      below: (el) => el.parentElement.querySelector(':scope > .entry-children'),
+      clipboard: hold,
       menu: entryMenu,
       bulk: bulkActions,
       edit: (id) => editEntry(id),
@@ -589,7 +676,7 @@ function bindEntryActions(c, again) {
         const isItem = e.type === 'item';
         if (key === 'ArrowRight') {
           if (!isItem) return false;
-          if (!state.expanded.has(id)) { setExpanded(id, true); return true; }
+          if (!state.expanded.has(id)) { setExpanded(id, true).then(() => currentSelection()?.show(id)); return true; }
           return sortRows(children(c.id, id), state.nestedSorts[id] || 'manual')[0]?.id || true;
         }
         if (isItem && state.expanded.has(id)) { setExpanded(id, false); return true; }
@@ -1840,9 +1927,51 @@ async function explorerAction(action, id) {
   if (action === 'edit') await editEntry(id);
   else if (action === 'complete') await toggleCompletion(entry(id), 'entries');
   else if (action === 'move') await moveTo([id]);
+  else if (action === 'copy') await copyTo([id]);
   else if (action === 'duplicate') await duplicate([id]);
   else if (action === 'delete') await deleteEntry(id);
 }
+
+// What a linked explorer shares with this page.
+const listSelection = () => (active && state.view === 'list' && currentSelection()?.key === levelKey() ? currentSelection() : null);
+async function renderQuietly() {
+  quietRender = true;
+  try { await renderList(); } finally { quietRender = false; }
+}
+const explorerLink = {
+  level: () => state.parentId || null,
+  expanded: () => state.expanded,
+  canSelect: () => active && state.view === 'list',
+  selected: () => listSelection()?.ids || [],
+  lead: () => listSelection()?.cursor || null,
+  expand(ids, open, redraw = true) {
+    for (const id of ids) { if (open) state.expanded.add(id); else state.expanded.delete(id); }
+    if (redraw && active && state.view === 'list') renderQuietly();
+  },
+  async select(id, up) {
+    if (!explorerLink.canSelect()) return;
+    const e = id ? entry(id) : null;
+    if (id && !e) return;
+    const inside = [];
+    for (let p = e && entry(e.parentId); p; p = entry(p.parentId)) inside.push(p.id);
+    const shown = e && (!state.parentId || inside.includes(state.parentId));
+    const needed = shown ? inside.slice(0, state.parentId ? inside.indexOf(state.parentId) : inside.length) : [];
+    if (e ? !shown || needed.some((p) => !state.expanded.has(p)) : state.parentId) {
+      if (!(await flushExtension())) return;
+      for (const p of needed) state.expanded.add(p);
+      if (!shown) {
+        state.parentId = e?.parentId || null;
+        state.listSort = (await getSetting(`sort:${state.challengeId}:${state.parentId || 'root'}`)) || 'manual';
+      }
+      await renderQuietly();
+    }
+    const selection = listSelection();
+    if (!selection) return;
+    if (!e) { selection.clear(); return; }
+    selection.select(e.id);
+    selection.show(e.id, up);
+  },
+};
 
 function onSidePanel() {
   if (active && state.view === 'list') showPreview(state.previewId);
@@ -1924,7 +2053,10 @@ async function open(nextContext) {
   state.data = loaded;
   state.data.challenges = [nextContext.challenge];
   state.listSort = sort;
-  detachExplorer = attachExplorerWorkspace({ currentId: currentTreeId, open: goTree, leave: leaveCurrent, act: explorerAction, drop: dropInto });
+  detachExplorer = attachExplorerWorkspace({ currentId: currentTreeId, open: goTree, leave: leaveCurrent, act: explorerAction, drop: dropInto, paste, link: explorerLink });
+  detachKeys = setPageKeys(listKeys);
+  document.addEventListener('learnium-clipboard', showClipboard);
+  appRoot.addEventListener('contextmenu', onListMenu);
   detachBack = setBackHandler(() => appRoot.querySelector('[data-back]')?.click());
   if (entry(nextContext.startEntryId)) await openEntry(nextContext.startEntryId);
   else await renderList();
@@ -1960,6 +2092,10 @@ function close() {
   detachExplorer = null;
   detachBack?.();
   detachBack = null;
+  detachKeys?.();
+  detachKeys = null;
+  document.removeEventListener('learnium-clipboard', showClipboard);
+  appRoot.removeEventListener('contextmenu', onListMenu);
   document.removeEventListener('learnium-side-panel', onSidePanel);
   generation += 1;
   if (state.timer) clearInterval(state.timer);
