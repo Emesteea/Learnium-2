@@ -15,7 +15,7 @@ html #app > .contents-page > .sticky-row {
   margin-top: -8px; padding: 6px 0;
   background: var(--bg);
 }
-html #app .sticky-row.is-stuck { box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .35); }
+html #app .sticky-row.is-stuck:not(.contents-navigation) { box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .35); }
 .back-label, .compact-back-label { white-space: pre; }
 /* Keep content that is scrolled into view clear of the sticky bar. */
 html #app :is(.sticky-row, .home-sticky, .page-sticky, .contents-toolbar) ~ * { scroll-margin-top: calc(var(--sticky-covered, 0px) + 8px); }
@@ -111,7 +111,7 @@ html #app .contents-page > .challenge-heading { align-items: center; flex-wrap: 
 html #app .contents-page > .challenge-heading h1 { margin: 2px 0; font-size: 26px; line-height: 1.2; }
 html #app .contents-page > .challenge-heading .page-lede { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
 html #app .contents-page > .challenge-heading .page-lede:empty { display: none; }
-html #app .contents-page > .legacy-import { margin: 0 0 8px; }
+html #app .contents-page > .challenge-heading .heading-actions { flex-wrap: wrap; }
 html #app > .contents-page > .contents-toolbar {
   position: sticky; top: calc(var(--sticky-top, 0px) + var(--sticky-row, 52px)); z-index: 15;
   flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px;

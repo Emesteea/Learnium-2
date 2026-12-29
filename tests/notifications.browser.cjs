@@ -328,7 +328,10 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await shot(owner, 'admin-list-bar');
     const [barBox, bulkBox] = [await p.locator('.compact-bar').boundingBox(), await p.locator('.admin-bulk').boundingBox()];
     assert(Math.abs(bulkBox.y - (barBox.y + barBox.height)) < 2, 'bulk actions stay below the bar');
-    await p.evaluate(() => { document.querySelector('#admin-panel').style.minHeight = ''; window.scrollTo(0, 0); });
+    await p.fill('.compact-search input', 'Chess');
+    await p.press('.compact-search input', 'Enter');
+    await p.waitForFunction(() => scrollY === 0 && document.querySelector('.admin-filters [name=q]')?.value === 'Chess');
+    await p.evaluate(() => { document.querySelector('#admin-panel').style.minHeight = ''; });
     await p.locator('.community-admin-row h3 a', { hasText: 'Chess openings' }).click();
     await p.waitForSelector('[data-admin-challenge] .community-detail');
     await p.click('[data-admin-exit]');

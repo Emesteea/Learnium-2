@@ -21,7 +21,11 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.goto(BASE);
     await enterGuest(page);
 
-    const shot = (name) => process.env.FILTER_SHOTS && page.screenshot({ path: `${process.env.FILTER_SHOTS}/${name}.png` });
+    const shot = async (name) => {
+      if (!process.env.FILTER_SHOTS) return;
+      await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+      await page.screenshot({ path: `${process.env.FILTER_SHOTS}/${name}.png` });
+    };
     const row = (name) => page.locator('.category-list li', { has: page.locator('strong', { hasText: name }) });
     const addCategory = async (name) => {
       await page.fill('[data-add-category] input', name);
@@ -97,9 +101,9 @@ const BASE = process.env.LEARNIUM_TEST_URL || 'http://localhost:5174/Learnium-2/
     await page.click('#manage-categories');
     assert.match(await row('Games').innerText(), /2 challenges/);
     assert.match(await row('Unused').innerText(), /Not used/);
+    await shot('category-manager');
     await addCategory('games');
     await page.locator('#modal-root [data-error]', { hasText: 'already exists' }).waitFor();
-    await shot('category-manager');
     await row('Games').locator('[data-mode=rename]').click();
     await page.fill('[data-rename] input', 'Board games');
     await page.press('[data-rename] input', 'Enter');

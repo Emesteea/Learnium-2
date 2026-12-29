@@ -251,7 +251,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
       assert.match(await d.page.locator('.community-card-official .official').first().innerText(), /Official/);
       await noOverflow(d);
       await screenshot(d, `community-${d.name}`);
-      await staysInView(d, '.page-sticky .community-search [name=q]', `community-${d.name}`);
+      await staysInView(d, '.page-sticky .community-search [name=q]', `community-${d.name}`, 250);
       await d.page.click('.community-tabs a[href="#/community/official"]');
       await d.page.waitForFunction(() => document.querySelectorAll('[data-browse-section="official"] [data-card]').length === 4);
       assert.equal(await d.page.locator('[data-browse-section="community"]').count(), 0);

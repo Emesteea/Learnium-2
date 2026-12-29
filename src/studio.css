@@ -639,6 +639,7 @@ html .compact-progress .dashboard-panel { margin: 8px 0 0; }
   /* Tabs and search share the first row, and every filter sits on the second. */
   html .challenge-controls:has(.challenge-search)::before { content: ""; order: 1; flex-basis: 100%; margin-top: -8px; }
   html .challenge-controls :is(.challenge-filter-option, .sort-control) { order: 2; flex: 1 1 110px; min-width: 100px; }
+  html .challenge-controls .category-filter > label { order: 0; }
   html .challenge-controls .category-filter { order: 2; flex: 1 1 145px; min-width: 135px; }
   html .challenge-controls :is([data-clear-challenge-filters], .section-title span:not(.visually-hidden)) { order: 3; }
   html .challenge-controls :is(.challenge-filter-option, .sort-control) select { width: 100%; max-width: none; }

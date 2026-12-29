@@ -124,6 +124,10 @@ function tabs(active) {
 }
 
 function bindShell(container) {
+  // On phones the tabs scroll sideways, so bring the current one into view.
+  const strip = container.querySelector('.community-tabs');
+  const current = strip?.querySelector('.is-active');
+  if (current && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = current.getBoundingClientRect().left - strip.getBoundingClientRect().left - 40;
   container.querySelector('[data-profile]')?.addEventListener('click', showCommunityProfile);
   container.querySelector('[data-signin]')?.addEventListener('click', () => requireSignIn());
   container.querySelectorAll('[data-publish]').forEach((button) => { button.onclick = () => ctx.publish(); });
@@ -273,7 +277,7 @@ async function renderDiscover(content, alive, section = 'discover') {
   const fixed = section === 'official' ? 'official' : section === 'challenges' ? 'community' : '';
   content.innerHTML = `
     <form class="community-search${filtersVisible ? ' is-open' : ''}" role="search">
-      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button><button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-filters">Filters</button></div>
+      <div class="community-search-row"><input type="search" name="q" maxlength="200" aria-label="Search challenges" placeholder="Search challenges" title="Search challenges, topics, or creators" value="${esc(filters.q)}"><button type="submit" class="button button-primary">Search</button><button type="button" class="button button-secondary" data-toggle-filters aria-expanded="${filtersVisible}" aria-controls="community-filters">Filters</button></div>
       <div class="community-filter-row" id="community-filters">
         <label class="field"><span class="community-sr">Discipline</span><select name="module" aria-label="Discipline">${options([['', 'All disciplines'], ...listModules().map((m) => [m.id, m.name])], filters.module)}</select></label>
         <label class="field"><span class="community-sr">Level</span><select name="difficulty" aria-label="Level">${options([['', 'All levels'], ...DIFFICULTIES.filter(([id]) => id !== 'all')], filters.difficulty)}</select></label>

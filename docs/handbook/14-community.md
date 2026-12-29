@@ -4,7 +4,7 @@ Community is a free section of Learnium 2 where learners discover, copy, and pub
 
 ## Browsing challenges
 
-Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
+Community opens on **Discover**, which shows up to three official challenges followed by up to six community challenges. **Official Challenges** lists all challenges published by the Learnium team, and **Community challenges** lists all challenges shared by learners. Both dedicated tabs load more challenges as needed. Official challenges have a purple card design and an **Official · Learnium team** badge wherever they appear. Search, sorting, and filters apply within the selected tab and remain in place when switching tabs. All filters are visible in the pinned header, except at 760 px and below, where **Filters** opens them. **Favourites** and **My published** remain available beside these tabs. Administration panels open from the profile menu.
 
 ## How it works
 
