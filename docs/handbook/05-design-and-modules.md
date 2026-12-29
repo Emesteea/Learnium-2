@@ -32,7 +32,7 @@ Main navigation stays in reach while a page scrolls. Sticky bars have a solid ba
 - **Activities** keep Back, Contents, the location path, and their actions in view. Activities that fill the window on desktop already do this and keep their layout.
 - **Dashboard, Modules, Community, Announcements, and administration** show a slim bar after their header scrolls away. It repeats the title, back link, tabs, search, and main actions. Large filter forms scroll away. Phones show only the essential controls. The administration header always stays at the top.
 
-Every page inside a challenge shows the same path from **Challenges** through the challenge and its parent items to the current place. Earlier steps are links, the challenge step uses the module's icon and colour, and the current step is bold. Middle steps fold into a **…** menu when space runs out. When space is tight, at 860 px and below, and beside a chessboard, one line shows the parent and the current place and opens the full path. The browser tab title names the current page.
+Every page inside a challenge shows the same path from **Challenges** through the challenge and its parent items to the current place. Earlier steps are links, the challenge step uses the module's icon and colour, and the current step is bold. Middle steps fold into a **…** menu when space runs out, and the **Challenges** step then gives way so the current title stays readable. When space is tight, at 860 px and below, and beside a chessboard, one line shows the parent and the current place and opens the full path. The browser tab title names the current page.
 
 ### Visual style
 

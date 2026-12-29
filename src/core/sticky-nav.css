@@ -24,7 +24,7 @@ html #app .sticky-row > :is(.back-link, [data-tree-toggle], .activity-topline-st
 .quick-actions, .quick-group { position: relative; display: none; align-items: center; gap: 6px; flex: none; }
 .sticky-row.is-compact .quick-actions { display: flex; }
 .quick-group { display: flex; }
-html #app .quick-actions .button { min-height: 34px; white-space: nowrap; }
+html #app .quick-actions .button { min-height: 34px; padding-inline: 9px; white-space: nowrap; }
 html #app .quick-actions .quick-more { display: none; }
 .quick-menu { top: calc(100% + 4px); min-width: 200px; }
 .quick-menu select { width: 100%; margin-top: 6px; }
@@ -33,7 +33,7 @@ html #app .quick-actions .quick-more { display: none; }
   min-width: 0; height: 34px; padding: 0 8px;
   border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); font-size: 13px;
 }
-.quick-actions > .compact-select { width: 130px; }
+.quick-actions > .compact-select { width: 124px; padding-inline: 4px; }
 
 /* The location path. */
 .location-path { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.3; }
@@ -54,7 +54,9 @@ html #app .quick-actions .quick-more { display: none; }
 .location-current .module-icon { color: var(--module-ink); }
 .location-more .location-link { padding-inline: 8px; border: 1px solid var(--line); min-height: 26px; }
 .location-path.is-tight .location-step:is(.is-challenge, .is-current) { flex: 0 1 auto; }
-.location-path.is-tight .location-step.is-challenge:not(.is-current) { flex-shrink: 8; min-width: 80px; }
+.location-path.is-tight .location-step.is-challenge:not(.is-current) { flex-shrink: 1000; min-width: 90px; }
+.location-path.is-tight .location-step.is-home { display: none; }
+.location-path.is-tight .is-challenge::before { content: none; }
 
 .location-compact { display: none; }
 .location-path.is-narrow .location-steps { display: none; }
