@@ -295,6 +295,7 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     for (const view of ['list', 'table', 'grid']) {
       await alice.page.click(`[data-view-choice="${view}"]`);
       assert.equal(await alice.page.locator('.community-card [data-quick-open]').first().isVisible(), true);
+      assert.equal(await alice.page.locator('.community-grid > .view-table-head').first().isVisible(), view === 'table');
       if (view !== 'grid') await screenshot(alice, `discover-${view}`);
     }
     assert.equal(await alice.page.locator('.community-search [name=category]').isVisible(), true);

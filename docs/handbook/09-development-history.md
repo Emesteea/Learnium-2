@@ -427,7 +427,7 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 ## 2026-12-29 — Stepwise keyboard navigation, Open buttons, and module browsing
 
-- **Changes:** Right now expands and then opens in lists and tables. Left and Esc collapse, clear the selection, go back, and finally close an unlocked explorer on the home page. Up above the first item clears the selection, and Left leaves an activity. Every openable item has a small Open button. Modules gained search, sorting, views, and a side panel. Publishing gained Select all.
+- **Changes:** Right now expands and then opens in lists and tables. Left and Esc collapse, clear the selection, go back, and finally close an unlocked explorer on the home page. Up above the first item clears the selection, and Left leaves an activity. Every openable item has a small Open button. Modules gained search, sorting, views, and a side panel. Publishing gained Select all. Table headings no longer appear in the Community list view.
 - **Decisions and reasons:** The owner wanted consistent, stepwise keyboard navigation and a direct way to open items. Chess analysis keeps Left and Right for stepping through moves. On phones Esc still closes the explorer first because it covers the page.
 - **Alternatives considered:** Going back immediately without clearing the selection, and moving move-stepping in Chess analysis to other keys.
 - **Techniques:** `stepBack()` in `src/core/selection.js` serves both Esc and Left. `quickOpen()` builds the shared button, and `src/core/module-guide/browse.js` filters and sorts modules.

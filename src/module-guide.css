@@ -90,6 +90,7 @@ html #app :is([data-view="list"], [data-view="table"]) .module-guide-open { gap:
 html #app :is([data-view="list"], [data-view="table"]) .module-guide-meta { margin: 0; padding: 0; }
 html #app :is([data-view="list"], [data-view="table"]) .module-guide-foot { justify-content: flex-end; }
 html #app [data-view="list"] .module-guide-tile p { -webkit-line-clamp: 1; font-size: 13px; }
+html #app [data-view="list"] .module-guide-grid > .view-table-head { display: none; }
 html #app [data-view="table"] .module-guide-grid { gap: 0; --cols: 30px minmax(140px, 1fr) 60px minmax(0, 2fr) 70px; }
 html #app [data-view="table"] .module-guide-grid > .module-guide-tile { padding-block: 6px; border-radius: 0; border-top-width: 0; }
 html #app [data-view="table"] .module-guide-grid > .view-table-head { padding-block: 6px; padding-inline: 13px; border-bottom: 1px solid var(--line); }

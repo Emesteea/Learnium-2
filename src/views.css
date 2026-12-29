@@ -92,7 +92,7 @@ html #app [data-view="grid"] .community-card-footer { padding-top: 6px; }
 html #app [data-view="grid"] .community-copied { margin-top: 6px; }
 html #app [data-view="grid"] .community-card .view-details { margin-top: 10px; }
 
-html #app :is([data-view="list"], [data-view="table"]) .community-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; --cols: minmax(0, 1fr) 200px 310px; }
+html #app :is([data-view="list"], [data-view="table"]) .community-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; --cols: minmax(0, 1fr) 200px 270px; }
 html #app :is([data-view="list"], [data-view="table"]) .community-grid > :is(.community-card, .view-table-head) { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 4px 12px; padding: 8px 12px; }
 html #app :is([data-view="list"], [data-view="table"]) .community-card-top { grid-area: 1 / 1; justify-content: flex-start; align-items: center; flex-wrap: wrap; margin: 0; }
 html #app :is([data-view="list"], [data-view="table"]) .community-card-open { grid-area: 2 / 1; min-width: 0; }
@@ -102,7 +102,7 @@ html #app :is([data-view="list"], [data-view="table"]) .community-card-footer { 
 html #app :is([data-view="list"], [data-view="table"]) .community-copied { grid-column: 1; margin: 0; }
 html #app :is([data-view="list"], [data-view="table"]) .community-card .community-tags { display: none; }
 html #app [data-view="list"] .community-card-open p { -webkit-line-clamp: 1; }
-html #app [data-view="table"] .community-grid { --cols: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr) 310px; gap: 0; }
+html #app [data-view="table"] .community-grid { --cols: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr) 270px; gap: 0; }
 html #app [data-view="table"] .community-card { border-radius: 0; border-width: 0 1px 1px; }
 html #app [data-view="table"] .community-card[data-origin="official"] { border-left: 4px solid var(--official); }
 html #app [data-view="table"] .community-card-open p { display: none; }
@@ -280,8 +280,11 @@ html #app .quick-open:is(:hover, :focus-visible), html #app .selectable .quick-o
 html #app [data-view="grid"] .card-top-actions .quick-open, html #app :is([data-view="list"], [data-view="table"]) .challenge-card-footer .quick-open { display: none; }
 html #app [data-view="grid"] .challenge-card-footer { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 html #app [data-view="grid"] .challenge-card-footer .quick-open { margin: 0; }
-html #app [data-view="grid"] .community-card-footer { flex-wrap: wrap; }
-html #app [data-view="grid"] .community-card-tools { margin-left: auto; }
+html #app [data-view="grid"] .community-card-footer { flex-wrap: wrap; gap: 4px; }
+html #app [data-view="grid"] .community-card-tools { gap: 2px; margin-left: auto; }
+html #app [data-view="grid"] .community-card-tools .quick-open { margin-right: 2px; }
+html #app [data-view="grid"] .community-card-tools .quick-open svg { display: none; }
+html #app [data-view="grid"] .community-card-tools .view-expand { width: 24px; }
 html #app [data-view="grid"] .syllabus-main .entry-actions .quick-open { margin-right: auto; }
 html #app [data-view="grid"] .is-selecting .syllabus-main .entry-actions { padding-left: 24px; }
 html #app [data-view="grid"] .is-selecting .syllabus-main .entry-actions .quick-open span { display: none; }
@@ -305,3 +308,4 @@ html #app [data-view="table"] .syllabus-main .entry-actions .icon-button { width
 html #app [data-view="table"] .syllabus-main .quick-open:has(span) svg { display: none; }
 @container syllabus (max-width: 520px) { html #app [data-view="table"] .syllabus-main .quick-open:has(span) svg { display: block; } }
 @media (max-width: 760px) { html #app [data-view="table"] .syllabus-main .entry-actions .icon-button { width: 36px; } }
+html #app [data-view="list"] .community-grid > .view-table-head { display: none; }

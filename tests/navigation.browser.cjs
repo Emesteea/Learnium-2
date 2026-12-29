@@ -192,6 +192,7 @@ const SHOTS = process.env.NAV_SHOTS;
     for (const name of ['grid', 'table', 'list']) {
       await view(name);
       await fits(name);
+      assert.equal(await page.locator('.module-guide-grid > .view-table-head').isVisible(), name === 'table');
       await shot(`04-modules-${name}`);
     }
     await page.click('[data-module-tile="chess"]');
