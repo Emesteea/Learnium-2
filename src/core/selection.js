@@ -437,6 +437,8 @@ function rowMenu(row, at) {
   const box = row.querySelector('input[type="checkbox"]');
   const actions = rowActions(row);
   const open = link?.matches('a[href]') && !actions.some((node) => node.getAttribute('href') === link.getAttribute('href'));
+  const person = !open && !actions.length && row.querySelector('[data-admin-user]');
+  if (person) return showMenu([{ label: `View ${person.textContent.trim()}`, run: () => person.click() }], at);
   return showMenu([
     open && { label: 'Open', key: 'Enter', run: () => link.click() },
     box && !box.disabled && { label: box.checked ? 'Deselect' : 'Select', run: () => box.click() },
