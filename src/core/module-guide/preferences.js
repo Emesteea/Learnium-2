@@ -13,8 +13,8 @@ export const SETTINGS = [
     option('outline', 'Outline only', 'Create only the structure of the course.', { only: 'challenge' }),
   ] },
   { id: 'approach', label: 'Approach', options: [
-    option('mixed', 'Mixed', 'Combine explanation, examples, and practice in each topic.'),
-    option('theory', 'Theory first', 'Explain concepts and principles thoroughly before applying them.'),
+    option('mixed', 'Mixed', 'Combine explanation, examples, and practice for each idea.'),
+    option('theory', 'Theory first', 'Explain each concept and its principles thoroughly before I apply that concept.'),
     option('handson', 'Hands-on', 'Keep explanations brief and let me learn mainly by doing tasks.'),
     option('examples', 'Example-led', 'Start from concrete worked examples and draw the general idea out of them.'),
     option('problems', 'Problem-solving', 'Open each topic with a problem and teach the ideas needed to solve it.'),
@@ -31,7 +31,7 @@ export const SETTINGS = [
     option('long', 'Long', 'Create about 6 units.', { topic: 'Create 5 to 6 lessons.' }),
   ] },
   { id: 'practice', label: 'Practice', options: [
-    option('light', 'Light', 'Add a little practice, about one short activity per unit.', { topic: 'Add one short practice activity.' }),
+    option('light', 'Light', 'Add a little practice, about one short activity per unit, placed beside the idea it practises.', { topic: 'Add one short practice activity.' }),
     option('moderate', 'Moderate', 'Add a practice activity for each main idea.'),
     option('heavy', 'Heavy', 'Add varied practice after every lesson, mixing quizzes, flashcards, exercises, and suitable specialised tools.'),
     option('none', 'None', 'Do not add quizzes, flashcards, or exercises.'),

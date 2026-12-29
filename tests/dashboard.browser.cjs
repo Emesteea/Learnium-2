@@ -19,7 +19,7 @@ const SHOTS = process.env.DASHBOARD_SHOTS;
     const shot = async (name) => { if (SHOTS) { await page.waitForTimeout(350); await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); } };
     const add = (list) => page.evaluate(async ([base, items]) => {
       const load = (path) => import(/* @vite-ignore */ `${base}src/${path}`);
-      const { exampleChallenge } = await load('core/module-guide/template.js');
+      const { exampleChallenge } = await load('../tests/helpers/sample-challenge.mjs');
       const { prepareChallengeImport, saveChallengeImport } = await load('core/module-guide/import.js');
       const { default: modules } = await load('modules/registry.js');
       const { put } = await load('core/db.js');

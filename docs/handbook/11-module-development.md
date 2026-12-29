@@ -1,6 +1,6 @@
 # Module development
 
-Use the [module template](../../templates/module/) to develop a discipline module as an interactive syllabus. The template uses Learnium Core's shared syllabus, also used by Chess, General, Web Development, and Rubik's Cube. Read [Design and modules](05-design-and-modules.md) for the design rules and [Shared utilities and components](10-shared-utilities.md) for reusable code.
+Use the [module template](../../templates/module/) to develop a discipline module as an interactive syllabus. The template uses Learnium Core's shared syllabus, also used by Chess, General, Web Development, and Rubik's Cube. Read [Design and modules](05-design-and-modules.md) for the design rules and [Shared utilities and components](10-shared-utilities.md) for reusable code. Design every tool with [the Book Philosophy](01-product-overview.md#the-book-philosophy) in mind, so that it fits into a continuous flow of explanation, examples, and practice.
 
 ## Files and integration
 
@@ -44,6 +44,7 @@ Before registering a module, confirm that:
 - [ ] Discipline-specific features are Specialised Tools.
 - [ ] The `community` adapter lists the module's Specialised Tools.
 - [ ] The module's `guide` describes the module and includes an AI template example for every Specialised Tool.
+- [ ] The module's tools and AI template guidance follow [the Book Philosophy](01-product-overview.md#the-book-philosophy), and its `guide` has a `studyFlow`.
 
 ## Shared interactive syllabus
 
@@ -126,10 +127,12 @@ Each module keeps its guide in `src/modules/<module-id>/guide.js`. Core renders 
 | `sources` | Optional. Kinds of reliable sources the assistant should prefer. |
 | `presets`, `preferenceText` | Optional. Extra template presets, and replacement wording keyed as `setting.option`. See `src/core/module-guide/preferences.js`. |
 | `examples` | Optional discipline-themed replacements for shared tool examples. |
+| `studyFlow` | One phrase describing a typical teaching cycle in this discipline. Core adds it to the Book Philosophy instructions. |
+| `exampleFlow` | Optional order of the example entries. A string uses the next example of that type, and an object with a `type` adds an extra entry. Place every example once and interleave lessons with activities. Without it, Core uses a default order. |
 
 Each tool entry has a `description`, `rules` explaining its fields, an `example` using the fields the tool saves, and a `normalize(entry)` function that validates an imported entry and returns the fields to save. Use `moreExamples` for additional variants. `normalize()` may fill in internal defaults, such as file identifiers, so the example can stay simple. Helpers in `src/core/module-guide/fields.js` produce readable validation errors.
 
-Core supplies the shared prompt and the examples for Common Tools and Quiz & Practice Tools. Reference is omitted because an AI assistant cannot attach files. Core builds both the full-challenge and single-topic prompts from shared instructions, the module's guide, and the preferences in `preferences.js`. The prompt asks for research, complete lessons, and a **Sources** note, and it ends with a **Next steps** entry that lists anything the learner should add by hand. The example challenge places lessons in a nested Item, specialised tools in their own nested Item when the module has them, and practice tools in a further nested Item, then adds a second top-level Item. The generated file uses the existing export format (`chess-notebook-backup`, version 1). `src/core/module-guide/import.js` checks the structure, assigns new identifiers, and adds the challenge to the current profile after the user confirms its details. Exporting an Item reuses the module's `community` adapter, so fields missing from that adapter are not exported. Chess templates also ask the assistant to add comments on moves when they explain an idea.
+Core supplies the shared prompt and the examples for Common Tools and Quiz & Practice Tools. Reference is omitted because an AI assistant cannot attach files. Core builds both the full-challenge and single-topic prompts from shared instructions, the module's guide, and the preferences in `preferences.js`. The prompt asks for research, complete lessons, and a **Sources** note, and it ends with a **Next steps** entry that lists anything the learner should add by hand. Every prompt has a **Book Philosophy** section, following [the principle](01-product-overview.md#the-book-philosophy). It asks the assistant to organise Items by subject and to teach one idea at a time, with its examples and practice beside it, in one uninterrupted study order. Preferences change how each cycle starts and how much practice it has, but cannot override interleaving. Both examples show this mixed sequence inside a single Item; the example challenge nests that Item in a unit and adds a second top-level Item. Browser tests that need sample content use the fixed layout in `tests/helpers/sample-challenge.mjs`. The generated file uses the existing export format (`chess-notebook-backup`, version 1). `src/core/module-guide/import.js` checks the structure, assigns new identifiers, and adds the challenge to the current profile after the user confirms its details. Exporting an Item reuses the module's `community` adapter, so fields missing from that adapter are not exported. Chess templates also ask the assistant to add comments on moves when they explain an idea.
 
 Each module's full AI template must be previewable in **Import a challenge**. The importer finds the challenge JSON even when the pasted text includes the surrounding instructions, including braces used in examples.
 

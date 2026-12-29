@@ -451,3 +451,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `preferences.js` defines each option once and `buildPrompt()` assembles the prompt. Item files use the distinct `learnium-2-item` format, and exports reuse the Community content adapters to validate untrusted files and drop progress.
 - **Verification:** Unit tests, the frontend build, and browser checks with `tests/item-transfer.browser.cjs` and related tests.
 - **References:** Branch `cursor/046-ai-templates-and-item-transfer-e681`.
+
+## 2026-12-29 — Recorded the Book Philosophy and the Study and Prepare direction
+
+- **Changes:** Documented the Book Philosophy as a founding product principle, with pointers in the history, design, module, and glossary pages, `README.md`, `AGENTS.md`, and a dated note above the original text of the Chess blueprint. Recorded the future direction of separate Study and Prepare modes. AI templates for every module now include a Book Philosophy section, and their examples interleave lessons, demonstrations, and practice.
+- **Decisions and reasons:** The owner described the interactive textbook as one of the main inspirations for the application and a reason for its flexible syllabus. AI-generated material should not separate theory from practice. For future mobile design, the owner wants phones to focus on learning, practice, and revision, with preparation on separate pages reached through a mode switch. That redesign was postponed.
+- **Alternatives considered:** Making phones study-only, with no way to prepare content.
+- **Techniques:** `buildPrompt()` adapts the teaching cycle to the chosen approach and amount of practice. Module guides add `studyFlow` and `exampleFlow`. The import format is unchanged. Browser tests that seeded content from the old example now use `tests/helpers/sample-challenge.mjs`.
+- **Verification:** Unit tests, the frontend build, and browser checks of the module guide, Item transfer, and the sample content.
+- **References:** Branch `cursor/047-book-philosophy-e681`.

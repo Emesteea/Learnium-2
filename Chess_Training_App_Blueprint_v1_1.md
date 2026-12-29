@@ -1,5 +1,7 @@
 > **Historical document.** This blueprint describes the earlier Chess Notebook application. For the current Learnium 2 project, see the [Learnium 2 handbook](docs/handbook/README.md).
 
+> **Note added 29 December 2026: the idea behind this blueprint.** One of the main inspirations for this application was an advanced, interactive chess book. The reader would study the theory, explore annotated moves, solve puzzles, replay master games, and set up positions to analyse, all within the same book. The flexible, learner-controlled syllabus described below was designed with that in mind. This idea is now called the Book Philosophy and applies to every discipline in Learnium 2; see [the Book Philosophy](docs/handbook/01-product-overview.md#the-book-philosophy). The original text below is unchanged.
+
 # Personal Chess Training App
 ## Product and Engineering Blueprint v1.1
 

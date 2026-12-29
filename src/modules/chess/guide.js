@@ -139,6 +139,14 @@ export const chessGuide = {
     'Every FEN must be a legal position and every move must be legal in standard algebraic notation. Prefer well-known positions and games you are confident about.',
     'Add comments on moves when necessary. Put each comment in curly braces immediately after the move, as shown in the example data. Comment only when the comment explains an idea, a plan, or a mistake.',
   ],
+  studyFlow: 'a lesson on one idea, a diagram that shows it, an annotated line or game to follow, puzzles on the same idea, then a short review.',
+  exampleFlow: [
+    'lesson', 'line', 'quiz', 'exercise', 'game',
+    { type: 'lesson', title: 'The back rank', content: '<h2>When the king has no escape</h2><p>The Opera Game ended with a rook mate on the back rank. A king behind three unmoved pawns can be trapped when a rook or queen reaches that rank.</p><h3>Example</h3><p>Moving one pawn in front of the king, such as h2 to h3, gives it an escape square.</p>' },
+    'note', 'puzzle',
+    { type: 'lesson', title: 'Kings in the endgame', content: '<h2>The opposition</h2><p>Once most pieces are gone, the king becomes an active piece. When the kings face each other with one square between them, the side that has to move must usually give way.</p>' },
+    'diagram', 'flashcards',
+  ],
   examples: {
     lesson: { title: 'Opening principles', content: '<h2>Opening principles</h2><p>The opening is the first phase of the game. Bring your pieces into play, fight for the centre, and keep the king safe.</p><h3>Key points</h3><ul><li>Control the centre with pawns and pieces.</li><li>Develop knights and bishops before moving the same piece twice.</li><li>Castle early so the king leaves the centre.</li></ul><h3>Example</h3><p>After 1. e4 e5 2. Nf3, White has taken the centre and developed a knight. The next useful steps are to develop the other minor pieces and castle.</p>' },
     note: { title: 'Before every move', content: '<p>Before you move, check for checks, captures, and threats. Ask what the opponent threatens, then choose a move that answers it or improves your position.</p>' },

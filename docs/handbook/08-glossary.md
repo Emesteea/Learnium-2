@@ -5,6 +5,7 @@
 | **Account / Learnium account** | The account created when a user signs in with Google. Stored in Cloudflare D1, it owns the user's profiles, optional Google Drive connection, Community activity, feedback, and administrative permissions. |
 | **Activity** | An entry or view in which the learner reads, practises, or uses a specialised tool. |
 | **Backup** | A downloadable or automatically saved JSON copy of one or more profiles. |
+| **Book Philosophy** | The founding goal of making Learnium work like an interactive textbook, with explanation, examples, practice, and revision in one flow. See [Product overview](01-product-overview.md#the-book-philosophy). |
 | **Challenge** | An individual learning programme within a profile, assigned to one discipline module. |
 | **Change pack** | A Google Drive file containing a batch of changed records uploaded by synchronisation. |
 | **Chess Notebook** | The standalone chess application on which Learnium 2 was built. Some internal database and backup identifiers retain its name for compatibility. |

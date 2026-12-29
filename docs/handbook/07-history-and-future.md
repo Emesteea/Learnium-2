@@ -4,6 +4,10 @@
 
 Learnium's design changed considerably as the project developed. This page summarises that evolution to explain why the current application is structured as it is. Earlier plans are historical references; the current Learnium 2 application is the basis for further development. See [Development history](09-development-history.md) for dated entries and links to pull requests.
 
+### The inspiration: an interactive book
+
+One of the ideas that most inspired the owner to build this application was an advanced, interactive textbook. In a chess book of that kind, the reader could study the theory, explore annotated moves, solve puzzles, and replay master games within the book itself. The syllabus was designed to be flexible from the start so that material of every kind could be arranged in this way. The idea carried over from chess to every discipline and is recorded as [the Book Philosophy](01-product-overview.md#the-book-philosophy).
+
 ### 1. A structured chess challenge
 
 The project began with a personal goal of spending a year improving at chess through a structured curriculum and regular practice. The aim was to keep learning materials, exercises, and progress together.
@@ -28,6 +32,7 @@ General's syllabus became the shared syllabus in Core, establishing a common des
 
 ## Ideas retained
 
+- [The Book Philosophy](01-product-overview.md#the-book-philosophy): learning material arranged like an interactive textbook.
 - A shared platform with independent discipline modules.
 - Challenges as separate learning programmes, each assigned to one module.
 - Flexible, learner-created syllabi with nested Items.
@@ -56,6 +61,8 @@ The standalone Chess Notebook and General Learning Notebook remain separate appl
 
 These are possibilities recorded during development. They are not implemented features or committed requirements.
 
+- **Separate Study and Prepare modes:** the owner's direction for future mobile design. See [Design and modules](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes).
+- **The interactive book:** possible steps towards a continuous reading and practice experience. See [Design and modules](05-design-and-modules.md#future-direction-the-interactive-book).
 - **Mathematics and Music:** both are listed as planned disciplines and can be created from the module template.
 - **More profiles:** the profile limit can be increased or removed, potentially as part of a future paid plan. No payment system exists.
 - **Additional cube variants:** Rubik's Cube currently implements only 3×3. Its stored data includes a puzzle identifier, and puzzle-specific logic is kept in `puzzles/`, leaving room for other variants.

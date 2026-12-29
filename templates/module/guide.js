@@ -44,5 +44,8 @@ export const guide = {
     'Write complete lessons with an explanation, a short example, and what the learner should notice.',
     'Place each specialised tool in the same Item as the lesson it practises.',
   ],
+  // A typical teaching cycle for this discipline, added to the Book Philosophy instructions.
+  studyFlow: 'a lesson with an example, an Interactive Practice on the same idea, a short quiz, then a review.',
+  // Optional: `exampleFlow` sets the order of the example entries. See docs/handbook/11-module-development.md.
   tools: specialisedGuides(SPECIALISED_TYPES, tools),
 };

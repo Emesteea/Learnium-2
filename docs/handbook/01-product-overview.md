@@ -4,6 +4,8 @@
 
 Learnium 2 helps people pursue structured, long-term learning across different subjects. A learner can collect study material, organise it into a curriculum, practise it, and see what they have completed, all in one place.
 
+One of the founding goals of Learnium is to make learning feel like reading an advanced, interactive textbook, in which explanation, examples, and practice flow together. This goal is called [the Book Philosophy](#the-book-philosophy).
+
 The project began as a way to organise a year of serious chess study. The same need exists in other subjects: lessons, notes, files, exercises, and practice results are often scattered across documents and websites. Learnium brings them together while allowing each discipline to have the tools it needs. Chess needs a chessboard and game notation; programming needs a code editor; other subjects may need quizzes, flashcards, or reading material.
 
 Learnium 2 is free to use and is designed to operate without paid services. It is available at [https://emesteea.github.io/Learnium-2/](https://emesteea.github.io/Learnium-2/) and can also run locally.
@@ -36,6 +38,29 @@ A module and a challenge are different things. For example, the Chess module is 
 
 ## Product principles
 
+### The Book Philosophy
+
+The Book Philosophy is one of the most basic goals of Learnium and one of the main ideas that inspired its owner to build the application. Use it whenever you improve a tool, create a new one, or shape how learning material is organised.
+
+**The idea.** A good textbook teaches in a cycle. It explains the theory, gives examples, adds diagrams or anything else that makes the idea clearer, and asks questions. The reader then practises, takes notes, revises, and repeats the cycle with the next idea. Learnium aims to be an advanced version of that book, one that interacts with the reader.
+
+**An example.** In an interactive chess book, the reader studies some theory and follows an annotated line of moves. They can analyse and explore that line, solve the puzzles that follow, replay a master's game, and set up a position to explore, all as part of the same book. The same ambition applies to every discipline. A programming book lets the reader run and change its code, and a cube book lets them watch and perform its moves.
+
+**What this means for Learnium:**
+
+- **Mix explanation and practice.** Follow each idea with its own examples and practice. Do not pile all the theory in one place and all the practice in another.
+- **Support an uninterrupted study flow.** Material should be well planned and in a sensible order, so that the learner can move through it from start to finish.
+- **Keep the system flexible.** Nested Items, freely ordered entries, and specialised tools beside shared ones exist largely to make this kind of book possible. The teaching cycle is guidance. Learners remain free to organise their material as they wish, as described under [Learner-controlled syllabi](#learner-controlled-syllabi).
+- **Apply it to every module.** Each discipline expresses the cycle with its own tools.
+
+When designing or changing a tool, ask:
+
+1. Which part of the cycle does it serve: explaining, showing, checking, practising, note-taking, or revising?
+2. Does it sit naturally beside the explanation it belongs to?
+3. Can the learner move smoothly from it to the next step?
+
+Today, the flexible syllabus supports this arrangement and the [AI templates](11-module-development.md#module-guide-and-ai-template) ask for it explicitly. Each activity still opens on its own page. Ideas for bringing them closer together are in [Future direction: the interactive book](05-design-and-modules.md#future-direction-the-interactive-book).
+
 ### One platform, specialised disciplines
 
 Shared responsibilities belong to Core. Every discipline uses the same challenge management, storage, backup, and synchronisation services. Discipline-specific learning tools stay inside their modules. This keeps the application consistent and allows new disciplines to be added without rebuilding the platform.
@@ -58,7 +83,7 @@ Users can download their data at any time. Data integrity and recovery are centr
 
 ### Simple, consistent, and extensible
 
-The interface is designed for beginners, with familiar controls, clear feedback, and support for desktop and mobile screens. The code is a single application written in vanilla JavaScript. New features should reuse existing services and avoid unnecessary layers of abstraction.
+The interface is designed for beginners, with familiar controls, clear feedback, and support for desktop and mobile screens. The code is a single application written in vanilla JavaScript. New features should reuse existing services and avoid unnecessary layers of abstraction. Future mobile design should follow the [separate Study and Prepare modes](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes).
 
 ## Available disciplines
 
