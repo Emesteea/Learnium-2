@@ -84,7 +84,7 @@ const ctx = {
 };
 
 function footer() {
-  return `<footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
+  return `<footer class="site-footer"><nav aria-label="Help and policies"><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
 }
 
 function tabs(active) {
@@ -341,10 +341,10 @@ async function renderDiscover(content, alive, section = 'discover') {
         const communityItems = (community?.items || []).slice(0, 6);
         items = [...officialItems, ...communityItems];
         if (officialItems.length) {
-          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a href="#/community/official">View all official →</a>')}<div class="community-grid">${officialItems.map(card).join('')}</div></section>`;
+          html += `<section class="community-section community-official-section" data-browse-section="official">${officialHeading('<a class="button button-secondary button-small" href="#/community/official">View all official</a>')}<div class="community-grid">${officialItems.map(card).join('')}</div></section>`;
         }
         if (community && (communityItems.length || !filtered)) {
-          html += `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><div class="community-actions"><span class="small-muted">${count(community.total)}</span>${community.total > communityItems.length ? '<a href="#/community/challenges">View all community challenges →</a>' : ''}</div></div>
+          html += `<section class="community-section" data-browse-section="community"><div class="community-section-heading"><h2>Community challenges</h2><div class="community-actions"><span class="small-muted">${count(community.total)}</span>${community.total > communityItems.length ? '<a class="button button-secondary button-small" href="#/community/challenges">View all community challenges</a>' : ''}</div></div>
             ${communityItems.length ? `<div class="community-grid" data-main-grid>${communityItems.map(card).join('')}</div>` : empty('community')}</section>`;
         }
       }

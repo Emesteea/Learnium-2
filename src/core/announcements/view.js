@@ -91,7 +91,7 @@ function shell(container, route) {
     ${route.page === 'feed' ? `<div class="page-heading-row"><div><div class="eyebrow">From the Learnium team</div><h1>Announcements</h1><p class="page-lede">News, updates, and important information about Learnium.</p></div></div>` : ''}
     ${legacy ? '<div class="community-notice" role="status">Showing existing announcements. Media, interactions, and new publishing options will be available after the Learnium service is updated.</div>' : ''}
     <div data-announcement-content></div>
-    <footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
+    <footer class="site-footer"><nav aria-label="Help and policies"><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a class="button button-secondary button-small" href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
   return container.querySelector('[data-announcement-content]');
 }
 
@@ -239,7 +239,7 @@ function feedCard(a) {
     <div class="announcement-card-footer">
       ${interactive ? `<div data-reactions="${esc(a.id)}">${reactionsHtml(a, true)}</div>` : '<span></span>'}
       <div class="community-actions">
-        ${interactive && a.commentsEnabled ? `<a href="${announcementLink(a.id)}">${Number(a.comments || 0)} ${a.comments === 1 ? 'comment' : 'comments'}</a>` : ''}
+        ${interactive && a.commentsEnabled ? `<a class="button button-secondary button-small" href="${announcementLink(a.id)}">${Number(a.comments || 0)} ${a.comments === 1 ? 'comment' : 'comments'}</a>` : ''}
         ${markReadButton(a)}
         <a class="button button-secondary button-small" href="${announcementLink(a.id)}">Read announcement</a>
       </div>
