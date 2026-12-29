@@ -58,7 +58,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`, with `#/admin/challenge/<id>` and `#/admin/announcements` inside it. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
@@ -128,7 +128,8 @@ Learnium-2/
 | `challenge-data.js` | Selecting, measuring, and copying the records belonging to challenges |
 | `challenge-restore.js` | Restoring exported challenges alongside existing data |
 | `google-icon.js` | Google logo used by sign-in buttons |
-| `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, and announcements |
+| `app-services.js` | Startup check of the signed-in account's role, synchronisation of public profile names, notification counts, and announcements |
+| `notifications.js` | Personal notifications and the panel shared with the administration bell |
 | `announcements/` | Announcement feed, composer, interactions, moderation, and unread counts |
 | `analytics.js` | Batched usage statistics and the browser's opt-out setting |
 | `dom.js` | Shared rendering, dialogs, confirmation prompts, and notifications |

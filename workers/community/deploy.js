@@ -808,7 +808,10 @@ async function attachLegacyIdentity(db, account, driveId) {
 				["announcement_reactions", "user_id"],
 				["announcement_votes", "user_id"],
 				["announcement_comments", "user_id"],
-				["announcement_reports", "reporter_id"]
+				["announcement_reports", "reporter_id"],
+				["community_notifications", "user_id"],
+				["community_notifications", "actor_id"],
+				["admin_inbox_seen", "user_id"]
 			];
 			const statements = [];
 			for (const [table, column] of columns) {
@@ -1653,7 +1656,7 @@ function deleteAnnouncementData(target) {
 	];
 }
 function createAnnouncementService(h) {
-	const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload } = h;
+	const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload, notify } = h;
 	const requireUser = (user) => {
 		if (!user) fail(401, "sign_in_required", "Sign in with Google to interact with announcements.");
 		if (user.suspended) fail(403, "suspended", "Your Community account is suspended.");
@@ -2755,12 +2758,23 @@ function createAnnouncementService(h) {
 			await readableAnnouncement(db, c.announcement_id, user);
 			const answer = str(body.answer, "Answer", 2e3);
 			await limit(db, user, "announcement-answers", 60);
-			await db.batch([[
-				"UPDATE announcement_comments SET answer=?, answered_at=? WHERE id=?",
-				answer,
-				answer ? time : null,
-				c.id
-			], audit(user, "announcement-answer", "announcement", c.announcement_id)]);
+			await db.batch([
+				[
+					"UPDATE announcement_comments SET answer=?, answered_at=? WHERE id=?",
+					answer,
+					answer ? time : null,
+					c.id
+				],
+				audit(user, "announcement-answer", "announcement", c.announcement_id),
+				...answer && !c.answer ? [[
+					"DELETE FROM community_notifications WHERE user_id=? AND kind='answer' AND ref_id=?",
+					c.user_id,
+					c.id
+				], ...notify(c.user_id, user.id, "answer", {
+					target: c.announcement_id,
+					ref: c.id
+				})] : []
+			]);
 			return json({ ok: true });
 		}
 		if (action === "report") {
@@ -2986,7 +3000,7 @@ function createAnnouncementService(h) {
 		hideMedia
 	};
 }
-var PAGE = 20;
+var PAGE$1 = 20;
 var CATEGORIES$1 = [
 	"comments",
 	"reactions",
@@ -3000,7 +3014,7 @@ var SOURCES = [
 	"official",
 	"announcements"
 ];
-var ANNOUNCEMENT_TITLE = "COALESCE(NULLIF(a.title, ''), NULLIF(substr(a.body, 1, 80), ''), 'Untitled announcement')";
+var ANNOUNCEMENT_TITLE$1 = "COALESCE(NULLIF(a.title, ''), NULLIF(substr(a.body, 1, 80), ''), 'Untitled announcement')";
 var COMMENT_SOURCES = {
 	community: {
 		table: "community_comments",
@@ -3029,7 +3043,7 @@ function createActivityService(h) {
         FROM community_comments c JOIN community_users u ON u.id=c.user_id
         LEFT JOIN community_listings l ON l.id=c.listing_id`;
 		return `SELECT c.id, c.user_id, c.announcement_id AS target_id, c.body, c.deleted, c.created_at, c.updated_at,
-      c.kind, c.answer, 'announcements' AS source, CASE WHEN a.id IS NULL THEN 'Deleted announcement' ELSE ${ANNOUNCEMENT_TITLE} END AS title,
+      c.kind, c.answer, 'announcements' AS source, CASE WHEN a.id IS NULL THEN 'Deleted announcement' ELSE ${ANNOUNCEMENT_TITLE$1} END AS title,
       CASE WHEN a.id IS NULL THEN 'deleted' WHEN a.enabled=1 THEN 'published' ELSE 'unpublished' END AS target_status,
       ${authorSql("announcement-comment", "c")} AS shown_name, ${announcementAnonymous} AS anonymous,
       (SELECT COUNT(*) FROM announcement_reports r WHERE r.comment_id=c.id AND r.status='open') AS open_reports
@@ -3120,7 +3134,7 @@ function createActivityService(h) {
 	}
 	const userColumns = `u.role, u.suspended, u.google_id, ${actualNameSql("u")} AS account_name`;
 	async function collect(db, queries, page) {
-		const limit = page * PAGE + 1;
+		const limit = page * PAGE$1 + 1;
 		const merged = (await Promise.all(queries.map(async ({ sql, args, tag }) => {
 			return (await db.all(`${sql} ORDER BY s.created_at DESC, s.id DESC LIMIT ?`, ...args, limit)).map((row) => ({
 				...row,
@@ -3128,8 +3142,8 @@ function createActivityService(h) {
 			}));
 		}))).flat().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id)));
 		return {
-			rows: merged.slice((page - 1) * PAGE, page * PAGE),
-			hasMore: merged.length > page * PAGE
+			rows: merged.slice((page - 1) * PAGE$1, page * PAGE$1),
+			hasMore: merged.length > page * PAGE$1
 		};
 	}
 	function commentView(row, user, env) {
@@ -3226,7 +3240,7 @@ function createActivityService(h) {
 				"reactions",
 				"announcements",
 				`SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id, r.reaction AS kind, '' AS body,
-        'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
+        'announcements' AS source, ${ANNOUNCEMENT_TITLE$1} AS title, 'published' AS target_status, r.created_at, NULL AS shown_name, 0 AS anonymous
         FROM announcement_reactions r ${announcement("r")}`
 			],
 			[
@@ -3247,7 +3261,7 @@ function createActivityService(h) {
 				"polls",
 				"announcements",
 				`SELECT v.announcement_id || ':' || v.block_id || ':' || v.user_id AS id, v.user_id, v.announcement_id AS target_id,
-        'vote' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, v.created_at,
+        'vote' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE$1} AS title, 'published' AS target_status, v.created_at,
         NULL AS shown_name, 0 AS anonymous, v.block_id
         FROM announcement_votes v ${announcement("v")}`
 			],
@@ -3255,7 +3269,7 @@ function createActivityService(h) {
 				"reads",
 				"announcements",
 				`SELECT r.announcement_id || ':' || r.user_id AS id, r.user_id, r.announcement_id AS target_id,
-        'read' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE} AS title, 'published' AS target_status, r.read_at AS created_at,
+        'read' AS kind, '' AS body, 'announcements' AS source, ${ANNOUNCEMENT_TITLE$1} AS title, 'published' AS target_status, r.read_at AS created_at,
         NULL AS shown_name, 0 AS anonymous
         FROM announcement_reads r ${announcement("r")}`
 			]
@@ -3383,7 +3397,7 @@ function createActivityService(h) {
 			"restore",
 			"remove"
 		].includes(action)) bad("Choose a valid comment action.");
-		if (!Array.isArray(body.items) || !body.items.length || body.items.length > PAGE) bad(`Select between 1 and ${PAGE} comments.`);
+		if (!Array.isArray(body.items) || !body.items.length || body.items.length > PAGE$1) bad(`Select between 1 and ${PAGE$1} comments.`);
 		const reason = str(body.reason, "Reason", 1e3);
 		const seen = /* @__PURE__ */ new Set();
 		const statements = [];
@@ -3484,6 +3498,327 @@ function createActivityService(h) {
 			if (method === "GET" && parts.length === 4) return commentHistory(ctx, parts[2], parts[3]);
 		}
 		fail(404, "not_found", "Unknown administration action.");
+	};
+}
+// workers/community/notifications.js
+var ANNOUNCEMENT_TITLE = "COALESCE(NULLIF(a.title, ''), NULLIF(substr(a.body, 1, 80), ''), 'Untitled announcement')";
+var DAY = 864e5;
+var PAGE = 20;
+var excerpt = (text, max = 160) => {
+	const value = String(text || "").replace(/\s+/g, " ").trim();
+	return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+};
+function notificationCleanup(userId) {
+	return [
+		[
+			"DELETE FROM community_notifications WHERE user_id=? OR target_id IN (SELECT id FROM community_listings WHERE owner_id=?)",
+			userId,
+			userId
+		],
+		["DELETE FROM community_notifications WHERE actor_id=? AND kind IN ('like','comment','reply')", userId],
+		["UPDATE community_notifications SET actor_id='' WHERE actor_id=?", userId],
+		["DELETE FROM admin_inbox_seen WHERE user_id=?", userId]
+	];
+}
+function createNotificationService(h) {
+	const { fail, bad, now, id, json, str, bodyOf, pageOf, authorSql, isOwner, isAdmin, canModerate, isStaff } = h;
+	let cleanedOn = "";
+	const expiry = () => (/* @__PURE__ */ new Date(Date.now() - 90 * DAY)).toISOString();
+	function notify(userId, actorId, kind, { target = "", ref = "", detail = "" } = {}) {
+		if (!userId || userId === actorId) return [];
+		return [[
+			`INSERT OR IGNORE INTO community_notifications (id, user_id, actor_id, kind, target_id, ref_id, detail, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			id(),
+			userId,
+			actorId,
+			kind,
+			target,
+			ref,
+			detail,
+			now()
+		]];
+	}
+	function notifyLike(row, actor) {
+		if (row.owner_id === actor.id) return [];
+		return [[
+			`INSERT INTO community_notifications (id, user_id, actor_id, kind, target_id, ref_id, detail, created_at)
+      SELECT ?, ?, ?, 'like', ?, '', '', ? WHERE NOT EXISTS (SELECT 1 FROM community_notifications
+        WHERE user_id=? AND kind='like' AND target_id=? AND actor_id=?)`,
+			id(),
+			row.owner_id,
+			actor.id,
+			row.id,
+			now(),
+			row.owner_id,
+			row.id,
+			actor.id
+		]];
+	}
+	function listingDecision(row, actor, action, reason = "") {
+		const update = row.pending_content && row.status === "published";
+		const kinds = {
+			approve: update ? "update-approved" : "approved",
+			reject: update ? "update-rejected" : row.status === "rejected" ? "" : "rejected",
+			hide: row.status === "hidden" ? "" : "hidden",
+			restore: "restored",
+			feature: row.featured ? "" : "featured"
+		};
+		return kinds[action] ? notify(row.owner_id, actor.id, kinds[action], {
+			target: row.id,
+			detail: reason
+		}) : [];
+	}
+	function personalSource(user, unreadOnly = false) {
+		const time = now();
+		const readAt = "CASE WHEN n.kind='feedback' THEN fr.read_at ELSE n.read_at END";
+		return {
+			sql: `SELECT MIN(n.id) AS id, n.kind, n.target_id, n.detail, MAX(n.created_at) AS created_at,
+        (${readAt}) IS NOT NULL AS is_read, COUNT(*) AS total,
+        COALESCE(l.title, f.topic, CASE WHEN a.id IS NOT NULL THEN ${ANNOUNCEMENT_TITLE} END, '') AS title,
+        CASE WHEN c.id IS NULL THEN '' ELSE ${authorSql("comment", "c", "cu")} END AS actor,
+        COALESCE(c.body, q.answer, fr.body, '') AS body
+      FROM community_notifications n
+      LEFT JOIN community_listings l ON l.id=n.target_id AND n.kind NOT IN ('answer','feedback','suspended','unsuspended','role')
+      LEFT JOIN community_users lo ON lo.id=l.owner_id
+      LEFT JOIN community_reactions r ON n.kind='like' AND r.listing_id=n.target_id AND r.user_id=n.actor_id AND r.kind='like'
+      LEFT JOIN community_comments c ON n.kind IN ('comment','reply') AND c.id=n.ref_id
+      LEFT JOIN community_users cu ON cu.id=c.user_id
+      LEFT JOIN community_comments parent ON parent.id=c.parent_id
+      LEFT JOIN announcement_comments q ON n.kind='answer' AND q.id=n.ref_id
+      LEFT JOIN community_announcements a ON a.id=q.announcement_id
+      LEFT JOIN community_feedback_replies fr ON n.kind='feedback' AND fr.id=n.ref_id
+      LEFT JOIN community_feedback f ON f.id=fr.feedback_id
+      WHERE n.user_id=? AND n.created_at>=? ${unreadOnly ? `AND (${readAt}) IS NULL` : ""} AND CASE
+        WHEN n.kind IN ('suspended','unsuspended','role') THEN 1
+        WHEN n.kind='feedback' THEN f.id IS NOT NULL
+        WHEN n.kind='answer' THEN q.deleted=0 AND q.answer!='' AND a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)
+          AND a.audience IN ('all','signed-in')
+        WHEN n.kind='like' THEN r.user_id IS NOT NULL AND l.status='published'
+        WHEN n.kind IN ('comment','reply') THEN c.deleted=0 AND cu.suspended=0 AND l.status='published' AND lo.suspended=0
+          AND (c.parent_id IS NULL OR parent.deleted=0)
+        ELSE l.status!='deleted' END
+      GROUP BY CASE WHEN n.kind='like' THEN n.target_id || ':' || COALESCE(n.read_at, '') ELSE n.id END`,
+			args: [
+				user.id,
+				expiry(),
+				time,
+				time
+			]
+		};
+	}
+	async function unreadCount(db, user) {
+		const { sql, args } = personalSource(user, true);
+		const row = await db.first(`SELECT COUNT(*) AS n FROM (${sql})`, ...args);
+		return Number(row.n);
+	}
+	async function personalRoute({ db, user, method, request, url }, parts) {
+		if (parts.length === 1 && method === "GET") {
+			const today = now().slice(0, 10);
+			if (cleanedOn !== today) {
+				cleanedOn = today;
+				await db.run("DELETE FROM community_notifications WHERE created_at < ?", expiry());
+			}
+			const page = pageOf(url);
+			const { sql, args } = personalSource(user);
+			const rows = await db.all(`SELECT * FROM (${sql}) ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, ...args, 21, (page - 1) * PAGE);
+			return json({
+				items: rows.slice(0, PAGE).map((r) => ({
+					id: r.id,
+					kind: r.kind,
+					targetId: r.target_id,
+					title: r.title || "",
+					actor: r.actor || "",
+					body: excerpt(r.body),
+					detail: r.detail,
+					count: Number(r.total),
+					read: Boolean(r.is_read),
+					createdAt: r.created_at
+				})),
+				unread: await unreadCount(db, user),
+				page,
+				hasMore: rows.length > PAGE
+			});
+		}
+		if (parts.length === 2 && parts[1] === "count" && method === "GET") {
+			const feedback = await db.first(`SELECT COUNT(*) AS n FROM community_feedback_replies r JOIN community_feedback f ON f.id=r.feedback_id
+        WHERE f.user_id=? AND r.read_at IS NULL`, user.id);
+			return json({
+				...await counts(db, user),
+				role: user.role,
+				suspended: Boolean(user.suspended),
+				unreadFeedback: Number(feedback.n)
+			});
+		}
+		if (parts.length === 2 && parts[1] === "read" && method === "POST") {
+			const body = await bodyOf(request);
+			const time = now();
+			const feedback = `UPDATE community_feedback_replies SET read_at=? WHERE read_at IS NULL
+        AND feedback_id IN (SELECT id FROM community_feedback WHERE user_id=?)
+        AND id IN (SELECT ref_id FROM community_notifications WHERE user_id=? AND kind='feedback')`;
+			if (body.all === true) await db.batch([[
+				"UPDATE community_notifications SET read_at=? WHERE user_id=? AND read_at IS NULL",
+				time,
+				user.id
+			], [
+				feedback,
+				time,
+				user.id,
+				user.id
+			]]);
+			else {
+				const target = str(body.id, "Notification", 100, { required: true });
+				const row = await db.first("SELECT * FROM community_notifications WHERE id=? AND user_id=?", target, user.id);
+				if (row?.kind === "feedback") await db.run(`${feedback} AND id=?`, time, user.id, user.id, row.ref_id);
+				else if (row?.kind === "like" && !row.read_at) await db.run("UPDATE community_notifications SET read_at=? WHERE user_id=? AND kind='like' AND target_id=? AND read_at IS NULL", time, user.id, row.target_id);
+				else if (row && !row.read_at) await db.run("UPDATE community_notifications SET read_at=? WHERE id=?", time, row.id);
+			}
+			return json({ unread: await unreadCount(db, user) });
+		}
+		fail(404, "not_found", "Unknown notification action.");
+	}
+	function inboxSources(user) {
+		const time = now();
+		const live = "a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)";
+		const sources = [];
+		const add = (group, kind, sql, ...args) => sources.push({
+			group,
+			kind,
+			sql,
+			args
+		});
+		if (canModerate(user)) add("action", "review", `SELECT l.id, l.title, CASE WHEN l.pending_content IS NOT NULL THEN 'update' ELSE '' END AS body, l.id AS target, l.updated_at AS created_at
+        FROM community_listings l WHERE l.status!='deleted' AND (l.status='pending' OR l.pending_content IS NOT NULL)`);
+		if (isAdmin(user)) add("action", "draft", `SELECT a.id, ${ANNOUNCEMENT_TITLE} AS title, '' AS body, a.id AS target, a.updated_at AS created_at
+        FROM community_announcements a JOIN announcement_details d ON d.announcement_id=a.id WHERE a.enabled=0 AND d.state='pending'`);
+		else add("action", "returned", `SELECT a.id, ${ANNOUNCEMENT_TITLE} AS title, d.review_note AS body, a.id AS target, a.updated_at AS created_at
+        FROM community_announcements a JOIN announcement_details d ON d.announcement_id=a.id
+        WHERE a.enabled=0 AND d.state='draft' AND d.review_note!='' AND d.author_id=?`, user.id);
+		if (canModerate(user)) {
+			add("action", "report", `SELECT r.id, COALESCE(l.title, '') AS title, r.reason AS body, r.listing_id AS target, r.created_at
+        FROM community_reports r LEFT JOIN community_listings l ON l.id=r.listing_id WHERE r.status='open'`);
+			add("action", "announcement-report", `SELECT r.id, ${ANNOUNCEMENT_TITLE} AS title, r.reason AS body, a.id AS target, r.created_at
+        FROM announcement_reports r JOIN community_announcements a ON a.id=r.announcement_id WHERE r.status='open'`);
+		}
+		if (isOwner(user)) add("action", "feedback", "SELECT f.id, f.topic AS title, f.body, f.id AS target, f.created_at FROM community_feedback f WHERE f.status='new'");
+		add("action", "question", `SELECT c.id, ${ANNOUNCEMENT_TITLE} AS title, c.body, a.id AS target, c.created_at
+      FROM announcement_comments c JOIN community_announcements a ON a.id=c.announcement_id JOIN community_users u ON u.id=c.user_id
+      WHERE c.kind='question' AND c.answer='' AND c.deleted=0 AND u.suspended=0 AND ${live}`, time, time);
+		if (isOwner(user)) add("service", "file", `SELECT l.id, l.title, f.status AS body, l.id AS target, f.checked_at AS created_at
+        FROM community_file_checks f JOIN community_listings l ON l.id=f.listing_id
+        WHERE f.file_id=l.file_id AND l.status IN ('published','pending') AND f.status IN ('unavailable','unknown')`);
+		return sources;
+	}
+	function activitySources(user, since) {
+		const scope = user.role === "developer" ? "AND l.source='official'" : "";
+		return [
+			{
+				kind: "publication",
+				sql: `SELECT l.id, l.title, '' AS body, l.id AS target, l.created_at FROM community_listings l
+        WHERE l.status='published' AND l.owner_id!=? AND l.created_at>? ${scope}`,
+				args: [user.id, since]
+			},
+			{
+				kind: "comment",
+				sql: `SELECT c.id, l.title, c.body, l.id AS target, c.created_at FROM community_comments c
+        JOIN community_listings l ON l.id=c.listing_id AND l.status!='deleted' JOIN community_users u ON u.id=c.user_id
+        WHERE c.deleted=0 AND u.suspended=0 AND c.user_id!=? AND c.created_at>? ${scope}`,
+				args: [user.id, since]
+			},
+			...canModerate(user) ? [{
+				kind: "announcement-comment",
+				sql: `SELECT c.id, ${ANNOUNCEMENT_TITLE} AS title, c.body, a.id AS target, c.created_at
+        FROM announcement_comments c JOIN community_announcements a ON a.id=c.announcement_id JOIN community_users u ON u.id=c.user_id
+        WHERE c.kind='comment' AND c.deleted=0 AND u.suspended=0 AND c.user_id!=? AND c.created_at>? ${isAdmin(user) ? "" : "AND a.enabled=1 AND a.starts_at<=? AND (a.ends_at IS NULL OR a.ends_at>?)"}`,
+				args: [
+					user.id,
+					since,
+					...isAdmin(user) ? [] : [now(), now()]
+				]
+			}] : [],
+			{
+				kind: "addition",
+				sql: `SELECT r.rowid AS id, l.title, '' AS body, l.id AS target, r.created_at FROM community_reactions r
+        JOIN community_listings l ON l.id=r.listing_id AND l.status!='deleted'
+        WHERE r.kind='added' AND r.user_id!=? AND r.created_at>? ${scope}`,
+				args: [user.id, since]
+			}
+		];
+	}
+	async function seenAt(db, user) {
+		return (await db.first("SELECT seen_at FROM admin_inbox_seen WHERE user_id=?", user.id))?.seen_at || "";
+	}
+	async function tally(db, sources, seen) {
+		const columns = sources.map((s, i) => `(SELECT COUNT(*) || ':' || COALESCE(SUM(created_at > ?), 0) FROM (${s.sql})) AS s${i}`).join(", ");
+		const row = await db.first(`SELECT ${columns}`, ...sources.flatMap((s) => [seen, ...s.args]));
+		return sources.map((s, i) => {
+			const [total, fresh] = String(row[`s${i}`]).split(":").map(Number);
+			return {
+				...s,
+				total,
+				fresh
+			};
+		});
+	}
+	async function counts(db, user) {
+		const result = { unread: await unreadCount(db, user) };
+		if (!user.suspended && isStaff(user)) {
+			const tallies = await tally(db, inboxSources(user), await seenAt(db, user));
+			result.adminNew = tallies.reduce((sum, t) => sum + t.fresh, 0);
+			result.adminOpen = tallies.reduce((sum, t) => sum + t.total, 0);
+		}
+		return result;
+	}
+	async function adminRoute({ db, user, method, request }, parts) {
+		if (parts[1] !== "notifications") return null;
+		if (parts.length === 2 && method === "GET") {
+			const seen = await seenAt(db, user);
+			const week = (/* @__PURE__ */ new Date(Date.now() - 7 * DAY)).toISOString();
+			const since = seen > week ? seen : week;
+			const sources = await tally(db, [...inboxSources(user), ...activitySources(user, since).map((s) => ({
+				...s,
+				group: "activity"
+			}))], seen);
+			const sections = await Promise.all(sources.filter((s) => s.total).map(async (s) => {
+				const rows = await db.all(`SELECT * FROM (${s.sql}) ORDER BY created_at DESC, id LIMIT 5`, ...s.args);
+				return {
+					group: s.group,
+					kind: s.kind,
+					total: s.total,
+					fresh: s.fresh,
+					items: rows.map((r) => ({
+						id: String(r.id),
+						title: r.title,
+						body: excerpt(r.body, 120),
+						targetId: r.target,
+						createdAt: r.created_at,
+						isNew: r.created_at > seen
+					}))
+				};
+			}));
+			return json({
+				sections,
+				checkedAt: now()
+			});
+		}
+		if (parts.length === 3 && parts[2] === "seen" && method === "POST") {
+			const body = await bodyOf(request);
+			const at = Date.parse(body.at || "");
+			if (Number.isNaN(at)) bad("The time is invalid.");
+			const value = new Date(Math.min(at, Date.now())).toISOString();
+			await db.run(`INSERT INTO admin_inbox_seen (user_id, seen_at) VALUES (?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET seen_at=MAX(admin_inbox_seen.seen_at, excluded.seen_at)`, user.id, value);
+			return json(await counts(db, user));
+		}
+		fail(404, "not_found", "Unknown notification action.");
+	}
+	return {
+		notify,
+		notifyLike,
+		listingDecision,
+		counts,
+		personalRoute,
+		adminRoute
 	};
 }
 // workers/community/worker.js
@@ -3796,6 +4131,24 @@ CREATE TABLE IF NOT EXISTS announcement_dismissals (
   PRIMARY KEY (announcement_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);
+CREATE TABLE IF NOT EXISTS community_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL DEFAULT '',
+  ref_id TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS community_notifications_user ON community_notifications(user_id, read_at, created_at);
+CREATE INDEX IF NOT EXISTS community_notifications_actor ON community_notifications(actor_id);
+CREATE INDEX IF NOT EXISTS community_notifications_created ON community_notifications(created_at);
+CREATE TABLE IF NOT EXISTS admin_inbox_seen (
+  user_id TEXT PRIMARY KEY,
+  seen_at TEXT NOT NULL
+);
 `;
 var CommunityError = class extends Error {
 	constructor(status, code, message) {
@@ -4588,7 +4941,15 @@ async function listingRoute(ctx, listingId, action) {
 		else {
 			if (!visible(row)) fail(404, "not_found", "This challenge is no longer available.");
 			await limit(db, user, "reactions", 300);
-			await db.run("INSERT OR IGNORE INTO community_reactions (listing_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)", listingId, user.id, kind, now());
+			const insert = [
+				"INSERT OR IGNORE INTO community_reactions (listing_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)",
+				listingId,
+				user.id,
+				kind,
+				now()
+			];
+			if (kind === "like") await db.batch([insert, ...notifications.notifyLike(row, user)]);
+			else await db.run(...insert);
 		}
 		if (action === "added") return json({ ok: true });
 		const current = await getListing(db, listingId, user);
@@ -4599,26 +4960,39 @@ async function listingRoute(ctx, listingId, action) {
 		if (!row.comments_enabled) fail(403, "comments_disabled", "Comments are turned off for this challenge.");
 		const text = str(body.body, "Comment", 2e3, { required: true });
 		let parentId = null;
+		let parentAuthor = null;
 		if (body.parentId != null) {
 			const parent = await db.first("SELECT * FROM community_comments WHERE id = ? AND listing_id = ? AND deleted = 0", String(body.parentId), listingId);
 			if (!parent || parent.parent_id) bad("This comment cannot receive a reply.");
 			if (!mine && !canModerate(user) && !(row.source === "official" && canOfficial(user))) fail(403, "forbidden", "Only the creator can reply to comments.");
 			parentId = parent.id;
+			parentAuthor = parent.user_id;
 		}
 		const identity = parseIdentity(body, user);
 		await limit(db, user, "comments", 30);
 		const commentId = id();
 		const time = now();
-		await db.batch([[
-			"INSERT INTO community_comments (id, listing_id, user_id, parent_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			commentId,
-			listingId,
-			user.id,
-			parentId,
-			text,
-			time,
-			time
-		], ...identityStatements(db, user, "comment", commentId, identity)]);
+		await db.batch([
+			[
+				"INSERT INTO community_comments (id, listing_id, user_id, parent_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				commentId,
+				listingId,
+				user.id,
+				parentId,
+				text,
+				time,
+				time
+			],
+			...identityStatements(db, user, "comment", commentId, identity),
+			...notifications.notify(parentAuthor, user.id, "reply", {
+				target: listingId,
+				ref: commentId
+			}),
+			...parentAuthor === row.owner_id ? [] : notifications.notify(row.owner_id, user.id, "comment", {
+				target: listingId,
+				ref: commentId
+			})
+		]);
 		return json({ comment: {
 			id: commentId,
 			listingId,
@@ -4836,6 +5210,8 @@ async function createListing(ctx) {
 async function adminRoute(ctx, parts) {
 	const { db, user, method, request, url } = ctx;
 	requireRole(user, isStaff);
+	const inbox = await notifications.adminRoute(ctx, parts);
+	if (inbox) return inbox;
 	const activity = await activityRoute(ctx, parts);
 	if (activity) return activity;
 	const extra = await extraAdminRoute(ctx, parts);
@@ -4934,7 +5310,7 @@ async function adminRoute(ctx, parts) {
 			target
 		]);
 		else bad("Unknown moderation action.");
-		statements.push(audit(user, action, "listing", target, reason));
+		statements.push(audit(user, action, "listing", target, reason), ...notifications.listingDecision(row, user, action, reason));
 		await db.batch(statements);
 		return json({ listing: present(await getListing(db, target, user), user) });
 	}
@@ -4989,6 +5365,7 @@ async function adminRoute(ctx, parts) {
 					now(),
 					report.target_id
 				]);
+				if (listing && listing.status !== "deleted") statements.push(...notifications.listingDecision(listing, user, "hide", reason || "Hidden after a community report."));
 			} else statements.push([
 				"UPDATE community_comments SET deleted=1, updated_at=? WHERE id=?",
 				now(),
@@ -5068,19 +5445,27 @@ async function adminRoute(ctx, parts) {
 				"developer",
 				"moderator"
 			].includes(body.role)) bad("Choose a valid role.");
-			await db.batch([[
-				"UPDATE community_users SET role=? WHERE id=?",
-				body.role,
-				target
-			], audit(user, `role-${body.role}`, "user", target, reason)]);
+			await db.batch([
+				[
+					"UPDATE community_users SET role=? WHERE id=?",
+					body.role,
+					target
+				],
+				audit(user, `role-${body.role}`, "user", target, reason),
+				...other.role === body.role ? [] : notifications.notify(target, user.id, "role", { detail: body.role })
+			]);
 		} else if (body.action === "suspend" || body.action === "unsuspend") {
 			if (!isOwner(user) && other.role !== "user") fail(403, "forbidden", "Only the owner can suspend a team member.");
 			if (body.action === "suspend" && !reason) bad("Enter a reason for suspending this user.");
-			await db.batch([[
-				"UPDATE community_users SET suspended=? WHERE id=?",
-				body.action === "suspend" ? 1 : 0,
-				target
-			], audit(user, body.action, "user", target, reason)]);
+			await db.batch([
+				[
+					"UPDATE community_users SET suspended=? WHERE id=?",
+					body.action === "suspend" ? 1 : 0,
+					target
+				],
+				audit(user, body.action, "user", target, reason),
+				...Boolean(other.suspended) === (body.action === "suspend") ? [] : notifications.notify(target, user.id, body.action === "suspend" ? "suspended" : "unsuspended")
+			]);
 		} else bad("Unknown user action.");
 		return json({ ok: true });
 	}
@@ -5322,6 +5707,7 @@ async function analyticsRoute(ctx) {
 			["DELETE FROM app_daily_visitors WHERE day < ?", cutoff],
 			["DELETE FROM app_daily_users WHERE day < ?", cutoff],
 			["DELETE FROM app_visitors WHERE last_day < ?", cutoff],
+			["DELETE FROM community_notifications WHERE created_at < ?", cutoff],
 			["DELETE FROM app_metrics WHERE day < ?", dayOffset(day, -730)],
 			["DELETE FROM community_limits WHERE window < ?", Math.floor(Date.now() / 36e5) - 48]
 		]).catch((error) => console.error("Statistics cleanup failed:", error?.message || error));
@@ -5742,7 +6128,7 @@ async function extraAdminRoute(ctx, parts) {
 				action === "feature" ? 1 : 0,
 				row.id
 			]);
-			statements.push(audit(user, action, "listing", row.id, reason));
+			statements.push(audit(user, action, "listing", row.id, reason), ...notifications.listingDecision(row, user, action, reason));
 		}
 		await db.batch(statements);
 		return json({
@@ -5842,7 +6228,8 @@ async function extraAdminRoute(ctx, parts) {
 		}
 		if (method === "POST" && target) {
 			const body = await bodyOf(request);
-			if (!await db.first("SELECT * FROM community_feedback WHERE id=?", target)) fail(404, "not_found", "This feedback is no longer available.");
+			const row = await db.first("SELECT * FROM community_feedback WHERE id=?", target);
+			if (!row) fail(404, "not_found", "This feedback is no longer available.");
 			const time = now();
 			if (body.action === "status") {
 				if (![
@@ -5858,15 +6245,20 @@ async function extraAdminRoute(ctx, parts) {
 				], audit(user, `feedback-${body.status}`, "feedback", target)]);
 			} else if (body.action === "reply") {
 				const text = str(body.body, "Reply", 3e3, { required: true });
+				const replyId = id();
 				await db.batch([
 					[
 						"INSERT INTO community_feedback_replies (id, feedback_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
-						id(),
+						replyId,
 						target,
 						user.id,
 						text,
 						time
 					],
+					...notifications.notify(row.user_id, user.id, "feedback", {
+						target,
+						ref: replyId
+					}),
 					[
 						"UPDATE community_feedback SET status=CASE WHEN status='new' THEN 'read' ELSE status END, updated_at=? WHERE id=?",
 						time,
@@ -6076,7 +6468,23 @@ function announcementDeletionForUser(userId) {
 		["UPDATE announcement_details SET author_id=NULL WHERE author_id=?", userId]
 	];
 }
+var notifications = createNotificationService({
+	fail,
+	bad,
+	now,
+	id,
+	json,
+	str,
+	bodyOf,
+	pageOf,
+	authorSql,
+	isOwner,
+	isAdmin,
+	canModerate,
+	isStaff
+});
 var announcements = createAnnouncementService({
+	notify: notifications.notify,
 	fail,
 	bad,
 	now,
@@ -6184,7 +6592,7 @@ async function route(request, env, execution) {
 		}, parts);
 	}
 	if (user?.suspended) {
-		if (!(method === "GET" && parts[0] === "me")) fail(403, "suspended", "Your Community account is suspended. Your personal challenges still work.");
+		if (!(method === "GET" && parts[0] === "me") && parts[0] !== "notifications") fail(403, "suspended", "Your Community account is suspended. Your personal challenges still work.");
 	}
 	const ctx = {
 		db,
@@ -6196,6 +6604,7 @@ async function route(request, env, execution) {
 		execution
 	};
 	if (parts[0] === "analytics" && parts.length === 1 && method === "POST") return analyticsRoute(ctx);
+	if (parts[0] === "notifications") return notifications.personalRoute(ctx, parts);
 	if (parts[0] === "feedback") return feedbackRoute(ctx, parts);
 	if (parts[0] === "me") {
 		if (user.role === "owner") await db.run("UPDATE community_users SET role='owner', suspended=0 WHERE id=? AND (role != 'owner' OR suspended != 0)", user.id);
@@ -6212,6 +6621,7 @@ async function route(request, env, execution) {
 			result.user.profiles = await db.all("SELECT profile_id AS id, name FROM community_profiles WHERE user_id=?", user.id);
 			result.user.legacyName = Number(legacy.n) > 0 ? user.display_name : "";
 			if (isOwner(user)) result.user.newFeedback = Number((await db.first("SELECT COUNT(*) AS n FROM community_feedback WHERE status='new'")).n);
+			result.user.notifications = await notifications.counts(db, user);
 			return json(result);
 		}
 		if (parts.length === 2 && parts[1] === "profiles" && method === "POST") {
@@ -6297,6 +6707,7 @@ async function route(request, env, execution) {
 				["DELETE FROM community_feedback WHERE user_id=?", user.id],
 				["DELETE FROM community_authors WHERE user_id=?", user.id],
 				["DELETE FROM community_profiles WHERE user_id=?", user.id],
+				...notificationCleanup(user.id),
 				["DELETE FROM community_activity WHERE user_id=?", user.id],
 				["DELETE FROM app_daily_users WHERE user_id=?", user.id],
 				[
@@ -6407,7 +6818,7 @@ async function accountDeletionPlan(env, account) {
 		files.push(...(await db.all("SELECT file_id FROM community_files WHERE owner_id=?", u)).map((r) => r.file_id));
 		const listings = "SELECT id FROM community_listings WHERE owner_id=?";
 		const comments = `SELECT id FROM community_comments WHERE user_id=? OR listing_id IN (${listings})`;
-		statements.push([
+		statements.push(...notificationCleanup(u), [
 			`DELETE FROM community_authors WHERE target_type='comment' AND target_id IN (${comments})`,
 			u,
 			u

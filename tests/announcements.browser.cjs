@@ -403,6 +403,9 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
     await go(owner, `#/announcements/view/${richId}`);
     await p.waitForSelector('.announcement-article');
     assert.equal(await p.locator('[data-manage-action]').count(), 0);
+    await p.locator('[data-thread=question] .announcement-comment').waitFor();
+    assert.equal(await p.locator('[data-comment-action=answer], [data-comment-action=delete]').count(), 0);
+    await go(owner, `#/admin/announcements/view/${richId}`);
     await p.locator('[data-comment-action=answer]').click();
     await p.fill('#modal-root [name=text]', 'Next week.');
     await p.click('#modal-root button[type=submit]');

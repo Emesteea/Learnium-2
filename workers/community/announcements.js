@@ -79,7 +79,7 @@ export function deleteAnnouncementData(target) {
 }
 
 export function createAnnouncementService(h) {
-  const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload } = h;
+  const { fail, bad, now, id, isObject, json, str, bool, bodyOf, readBytes, hash, googleFetch, limit, audit, pageOf, parseIdentity, identityStatements, authorSql, anonymousSql, publicDownload, notify } = h;
 
   const requireUser = (user) => {
     if (!user) fail(401, 'sign_in_required', 'Sign in with Google to interact with announcements.');
@@ -1001,6 +1001,10 @@ export function createAnnouncementService(h) {
       await db.batch([
         ['UPDATE announcement_comments SET answer=?, answered_at=? WHERE id=?', answer, answer ? time : null, c.id],
         audit(user, 'announcement-answer', 'announcement', c.announcement_id),
+        ...(answer && !c.answer ? [
+          ["DELETE FROM community_notifications WHERE user_id=? AND kind='answer' AND ref_id=?", c.user_id, c.id],
+          ...notify(c.user_id, user.id, 'answer', { target: c.announcement_id, ref: c.id }),
+        ] : []),
       ]);
       return json({ ok: true });
     }

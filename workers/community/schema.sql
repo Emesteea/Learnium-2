@@ -281,3 +281,21 @@ CREATE TABLE IF NOT EXISTS announcement_dismissals (
   PRIMARY KEY (announcement_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS announcement_dismissals_user ON announcement_dismissals(user_id);
+CREATE TABLE IF NOT EXISTS community_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL DEFAULT '',
+  ref_id TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS community_notifications_user ON community_notifications(user_id, read_at, created_at);
+CREATE INDEX IF NOT EXISTS community_notifications_actor ON community_notifications(actor_id);
+CREATE INDEX IF NOT EXISTS community_notifications_created ON community_notifications(created_at);
+CREATE TABLE IF NOT EXISTS admin_inbox_seen (
+  user_id TEXT PRIMARY KEY,
+  seen_at TEXT NOT NULL
+);

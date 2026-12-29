@@ -116,9 +116,14 @@ function renderMenu() {
   const profiles = listProfiles();
   const limit = getProfileLimit();
   const services = accountServices(user?.id);
-  const notifications = services.unreadFeedback + services.newFeedback;
+  const adminNew = services.role ? services.adminNew || 0 : 0;
+  const notifications = services.unreadFeedback + adminNew;
+  const news = [
+    adminNew ? `${adminNew} new admin ${adminNew === 1 ? 'item' : 'items'}` : '',
+    services.unreadFeedback ? `${services.unreadFeedback} new feedback ${services.unreadFeedback === 1 ? 'message' : 'messages'}` : '',
+  ].filter(Boolean).join(', ');
   button.innerHTML = `${avatar(current)}<span class="profile-button-name">${esc(current.name)}</span>${notifications ? '<span class="profile-notification" aria-hidden="true"></span>' : ''}<span class="profile-chevron" aria-hidden="true">⌄</span>`;
-  button.setAttribute('aria-label', `Profile: ${current.name}. Switch profile${notifications ? `. ${notifications} new feedback ${notifications === 1 ? 'message' : 'messages'}` : ''}`);
+  button.setAttribute('aria-label', `Profile: ${current.name}. Switch profile${news ? `. ${news}` : ''}`);
   button.title = `Current profile: ${current.name}`;
   menu.innerHTML = `
     <div class="profile-menu-heading"><strong>Profiles</strong><span>${limit === null ? profiles.length : `${profiles.length} of ${limit}`}</span></div>
@@ -135,7 +140,7 @@ function renderMenu() {
     <div class="profile-menu-section">
       ${user
         ? `<button type="button" class="profile-menu-item profile-account-item" data-profile-account><span><strong>${esc(user.name || 'Google account')}</strong><small>${esc(user.email || '')}</small></span></button>
-           ${services.role ? `<button type="button" class="profile-menu-item" data-profile-community-admin>${panelLabel(services.role)}${services.newFeedback ? ` <span class="profile-menu-count">${services.newFeedback}</span>` : ''}</button>` : ''}
+           ${services.role ? `<button type="button" class="profile-menu-item" data-profile-community-admin>${panelLabel(services.role)}${adminNew ? ` <span class="profile-menu-count">${adminNew > 99 ? '99+' : adminNew}</span>` : ''}</button>` : ''}
            <button type="button" class="profile-menu-item" data-profile-feedback>Feedback${services.unreadFeedback ? ` <span class="profile-menu-count">${services.unreadFeedback} new ${services.unreadFeedback === 1 ? 'reply' : 'replies'}</span>` : ''}</button>
            <button type="button" class="profile-menu-item" data-profile-signout>Sign out</button>`
         : `<button type="button" class="profile-menu-item" data-profile-account>Sign in with Google</button>${getSession()?.mode === 'guest' ? '<button type="button" class="profile-menu-item" data-exit-guest>Exit guest mode</button>' : ''}`}

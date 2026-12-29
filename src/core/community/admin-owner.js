@@ -1,5 +1,5 @@
 import { showToast } from '../dom.js';
-import { esc, enc, link, statusLabel, formDialog, toastError } from './shared.js';
+import { esc, enc, adminLink as link, statusLabel, formDialog, toastError } from './shared.js';
 import {
   arr, obj, num, fmt, utc, query, adminApi, hasItems, heading, empty, badge, field,
   selectField, confirmDelete, exportButton, bindListExport, announceAccountChange, collectPages,

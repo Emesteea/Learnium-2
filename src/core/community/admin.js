@@ -1,8 +1,8 @@
 import '../../admin.css';
 import '../../admin-theme.css';
-import { post, downloadPackage } from './api.js';
+import { api, post, downloadPackage } from './api.js';
 import { openDialog, closeDialog, showToast } from '../dom.js';
-import { esc, enc, link, date, discipline, options, statusLabel, mountPreview, formDialog, toastError } from './shared.js';
+import { esc, enc, adminLink as link, listingPath, date, discipline, options, statusLabel, mountPreview, formDialog, toastError } from './shared.js';
 import {
   arr, obj, num, fmt, utc, validDay, adminApi, adminError, hasItems, heading, empty, badge,
   field, selectField, exportButton, bindListExport,
@@ -10,12 +10,13 @@ import {
 import { statsState, loadStatistics, renderStatistics, bindStatistics, loadHealthPage, renderHealth, bindHealth } from './admin-stats.js';
 import {
   loadFeedback, renderFeedback, bindFeedback, showUserFeedback,
-  loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
+  feedbackState, filesState, loadFiles, renderFiles, bindFiles, getFeedbackCount, updateFeedbackBadge, refreshFeedbackCount, setFeedbackCount, resetOwnerFilters,
 } from './admin-owner.js';
 import { selectionBox, bulkToolbar, bindBulk } from './admin-bulk.js';
-import { loadActivity, renderActivity, bindActivity, resetActivityFilters, showUserActivity } from './admin-activity.js';
+import { loadActivity, renderActivity, bindActivity, resetActivityFilters, showUserActivity, showActivity } from './admin-activity.js';
 import { setUserLinks, clearUserLinks, userLink } from './admin-users.js';
 import { shortcutsHtml, bindShortcuts } from './admin-shortcuts.js';
+import { adminBellHtml, bindAdminBell } from './admin-notifications.js';
 import { ADMIN_ANNOUNCEMENTS, adminAnnouncementLink } from '../announcements/content.js';
 import { applyBranding, DEFAULT_BRANDING } from '../branding.js';
 
@@ -40,8 +41,21 @@ function announcementRoute() {
   let target = '';
   try { target = decodeURIComponent(id); } catch { /* Invalid route. */ }
   if (['view', 'edit'].includes(page) && target) return { page, id: target };
-  if (['new', 'moderation'].includes(page)) return { page, id: '' };
+  if (['new', 'moderation', 'live', 'pending'].includes(page)) return { page, id: '' };
   return { page: 'manage', id: '' };
+}
+
+const CHALLENGE_ROUTE = '#/admin/challenge/';
+let challengeTab = null;
+function challengeRoute() {
+  if (!location.hash.startsWith(CHALLENGE_ROUTE)) return null;
+  const [id = '', tab = ''] = location.hash.slice(CHALLENGE_ROUTE.length).split('/');
+  let target = '';
+  try { target = decodeURIComponent(id); } catch { /* Invalid route. */ }
+  if (!target) return null;
+  const kept = challengeTab?.hash === location.hash ? challengeTab.tab : '';
+  challengeTab = null;
+  return { id: target, tab: kept || (tab === 'comments' ? 'comments' : 'overview') };
 }
 
 const OWNER_TABS = ['statistics', 'feedback', 'announcements', 'files', 'health'];
@@ -76,7 +90,7 @@ export function moderate(listing, action, done) {
     title: labels[action],
     content: `<p class="dialog-copy"><strong>${esc(listing.title)}</strong></p>
       ${action === 'hide' ? '<p class="dialog-copy small-muted">The challenge will be removed from Community. Learners keep copies they already added. The file remains in the creator’s Google Drive.</p>' : ''}
-      <label class="field"><span>${required ? 'Reason for the creator *' : 'Note (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${required ? 'required' : ''}></textarea></label>`,
+      <label class="field"><span>${required ? 'Reason for the creator *' : action === 'unfeature' ? 'Note (optional)' : 'Note for the creator (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${required ? 'required' : ''}></textarea></label>`,
     submit: labels[action],
     danger: required,
     onSubmit: async (data) => {
@@ -251,7 +265,7 @@ async function showUserDetails(user, listed, reload, active, open) {
       </section>
       <section class="admin-detail-section"><h3>Recent comments</h3>
         ${comments.length ? `<ul class="admin-detail-list">${comments.map((c) => `<li><div>
-          <a href="${link(c.listingId)}" data-detail-link>${esc(c.title || 'Challenge')}</a>
+          <a href="${link(c.listingId, true)}" data-detail-link>${esc(c.title || 'Challenge')}</a>
           <p class="community-text">${esc(c.body)}</p>
           <p class="small-muted">${esc(utc(c.createdAt))}${c.anonymous ? ' · Anonymous comment' : ''}</p>
         </div></li>`).join('')}</ul>` : '<p class="small-muted">No comments to show.</p>'}
@@ -332,12 +346,14 @@ export async function renderAdmin(ctx, container, alive) {
   const announcementPage = announcementRoute();
   if (announcementPage) state.tab = 'announcements';
   if (!tabs.some(([id]) => id === state.tab)) { state.tab = 'overview'; state.page = 1; }
+  const challengePage = challengeRoute();
+  const routed = Boolean(announcementPage || challengePage);
   const reload = () => renderAdmin(ctx, container, alive);
-  const tab = state.tab;
+  let tab = state.tab;
   const page = state.page;
   const publisher = ['owner', 'administrator'].includes(user.role);
   let announcementView = announcementPage?.page || 'manage';
-  if (announcementView === 'moderation' && developer) announcementView = 'manage';
+  if ((announcementView === 'moderation' && developer) || (announcementView === 'live' && publisher)) announcementView = 'manage';
 
   const listingParams = () => {
     const params = { source: tab === 'official' ? 'official' : 'community' };
@@ -358,7 +374,12 @@ export async function renderAdmin(ctx, container, alive) {
   container.setAttribute('aria-busy', 'true');
   try {
     if (OWNER_TABS.includes(tab) && !owner && tab !== 'announcements') throw new Error('Only the owner can open this section.');
-    if (tab === 'overview') {
+    if (challengePage) {
+      data = await api(listingPath(challengePage.id));
+      const wanted = data.listing.source === 'official' ? 'official' : 'listings';
+      if (developer && wanted !== 'official') throw new Error('Developers can manage only official challenges.');
+      if (tabs.some(([id]) => id === wanted)) tab = wanted;
+    } else if (tab === 'overview') {
       data = await adminApi('/admin/overview', undefined, (d) => Boolean(d && d.stats && Array.isArray(d.recent)));
     } else if (tab === 'official' || tab === 'listings') {
       data = await adminApi(`/admin/listings?${paramsString({ page: String(page), ...listingParams() })}`, undefined, hasItems);
@@ -383,12 +404,20 @@ export async function renderAdmin(ctx, container, alive) {
 
   const go = (next, status = '') => {
     if (!tabs.some(([id]) => id === next)) return;
-    if (announcementPage) history.replaceState(history.state, '', `${location.pathname}${location.search}#/admin`);
+    if (routed) history.replaceState(history.state, '', `${location.pathname}${location.search}#/admin`);
     state.tab = next; state.page = 1; state.q = ''; state.status = status;
     state.userFilter = ''; state.userRole = ''; state.userSort = 'newest';
     return reload();
   };
   const firstPage = () => { state.page = 1; return reload(); };
+  const openFromBell = ({ tab: next, status = '', ...filters }) => {
+    if (next === 'reports') state.reports = 'open';
+    if (next === 'feedback') Object.assign(feedbackState, { q: '', status: 'new', topic: '', userId: '' });
+    if (next === 'files') filesState.problems = true;
+    if (next === 'activity') showActivity(filters);
+    window.scrollTo(0, 0);
+    return go(next, status);
+  };
   const showUser = (target) => showUserDetails(user, target, reload, () => Boolean(alive()), go);
   setUserLinks(user, showUser);
 
@@ -397,7 +426,7 @@ export async function renderAdmin(ctx, container, alive) {
     const title = developer ? 'Developer panel' : user.role === 'moderator' ? 'Moderation panel' : 'Admin panel';
     return `<header class="admin-header">
       <div class="admin-header-title"><span class="admin-header-mark" aria-hidden="true">◆</span><div><span class="admin-header-kicker">Learnium administration</span><h1>${esc(title)}</h1></div></div>
-      <div class="admin-header-actions"><span class="admin-role">${esc(roleLabel(user.role))}</span><button type="button" class="button button-secondary button-small" data-admin-exit>← Back to Learnium</button></div>
+      <div class="admin-header-actions"><span class="admin-role">${esc(roleLabel(user.role))}</span>${adminBellHtml(user)}<button type="button" class="button button-secondary button-small" data-admin-exit>← Back to Learnium</button></div>
     </header>
     <div class="admin-navigation">
       <div class="admin-nav-inner">
@@ -414,6 +443,7 @@ export async function renderAdmin(ctx, container, alive) {
   const bindNavigation = () => {
     container.querySelector('[data-admin-exit]').onclick = () => ctx.goHome();
     bindShortcuts(container);
+    bindAdminBell(container, user, openFromBell);
     container.querySelectorAll('[data-admin-tab]').forEach((b) => {
       b.onclick = async () => {
         await go(b.dataset.adminTab);
@@ -441,7 +471,7 @@ export async function renderAdmin(ctx, container, alive) {
       <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-${esc(tab)}">
         <div class="empty-state admin-error" role="alert"><h2>Could not load administration</h2><p>${esc(adminError(error).message)}</p>
           <div class="community-actions community-center"><button type="button" class="button button-secondary" data-retry>Try again</button>
-          ${tab !== 'overview' ? '<button type="button" class="button button-quiet" data-admin-home>Back to overview</button>' : ''}</div></div>
+          ${tab !== 'overview' || challengePage ? '<button type="button" class="button button-quiet" data-admin-home>Back to overview</button>' : ''}</div></div>
       </div></div>`;
     bindNavigation();
     container.querySelector('[data-retry]').onclick = reload;
@@ -450,6 +480,28 @@ export async function renderAdmin(ctx, container, alive) {
 
   if (loadError) {
     showError(loadError);
+    return;
+  }
+
+  if (challengePage) {
+    container.innerHTML = `<div class="admin-panel-root">${navigation()}
+      <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-${esc(tab)}"><div class="admin-challenge" data-admin-challenge></div></div></div>`;
+    bindNavigation();
+    if (owner) refreshFeedbackCount(container.querySelector('.admin-panel-root'), user, active);
+    await ctx.renderDetail(container.querySelector('[data-admin-challenge]'), data.listing, active, {
+      tab: challengePage.tab,
+      userLink,
+      backLabel: tabs.find(([id]) => id === state.tab)[1],
+      back: () => {
+        history.replaceState(history.state, '', `${location.pathname}${location.search}#/admin`);
+        window.scrollTo(0, 0);
+        return reload();
+      },
+      reload: (detailTab) => {
+        challengeTab = { hash: location.hash, tab: detailTab };
+        return reload();
+      },
+    });
     return;
   }
 
@@ -518,7 +570,7 @@ export async function renderAdmin(ctx, container, alive) {
           return `<article class="community-admin-row"><div class="community-admin-info">
             ${r.status === 'open' ? selectionBox(r.id, `report about ${target.title || 'deleted challenge'}`) : ''}
             <div class="community-badges"><span class="community-badge">${r.targetType === 'comment' ? 'Comment' : 'Challenge'}</span><span class="community-badge">${esc(r.reason)}</span></div>
-            <h3><a href="${link(r.listingId)}">${esc(target.title || 'Deleted challenge')}</a></h3>
+            <h3><a href="${link(r.listingId, r.targetType === 'comment')}">${esc(target.title || 'Deleted challenge')}</a></h3>
             ${target.body ? `<blockquote class="community-text">${esc(target.body)}</blockquote>` : ''}
             ${r.details ? `<p class="community-text">${esc(r.details)}</p>` : ''}
             <p class="small-muted">Reported by ${userLink(obj(r.reporter).id, obj(r.reporter).name)} · ${esc(date(r.createdAt))}</p></div>
@@ -629,8 +681,9 @@ export async function renderAdmin(ctx, container, alive) {
     else if (tab === 'feedback') content = renderFeedback(data);
     else if (tab === 'announcements') {
       const sections = [['manage', publisher ? 'Manage announcements' : 'My drafts'],
+        ...(publisher ? [] : [['live', 'Published announcements']]),
         ...(developer ? [] : [['moderation', 'Reported comments']])];
-      const current = ['new', 'edit', 'view'].includes(announcementView) ? 'manage' : announcementView;
+      const current = ['new', 'edit', 'view', 'pending'].includes(announcementView) ? 'manage' : announcementView;
       content = `${sections.length > 1 ? `<nav class="admin-categories" aria-label="Announcement administration">${sections.map(([id, label]) =>
         `<a class="admin-category ${current === id ? 'is-active' : ''}" href="${adminAnnouncementLink(id === 'manage' ? '' : id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>` : ''}
         <div class="announcements-page admin-announcements" data-announcement-admin></div>`;

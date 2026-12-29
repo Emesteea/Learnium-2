@@ -270,10 +270,16 @@ const load = (file) => import(pathToFileURL(path.resolve(__dirname, file)).href)
         entries: [{ id: 'official-entry', challengeId: 'official', parentId: null, type: 'item', title: 'The chessboard', moduleId: 'chess' }],
       });
     });
+    await go(owner, '#/community/publish/official');
+    await owner.page.waitForSelector('.community-wizard [name=title]');
+    assert.equal(await owner.page.locator('.community-wizard [name=official]').count(), 0);
+    await owner.page.reload();
+    await owner.page.waitForSelector('[data-profile]');
     await go(owner, '#/admin');
     await owner.page.click('[data-official]');
     await owner.page.click('#modal-root form button[type=submit]');
     await publishThroughUI(owner, { official: true, grant: true });
+    assert.match(new URL(owner.page.url()).hash, /^#\/admin\/challenge\//);
 
     step('discover, search, and filter');
     await bob.page.reload();

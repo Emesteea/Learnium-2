@@ -74,7 +74,7 @@ function describe(page) {
   const heading = admin ? scope.querySelector('.admin-heading, .page-heading-row') : scope.querySelector(':scope > .page-heading-row');
   const title = admin ? (heading?.querySelector('h1, h2') || scope.querySelector('h1, h2')) : scope.querySelector('h1');
   if (!back && !heading && !(admin && title)) return null;
-  const tabs = admin ? null : scope.querySelector('.community-tabs');
+  const tabs = admin ? scope.querySelector('.admin-challenge .community-tabs') : scope.querySelector('.community-tabs');
   const tools = admin ? null : scope.querySelector('.community-search, .announcement-toolbar');
   const actions = heading ? [...heading.querySelectorAll('.button')].filter(shown).slice(0, 3)
     : [...scope.querySelectorAll('.community-detail-actions .button-primary')].filter(shown).slice(0, 1);

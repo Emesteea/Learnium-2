@@ -168,6 +168,11 @@ export async function renderAnnouncements(optionsHost = host) {
         if (!a) throw new Error('This announcement is no longer available.');
       }
       if (!alive()) return;
+      if (team() && (!a.available || a.audience === 'signed-out')) {
+        // Only the team can read this announcement, so it opens in the Admin Panel.
+        location.replace(adminAnnouncementLink('view', a.id));
+        return;
+      }
       const content = shell(container, route);
       renderDetail(content, a, ctx);
     } else if (legacy) {
@@ -443,17 +448,19 @@ function renderDetail(content, a, ctx) {
   const note = formatOf(a) === 'note';
   if (!ctx.admin) document.title = pageTitle(announcementLabel(a));
   const manage = ctx.admin ? managementActions(a) : '';
+  const teamView = Boolean(ctx.admin && a.canEdit);
   content.innerHTML = `<div class="announcement-detail">
-    ${ctx.admin ? `<a class="community-back" href="${adminAnnouncementLink()}">← ${publisher() ? 'Manage announcements' : 'My drafts'}</a>` : '<a class="community-back" href="#/announcements">← All announcements</a>'}
+    ${ctx.admin ? (!publisher() && !a.canEdit ? `<a class="community-back" href="${adminAnnouncementLink('live')}">← Published announcements</a>`
+      : `<a class="community-back" href="${adminAnnouncementLink()}">← ${publisher() ? 'Manage announcements' : 'My drafts'}</a>`) : '<a class="community-back" href="#/announcements">← All announcements</a>'}
     ${manage ? `<div class="community-manage">${manage}</div>` : ''}
     <article class="announcement-card announcement-article" data-announcement="${esc(a.id)}">
-      ${badges(a, { manage: Boolean(a.canEdit) })}
+      ${badges(a, { manage: teamView })}
       ${a.title ? `<h1>${esc(a.title)}</h1>` : ctx.admin ? `<h1 class="announcement-untitled">${esc(formatLabel(a))}</h1>` : ''}
       <div class="announcement-meta"><time datetime="${esc(a.startsAt)}">${esc(dateTime(a.startsAt))}</time>
         ${a.endsAt ? `<span>Available until ${esc(dateTime(a.endsAt))}</span>` : ''}
-        ${a.author && a.canEdit ? `<span>By ${personName(ctx, a.author.id, a.author.name)}</span>` : ''}</div>
-      ${a.canEdit && !a.available ? `<div class="community-notice">This announcement is ${esc(a.status === 'pending' ? 'awaiting approval' : a.status)} and is not currently visible to readers.</div>` : ''}
-      ${a.reviewNote ? `<div class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</div>` : ''}
+        ${a.author && teamView ? `<span>By ${personName(ctx, a.author.id, a.author.name)}</span>` : ''}</div>
+      ${teamView && !a.available ? `<div class="community-notice">This announcement is ${esc(a.status === 'pending' ? 'awaiting approval' : a.status)} and is not currently visible to readers.</div>` : ''}
+      ${teamView && a.reviewNote ? `<div class="community-notice"><strong>Review note:</strong> ${esc(a.reviewNote)}</div>` : ''}
       ${ctx.admin ? `<div class="announcement-meta">${adminSummary(a)}</div>` : ''}
       ${note ? `<div class="announcement-note announcement-note-detail">${noteHtml(a)}</div>` : a.body ? `<div class="community-text announcement-body">${formattedHtml(a.formatting, a.body)}</div>` : ''}
       ${(a.blocks || []).map((b) => blockHtml(b, { interactive })).join('')}
@@ -594,9 +601,9 @@ async function renderThread(node, a, ctx) {
         <p class="community-text">${esc(c.body)}</p>
         ${c.answer ? `<div class="announcement-team-answer"><strong>✓ Learnium team</strong><p class="community-text">${esc(c.answer)}</p></div>` : ''}
         <div class="community-actions">
-          ${question && team() ? `<button type="button" class="text-button" data-comment-action="answer">${c.answer ? 'Edit answer' : 'Answer'}</button>` : ''}
+          ${question && ctx.admin && team() ? `<button type="button" class="text-button" data-comment-action="answer">${c.answer ? 'Edit answer' : 'Answer'}</button>` : ''}
           ${c.isMine && enabled ? '<button type="button" class="text-button" data-comment-action="edit">Edit</button>' : ''}
-          ${c.canDelete ? `<button type="button" class="text-button" data-comment-action="delete">${c.isMine ? 'Delete' : 'Remove'}</button>` : ''}
+          ${c.canDelete && (c.isMine || ctx.admin) ? `<button type="button" class="text-button" data-comment-action="delete">${c.isMine ? 'Delete' : 'Remove'}</button>` : ''}
           ${!c.isMine ? '<button type="button" class="text-button" data-comment-action="report">Report</button>' : ''}
         </div></article>`).join('') : `<p class="small-muted">${question ? 'No questions yet.' : 'No comments yet.'}</p>`) + pagination(data);
       list.querySelectorAll('[data-page]').forEach((button) => {
@@ -738,6 +745,23 @@ async function renderModeration(content, ctx, page = 1) {
   });
 }
 
+// Developers and moderators answer questions and moderate comments on live announcements here.
+async function renderLive(content, ctx, page = 1) {
+  const data = await api(`${BASE}?page=${page}`);
+  if (!ctx.alive()) return;
+  content.innerHTML = `<div class="page-heading-row"><div><h1>Published announcements</h1><p class="page-lede">${moderator() ? 'Open an announcement to answer questions and remove comments.' : 'Open an announcement to answer questions from learners.'}</p></div></div>
+    <div class="announcement-feed">${data.items.length ? data.items.map((a) => `<article class="announcement-card announcement-manage-card" data-announcement="${esc(a.id)}">
+      ${badges(a, { manage: true })}
+      <h2><a href="${adminAnnouncementLink('view', a.id)}">${esc(announcementLabel(a))}</a></h2>
+      <div class="announcement-meta">${adminSummary(a)}<span>${esc(dateTime(a.startsAt))}</span><span>${Number(a.comments || 0)} ${a.comments === 1 ? 'comment' : 'comments'}</span></div>
+      <div class="community-actions"><a class="button button-secondary button-small" href="${adminAnnouncementLink('view', a.id)}">Open</a></div>
+    </article>`).join('') : '<div class="empty-state"><h2>No published announcements</h2><p>Announcements that learners can read will appear here.</p></div>'}</div>
+    ${pagination(data)}`;
+  content.querySelectorAll('[data-page]').forEach((button) => {
+    button.onclick = () => renderLive(content, ctx, Number(button.dataset.page)).catch(toastError);
+  });
+}
+
 // Render announcement administration inside the Admin Panel.
 export function closeAnnouncementAdmin() {
   cleanup();
@@ -755,6 +779,7 @@ export async function renderAnnouncementAdmin(content, { user: admin, accountId:
   content.innerHTML = '<div class="community-loading" role="status">Loading announcements…</div>';
   try {
     if (page === 'moderation') await renderModeration(content, ctx);
+    else if (page === 'live') await renderLive(content, ctx);
     else if (page === 'view') {
       const { announcement } = await api(`${BASE}/${enc(id)}`);
       if (alive()) renderDetail(content, announcement, ctx);
@@ -762,7 +787,7 @@ export async function renderAnnouncementAdmin(content, { user: admin, accountId:
       const existing = page === 'edit' ? (await api(`${BASE}/${enc(id)}`)).announcement : null;
       const { renderComposer } = await import('./composer.js');
       if (alive()) await renderComposer(content, ctx, existing);
-    } else await renderManage(content, ctx);
+    } else await renderManage(content, ctx, page === 'pending' ? 'pending' : '');
   } catch (error) {
     if (!alive()) return;
     const outdated = await isOutdated(error).catch(() => false);

@@ -164,7 +164,8 @@ Use **Community** in the main navigation to browse free official and community c
 - **Publish a challenge**, or **Publish to Community** in a challenge's actions menu, opens a three-step dialog: details, content selection, and preview. Notes are excluded by default. Publishing requires a connected Google Drive to store the published challenge.
 - **My published** lets the creator publish updates, edit details, unpublish, republish, or delete a publication.
 - Publications and comments use the active profile's name. Select **Use an anonymous name** to show a generated learner name for that item.
-- Owners, administrators, developers, and moderators open their panel from the profile menu. See [Community](14-community.md) for setup and roles.
+- The **Notifications** bell near your profile tells you about comments, likes, replies, answers, moderation decisions, account changes, and feedback replies. Select an item to open it, or use **Mark all as read**.
+- Owners, administrators, developers, and moderators open their panel from the profile menu. All team controls are inside that panel, and a dot on the profile button signals new work. See [Community](14-community.md) for setup and roles.
 
 ## Track progress
 

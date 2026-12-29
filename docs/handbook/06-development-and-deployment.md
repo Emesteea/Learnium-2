@@ -60,7 +60,7 @@ npm test
 npm run build
 ```
 
-The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour. `tests/community.test.js`, `tests/administration.test.js`, and `tests/admin-activity.test.js` cover the Community and administration services using an in-memory SQLite database.
+The unit tests in `tests/google-drive-auth.test.js` cover authentication and related synchronisation behaviour. `tests/community.test.js`, `tests/administration.test.js`, `tests/admin-activity.test.js`, and `tests/notifications.test.js` cover the Community and administration services using an in-memory SQLite database.
 
 Browser tests use Playwright and simulated Google services. With the development server running and Playwright installed, run:
 
@@ -70,6 +70,7 @@ node tests/google-drive-sync.browser.cjs
 node tests/profiles.browser.cjs
 node tests/community.browser.cjs
 node tests/administration.browser.cjs
+node tests/notifications.browser.cjs
 node tests/explorer.browser.cjs
 node tests/dashboard.browser.cjs
 node tests/sticky-nav.browser.cjs

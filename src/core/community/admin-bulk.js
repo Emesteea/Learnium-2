@@ -108,7 +108,7 @@ export function bindBulk(root, kind, items, { user, reload, canModerate }) {
         <ul class="admin-confirm-list">${chosen.map((item) => `<li>${esc(reports ? item.target?.title || 'Deleted challenge' : item.title)}</li>`).join('')}</ul>
         ${reports && action === 'remove' ? '<p class="small-muted">Reported challenges will be hidden and reported comments will be deleted. Other reports about the same content will also be resolved.</p>' : ''}
         ${!reports && action === 'hide' ? '<p class="small-muted">The challenges will be removed from Community. Learners keep copies they already added, and the files remain in the creators’ Google Drive.</p>' : ''}
-        <label class="field"><span>${reports ? 'Reason' : required ? 'Reason for the creators' : 'Note'}${required ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${required ? 'required' : ''}></textarea></label>`,
+        <label class="field"><span>${reports ? 'Reason' : required ? 'Reason for the creators' : action === 'unfeature' ? 'Note' : 'Note for the creators'}${required ? ' *' : ' (optional)'}</span><textarea name="reason" rows="3" maxlength="1000" ${required ? 'required' : ''}></textarea></label>`,
       submit: title,
       danger: required,
       onSubmit: async (form) => {

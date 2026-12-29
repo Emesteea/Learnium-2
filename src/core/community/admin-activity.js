@@ -1,5 +1,5 @@
 import { openDialog, closeDialog, showToast } from '../dom.js';
-import { esc, enc, link, options, formDialog, statusLabel } from './shared.js';
+import { esc, enc, adminLink as link, options, formDialog, statusLabel } from './shared.js';
 import { arr, obj, num, utc, validDay, query, adminApi, adminError, hasItems, heading, empty, badge, field, selectField, exportButton, bindListExport } from './admin-utils.js';
 import { selectionBox } from './admin-bulk.js';
 import { userLink } from './admin-users.js';
@@ -36,6 +36,11 @@ export function resetActivityFilters() {
 export function showUserActivity(userId, category = '') {
   activity = { ...emptyActivity(), category, userId };
   comments = emptyComments();
+}
+
+export function showActivity({ category = '', source = '', kind = '' }) {
+  activity = { ...emptyActivity(), category, source };
+  comments = { ...emptyComments(), kind };
 }
 
 export async function loadActivity(page) {

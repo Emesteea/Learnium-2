@@ -379,3 +379,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/core/sticky-nav.js` and `src/core/location-path.js` in Core. The slim bar for general pages forwards events to the original controls. Path links use the file explorer's checks before leaving an activity.
 - **Verification:** Unit tests, the frontend build, the new `tests/sticky-nav.browser.cjs`, and browser checks on desktop and phone sizes.
 - **References:** Branch `cursor/038-sticky-navigation-and-location-path-e681`, built from `cursor/037-dashboard-tab-and-lighter-challenges-e681`.
+
+## 2026-12-29 — Separate administration controls and notifications
+
+- **Changes:** Team controls moved from public Community and Announcements pages into the administration panel, which gained its own challenge detail view. The profile dot now covers all new administration work, a bell in the administration header groups work, activity, and service problems, and signed-in users have a personal Notifications bell. The Privacy Policy describes the stored notifications.
+- **Decisions and reasons:** The owner wanted administration kept inside its panel, to notice new work from the main app, and to give users personal notifications apart from public announcements. The bell sits near the profile so the phone bottom bar keeps five tabs. Ordinary activity does not show the profile dot. Reasons for suspensions and role changes remain internal audit notes, while optional notes on challenge decisions are shown to creators and labelled accordingly.
+- **Alternatives considered:** A sixth tab in the bottom navigation, and combining notifications with Announcements.
+- **Techniques:** New D1 tables `community_notifications` and `admin_inbox_seen`. Notifications store references and resolve names and text when read, which preserves anonymity and hides removed content. The administration inbox is computed from existing records, so waiting work appears immediately. The administration detail view reuses the Community detail page.
+- **Verification:** Unit tests including `tests/notifications.test.js`, the frontend and Worker builds, and browser checks with `tests/notifications.browser.cjs` and the related Community, administration, and announcement tests on desktop and phone sizes.
+- **References:** Branch `cursor/039-admin-separation-and-notifications-e681`, built from `cursor/038-sticky-navigation-and-location-path-e681`.

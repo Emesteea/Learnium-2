@@ -5,6 +5,7 @@ import { getProfile, getWorkspaceOwner, listProfiles, onProfilesChanged } from '
 import { escapeHtml as esc } from './utils.js';
 import { startAnalytics, track } from './analytics.js';
 import { startAnnouncementNotifications, refreshAnnouncementNotifications, isBannerDismissed, dismissBanner } from './announcements/notifications.js';
+import { startNotifications } from './notifications.js';
 import { formatOf, isDismissible, noteHtml, formattedHtml, announcementLabel } from './announcements/format.js';
 
 let started = false;
@@ -35,6 +36,8 @@ export function accountServices(accountId) {
       role: !u.suspended && panelLabel(u.role) ? u.role : '',
       unreadFeedback: Number(u.unreadFeedback) || 0,
       newFeedback: Number(u.newFeedback) || 0,
+      // Older services report only new feedback.
+      adminNew: u.notifications ? Number(u.notifications.adminNew) || 0 : Number(u.newFeedback) || 0,
     };
   }
   try {
@@ -43,6 +46,42 @@ export function accountServices(accountId) {
     if (localStorage.getItem(legacyKey(accountId)) === '1') return { role: 'owner', unreadFeedback: 0, newFeedback: 0 };
   } catch { /* The server still controls access. */ }
   return { role: '', unreadFeedback: 0, newFeedback: 0 };
+}
+
+// Null when signed out or when the service has no notifications.
+export function notificationState() {
+  const { accountId, user } = state;
+  if (!accountId || !user?.notifications) return null;
+  return { accountId, user, counts: user.notifications };
+}
+
+export function updateNotificationCounts(accountId, counts, unreadFeedback) {
+  if (state.accountId !== accountId || !state.user?.notifications) return;
+  const next = { ...state.user.notifications, ...counts };
+  const feedback = unreadFeedback ?? state.user.unreadFeedback;
+  if (JSON.stringify(next) === JSON.stringify(state.user.notifications) && feedback === state.user.unreadFeedback) return;
+  state.user.notifications = next;
+  state.user.unreadFeedback = feedback;
+  changed();
+}
+
+let checking = null;
+export function refreshNotificationCounts() {
+  checking ||= (async () => {
+    const current = notificationState();
+    if (!current || navigator.onLine === false) return;
+    try {
+      const { api } = await import('./community/api.js');
+      const { role, suspended, unreadFeedback, ...counts } = await api('/notifications/count');
+      if (notificationState()?.accountId !== current.accountId) return;
+      if (role !== current.user.role || suspended !== Boolean(current.user.suspended)) {
+        await refreshAccountServices();
+        return;
+      }
+      updateNotificationCounts(current.accountId, counts, unreadFeedback);
+    } catch { /* The next check tries again. */ }
+  })().finally(() => { checking = null; });
+  return checking;
 }
 
 function changed() {
@@ -248,6 +287,16 @@ export function startAppServices() {
     renderAnnouncements();
     void refreshAnnouncements();
   }, 10 * 60 * 1000);
+
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void refreshNotificationCounts();
+  }, 3 * 60 * 1000);
+  let checkTimer = null;
+  window.addEventListener('learnium-notifications-changed', () => {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => { void refreshNotificationCounts(); }, 400);
+  });
+  startNotifications({ notificationState, updateNotificationCounts, refreshAccountServices });
 
   void refreshAccountServices();
   startAnnouncementNotifications();

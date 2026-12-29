@@ -12,7 +12,7 @@ import { challengeTileAttributes, moduleIcon } from '../module-colors.js';
 import { startPublishing, takePublishDraft, revokeFiles } from './publish.js';
 import { renderAdmin, closeAdmin, bindModeration, moderationActions } from './admin.js';
 import {
-  esc, enc, link, listingPath, discipline, date, size, difficulty, statusLabel, options,
+  esc, enc, link, adminLink, listingPath, discipline, date, size, difficulty, statusLabel, options,
   toastError, requireSignIn, mountPreview, formDialog, detailFields, readDetails, LANGUAGES,
 } from './shared.js';
 
@@ -82,6 +82,28 @@ const ctx = {
   editDetails: (listing, done) => editDetails(listing, done),
   deleteListing: (listing, done) => deleteListing(listing, done),
 };
+// Team controls appear only inside the Admin Panel.
+const adminCtx = Object.create(ctx, Object.getOwnPropertyDescriptors({
+  admin: true,
+  publish: (options = {}) => startPublishing(adminCtx, options),
+  openListing: (id) => navigate(adminLink(id)),
+  renderDetail: (container, listing, alive, admin) => renderDetail(listing.id, container, alive, '', admin.tab, { ...admin, listing }),
+}));
+
+// Outside the Admin Panel, team members see a challenge as any other learner would.
+function publicListing(listing) {
+  if (!listing) return listing;
+  const { actualAuthor, publisher, ...rest } = listing;
+  if (!rest.isMine) {
+    delete rest.moderationReason;
+    delete rest.pendingUpdate;
+  }
+  return rest;
+}
+function publicComment(comment, listing) {
+  const { actualAuthor, ...rest } = comment;
+  return { ...rest, canDelete: Boolean(rest.canDelete && (rest.isMine || listing.isMine)) };
+}
 
 function footer() {
   return `<footer class="site-footer"><nav aria-label="Help and policies"><a href="${import.meta.env.BASE_URL}about.html" target="_blank" rel="noopener">Help &amp; About</a><a href="${import.meta.env.BASE_URL}privacy.html" target="_blank" rel="noopener">Privacy Policy</a><a href="${import.meta.env.BASE_URL}terms.html" target="_blank" rel="noopener">Terms of Service</a></nav></footer>`;
@@ -148,7 +170,7 @@ export async function renderCommunity() {
     } else if (route.page === 'admin' && staff()) {
       container.classList.add('admin-shell');
       container.innerHTML = '<div data-community-content></div>';
-      await renderAdmin(ctx, container.querySelector('[data-community-content]'), alive);
+      await renderAdmin(adminCtx, container.querySelector('[data-community-content]'), alive);
     } else if (route.page === 'admin') {
       container.innerHTML = `<div class="empty-state"><h1>Administration is unavailable</h1>
         <p>${esc(authWarning || (user ? 'Your account does not have access to administration.' : 'Sign in with an authorised account to open administration.'))}</p>
@@ -176,7 +198,8 @@ export async function renderCommunity() {
     if (!alive()) return;
     const draft = user ? takePublishDraft() : null;
     if (draft) {
-      await startPublishing(ctx, { challengeId: draft.challengeId, listingId: draft.listingId, official: draft.official, draft });
+      const fromAdmin = staff() && (draft.fromAdmin ?? draft.official);
+      await startPublishing(fromAdmin ? adminCtx : ctx, { challengeId: draft.challengeId, listingId: draft.listingId, official: draft.official, draft });
     } else if (route.page === 'publish') {
       history.replaceState(history.state, '', `${location.pathname}${location.search}#/community/published`);
       await startPublishing(ctx, { challengeId: route.id });
@@ -466,12 +489,12 @@ function manageButtons(l) {
   ].join('');
 }
 
-function bindManage(container, listing, done) {
+function bindManage(container, listing, done, context = ctx) {
   if (!container) return;
   container.querySelectorAll('[data-manage]').forEach((button) => {
     button.onclick = async () => {
       const action = button.dataset.manage;
-      if (action === 'update') return ctx.publish({ listingId: listing.id });
+      if (action === 'update') return context.publish({ listingId: listing.id });
       if (action === 'edit') return editDetails(listing, done);
       if (action === 'delete') return deleteListing(listing, done);
       if (action === 'unpublish') {
@@ -715,9 +738,13 @@ async function addChallenge(listing, { another = false, done } = {}) {
   await checkDuplicate();
 }
 
-async function renderDetail(id, container, alive, authWarning = '', initialTab = 'overview') {
-  let { listing } = await read(listingPath(id));
+async function renderDetail(id, container, alive, authWarning = '', initialTab = 'overview', admin = null) {
+  const shape = (value) => (admin ? value : publicListing(value));
+  let listing = shape(admin ? admin.listing : (await read(listingPath(id))).listing);
   if (!alive()) return;
+  if (!admin && !listing.isMine && listing.status !== 'published') {
+    throw Object.assign(new Error('This challenge is no longer available.'), { code: 'not_found', status: 404 });
+  }
   await refreshLocal();
   if (!alive()) return;
   let downloaded = null;
@@ -725,7 +752,8 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   const reload = async () => {
     if (!alive()) return;
     const scroll = window.scrollY;
-    await renderCommunity();
+    if (admin) await admin.reload(activeTab);
+    else await renderCommunity();
     window.scrollTo(0, scroll);
   };
   const published = listing.status === 'published';
@@ -733,16 +761,24 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   const latest = copies.reduce((best, copy) => !best || (copy.community.version || 0) > (best.community.version || 0) ? copy : best, null);
   const update = Boolean(latest && published && listing.version > (latest.community.version || 0));
   const supported = Boolean(getModule(listing.moduleId)?.community);
-  const canEdit = listing.isMine || ['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer');
+  const canEdit = listing.isMine || (admin && (['owner', 'administrator'].includes(user?.role) || (listing.source === 'official' && user?.role === 'developer')));
+  const manage = admin ? [
+    manageButtons(listing),
+    !listing.isMine && canEdit ? '<button type="button" class="button button-secondary button-small" data-edit-other>Edit details</button>' : '',
+    moderationActions(user, listing),
+    !listing.isMine && user?.role === 'owner' ? '<button type="button" class="button button-quiet button-small community-danger" data-delete-other>Delete</button>' : '',
+  ].join('') : manageButtons(listing);
+  const creator = admin && !listing.anonymous && listing.source !== 'official' ? admin.userLink(listing.creator.id, listing.creator.name) : esc(listing.creator.name);
 
   container.innerHTML = `
-    <a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>
+    ${admin ? `<button type="button" class="text-button community-back" data-admin-back>← ${esc(admin.backLabel)}</button>`
+    : `<a class="community-back" href="${browsePaths[lastBrowse]}">← ${lastBrowse === 'official' ? 'Official Challenges' : lastBrowse === 'challenges' ? 'Community challenges' : 'Community'}</a>`}
     ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)}</div>` : ''}
     <article class="community-detail ${listing.source === 'official' ? 'community-detail-official' : ''}">
       <div class="community-card-top"><span class="eyebrow">${esc(discipline(listing.moduleId))}</span><span class="community-badges">${listing.source === 'official' ? '<span class="community-badge official">✓ Official · Learnium team</span>' : ''}${listing.featured ? '<span class="community-badge">Featured</span>' : ''}${!published ? `<span class="community-badge status-${esc(listing.status)}">${esc(statusLabel(listing.status))}</span>` : ''}</span></div>
       <h1>${esc(listing.title)}</h1>
-      <p class="community-detail-meta">By ${esc(listing.creator.name)}${listing.anonymous ? ' (anonymous)' : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
-      ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${esc(listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
+      <p class="community-detail-meta">By ${creator}${listing.anonymous ? ' (anonymous)' : ''}${listing.publisher?.id ? ` (${admin.userLink(listing.publisher.id, listing.publisher.name)})` : ''} · ${esc(difficulty(listing.difficulty))} · ${esc(listing.language)} · Updated ${esc(date(listing.updatedAt))}</p>
+      ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${admin.userLink(listing.actualAuthor.id, listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
       ${listing.moderationReason ? `<div class="community-notice">Moderator: ${esc(listing.moderationReason)}</div>` : ''}
       ${listing.pendingUpdate ? '<div class="community-notice">An update is awaiting review. The current published version remains available.</div>' : ''}
       ${update ? `<div class="community-notice">A newer version is available. You can add it as a separate copy and keep your existing progress. <button type="button" class="text-button" data-another>Add new version</button></div>` : ''}
@@ -751,14 +787,16 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
           : published ? `<button type="button" class="button button-primary" data-add ${supported ? '' : 'disabled'}>Add to my challenges</button>` : ''}
         ${published || listing.favourited ? `<button type="button" class="button button-secondary" data-reaction="favourite" aria-pressed="${listing.favourited}">${listing.favourited ? '★ Favourited' : '☆ Favourite'}</button>` : ''}
         ${published ? `<button type="button" class="button button-secondary" data-reaction="like" aria-pressed="${listing.liked}">${listing.liked ? '♥ Liked' : '♡ Like'} <span>${listing.likes}</span></button><button type="button" class="button button-quiet" data-share>Share</button>` : ''}
+        ${admin && published ? `<a class="button button-quiet" href="${link(listing.id)}">View public page</a>` : ''}
       </div>
       ${!supported ? '<div class="community-notice">This discipline is not available in your version of Learnium.</div>' : ''}
-      ${listing.isMine || canEdit || moderationActions(user, listing) ? `<div class="community-manage"><span class="small-muted">Manage</span><div class="community-actions">${manageButtons(listing)}${!listing.isMine && canEdit ? '<button type="button" class="button button-secondary button-small" data-edit-other>Edit details</button>' : ''}${moderationActions(user, listing)}</div></div>` : ''}
+      ${manage ? `<div class="community-manage"><span class="small-muted">Manage</span><div class="community-actions">${manage}</div></div>` : ''}
       <div class="community-tabs" role="tablist" aria-label="Challenge details">
         ${[['overview', 'Overview'], ['syllabus', `Syllabus (${listing.entryCount})`], ['comments', `Comments (${listing.comments})`]].map(([key, label]) => `<button type="button" role="tab" class="challenge-tab ${key === activeTab ? 'is-active' : ''}" aria-selected="${key === activeTab}" data-detail-tab="${key}">${label}</button>`).join('')}
       </div>
       <div data-detail-panel role="tabpanel"></div>
-    </article>${footer()}`;
+    </article>${admin ? '' : footer()}`;
+  container.querySelector('[data-admin-back]')?.addEventListener('click', () => admin.back());
 
   const panel = container.querySelector('[data-detail-panel]');
   const add = async (another, button) => {
@@ -807,7 +845,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       try {
         const active = kind === 'like' ? !listing.liked : !listing.favourited;
         const result = await post(`${listingPath(listing.id)}/${kind}`, { active });
-        if (result.listing) listing = result.listing;
+        if (result.listing) listing = shape(result.listing);
         else listing = { ...listing, [kind === 'like' ? 'liked' : 'favourited']: active };
         button.setAttribute('aria-pressed', String(active));
         if (kind === 'like') button.innerHTML = `${active ? '♥ Liked' : '♡ Like'} <span>${listing.likes}</span>`;
@@ -828,13 +866,16 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
     }
   });
   bindManage(container.querySelector('.community-manage'), listing, () => {
-    if (alive()) return renderCommunity();
+    if (alive()) return admin ? reload() : renderCommunity();
+  }, admin ? adminCtx : ctx);
+  // Deleting a publication should return to the list.
+  container.querySelectorAll('[data-manage="delete"], [data-delete-other]').forEach((button) => {
+    button.onclick = () => deleteListing(listing, () => (admin ? admin.back() : navigate('#/community/published')));
   });
-  // Deleting a publication should return to the creator's list.
-  const deleteButton = container.querySelector('[data-manage="delete"]');
-  if (deleteButton) deleteButton.onclick = () => deleteListing(listing, () => navigate('#/community/published'));
-  container.querySelector('[data-edit-other]')?.addEventListener('click', () => editDetails(listing, reload));
-  bindModeration(container, [listing], reload);
+  if (admin) {
+    container.querySelector('[data-edit-other]')?.addEventListener('click', () => editDetails(listing, reload));
+    bindModeration(container, [listing], reload);
+  }
 
   let panelVersion = 0;
   async function showTab(tab) {
@@ -858,7 +899,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
           <div><dt>Version</dt><dd>${listing.version}</dd></div>
         </dl>
         ${listing.tags.length ? `<div class="community-tags">${listing.tags.map((tag) => `<button type="button" class="community-tag" data-tag="${esc(tag)}">#${esc(tag)}</button>`).join('')}</div>` : ''}
-        ${listing.attribution ? `<p class="small-muted">Based on <a href="${link(listing.attribution.listingId)}">${esc(listing.attribution.title)}</a> by ${esc(listing.attribution.creatorName)}.</p>` : ''}
+        ${listing.attribution ? `<p class="small-muted">Based on <a href="${admin ? adminLink(listing.attribution.listingId) : link(listing.attribution.listingId)}">${esc(listing.attribution.title)}</a> by ${esc(listing.attribution.creatorName)}.</p>` : ''}
         <p class="small-muted">Free to add. You receive an independent copy that you keep even if the creator removes this challenge. ${listing.allowRepublish ? 'The creator allows you to republish your copy with credit.' : 'Shared copies are for personal learning and cannot be republished to Community.'}</p>
         <div class="community-actions"><button type="button" class="button button-secondary" data-view-syllabus>Preview syllabus</button>${listing.pendingUpdate ? '<button type="button" class="button button-secondary" data-pending-preview>Preview pending update</button>' : ''}<button type="button" class="text-button" data-report>Report challenge</button></div>
       </div>`;
@@ -882,7 +923,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       try {
         if (!downloaded) {
           downloaded = await downloadPackage(listing.id);
-          track('community_preview', listing.moduleId);
+          if (!admin) track('community_preview', listing.moduleId);
         }
         if (!valid()) return;
         panel.innerHTML = '<div data-preview-root></div>';
@@ -896,7 +937,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       await renderComments(panel, listing, valid, (count) => {
         const button = container.querySelector('[data-detail-tab="comments"]');
         if (button) button.textContent = `Comments (${count})`;
-      });
+      }, admin);
     }
   }
   container.querySelectorAll('[data-detail-tab]').forEach((button) => {
@@ -905,14 +946,15 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
   await showTab(initialTab);
 }
 
-async function renderComments(panel, listing, valid, updateCount) {
+async function renderComments(panel, listing, valid, updateCount, admin = null) {
+  const shape = (items) => (admin ? items : items.map((c) => publicComment(c, listing)));
   panel.innerHTML = '<div class="community-loading" role="status">Loading comments…</div>';
   let comments = [];
   let page = 1;
   let hasMore = false;
   try {
     const data = await read(`${listingPath(listing.id)}/comments`);
-    comments = data.items;
+    comments = shape(data.items);
     hasMore = data.hasMore;
   } catch (error) {
     if (!valid()) return;
@@ -922,13 +964,13 @@ async function renderComments(panel, listing, valid, updateCount) {
   }
   if (!valid()) return;
 
-  const canReply = Boolean(user && (listing.isMine || ['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')));
+  const canReply = Boolean(user && (listing.isMine || (admin && (['owner', 'administrator', 'moderator'].includes(user.role) || (listing.source === 'official' && user.role === 'developer')))));
   const open = listing.commentsEnabled && listing.status === 'published';
 
   async function refresh() {
     const data = await read(`${listingPath(listing.id)}/comments`);
     if (!valid()) return;
-    comments = data.items;
+    comments = shape(data.items);
     hasMore = data.hasMore;
     page = 1;
     draw();
@@ -940,7 +982,7 @@ async function renderComments(panel, listing, valid, updateCount) {
 
   function commentHtml(c) {
     return `<article class="community-comment ${c.parentId ? 'is-reply' : ''}" data-comment="${esc(c.id)}">
-      <header><strong>${esc(c.author.name)}</strong>${c.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}${c.actualAuthor ? `<span class="small-muted" title="User ID: ${esc(c.actualAuthor.id)}">Account: ${esc(c.actualAuthor.name)} (${esc(c.actualAuthor.id)})</span>` : ''}${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
+      <header><strong>${admin && !c.anonymous ? admin.userLink(c.author.id, c.author.name) : esc(c.author.name)}</strong>${c.anonymous ? '<span class="community-badge">Anonymous</span>' : ''}${c.actualAuthor ? `<span class="small-muted" title="User ID: ${esc(c.actualAuthor.id)}">Account: ${admin.userLink(c.actualAuthor.id, c.actualAuthor.name)} (${esc(c.actualAuthor.id)})</span>` : ''}${c.isCreator ? '<span class="community-badge official">Creator</span>' : ''}<span class="small-muted">${esc(date(c.createdAt))}${c.updatedAt !== c.createdAt ? ' · edited' : ''}</span></header>
       <p class="community-text">${esc(c.body)}</p>
       <div class="community-comment-actions">
         ${canReply && open && !c.parentId ? '<button type="button" class="text-button" data-comment-action="reply">Reply</button>' : ''}
@@ -1033,7 +1075,7 @@ async function renderComments(panel, listing, valid, updateCount) {
         const savedAnonymous = draftIdentity?.querySelector('[name=anonymous]').checked || false;
         const savedName = draftIdentity?.querySelector('[name=identityName]').value;
         page += 1;
-        comments.push(...data.items.filter((c) => !comments.some((existing) => existing.id === c.id)));
+        comments.push(...shape(data.items).filter((c) => !comments.some((existing) => existing.id === c.id)));
         hasMore = data.hasMore;
         draw();
         const textarea = panel.querySelector('[data-comment-form] textarea');
