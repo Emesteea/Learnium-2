@@ -325,3 +325,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Copies added from Community now save whether the original is official. Older copies are recognised by the creator name Learnium, which the service reserves for the team, so no lookup or data change is needed. A unit test compares hues in the OKLCH colour space.
 - **Verification:** Unit tests, frontend build, and browser checks of blank, single-module, and multi-module profiles at desktop and phone sizes in light and dark themes, plus the explorer, homepage filter, Modules page, and account reset checks. `tests/community.browser.cjs` stops at the same step before and after this change because a synchronisation notice covers a dialog button.
 - **References:** Branch `cursor/adaptive-dashboard-colours-e681`, pull request [#31](https://github.com/Emesteea/Learnium-2/pull/31).
+
+## 2026-12-29 — Jump shortcuts wrap around
+
+- **Changes:** Ctrl+Right on the last entry continues at the first entry, and Ctrl+Left on the first entry continues at the last. Holding the keys keeps moving through the list.
+- **Decisions and reasons:** The owner wanted continuous movement without releasing the keys at either end. A list with only one entry still does nothing, so the page does not reopen the same entry. Up and down between levels are unchanged.
+- **Alternatives considered:** Stopping at each end was the previous behaviour. It forced the learner to release the keys before continuing.
+- **Techniques:** The neighbour lookup wraps the index. The existing hold pace of one step every 70 ms is unchanged.
+- **Verification:** Unit tests and the explorer browser checks, including wrapping while moving between challenges, entries, and heavy tools.
+- **References:** Branch `cursor/jump-shortcut-wrap-e681`, pull request [#32](https://github.com/Emesteea/Learnium-2/pull/32).
