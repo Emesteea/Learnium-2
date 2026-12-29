@@ -36,6 +36,7 @@ const state = {
   challengeTab: 'active',
   challengeFilters: emptyChallengeFilters(),
   challengeGroup: '',
+  dashboardExpanded: false,
   showAllModules: false,
   listSort: 'manual',
   expandedItems: new Set(),
@@ -120,6 +121,37 @@ function updateMainNavigation() {
     else link.removeAttribute('aria-current');
   }
   refreshExplorer();
+}
+
+function bindMobileNavigation() {
+  const toggle = document.querySelector('#mobile-nav-toggle');
+  const navigation = document.querySelector('#main-navigation');
+  if (!toggle || !navigation) return;
+
+  const close = (restoreFocus = false) => {
+    navigation.classList.remove('is-open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open navigation');
+    if (restoreFocus) toggle.focus({ preventScroll: true });
+  };
+  const open = () => {
+    navigation.classList.add('is-open');
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-label', 'Close navigation');
+  };
+
+  toggle.addEventListener('click', () => {
+    if (navigation.classList.contains('is-open')) close();
+    else open();
+  });
+  navigation.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => close()));
+  document.addEventListener('click', (event) => {
+    if (!navigation.contains(event.target) && !toggle.contains(event.target)) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && navigation.classList.contains('is-open')) close(true);
+  });
+  window.addEventListener('hashchange', () => close());
 }
 
 function clearCommunityHash() {
@@ -212,10 +244,11 @@ function renderHome() {
   else ordered.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   ordered = [...ordered.filter((item) => item.pinned), ...ordered.filter((item) => !item.pinned)];
   const completedChallenges = challenges.filter((item) => item.completed).length;
+  const dashboard = globalDashboard(challenges, state.appData, { showAll: state.showAllModules });
   setAppContent(`<section class="home-page">
-    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="home-heading-actions"><button type="button" class="button button-secondary button-large" id="import-challenge">Import challenge</button><button type="button" class="button button-primary button-large" id="new-challenge">＋ New Challenge</button></div></div>
+    <div class="page-heading-row"><div><div class="eyebrow">Your personal learning platform</div><h1>Challenges</h1><p class="page-lede">Organize your study material, practise it, and keep track of what you’ve completed.</p></div><div class="home-heading-actions"><button type="button" class="button button-secondary button-large" id="import-challenge" aria-label="Import challenge"><span class="button-label-full">Import challenge</span><span class="button-label-compact">Import</span></button><button type="button" class="button button-primary button-large" id="new-challenge" aria-label="New challenge"><span class="button-label-full">＋ New Challenge</span><span class="button-label-compact">＋ New</span></button></div></div>
     <input id="import-challenge-file" type="file" accept="application/json,.json" hidden>
-    ${globalDashboard(challenges, state.appData, { showAll: state.showAllModules })}
+    ${dashboard ? `<details class="compact-progress" ${state.dashboardExpanded ? 'open' : ''}><summary><span>Learning progress</span><span class="compact-progress-hint">View overview</span></summary>${dashboard}</details>` : ''}
     <div class="challenge-tabs" role="tablist" aria-label="Challenge status"><button type="button" class="challenge-tab ${state.challengeTab === 'active' ? 'is-active' : ''}" data-challenge-tab="active" role="tab" aria-selected="${state.challengeTab === 'active'}">Active <span>${challenges.length - completedChallenges}</span></button><button type="button" class="challenge-tab ${state.challengeTab === 'completed' ? 'is-active' : ''}" data-challenge-tab="completed" role="tab" aria-selected="${state.challengeTab === 'completed'}">Completed <span>${completedChallenges}</span></button></div>
     ${challenges.length ? challengeFilterMarkup(challenges, state.challengeFilters, state.challengeGroup) : ''}
     <div class="list-toolbar"><div class="section-title"><h2>${state.challengeTab === 'completed' ? 'Completed challenges' : 'Active challenges'}</h2><span aria-live="polite">${filtering ? `${ordered.length} of ${visibleChallenges.length}` : visibleChallenges.length}</span></div><label class="sort-control"><span>Sort</span><select id="challenge-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option><option value="completed-newest">Completion date: newest</option><option value="completed-oldest">Completion date: oldest</option></select></label></div>
@@ -224,6 +257,9 @@ function renderHome() {
   </section>`);
   const sort = appRoot.querySelector('#challenge-sort');
   sort.value = challengeSort;
+  appRoot.querySelector('.compact-progress')?.addEventListener('toggle', (event) => {
+    state.dashboardExpanded = event.currentTarget.open;
+  });
   sort.addEventListener('change', async () => { state.challengeSort = sort.value; await put('settings', { key: 'challenge-sort', value: state.challengeSort }); scheduleAutomaticBackup(); renderHome(); });
   appRoot.querySelectorAll('[data-challenge-tab]').forEach((button) => button.addEventListener('click', () => { state.challengeTab = button.dataset.challengeTab; renderHome(); }));
   const refreshFilters = (id) => {
@@ -830,6 +866,7 @@ export async function startApp(modules = []) {
       if (status === 'error' || status === 'warning') showToast(message, status === 'error' ? 'error' : 'info');
     });
     measurePage();
+    bindMobileNavigation();
     startExplorer({
       getData: () => state.appData,
       getView: () => ({ view: state.view === 'community' && adminHash() ? 'admin' : state.view, challengeId: state.challengeId }),

@@ -14,6 +14,10 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 - Breadcrumbs and a back link show where the user is and allow them to return to a higher level.
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
 
+### Compact layout experiment
+
+The local `layout/new-layout-2` branch previews a compact, mobile-first presentation without changing learning, storage, or navigation destinations. Its narrow-screen header places the existing main links in a dismissible menu instead of reserving a second permanent navigation row. The homepage and challenge-root progress dashboards can be expanded on demand. Challenge cards, syllabus entries, module tiles, Community cards, and settings sections use less vertical padding. Module guides include section shortcuts for Overview, AI template, and Import challenge. Tool workspaces retain their specialised layouts. This is an experiment for local review, not a replacement for the established layout until the owner approves it.
+
 ### Page layout
 
 Start a workspace with `section.contents-page`, which provides the standard centred width and responsive padding. Use one `h1` for the page title, `h2` for sections, and `h3` for smaller groups.

@@ -153,6 +153,7 @@ const state = {
   challengeTab: 'active',
   challengeSort: 'manual',
   listSort: 'manual',
+  dashboardExpanded: false,
   nestedSorts: {},
   expanded: new Set(),
   data: { challenges: [], entries: [], sessions: [], assets: [], settings: [], imports: [] },
@@ -232,14 +233,28 @@ async function renderList() {
   const all = state.data.entries.filter((x) => x.challengeId === c.id && !x.deletedAt);
   const sessions = state.data.sessions.filter((s) => s.challengeId === c.id);
   const title = parent?.title || c.title;
+  const dashboardContent = parent ? '' : dashboard(all, 'This challenge at a glance', sessions);
   const crumbs = `<button type="button" class="crumb" data-home>Challenges</button><span>›</span><button class="crumb" data-root>${esc(c.title)}</button>${itemPath(
     state.parentId,
   )
     .map((n, i) => `<span>›</span><button class="crumb" data-path-index="${i}">${esc(n)}</button>`)
     .join('')}`;
   renderPage(
-    `<section class="contents-page general-learning"><div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button>${contentsButton()}<div class="breadcrumbs">${crumbs}</div></div><div class="page-heading-row challenge-heading"><div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div><div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings>⚙ Challenge settings</button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current>${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</button><div class="action-group"><button type="button" class="button button-primary" data-add>＋ Add</button><button type="button" class="button button-secondary" data-import>⇧ Import</button></div></div></div>${parent ? '' : dashboard(all, 'This challenge at a glance', sessions)}${config.listExtra ? config.listExtra(api, parent) : ''}<div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import>Import from General Learning Notebook</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}</section>`,
+    `<section class="contents-page general-learning">
+      <div class="contents-navigation"><button class="back-link back-link-strong" data-back>← ${parent ? 'Back' : 'All challenges'}</button>${contentsButton()}<div class="breadcrumbs">${crumbs}</div></div>
+      <div class="page-heading-row challenge-heading">
+        <div><div class="eyebrow">${parent ? 'Syllabus Item' : esc(config.challengeLabel || 'General Challenge')}</div><h1>${esc(title)}</h1><p class="page-lede">${esc(parent ? parent.description || '' : c.description || c.objective || '')}</p></div>
+        <div class="heading-actions">${parent ? '' : `<button class="button button-secondary" data-challenge-settings aria-label="Challenge settings" title="Challenge settings"><span aria-hidden="true">⚙</span><span class="heading-action-full">Challenge settings</span></button>`}<button class="button ${parent?.completed || (!parent && c.completed) ? 'button-complete' : 'button-quiet'}" data-complete-current aria-label="${parent?.completed || (!parent && c.completed) ? 'Mark challenge incomplete' : 'Mark challenge complete'}"><span class="heading-action-full">${parent?.completed || (!parent && c.completed) ? '✓ Completed' : 'Mark complete'}</span><span class="heading-action-compact">${parent?.completed || (!parent && c.completed) ? '✓ Done' : 'Complete'}</span></button><div class="action-group"><button type="button" class="button button-primary" data-add aria-label="Add content">＋ Add</button><button type="button" class="button button-secondary" data-import aria-label="Import content">⇧ Import</button></div></div>
+      </div>
+      ${dashboardContent ? `<details class="compact-progress syllabus-progress" ${state.dashboardExpanded ? 'open' : ''}><summary><span>Challenge progress</span><span class="compact-progress-hint">View overview</span></summary>${dashboardContent}</details>` : ''}
+      ${config.listExtra ? config.listExtra(api, parent) : ''}
+      <div class="contents-toolbar"><div><strong>${rows.length} direct entries</strong><span class="small-muted"> · ${parent ? childLabel(rows) : `${childLabel(rows)} in this challenge`}</span></div>${parent || !config.showLegacyImport ? '' : '<button type="button" class="button button-quiet button-small" data-legacy-import title="Import from General Learning Notebook" aria-label="Import from General Learning Notebook">Legacy import</button>'}<label class="sort-control"><span>Sort</span><select id="list-sort"><option value="manual">Manual order</option><option value="original">Original order</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="modified-newest">Recently modified</option><option value="modified-oldest">Oldest modified</option></select></label></div>
+      ${rows.length ? renderLevel(c.id, state.parentId, state.listSort) : `<div class="empty-state compact-empty"><div class="empty-icon">＋</div><h2>Add the first entry</h2><p>${esc(config.emptyText || 'This container can hold Items, Notes, Lessons, References, Quizzes, Flashcards, and Exercises.')}</p><div class="empty-add-anchor"><button class="button button-primary" data-empty-add>Choose what to add</button></div></div>`}
+    </section>`,
   );
+  appRoot.querySelector('.syllabus-progress')?.addEventListener('toggle', (event) => {
+    state.dashboardExpanded = event.currentTarget.open;
+  });
   const select = appRoot.querySelector('#list-sort');
   select.value = state.listSort;
   select.onchange = async () => {
@@ -1599,6 +1614,7 @@ async function open(nextContext) {
     challengeId: nextContext.challenge.id,
     parentId: null,
     entryId: null,
+    dashboardExpanded: false,
     listSort: 'manual',
     nestedSorts: {},
     expanded: new Set(),

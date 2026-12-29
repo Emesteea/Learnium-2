@@ -46,8 +46,13 @@ function pageMarkup(module, prompt) {
   const guide = module.guide;
   const profile = getCurrentProfile().name;
   return `<a class="module-guide-back" href="#/modules">← All modules</a>
+    <nav class="module-guide-shortcuts" aria-label="Module guide sections">
+      <button type="button" data-scroll-target="module-guide-overview">Overview</button>
+      <button type="button" data-scroll-target="module-template-title">AI template</button>
+      <button type="button" data-scroll-target="module-import-title">Import challenge</button>
+    </nav>
     <div class="module-guide-layout">
-      <article class="module-guide-content">
+      <article class="module-guide-content" id="module-guide-overview">
         <header class="module-guide-header">${icon(module)}<h1>${esc(module.name)}</h1></header>
         <p class="page-lede">${esc(guide.introduction)}</p>
         <h2>Purpose</h2>
@@ -124,6 +129,11 @@ function download(text, filename) {
 
 function bindPage(container, module, prompt, host) {
   const find = (selector) => container.querySelector(selector);
+  container.querySelectorAll('[data-scroll-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      find(`#${button.dataset.scrollTarget}`)?.scrollIntoView({ block: 'start' });
+    });
+  });
   find('[data-template-copy]').addEventListener('click', async () => {
     if (await copy(prompt)) showToast('AI template copied.');
     else showToast('Could not copy the template. Download it instead.', 'error');

@@ -352,3 +352,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The layout merge was reverted. The earlier handbook description of the homepage and buttons was restored, and the experiment's history entry was kept.
 - **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
 - **References:** Branch `cursor/restore-homepage-layout-e681`, pull request [#35](https://github.com/Emesteea/Learnium-2/pull/35).
+
+## 2026-12-29 — Mobile-first compact layout preview
+
+- **Changes:** Branch `layout/new-layout-2` introduces a compact mobile header with an accessible collapsible navigation menu, collapsed-by-default homepage and challenge-root progress overviews, shorter challenge and syllabus cards, compact module tiles, and tighter spacing across Community, Announcements, settings, and administration. Module guides gain quick section jumps. The established tool-specific layouts and underlying actions remain in place.
+- **Decisions and reasons:** The earlier side-column experiment was restored, so this preview takes a different approach: reduce vertical chrome and reveal secondary summaries on demand rather than moving homepage controls into a persistent side column.
+- **Alternatives considered:** A fixed mobile bottom bar and a sticky control sidebar were not used because they consume viewport space or repeat the earlier experiment.
+- **Techniques:** Layout-only rules are scoped by `data-layout="compact"` and loaded from a dedicated stylesheet. The mobile menu uses the existing navigation links and preserves their routes; homepage and challenge-root dashboards use native disclosure markup. Module guide shortcuts scroll to the existing Overview, AI template, and Import sections without changing the route.
+- **Verification:** All 75 automated tests passed and the production build succeeded. Browser checks covered compact Modules cards, mobile navigation, syllabus actions, and module-guide section jumps; viewport widths of 320, 390, 768, and 1440 pixels had no horizontal overflow on the Modules page.
+- **References:** Local branch `layout/new-layout-2`; no pull request.
