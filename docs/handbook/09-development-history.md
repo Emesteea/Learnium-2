@@ -334,3 +334,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** The neighbour lookup wraps the index. The existing hold pace of one step every 70 ms is unchanged.
 - **Verification:** Unit tests and the explorer browser checks, including wrapping while moving between challenges, entries, and heavy tools.
 - **References:** Branch `cursor/jump-shortcut-wrap-e681`, pull request [#32](https://github.com/Emesteea/Learnium-2/pull/32).
+
+## 2026-12-29 — Compact layout experiment
+
+- **Changes:** Challenge cards are shorter, and a wide homepage shows three cards per row. New Challenge, Import, search, filters, sort, and progress sit in a side column that stays visible while the list scrolls. In-app text actions use compact buttons. Syllabus rows, Community cards, and module tiles use less padding.
+- **Decisions and reasons:** The owner found the current layout large and some actions easy to miss. This is an experiment. The previous layout can be restored by removing `src/layout-experiment.css` and putting the homepage controls back above the list. Chess, coding, and other tool pages keep their width. The administration panel keeps its text actions. Raw web addresses and links inside legal sentences stay as links.
+- **Alternatives considered:** A floating New Challenge button was left out because search and filters would still scroll away.
+- **Techniques:** The side column is sticky below the top bar and announcement banners. It is short enough to stay fully on screen at the end of the page, and it scrolls inside itself when its controls do not fit. New Challenge, search, filters, and sort stay at the top of that column. The column stacks above the list when the window is narrower than 1240 px or the explorer is open, so three cards still fit beside it.
+- **Verification:** Unit tests, frontend build, and browser checks of the homepage, dashboard, explorer, filters, and Modules page.
+- **References:** Branch `cursor/compact-layout-e681`, pull request [#33](https://github.com/Emesteea/Learnium-2/pull/33).

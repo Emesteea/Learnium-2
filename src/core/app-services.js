@@ -165,7 +165,7 @@ function renderAnnouncements() {
     const note = formatOf(a) === 'note';
     const content = note
       ? `<div class="announcement-note">${noteHtml(a)}</div>`
-      : `<div>${a.title ? `<strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong>` : a.kind === 'maintenance' ? '<strong>Maintenance</strong>' : ''}${a.body ? `<p>${a.formatting?.length ? formattedHtml(a.formatting, a.body) : esc(a.body)}</p>` : ''}${a.extended ? `<a href="#/announcements/view/${esc(encodeURIComponent(a.id))}">Read announcement</a>` : ''}</div>`;
+      : `<div>${a.title ? `<strong>${a.kind === 'maintenance' ? 'Maintenance: ' : ''}${esc(a.title)}</strong>` : a.kind === 'maintenance' ? '<strong>Maintenance</strong>' : ''}${a.body ? `<p>${a.formatting?.length ? formattedHtml(a.formatting, a.body) : esc(a.body)}</p>` : ''}${a.extended ? `<a class="button button-secondary button-small" href="#/announcements/view/${esc(encodeURIComponent(a.id))}">Read announcement</a>` : ''}</div>`;
     return `<div class="app-announcement is-${esc(a.kind)} ${note ? 'is-note' : ''}" role="status">
     ${content}
     ${isDismissible(a) ? `<button type="button" class="icon-button" data-dismiss-announcement="${esc(a.id)}" aria-label="Dismiss announcement: ${esc(announcementLabel(a))}">×</button>` : ''}

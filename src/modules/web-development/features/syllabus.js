@@ -348,8 +348,8 @@ function projectHtml(e) {
   return `<section class="wd-panel">
     ${e.description ? `<div class="wd-prose">${esc(e.description)}</div>` : '<p class="small-muted">Use Edit to describe what you want to build.</p>'}
     <div class="wd-row wd-section-small">
-      ${web.repositoryUrl ? `<a href="${esc(safeUrl(web.repositoryUrl))}" target="_blank" rel="noopener noreferrer">Repository ↗</a>` : ''}
-      ${web.deploymentUrl ? `<a href="${esc(safeUrl(web.deploymentUrl))}" target="_blank" rel="noopener noreferrer">Deployed website ↗</a>` : ''}
+      ${web.repositoryUrl ? `<a class="button button-secondary button-small" href="${esc(safeUrl(web.repositoryUrl))}" target="_blank" rel="noopener noreferrer">Repository</a>` : ''}
+      ${web.deploymentUrl ? `<a class="button button-secondary button-small" href="${esc(safeUrl(web.deploymentUrl))}" target="_blank" rel="noopener noreferrer">Deployed website</a>` : ''}
     </div>
     <div class="wd-row wd-between wd-section"><h2>Tasks (${tasks.filter((task) => task.completed).length}/${tasks.length})</h2>${button('＋ Add task', 'task-add')}</div>
     ${
