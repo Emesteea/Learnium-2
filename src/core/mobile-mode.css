@@ -100,8 +100,84 @@
     padding-left: 16px;
   }
 
-  html[data-mobile-mode] #app-shell.has-explorer-button > #app > :is(.home-page, .contents-page, .activity-page) {
-    padding-top: 12px;
+  /* The book icon is gone, so pages no longer keep the space that icon used. */
+  html[data-mobile-mode] #app-shell#app-shell.has-explorer-button > #app#app > :is(.home-page, .contents-page, .activity-page),
+  html[data-mobile-mode] #app-shell#app-shell > #app#app > :is(.home-page, .contents-page, .activity-page) {
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+  }
+
+  /* Nested pages keep one control row, then the path. The buttons stay put while the page scrolls. */
+  html[data-mobile-mode] #app .contents-navigation.sticky-row,
+  html[data-mobile-mode] #app .activity-topline.sticky-row,
+  html[data-mobile-mode] #app .activity-page > .activity-topline,
+  html[data-mobile-mode] #app .activity-page .activity-info-panel > .activity-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 0;
+    margin-top: 0;
+    padding: 4px 0 6px;
+    position: sticky;
+    top: var(--sticky-top, 0px);
+    z-index: 16;
+    background: var(--bg);
+  }
+
+  html[data-mobile-mode] #app .contents-navigation .mobile-page-menu {
+    margin-left: auto;
+  }
+
+  html[data-mobile-mode] #app .activity-topline-start,
+  html[data-mobile-mode] #app .activity-top-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  html[data-mobile-mode] #app .activity-top-actions {
+    margin-left: auto;
+  }
+
+  html[data-mobile-mode] #app .activity-topline .location-path {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  html[data-mobile-mode] #app .contents-navigation > :is(.back-link, .button),
+  html[data-mobile-mode] #app .activity-topline-start > :is(.back-link, .button),
+  html[data-mobile-mode] #app .activity-top-actions > :is(.button, .icon-button) {
+    min-height: 40px;
+    padding-inline: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  html[data-mobile-mode] #app .activity-top-actions > .button-complete {
+    border-color: #a8d7c0;
+    background: #e9f7ef;
+    color: #216f4f;
+  }
+
+  html[data-mobile-mode] #app .contents-page .activity-top-actions > .icon-button,
+  html[data-mobile-mode] #app .activity-top-actions > .icon-button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  /* On a phone, Prepare keeps Edit and Delete in Menu so Back, Contents, Mark complete, and Menu stay on one row. */
+  @media (max-width: 480px) {
+    html[data-mobile-mode="prepare"] #app .activity-top-actions > .icon-button {
+      display: none;
+    }
   }
 
   html.mobile-challenge-open {
@@ -193,7 +269,7 @@
   }
 
   html[data-mobile-mode] .back-link {
-    min-height: 42px;
+    min-height: 40px;
     font-weight: 700;
   }
 
@@ -333,8 +409,9 @@
     min-height: 220px;
   }
 
-  html[data-mobile-mode] .activity-topline .mobile-page-menu {
-    margin-left: auto;
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)),
+  html[data-mobile-mode] #app .activity-page.syllabus-wide-activity {
+    padding-top: max(4px, env(safe-area-inset-top, 0px));
   }
 
   html[data-mobile-mode] #app .syllabus-wide-activity .rc-visual {

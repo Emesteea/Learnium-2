@@ -2,7 +2,7 @@
 
 Read this page before changing Learnium 2. It tells a developer who has not seen the project what the application is, what is finished, what is still only a direction, and how to continue. The rest of the handbook holds the detailed rules. If this page and another handbook page disagree, follow the other page and the owner's latest instruction, then correct whichever document is wrong.
 
-**Last updated:** 2026-12-31 15:00 UTC
+**Last updated:** 2026-12-31 15:30 UTC
 
 ## Keeping this page current
 
@@ -87,7 +87,7 @@ Start the app with `npm install` and `npm run dev`, then open `http://localhost:
 
 ## Current status
 
-As of 2026-12-31, `main` includes the four modules, the shared syllabus, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. Phones and tablets also have Study and Prepare modes. On those widths the top bar stays hidden on learner pages, Back goes one step back, the file explorer opens from Menu, and board or tool pages keep the main tool in one screen.
+As of 2026-12-31, `main` includes the four modules, the shared syllabus, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. Phones and tablets also have Study and Prepare modes. On those widths the top bar stays hidden on learner pages, Back goes one step back, the file explorer opens from Menu, and board or tool pages keep the main tool in one screen. Nested pages start at the top, and Back, Contents, Mark complete, and Menu stay on one header row.
 
 These directions are recorded and not built:
 
