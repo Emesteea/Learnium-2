@@ -477,14 +477,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Updating the handover after every change, and copying the full handbook into the handover.
 - **Verification:** Documentation only.
 - **References:** Branch `cursor/049-handover-e681`.
-## 2026-12-31 — Expanded the recorded origins
 
-- **Changes:** Expanded the opening of [Improvement history](15-improvement-history.md) to distinguish the undated personal learning problem from the earliest dated software specification, and added the early chess specification, Personal Learning Platform prototype, chess-first decisions, General Learning prototype, and MultiLearning planning stages.
-- **Decisions and reasons:** The owner supplied historical files and asked for the origin of the application to be recorded. The dated SRS approval is identified as the earliest dated specification currently found, not as the date the idea began. Drafts and proposals are labelled separately from implemented applications, and uncertain chronology is stated rather than guessed.
-- **Verification:** Compared the revised account with the supplied ordered history, SRS, planning notes, and blueprint files. Documentation only.
+## 2026-12-31 — Restored the last Cursor handbook version
 
-## 2026-12-31 — Expanded the recorded origins
-
-- **Changes:** Expanded the opening of [Improvement history](15-improvement-history.md) to distinguish the undated personal learning problem from the earliest dated software specification, and added the early chess specification, Personal Learning Platform prototype, chess-first decisions, General Learning prototype, and MultiLearning planning stages.
-- **Decisions and reasons:** The owner supplied historical files and asked for the origin of the application to be recorded. The dated SRS approval is identified as the earliest dated specification currently found, not as the date the idea began. Drafts and proposals are labelled separately from implemented applications, and uncertain chronology is stated rather than guessed.
-- **Verification:** Compared the revised account with the supplied ordered history, SRS, planning notes, and blueprint files. Documentation only.
+- **Changes:** Restored [Improvement history](15-improvement-history.md) and this page to the versions from the last Cursor commit, `e113963`, which added the handover. The later origins expansion of the improvement history was withdrawn, including the duplicated “Expanded the recorded origins” entry that had been appended here.
+- **Decisions and reasons:** The owner asked to return to the last Cursor version, using a new commit rather than rewriting `main`. The earlier origins commits remain in Git history.
+- **Alternatives considered:** Resetting `main` and force-pushing, which would have erased the later commits from the published branch.
+- **Verification:** Documentation only. Compared the restored pages with `e113963`.
+- **References:** Restored from `e113963`. The withdrawn origins commits are `35b601b` and `1b689b6`.
