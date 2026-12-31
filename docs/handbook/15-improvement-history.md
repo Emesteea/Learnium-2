@@ -353,3 +353,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** Combined study and authoring controls crowded phones. The owner asked for Study as the default mobile mode, Prepare for creation, space management as a priority, and Lichess as the chess mobile layout reference without changing existing chess behaviour.
 
 **Where it is.** Homepage, syllabus, activities, Community, Modules, and the file explorer on mobile. Desktop keeps the previous combined pages.
+
+## 2026-12-31 15:00 UTC — Mobile Back, Menu, and one-screen tools
+
+**What changed.** On phones and tablets, the phone or browser Back control goes one step back, the same as **Back**. The file-explorer book icon is gone on those widths; **Menu** opens the explorer, and **Contents** still opens it inside a challenge. The dark top bar is hidden on mobile learner pages. Chess and other wide tools stay in one screen, with the remaining details scrolling below the locked controls.
+
+**Why.** The owner reviewed the mobile Study and Prepare screens and asked for these simpler layout fixes before deeper work.
+
+**Where it is.** Mobile learner pages, the file explorer, chess training, and other wide activities. Desktop is unchanged.

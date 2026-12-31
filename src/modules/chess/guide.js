@@ -127,7 +127,7 @@ export const chessGuide = {
     'Open an Item and add a Puzzle, Line, Diagram, or Game. Enter positions in FEN and moves in PGN.',
     'Use Import to bring in existing chess material in bulk.',
     'Open an entry to solve, replay, or analyse it on the board, and mark it complete when you finish.',
-    'On a phone or tablet, Study opens existing chess work on a board-first screen. Switch to Prepare to add, import, or edit puzzles, lines, diagrams, and games.',
+    'On a phone or tablet, Study opens existing chess work with the board and its basic controls in one screen. The training details scroll below. Use Back to leave, and Menu for the other pages. Switch to Prepare to add, import, or edit puzzles, lines, diagrams, and games.',
   ],
   tips: [
     'Check that the side to solve in a puzzle matches the side to move in its FEN.',
