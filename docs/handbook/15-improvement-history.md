@@ -337,3 +337,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **What changed.** This page was added. It lists improvements and new features by date and time, groups related changes, and uses sub-stages when an update has several parts. Future improvements are added here. Small corrections stay in the development history unless they belong inside an improvement.
 
 **Why.** The owner asked for a record of every improvement and new feature, detailed enough to show what each update contained, without a separate entry for every small change.
+
+## 2026-12-31 05:51 UTC — Handover for the next developer
+
+**What changed.** A handover page was added for a developer who has not seen the project. It explains the application, the ideas that must stay intact, how to make a change, the current status, and what is still only a direction. It links to the handbook pages and the module template instead of copying them.
+
+**Why.** The owner wants the next developer, human or AI, to understand the project and continue from this page. The page is updated when a large change or a change in direction would otherwise make it misleading. The other handbook pages are still updated whenever a change affects them.
+
+**Where it is.** [Handover](16-handover.md).
