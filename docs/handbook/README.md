@@ -23,13 +23,14 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 | [13. Google Drive synchronisation](13-google-drive-sync.md) | Setup and updating of the combined Cloudflare Worker, Google OAuth, and synchronisation |
 | [14. Community](14-community.md) | Sharing challenges, Community architecture, enabling the service, and administration |
 | [15. Improvement history](15-improvement-history.md) | Improvements and new features by date and time, grouped into updates, with sub-stages where an update has several parts |
+| [16. Handover](16-handover.md) | Starting point for a new developer: current status, how to continue, and when to update this page |
 
 ## Where to start
 
 - **Users:** read the [product overview](01-product-overview.md) and the [user guide](02-user-guide.md).
 - **Developers:** read the product overview, [architecture](03-architecture.md), [data and synchronisation](04-data-and-synchronisation.md), and [development and deployment](06-development-and-deployment.md).
 - **Module developers:** read the product overview and architecture, then [design and modules](05-design-and-modules.md) and the [module template guide](11-module-development.md).
-- **AI coding assistants:** start with [AGENTS.md](../../AGENTS.md), then read this handbook before making changes.
+- **New developers and AI coding assistants:** start with the [handover](16-handover.md), then [AGENTS.md](../../AGENTS.md), then this handbook before making changes.
 
 ## Which information takes priority
 
@@ -55,3 +56,5 @@ When a change affects the product's behaviour, architecture, data formats, modul
 **Every update must append a dated entry to [Development history](09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes. Record what changed and, where known, the decisions, reasons, alternatives considered, techniques used, and related pull requests. If an earlier entry needs correction, append a new entry explaining the correction.
 
 **When a change adds or improves a feature, also append an entry to [Improvement history](15-improvement-history.md),** following the rules on that page. Group related changes into one update, and use sub-stages when the update has several distinct parts. A small correction does not need an improvement entry.
+
+**Keep the [handover](16-handover.md) accurate.** Update it in the same change when a large feature, a change in direction, a change to the rules, or a change in current status would otherwise leave the next developer with the wrong picture. A small fix does not need a rewrite of that page.

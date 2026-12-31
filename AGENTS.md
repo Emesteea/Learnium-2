@@ -2,7 +2,7 @@
 
 Learnium 2 is a free, local-first multi-learning web application built with Vite, vanilla JavaScript, and CSS. Core manages challenges and shared services; discipline modules provide their own learning environments.
 
-Before changing the project, read the [Learnium 2 handbook](docs/handbook/README.md). It describes the product, architecture, data, design rules, and development workflow.
+Before changing the project, read the [handover](docs/handbook/16-handover.md) and then the [Learnium 2 handbook](docs/handbook/README.md). They describe the product, architecture, data, design rules, current status, and development workflow.
 
 ## Essential rules
 
@@ -18,5 +18,6 @@ Before changing the project, read the [Learnium 2 handbook](docs/handbook/README
 - Update the handbook when behaviour, architecture, or development rules change. Keep each rule in one canonical place.
 - **Every update must append a dated entry to [Development history](docs/handbook/09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes.
 - **When a change adds or improves a feature, also append an entry to [Improvement history](docs/handbook/15-improvement-history.md).** Group related changes into one update, and use sub-stages when one paragraph would leave out changes that matter. Do not add a separate improvement entry for a small correction.
+- **Keep the [handover](docs/handbook/16-handover.md) accurate for the next developer.** Update it when a large feature, a change in direction, a change to the rules, or a change in current status would otherwise leave that developer with the wrong picture. Update the other handbook pages whenever the change affects what they describe, including the module rules and [`templates/module/`](templates/module/).
 
 Deployment to GitHub Pages is manual through the **Deploy Learnium 2 to GitHub Pages** workflow.

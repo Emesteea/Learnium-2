@@ -6,7 +6,7 @@ A free, local-first learning app based on Chess Notebook. Learnium Core manages 
 
 Learnium is built around the idea of an interactive textbook, where explanations, examples, and practice flow together. Read [the Book Philosophy](docs/handbook/01-product-overview.md#the-book-philosophy).
 
-For a complete introduction for users and developers, read the [Learnium 2 handbook](docs/handbook/README.md). It covers the product's purpose, user guide, architecture, data, design rules, and development workflow.
+For a complete introduction for users and developers, read the [Learnium 2 handbook](docs/handbook/README.md). It covers the product's purpose, user guide, architecture, data, design rules, and development workflow. A developer new to the project should start with the [handover](docs/handbook/16-handover.md).
 
 ## Open it on Windows
 

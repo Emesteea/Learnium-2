@@ -469,3 +469,11 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Times come from commit and merge times, converted to UTC. Features merged on 27 December and later left out of `main` are recorded and marked as not in the current application.
 - **Verification:** Documentation only.
 - **References:** Branch `cursor/048-improvement-history-e681`.
+
+## 2026-12-31 — Handover for the next developer
+
+- **Changes:** Added [Handover](16-handover.md), the starting page for a developer who has not seen the project. It records the current status, how to continue, and when the page itself must be updated. The handbook contents, `AGENTS.md`, and History and future now point to it.
+- **Decisions and reasons:** The owner wants every developer to leave a current handover, so a replacement can continue by reading it. The page is updated for a large change, a change in direction, or a change in status. Small fixes do not require a rewrite. Other handbook pages, including the module rules and template, are still updated whenever the change affects them.
+- **Alternatives considered:** Updating the handover after every change, and copying the full handbook into the handover.
+- **Verification:** Documentation only.
+- **References:** Branch `cursor/049-handover-e681`.
