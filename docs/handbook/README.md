@@ -22,6 +22,7 @@ This handbook explains the purpose, design, rules, and architecture of the appli
 | [12. Dashboard design](12-module-dashboard-design.md) | Reasons behind the shared dashboard design |
 | [13. Google Drive synchronisation](13-google-drive-sync.md) | Setup and updating of the combined Cloudflare Worker, Google OAuth, and synchronisation |
 | [14. Community](14-community.md) | Sharing challenges, Community architecture, enabling the service, and administration |
+| [15. Improvement history](15-improvement-history.md) | Improvements and new features by date and time, grouped into updates, with sub-stages where an update has several parts |
 
 ## Where to start
 
@@ -52,3 +53,5 @@ The starting files for a new module are in [`templates/module/`](../../templates
 When a change affects the product's behaviour, architecture, data formats, module contract, design rules, or deployment, update the relevant handbook pages in the same change. Keep each rule in one canonical place and link to it from other pages.
 
 **Every update must append a dated entry to [Development history](09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes. Record what changed and, where known, the decisions, reasons, alternatives considered, techniques used, and related pull requests. If an earlier entry needs correction, append a new entry explaining the correction.
+
+**When a change adds or improves a feature, also append an entry to [Improvement history](15-improvement-history.md),** following the rules on that page. Group related changes into one update, and use sub-stages when the update has several distinct parts. A small correction does not need an improvement entry.
