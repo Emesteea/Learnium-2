@@ -6,47 +6,20 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 Tools and study flows should also follow [the Book Philosophy](01-product-overview.md#the-book-philosophy).
 
-## Future direction: separate Study and Prepare modes
+## Mobile Study and Prepare modes
 
-**Status:** This is the owner's agreed direction for the future mobile design. It has not been implemented. The current interface still combines studying and preparing on the same pages, and existing features should keep working on phones until this redesign is built. Confirm the details with the owner before starting.
+**Status:** Built for phones and tablets about 860 px wide and below. Desktop, wider than 860 px, keeps the combined interface. The administration panel is unchanged at every width. Mobile changes must not alter desktop layout or behaviour.
 
-### The idea
+On a phone or tablet, Learnium opens in **Study**. Each device remembers whether the learner last chose Study or Prepare. A **Study** / **Prepare** switch sits in the top bar.
 
-Today, learners prepare lessons and study them on the same screens. Combining both makes the interface complex, especially on a phone. The future design separates these two jobs into modes with their own pages, and lets the user switch between them:
+- **Study** is for reading, practising, revising, and marking complete. Dashboard is the usual Study home when the profile already has challenges. The learner can open existing challenges and study them. Creation, import, edit, organise, and delete stay out of Study. An empty Study page points to Prepare.
+- **Prepare** holds New Challenge, Import, Add, edit, move, duplicate, delete, AI templates, topic import, and Community publishing.
 
-- **Study** is for learning, practising, and revising. Phones are designed around this mode.
-- **Prepare** is for creating, importing, editing, organising, and deleting challenges and their content.
+Both modes use the same challenges, content, and progress. Profile, Settings, backup, Drive, Modules guides, Community browsing, favourites, comments, Announcements, and the file explorer for navigation stay available in both. Profile stays in the top bar.
 
-"Study" and "Prepare" are working names. The owner had not chosen final names.
+Inside a challenge, the bottom navigation bar can hide so the activity has more space. A labelled **Back** button stays visible, and **Menu** opens the main pages.
 
-### Why
-
-- Study screens can be simple and focused, which suits short sessions on a phone.
-- Preparation tools no longer need to be squeezed onto a small screen.
-- The switch keeps preparation available to people who only have a phone.
-- Optional Google Drive synchronisation already lets a learner prepare on a computer and study on a phone.
-
-### Design principles
-
-- Study pages show only what helps the learner study. Authoring controls live on Prepare pages.
-- Both modes use the same challenges, content, and progress.
-- Keep one application. Build the modes in Core and the shared syllabus (`src/core/syllabus/`), which every module uses, and reuse the existing activities.
-- When adding a feature now, keep authoring controls distinct from study controls so that they are easy to separate later.
-
-### Suggestions to confirm with the owner
-
-- Phones open in Study by default. Each device remembers its own choice of mode.
-- Switching modes keeps the learner on the same challenge or entry.
-- Study navigation is short, with a home page for continuing recent work, a clean course outline, and focused activity pages with Previous, Complete, and Next.
-- A quick review session could gather flashcards or quiz questions from a challenge.
-- Changes made while studying stay in Study, such as completion, pinning, writing code in a Coding Workspace, ticking Project tasks, turning a cube, and chess analysis.
-- An empty Study page points to Community challenges, sign-in, and Prepare mode.
-
-### Open questions
-
-- Should the split also replace the combined interface on desktop?
-- Which mode should tablets use by default?
-- Should learners be able to write quick notes in Study?
+Chess on mobile keeps its current Train, Solve, Analyse, hints, comments, marks, and completion behaviour. The board sits first after Back and the path, with compact controls below, following Lichess mobile space use. Page banners stay on the other mobile pages and step aside while a chessboard is open. Chess still has no engine. Lichess-inspired chess tool changes, including desktop, belong to the later tools improvement stage.
 
 ## Future direction: the interactive book
 
@@ -65,7 +38,7 @@ Richer lesson content, such as tables, code blocks, and tip boxes, and single qu
 
 ## Interface structure
 
-- On screens wider than 980 px, a persistent left rail provides the website logo and name, **Dashboard**, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, notifications, and Settings. On smaller screens those controls use a top bar. At 860 px and below, the navigation links move to a fixed bottom bar with icons, and fixed notices sit above it. At 760 px and below, headings are smaller and the main controls on the home and syllabus pages are about 40 px tall. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
+- On screens wider than 980 px, a persistent left rail provides the website logo and name, **Dashboard**, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, notifications, and Settings. On smaller screens those controls use a top bar. At 860 px and below, the navigation links move to a fixed bottom bar with icons, and fixed notices sit above it. Inside a challenge on those widths, the bottom bar can hide; **Back** and **Menu** remain available. See [Mobile Study and Prepare modes](#mobile-study-and-prepare-modes). At 760 px and below, headings are smaller and the main controls on the home and syllabus pages are about 40 px tall. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
 - **Modules** lists the available modules below a pinned header with search, sorting, and view controls. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** directly below it. The template is almost as tall as the window, and the import area keeps its full height, so the page scrolls to reach it. On smaller screens, the template and import area appear below the instructions.
 - **Dashboard** shows the [platform-wide statistics](02-user-guide.md#track-progress), styled in `src/core/dashboard.css`. Its table becomes stacked cards when the page is narrow.
 - The homepage has a short heading with **Import challenge** and **New Challenge** above one bar of controls. Tabs and search fill the first row, and every filter, grouping, and sorting fill the second. The gear for managing categories is attached to the category filter. Heading and controls stick together below any announcement banner. Below them are the current profile's challenges in the chosen [view](#views-and-the-syllabus-layout). At 760 px and below, the bar shows the tabs, search, a **Filters** button, and the view buttons. Module progress appears as circles, and as full-width bars at 620 px and below.

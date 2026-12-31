@@ -96,6 +96,7 @@ For interface changes, use the application in a browser and follow the affected 
 - Backup and restore, including older data when storage changes.
 - Empty states, invalid input, and failed saves.
 - Desktop and mobile layouts, and light and dark themes.
+- On a phone or tablet, Study and Prepare, and that desktop remains unchanged.
 
 Use a separate browser profile and test data when testing destructive operations. Avoid testing deletion or restore against a user's real data or Google Drive.
 

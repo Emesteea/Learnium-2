@@ -485,3 +485,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Resetting `main` and force-pushing, which would have erased the later commits from the published branch.
 - **Verification:** Documentation only. Compared the restored pages with `e113963`.
 - **References:** Restored from `e113963`. The withdrawn origins commits are `35b601b` and `1b689b6`.
+
+## 2026-12-31 — Mobile Study and Prepare
+
+- **Changes:** Added Study and Prepare for phones and tablets about 860 px wide and below. Study is the default and is for opening existing challenges, reading, practising, revising, and marking complete. Prepare holds creation, import, edit, organise, and delete. Profile and Settings stay in both modes. Inside a challenge the bottom navigation can hide; Back and Menu remain. Chess on mobile keeps its current behaviour and uses a board-first layout. Desktop and the administration panel are unchanged.
+- **Decisions and reasons:** The owner asked for mobile Study and Prepare, space-first layout, Lichess as the chess mobile reference without changing chess behaviour, and no desktop change. Features that do not consume space stay. Authoring is hidden in Study and remains available in Prepare.
+- **Alternatives considered:** Applying Study and Prepare on desktop, removing advanced tools, and hiding the main navigation on every mobile page.
+- **Techniques:** `src/core/mobile-mode.js` stores the mode on the device, applies it only at 860 px and below, and leaves administration outside the split. Shared syllabus, homepage, Community, Modules, and explorer authoring checks use `canAuthor()`.
+- **Verification:** Unit tests, production build, and browser checks on desktop, 861 px, tablets, and a phone, including Study, Prepare, chess, dark theme, and the administration gate.
+- **References:** Branch `cursor/stage2-mobile-study-prepare-f2aa`.

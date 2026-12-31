@@ -37,6 +37,8 @@
 | **Quiz & Practice Tools** | Quiz, Flashcards, and Exercise. These tools are shared by every discipline and implemented in Core. |
 | **Specialised Tools** | Tools that belong to one discipline, such as a Chess Puzzle or a Coding Workspace. |
 | **Soft deletion** | Marking a record with `deletedAt` so that it no longer appears in active lists. |
+| **Study** | The mobile mode for reading, practising, revising, and marking complete. It is the default on phones and tablets. |
+| **Prepare** | The mobile mode for creating, importing, editing, organising, and deleting challenges and their content. |
 | **Syllabus** | The organised hierarchy of learning content within a challenge. |
 | **Synchronisation** | Optional automatic exchange of learning data between devices through the user's Google Drive. Signed-in accounts also synchronise profile information through Cloudflare D1. |
 | **Tombstone** | A record that something was deleted, allowing synchronisation to propagate the deletion. |
