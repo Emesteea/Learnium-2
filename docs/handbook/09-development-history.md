@@ -503,3 +503,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/core/mobile-mode.js` keeps one history trap while an in-app Back step or overlay is available, and hash routes still use the browser history. Mobile CSS locks board and wide-tool pages to the viewport.
 - **Verification:** Unit tests, production build, and browser checks on a phone, a tablet width, and desktop, including chess Solve and Analyse, a Coding Workspace, and an Interactive Cube.
 - **References:** Branch `cursor/mobile-nav-viewport-f2aa`.
+
+## 2026-12-31 — Mobile header space and controls
+
+- **Changes:** On phones and tablets, learner pages no longer keep the empty top space that belonged to the removed file-explorer book icon. Nested pages use one header row: **Back** and **Contents** on the left, and **Mark complete** and **Menu** on the right when those actions are present. The location path sits directly below that row, and the header stays in view while a reading page scrolls. On a phone about 480 px wide and below, Prepare moves **Edit** and **Delete** into **Menu** so the header does not wrap. Wider tablets keep those icons in the header. Desktop and the administration panel are unchanged.
+- **Decisions and reasons:** The owner asked to remove the empty space and rearrange the basic buttons for easier mobile use. The header stays compact so a note or chessboard starts sooner. Desktop keeps its previous layout.
+- **Alternatives considered:** Leaving the old book-icon padding, letting the header buttons wrap onto a second row, and hiding the Back label on every phone.
+- **Techniques:** Mobile CSS overrides the old explorer padding and arranges the existing header controls. `placePageMenus()` puts **Menu** with the activity actions. On a narrow Prepare screen, **Menu** offers Edit and Delete when those header icons are hidden.
+- **Verification:** Unit tests, production build, and browser checks on a phone, tablet widths, 861 px, and desktop, including Study, Prepare, a chess diagram, a note, and a scrolled reading page.
+- **References:** Branch `cursor/mobile-header-space-f2aa`.
