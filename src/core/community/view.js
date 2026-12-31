@@ -12,6 +12,7 @@ import { api, post, downloadPackage, assertAccount, CATEGORIES, DIFFICULTIES } f
 import { savePackage } from './package.js';
 import { challengeTileAttributes, moduleIcon } from '../module-colors.js';
 import { startPublishing, takePublishDraft, revokeFiles } from './publish.js';
+import { canAuthor, requireAuthor } from '../mobile-mode.js';
 import { renderAdmin, closeAdmin, bindModeration, moderationActions } from './admin.js';
 import {
   esc, enc, link, adminLink, listingPath, discipline, date, size, difficulty, statusLabel, options,
@@ -132,7 +133,7 @@ function bindShell(container) {
   if (current && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = current.getBoundingClientRect().left - strip.getBoundingClientRect().left - 40;
   container.querySelector('[data-profile]')?.addEventListener('click', showCommunityProfile);
   container.querySelector('[data-signin]')?.addEventListener('click', () => requireSignIn());
-  container.querySelectorAll('[data-publish]').forEach((button) => { button.onclick = () => ctx.publish(); });
+  container.querySelectorAll('[data-publish]').forEach((button) => { button.onclick = () => { if (requireAuthor('Switch to Prepare to publish a challenge.')) ctx.publish(); }; });
 }
 
 export async function renderCommunity() {
@@ -186,7 +187,7 @@ export async function renderCommunity() {
     } else {
       container.innerHTML = `
         <div class="page-sticky community-sticky">
-        <div class="page-heading-row"><h1>Community</h1>${tabs(route.page === 'publish' ? 'published' : route.page)}<button type="button" class="button button-primary" data-publish>＋ Publish a challenge</button></div>
+        <div class="page-heading-row"><h1>Community</h1>${tabs(route.page === 'publish' ? 'published' : route.page)}${canAuthor() ? '<button type="button" class="button button-primary" data-publish>＋ Publish a challenge</button>' : ''}</div>
         </div>
         ${authWarning ? `<div class="community-notice" role="status">${esc(authWarning)} <button type="button" class="text-button" data-reconnect>Sign in again</button></div>` : ''}
         <div data-community-content></div>${footer()}`;
@@ -204,12 +205,17 @@ export async function renderCommunity() {
     }
     if (!alive()) return;
     const draft = user ? takePublishDraft() : null;
-    if (draft) {
+    if (draft && canAuthor()) {
       const fromAdmin = staff() && (draft.fromAdmin ?? draft.official);
       await startPublishing(fromAdmin ? adminCtx : ctx, { challengeId: draft.challengeId, listingId: draft.listingId, official: draft.official, draft });
     } else if (route.page === 'publish') {
-      history.replaceState(history.state, '', `${location.pathname}${location.search}#/community/published`);
-      await startPublishing(ctx, { challengeId: route.id });
+      if (!canAuthor()) {
+        history.replaceState(history.state, '', `${location.pathname}${location.search}#/community`);
+        showToast('Switch to Prepare to publish a challenge.', 'info');
+      } else {
+        history.replaceState(history.state, '', `${location.pathname}${location.search}#/community/published`);
+        await startPublishing(ctx, { challengeId: route.id });
+      }
     }
   } catch (error) {
     if (!alive()) return;
@@ -431,7 +437,7 @@ async function renderDiscover(content, alive, section = 'discover') {
       const empty = (source) => {
         if (filtered) return '<div class="empty-state compact-empty"><h3>No challenges match your search</h3><p>Try another search or clear some filters.</p><button type="button" class="button button-secondary" data-reset>Clear filters</button></div>';
         if (source === 'official') return '<div class="empty-state compact-empty"><h3>No official challenges yet</h3><p>Challenges published by the Learnium team will appear here.</p></div>';
-        return '<div class="empty-state compact-empty"><h3>No Community challenges yet</h3><p>Be the first to share a learning challenge with others.</p><button type="button" class="button button-primary" data-publish>Publish a challenge</button></div>';
+        return `<div class="empty-state compact-empty"><h3>No Community challenges yet</h3><p>Be the first to share a learning challenge with others.</p>${canAuthor() ? '<button type="button" class="button button-primary" data-publish>Publish a challenge</button>' : ''}</div>`;
       };
       const moreButton = '<div class="community-pagination"><button type="button" class="button button-secondary" data-more>Load more</button></div>';
       const officialHeading = (more) => `<div class="community-section-heading"><div><div class="eyebrow">From the Learnium team</div><h2>Official challenges</h2><p class="community-official-intro">Learning programmes prepared and published by Learnium.</p></div>${more}</div>`;
@@ -582,8 +588,8 @@ async function renderPublished(content, alive) {
       <p class="small-muted">Version ${l.version} · ${l.likes} likes · ${l.additions} added · ${l.comments} comments · Updated ${esc(date(l.updatedAt))}</p>
       ${l.moderationReason ? `<p class="community-text">Moderator: ${esc(l.moderationReason)}</p>` : ''}</div>
       <div class="community-actions">${manageButtons(l)}</div></article>`).join('')}</div>`
-      : '<div class="empty-state"><h2>You haven’t published any challenges</h2><p>Share one of your challenges so other learners can use it.</p><button type="button" class="button button-primary" data-publish-empty>Publish a challenge</button></div>'}`;
-  content.querySelector('[data-publish-empty]')?.addEventListener('click', () => ctx.publish());
+      : `<div class="empty-state"><h2>You haven’t published any challenges</h2><p>Share one of your challenges so other learners can use it.</p>${canAuthor() ? '<button type="button" class="button button-primary" data-publish-empty>Publish a challenge</button>' : '<p class="small-muted">Switch to Prepare to publish a challenge.</p>'}</div>`}`;
+  content.querySelector('[data-publish-empty]')?.addEventListener('click', () => { if (requireAuthor('Switch to Prepare to publish a challenge.')) ctx.publish(); });
   for (const listing of items) {
     const row = [...content.querySelectorAll('[data-publication]')].find((node) => node.dataset.publication === listing.id);
     bindManage(row, listing, () => renderPublished(content, alive));
@@ -746,6 +752,7 @@ async function copiesIn(profileId, listingId) {
 }
 
 async function addChallenge(listing, { another = false, done } = {}) {
+  if (!requireAuthor('Switch to Prepare to add this challenge.')) return;
   const profiles = listProfiles();
   const destination = getCurrentProfileId();
   const owner = accountId;
@@ -893,10 +900,10 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
       ${listing.actualAuthor ? `<p class="small-muted">Anonymous publication by ${admin.userLink(listing.actualAuthor.id, listing.actualAuthor.name)} · User ID: ${esc(listing.actualAuthor.id)}</p>` : ''}
       ${listing.moderationReason ? `<div class="community-notice">Moderator: ${esc(listing.moderationReason)}</div>` : ''}
       ${listing.pendingUpdate ? '<div class="community-notice">An update is awaiting review. The current published version remains available.</div>' : ''}
-      ${update ? `<div class="community-notice">A newer version is available. You can add it as a separate copy and keep your existing progress. <button type="button" class="text-button" data-another>Add new version</button></div>` : ''}
+      ${update && canAuthor() ? `<div class="community-notice">A newer version is available. You can add it as a separate copy and keep your existing progress. <button type="button" class="text-button" data-another>Add new version</button></div>` : ''}
       <div class="community-actions community-detail-actions">
-        ${latest ? `<button type="button" class="button button-primary" data-open-copy="${esc(latest.id)}">Open my challenge</button>${published && supported ? '<button type="button" class="button button-secondary" data-another>Add another copy</button>' : ''}`
-          : published ? `<button type="button" class="button button-primary" data-add ${supported ? '' : 'disabled'}>Add to my challenges</button>` : ''}
+        ${latest ? `<button type="button" class="button button-primary" data-open-copy="${esc(latest.id)}">Open my challenge</button>${published && supported && canAuthor() ? '<button type="button" class="button button-secondary" data-another>Add another copy</button>' : ''}`
+          : published && canAuthor() ? `<button type="button" class="button button-primary" data-add ${supported ? '' : 'disabled'}>Add to my challenges</button>` : published ? `<p class="small-muted">Switch to Prepare to add this challenge.</p>` : ''}
         ${published || listing.favourited ? `<button type="button" class="button button-secondary" data-reaction="favourite" aria-pressed="${listing.favourited}">${listing.favourited ? '★ Favourited' : '☆ Favourite'}</button>` : ''}
         ${published ? `<button type="button" class="button button-secondary" data-reaction="like" aria-pressed="${listing.liked}">${listing.liked ? '♥ Liked' : '♡ Like'} <span>${listing.likes}</span></button><button type="button" class="button button-quiet" data-share>Share</button>` : ''}
         ${admin && published ? `<a class="button button-quiet" href="${link(listing.id)}">View public page</a>` : ''}
@@ -938,7 +945,7 @@ async function renderDetail(id, container, alive, authWarning = '', initialTab =
     const newest = current.reduce((best, copy) => (copy.community.version || 0) >= (best.community.version || 0) ? copy : best);
     const actions = container.querySelector('.community-detail-actions');
     actions.querySelectorAll('[data-add], [data-open-copy], [data-another]').forEach((node) => node.remove());
-    actions.insertAdjacentHTML('afterbegin', `<button type="button" class="button button-primary" data-open-copy="${esc(newest.id)}">Open my challenge</button>${published && supported ? '<button type="button" class="button button-secondary" data-another>Add another copy</button>' : ''}`);
+    actions.insertAdjacentHTML('afterbegin', `<button type="button" class="button button-primary" data-open-copy="${esc(newest.id)}">Open my challenge</button>${published && supported && canAuthor() ? '<button type="button" class="button button-secondary" data-another>Add another copy</button>' : ''}`);
     bindAdd();
   }
 

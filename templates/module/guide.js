@@ -34,6 +34,7 @@ export const guide = {
     'Create a challenge and choose Example Discipline as its discipline.',
     'Use Add to create an Item for each topic.',
     'Add an Interactive Practice inside an Item.',
+    'On a phone or tablet, Study is for opening and practising existing content. Switch to Prepare to create, import, or edit the syllabus.',
   ],
   tips: [],
   exampleTitle: 'My Example Discipline challenge',

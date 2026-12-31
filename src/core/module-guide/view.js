@@ -10,6 +10,7 @@ import { browseModules, MODULE_SORTS } from './browse.js';
 import { prepareChallengeImport } from './import.js';
 import { bindRepair, copyText as copy, loadChoice, repairButton, templatePanel } from './panel.js';
 import { challengePrompt, guideGroups } from './template.js';
+import { canAuthor } from '../mobile-mode.js';
 
 let root = null;
 const browse = { search: '', sort: 'default' };
@@ -83,7 +84,7 @@ function renderList() {
     menu: (moduleId) => [
       { label: 'Open', key: 'Enter', run: () => selection.open(moduleId) },
       { label: 'Open in new tab', run: () => { window.open(`#/modules/${moduleId}`, '_blank', 'noopener'); } },
-      { label: 'Copy AI template', run: () => copyTemplate(moduleId) },
+      canAuthor() && { label: 'Copy AI template', run: () => copyTemplate(moduleId) },
     ],
     changed([id]) {
       const module = id && getModule(id);
@@ -96,8 +97,8 @@ function renderList() {
       const tools = toolsOf(module);
       fillSide(side, `${sideHead(`${esc(module.guide.icon || '')} Module`)}<h2>${esc(module.name)}</h2><p>${esc(module.guide.purpose || module.guide.summary)}</p>
         <h3>Tools</h3>${tools.length ? `<ul class="module-guide-side-tools">${tools.map((tool) => `<li>${esc(tool.label)}</li>`).join('')}</ul><p class="small-muted">Plus the Common and Quiz &amp; Practice Tools.</p>` : '<p>Common and Quiz &amp; Practice Tools.</p>'}
-        <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button><button type="button" class="button button-secondary button-small" data-side="copy">Copy AI template</button></div>`,
-      { open: () => selection.open(id), copy: () => copyTemplate(id) });
+        <div class="side-actions"><button type="button" class="button button-primary button-small" data-side="open">Open</button>${canAuthor() ? '<button type="button" class="button button-secondary button-small" data-side="copy">Copy AI template</button>' : ''}</div>`,
+      { open: () => selection.open(id), copy: canAuthor() ? () => copyTemplate(id) : undefined });
     },
   });
 }
@@ -124,7 +125,7 @@ function pageMarkup(module) {
         <h2>Available tools</h2>
         ${toolsMarkup(module)}
         <h2>Build a challenge with AI</h2>
-        <ol>
+        ${canAuthor() ? `<ol>
           <li>Choose a template, or customise one, and optionally add your details. Then copy or download it.</li>
           <li>Give it to an AI assistant of your choice. In Guided mode, review the outline it proposes and approve it.</li>
           <li>Paste the AI's response into Import a challenge, or upload it as a file.</li>
@@ -132,9 +133,9 @@ function pageMarkup(module) {
           <li>Open the challenge and follow its Next steps to add any images or files yourself.</li>
         </ol>
         <p>To build a challenge one topic at a time, create a challenge and choose <strong>Import &gt; Import item</strong> inside it.</p>
-        <p class="module-guide-note">Learnium checks the structure of the file. AI assistants can make mistakes, so review the content yourself.</p>
+        <p class="module-guide-note">Learnium checks the structure of the file. AI assistants can make mistakes, so review the content yourself.</p>` : '<p>On a phone or tablet, switch to Prepare to copy an AI template or import a challenge.</p>'}
       </article>
-      <div class="module-guide-tools">
+      <div class="module-guide-tools"${canAuthor() ? '' : ' hidden'}>
         <section class="module-guide-import" aria-labelledby="module-import-title">
           <h2 id="module-import-title">Import a challenge</h2>
           <label class="field"><span>Paste the challenge JSON</span><textarea rows="8" data-import-text spellcheck="false" placeholder="Paste the AI's response here"></textarea></label>
@@ -154,6 +155,7 @@ function pageMarkup(module) {
 
 function bindPage(container, module, host) {
   const find = (selector) => container.querySelector(selector);
+  if (!canAuthor()) return;
   find('.module-guide-tools').prepend(templatePanel(module));
   const repair = find('[data-repair-slot]');
   const input = find('[data-import-text]');

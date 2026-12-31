@@ -1,0 +1,203 @@
+#mobile-mode-switch,
+#mobile-nav-menu,
+.mobile-nav-sheet {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  html[data-mobile-mode] #mobile-mode-switch,
+  html.mobile-challenge-open #mobile-nav-menu {
+    display: inline-flex;
+  }
+
+  html[data-mobile-mode] .topbar-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  html[data-mobile-mode] .topbar .brand > span:not(.brand-mark) {
+    display: none;
+  }
+
+  html[data-mobile-mode] .help-label-full { display: none; }
+  html[data-mobile-mode] .help-label-short { display: inline; }
+
+  html[data-mobile-mode] #mobile-mode-switch,
+  html[data-mobile-mode] #mobile-nav-menu {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  html.mobile-challenge-open {
+    --bottom-nav: 0px;
+  }
+
+  html.mobile-challenge-open #app-shell:not(:has(.admin-shell)) {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html.mobile-challenge-open #app-shell > .topbar .main-navigation {
+    display: none;
+  }
+
+  html.mobile-challenge-open .file-explorer,
+  html.mobile-challenge-open .explorer-open > .explorer-backdrop {
+    bottom: 0;
+  }
+
+  .mobile-nav-sheet {
+    display: grid;
+    position: fixed;
+    z-index: 40;
+    right: 8px;
+    top: calc(var(--page-top, 56px) + 4px);
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+
+  .mobile-nav-sheet a {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  html[data-mobile-mode="study"] :is(
+    #new-challenge,
+    #import-challenge,
+    #empty-new-challenge,
+    [data-dashboard-create],
+    [data-add],
+    [data-import],
+    [data-quick="add"],
+    [data-quick="import"],
+    [data-empty-add],
+    [data-empty-item],
+    [data-add-parent],
+    [data-import-parent],
+    [data-edit],
+    [data-delete],
+    [data-edit-activity],
+    [data-delete-activity],
+    [data-legacy-import],
+    [data-publish],
+    [data-publish-empty],
+    [data-challenge-settings],
+    .legacy-import,
+    .select-toggle,
+    .drag-handle,
+    .module-guide-tools,
+    .module-guide [data-side="copy"]
+  ) {
+    display: none !important;
+  }
+
+  html[data-mobile-mode="study"] .entry-tile {
+    cursor: pointer;
+  }
+
+  /* Chess on a phone or tablet: board first, compact controls. Desktop is unchanged. */
+  html[data-mobile-mode] #app-shell:has(#app .activity-page > .activity-layout:not(.is-note)) > :is(.app-announcements, .drive-warning-banner) {
+    display: none;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) {
+    padding: 4px 4px 12px;
+    min-height: 0;
+  }
+
+  html[data-mobile-mode] #app-shell.has-explorer-button > #app > .activity-page:has(> .activity-layout:not(.is-note)) {
+    padding-top: 48px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout .location-path) > .activity-layout {
+    gap: 6px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-panel {
+    display: flex;
+    flex-direction: column;
+    order: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-stage {
+    order: 1;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-toolbar {
+    order: 2;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 0;
+    margin: 6px 2px 0;
+    gap: 6px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .mark-help {
+    display: none;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-host {
+    width: min(100%, calc(100vw - 8px));
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-titlebar {
+    order: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-titlebar h1 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) :is(.type-kicker, .activity-titlebar p) {
+    display: none;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .mode-switcher {
+    margin-left: auto;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .analysis-controls-panel {
+    order: 2;
+    min-height: 0;
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-sidepanel {
+    order: 3;
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .completion-strip {
+    order: 4;
+  }
+
+  html[data-mobile-mode] .back-link {
+    min-height: 42px;
+    font-weight: 700;
+  }
+}

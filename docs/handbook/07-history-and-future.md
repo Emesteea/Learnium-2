@@ -61,7 +61,7 @@ The standalone Chess Notebook and General Learning Notebook remain separate appl
 
 These are possibilities recorded during development. They are not implemented features or committed requirements.
 
-- **Separate Study and Prepare modes:** the owner's direction for future mobile design. See [Design and modules](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes).
+- **Separate Study and Prepare modes:** built for phones and tablets. Desktop keeps the combined interface. See [Design and modules](05-design-and-modules.md#mobile-study-and-prepare-modes).
 - **The interactive book:** possible steps towards a continuous reading and practice experience. See [Design and modules](05-design-and-modules.md#future-direction-the-interactive-book).
 - **Mathematics and Music:** both are listed as planned disciplines and can be created from the module template.
 - **More profiles:** the profile limit can be increased or removed, potentially as part of a future paid plan. No payment system exists.

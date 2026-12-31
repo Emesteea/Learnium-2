@@ -103,6 +103,7 @@ Learnium-2/
 | File | Responsibility |
 | --- | --- |
 | `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
+| `mobile-mode.js` | On phones and tablets, keeps Study or Prepare and hides authoring in Study. Desktop and administration stay outside this mode |
 | `categories.js`, `category-manager.js` | List, check, rename, and delete personal challenge categories, and show the category manager |
 | `views.js` | Grid, list, and table view choices, the view switcher, the side panel toggle, and expandable card details |
 | `selection.js`, `selection-nav.js`, `selection.css` | Selection, context menus, bulk action bar, side panel helpers, and global keyboard handling |
