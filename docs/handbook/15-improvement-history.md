@@ -1,22 +1,58 @@
 # Improvement history
 
-This page lists the improvements and new features in Learnium, from the earliest dated record. Each entry is one improvement. Related commits and small follow-up fixes are folded into that entry. When one paragraph would leave out changes that matter, the entry is split into sub-stages.
+This page lists the improvements and new features that led to Learnium, from the earliest dated record. It starts with the personal learning problem and early chess and platform plans, then follows the prototypes, notebooks, first Learnium, and Learnium 2. Each entry is one improvement. Related commits and small follow-up fixes are folded into that entry. When one paragraph would leave out changes that matter, the entry is split into sub-stages.
 
 This is the readable record of what was added. [Development history](09-development-history.md) keeps the fuller engineering record, including decisions, alternatives, techniques, and small corrections. [History and future](07-history-and-future.md) summarises the main stages of the project.
 
-Times are in UTC. Where only a date is known, the entry says so. The date of the first idea is not recorded.
+Times are in UTC. Where only a date is known, the entry says so. The date when the original motivation first occurred is not recorded; the earliest dated software specification currently identified is from 16 December 2026.
 
 ## Adding an entry
 
 When a change adds or improves a feature, append an entry to the end of this page in the same change, and keep every earlier entry. Use the heading `## YYYY-MM-DD HH:MM UTC — Short title`, or `## YYYY-MM-DD (time not recorded) — Short title` when the time is unknown. Describe what changed and why, at enough detail that a later reader can see what the improvement contained. Use sub-stages when the update has several distinct parts. Leave out small internal fixes unless a learner or developer would notice them; if they belong to an improvement, mention them inside that entry. A change that is only a small correction does not need an entry here, but it still needs an entry in [Development history](09-development-history.md).
 
-## Undated — The first idea and the early platform plans
+## Undated — The original learning problem
 
-The project began with a personal goal of spending a year improving at chess, keeping lessons, exercises, and progress together. The date of that idea is not recorded.
+The idea grew from the difficulty of keeping learning materials and activities together. Documents, spreadsheets, websites, courses, videos, notebooks, exercise collections, screenshots, and downloads were spread across different places. It was hard to see what to study next, where a topic belonged, which exercises went with it, what was finished, what needed revision, and how progress was changing.
 
-Early **Personal Learning Platform** blueprints then widened the idea to several subjects and several profiles. They proposed one shared core, exercise catalogues, schedules, and reusable learning templates. The chess blueprint names four of those documents: `Personal_Learning_Platform_Full_Project_Blueprint_v1.docx`, `Personal_Learning_Platform_Blueprint_v1_1.docx`, `Personal_Learning_Platform_Blueprint_v1_3.docx`, and `Personal_Learning_Platform_Blueprint_v2_0_Draft.docx`. Their dates are not in this repository.
+The first concrete goal was to organise sustained personal chess study, including material, practice, and progress. The exact date when this motivation first occurred is not established by the available records. The earliest dated application specification currently identified is the Personal Chess Training Tool SRS V1.0, approved on 16 December 2026; that approval date must not be mistaken for the birth date of the idea.
 
-One of the ideas that most shaped the later design was an advanced, interactive textbook: theory, then a way to explore it, then practice, inside the same book. That idea is now recorded as [the Book Philosophy](01-product-overview.md#the-book-philosophy).
+The longer-term aim was broader than collecting chess puzzles. It was to make learning organised, practical, measurable, and sustainable by bringing together a curriculum, learning resources, exercises, and progress. An interactive textbook, where explanation, exploration, and practice belong together, later became a guiding idea recorded as [the Book Philosophy](01-product-overview.md#the-book-philosophy).
+
+## 2026-12-16 (time not recorded) — Personal Chess Training Tool specification
+
+**What changed.** The approved SRS V1.0 set a local-first, offline-capable chess training tool as the first software baseline. It described four independent libraries: opening repertoire lines, middlegame continuations, personal puzzles, and endgame positions. A Progress & Revision area would track attempts and results separately from completion. The plan specified IndexedDB, portable JSON backups with five retained snapshots, and manual GitHub backup. It also defined data-integrity requirements, acceptance tests, and exclusions such as accounts, automatic GitHub sync, and a chess engine.
+
+**Why.** The first application scope focused on one learner and chess, with reliable training, recoverable local data, and clear separation between different kinds of practice. The specification is an early documented baseline, not evidence that all of its proposed features were implemented.
+
+## 2026-12-17 (time not recorded) — Personal Learning Platform plans and local prototype
+
+**What changed.** Planning expanded from a standalone chess tool toward a platform for several disciplines. The Personal Learning Platform blueprints explored a shared core, profiles, challenges, flexible curricula, reusable learning structures, progress, and specialised Chess and General systems. A local browser prototype was also assembled with profiles and challenges, nested curriculum, notes, chess study and line recall, puzzles, general exercises, progress history, CSV import, and backup and restore. It was packaged as a ZIP and received basic syntax, chess-input, and archive checks.
+
+**Why.** The same organisational problem applied beyond chess, while chess still needed its own training behaviour. The platform direction proposed shared infrastructure with discipline-specific learning systems. The local prototype was an early exploration; it was not yet the later published notebooks or Learnium application.
+
+**Source and date note.** The supplied history places the prototype work on 17 December. Blueprint files have mixed or absent date evidence, and some later recollections describe their consolidation differently. This entry records the dated sequence supported by the ordered history without treating every draft as an approved or implemented specification.
+
+## 2026-12-18 (time not recorded) — Chess-first curriculum and training decisions
+
+**What changed.** The immediate direction narrowed to a Personal Chess Training App. Its proposed structure was Challenge → Study → Chapter → Exercise: a Study represented an area such as Openings, Tactics, or Endgame; a Chapter represented a topic such as the Italian Game; and an Exercise held the training material. Exercise behaviour was to follow an explicit exercise type rather than be inferred from the study name. Opening recall would begin from the initial position, with the app replying after a correct learner move and allowing a retry after an error. Opening lines used PGN; puzzles used a starting FEN and solution moves. Lines were to be studied before recall, while puzzle solutions stayed hidden until practice.
+
+**Why.** The structure separated the learner's curriculum from the behaviour of each training activity and made the chess workflow explicit before implementation.
+
+## 2026-12-18 to 2026-12-19 (times not recorded) — General Learning prototype and notebook groundwork
+
+**What changed.** A separate General Learning application was built and refined alongside the chess-focused work. It supported nested learning content, lessons, notes, and general exercises. Follow-up work fixed an add-entry failure, allowed image-only lessons and notes, improved image insertion and scrolling headers, and added drag-and-drop sorting for entries and challenges. These prototypes led into the two standalone notebooks published on 21 December.
+
+**Why.** General subjects needed the notebook and curriculum approach without chess-specific boards or training rules. Keeping the tools separate allowed each to serve its subject while preserving the possibility of a shared platform later.
+
+**Source note.** The supplied development report is dated 19 December, while the recalled build and fix sequence spans 18–19 December. Exact times and the precise packaging status of the final sorting changes are not established here.
+
+## After 2026-12-21 and before 2026-12-25 (time not recorded) — MultiLearning platform planning
+
+**What changed.** After the Chess Notebook and General Learning Notebook were published, planning under the working name **MultiLearning** described one application hosting multiple specialised learning systems, including General, Chess, Programming, Mathematics, and Music. Core would own shared services such as profiles, challenges, storage, backup, synchronisation, and cross-system progress. Each learning system would own its subject-specific interface, tools, content, practice, and assessment. A module contract, development template, integration process, and migration plan were proposed.
+
+**Why.** The two notebooks duplicated common application responsibilities. A shared platform could provide those once while letting each discipline keep its own learning environment. This was planning; implementation of the first Learnium began on 25 December.
+
+**Source note.** The planning record was later assembled from notes stamped 31 December. Its place in this timeline is inferred from the notebooks being published and the first Learnium not yet having started; the exact day is not established.
 
 ## 2026-12-18 (time not recorded) — Chess training blueprint
 
