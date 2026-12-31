@@ -4,7 +4,7 @@ This document records how Learnium evolved, including the changes made, the deci
 
 Dates are in UTC. Some early commits were recorded in another time zone, so their local dates may differ by one day. For changes merged through a pull request, the entry uses the merge date unless it says otherwise. Where the available records do not explain a decision or list alternatives, the entry describes only the recorded change.
 
-[History and future](07-history-and-future.md) summarises the main stages and lists earlier ideas that no longer apply. This page is the detailed chronological record.
+[History and future](07-history-and-future.md) summarises the main stages and lists earlier ideas that no longer apply. This page is the detailed chronological record. [Improvement history](15-improvement-history.md) lists the improvements and new features, grouped into updates.
 
 ## Adding an entry
 
@@ -460,3 +460,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `buildPrompt()` adapts the teaching cycle to the chosen approach and amount of practice. Module guides add `studyFlow` and `exampleFlow`. The import format is unchanged. Browser tests that seeded content from the old example now use `tests/helpers/sample-challenge.mjs`.
 - **Verification:** Unit tests, the frontend build, and browser checks of the module guide, Item transfer, and the sample content.
 - **References:** Branch `cursor/047-book-philosophy-e681`.
+
+## 2026-12-31 — Improvement history
+
+- **Changes:** Added [Improvement history](15-improvement-history.md), a chronological list of improvements and new features from the chess blueprint onward. Each entry is one update, with the date and time, and uses sub-stages when the update has several parts. The handbook rules and `AGENTS.md` now ask for an entry on that page when a feature is added or improved.
+- **Decisions and reasons:** The owner asked for a record of every improvement and new feature, detailed enough to show what each update contained, without a separate entry for every small change. Development history remains the detailed engineering record.
+- **Alternatives considered:** Adding times to every development-history entry, and recording every commit separately.
+- **Techniques:** Times come from commit and merge times, converted to UTC. Features merged on 27 December and later left out of `main` are recorded and marked as not in the current application.
+- **Verification:** Documentation only.
+- **References:** Branch `cursor/048-improvement-history-e681`.

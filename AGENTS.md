@@ -17,5 +17,6 @@ Before changing the project, read the [Learnium 2 handbook](docs/handbook/README
 - Verify changes with `npm test` and `npm run build`. For interface changes, also test the affected flows in a browser, including relevant related pages and desktop and mobile layouts.
 - Update the handbook when behaviour, architecture, or development rules change. Keep each rule in one canonical place.
 - **Every update must append a dated entry to [Development history](docs/handbook/09-development-history.md) in the same change, preserving all earlier entries.** This applies to code, documentation, configuration, and other project changes.
+- **When a change adds or improves a feature, also append an entry to [Improvement history](docs/handbook/15-improvement-history.md).** Group related changes into one update, and use sub-stages when one paragraph would leave out changes that matter. Do not add a separate improvement entry for a small correction.
 
 Deployment to GitHub Pages is manual through the **Deploy Learnium 2 to GitHub Pages** workflow.
