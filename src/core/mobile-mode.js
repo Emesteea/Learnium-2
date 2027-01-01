@@ -215,7 +215,7 @@ function placePageMenus() {
   targets.forEach((host) => {
     const row = host.matches(BACK_SELECTOR) ? host.parentElement : host;
     if (!row || row.querySelector('.mobile-page-menu')) return;
-    (row.querySelector('.activity-top-actions') || row).append(pageMenuButton());
+    row.append(pageMenuButton());
   });
 }
 
@@ -333,12 +333,6 @@ function toggleNavSheet(button) {
   }
   const mode = currentMobileMode();
   items.push(menuAction(mode === 'prepare' ? 'Switch to Study' : 'Switch to Prepare', () => setMobileMode(mode === 'prepare' ? 'study' : 'prepare')));
-  if (mode === 'prepare') {
-    const edit = document.querySelector('#app .activity-top-actions [data-edit-activity], #app .activity-top-actions [data-edit]');
-    const remove = document.querySelector('#app .activity-top-actions [data-delete-activity], #app .activity-top-actions [data-delete]');
-    if (edit && edit.getClientRects().length === 0) items.push(menuAction('Edit', () => edit.click()));
-    if (remove && remove.getClientRects().length === 0) items.push(menuAction('Delete', () => remove.click()));
-  }
   items.push(menuAction('File explorer', () => {
     import('./explorer/index.js').then(({ openFileExplorer }) => openFileExplorer()).catch(() => {});
   }));

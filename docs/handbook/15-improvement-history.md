@@ -361,11 +361,3 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner reviewed the mobile Study and Prepare screens and asked for these simpler layout fixes before deeper work.
 
 **Where it is.** Mobile learner pages, the file explorer, chess training, and other wide activities. Desktop is unchanged.
-
-## 2026-12-31 15:30 UTC — Mobile header space and controls
-
-**What changed.** Phones and tablets no longer leave an empty band above Back. Nested pages keep Back, Contents, Mark complete, and Menu on one row, with the location path directly below. The header stays in view while a reading page scrolls. On a narrow phone, Prepare keeps Edit and Delete in Menu so that row stays together.
-
-**Why.** The owner asked to remove the leftover empty space and rearrange the basic mobile buttons for clearer use.
-
-**Where it is.** Mobile syllabus, note, chess, and other nested learner pages. Desktop is unchanged.
