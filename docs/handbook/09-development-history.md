@@ -519,5 +519,5 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Decisions and reasons:** The owner decided that building the mobile version first meant redesigning it again whenever the rest of the app changed. Mobile work waits until the other stages are ready. Only those three mobile pull requests were undone. The older phone layout stays.
 - **Alternatives considered:** Keeping the mobile version and continuing to refine it, resetting `main`, and removing the earlier phone layout as well.
 - **Techniques:** The three mobile commits were reverted with new commits, so the earlier history on `main` stays. The stage order is recorded in [Handover](16-handover.md#what-to-do-next).
-- **Verification:** The restored tree matches `d8ea07d` before the handbook order update. Unit tests, production build, and browser checks on a phone and desktop follow.
+- **Verification:** The restored tree matched `d8ea07d` before the handbook order update. `npm test` passed 100 tests, and `npm run build` succeeded. Browser checks covered a phone, 860 px, 861 px, and desktop, including the top bar, bottom navigation, book icon, Add and Import, the file explorer, a saved challenge after reload, Settings, and the administration gate. The navigation and explorer browser tests also passed.
 - **References:** Branch `cursor/undo-mobile-version-f2aa`.
