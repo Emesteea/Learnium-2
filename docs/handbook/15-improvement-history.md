@@ -369,3 +369,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner asked to remove the leftover empty space and rearrange the basic mobile buttons for clearer use.
 
 **Where it is.** Mobile syllabus, note, chess, and other nested learner pages. Desktop is unchanged.
+
+## 2027-01-01 08:30 UTC — Mobile version withdrawn and moved to the last stage
+
+**What changed.** The mobile Study and Prepare version from the three updates above was withdrawn. Phones and tablets use the earlier layout again. The next work is existing tools, then extra useful tools, then the language module, then the app name and terminology after Version 1. Mobile usability is last.
+
+**Why.** The owner decided that building mobile first meant redesigning it whenever the rest of the app changed.
+
+**Where it is.** The restored phone and tablet layout, and the stage order in [Handover](16-handover.md#what-to-do-next).

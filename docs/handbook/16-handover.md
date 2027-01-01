@@ -2,7 +2,7 @@
 
 Read this page before changing Learnium 2. It tells a developer who has not seen the project what the application is, what is finished, what is still only a direction, and how to continue. The rest of the handbook holds the detailed rules. If this page and another handbook page disagree, follow the other page and the owner's latest instruction, then correct whichever document is wrong.
 
-**Last updated:** 2026-12-31 15:30 UTC
+**Last updated:** 2027-01-01 08:30 UTC
 
 ## Keeping this page current
 
@@ -54,7 +54,7 @@ Then read the pages for the area you will change. Module work also needs [Module
 
 **Data safety.** Store persistent data through Core. Keep profiles isolated. Keep existing databases, backups, and synchronisation compatible. Never commit secrets. The project must stay usable without paid services.
 
-**Study and Prepare.** On phones and tablets about 860 px wide and below, Learnium opens in Study. Prepare holds creation, import, edit, and delete. Desktop and the administration panel stay as they were. Mobile work must not change the original desktop version. See [Design and modules](05-design-and-modules.md#mobile-study-and-prepare-modes).
+**Study and Prepare.** The owner wants phones to focus on learning, practice, and revision. Preparation should live on separate pages, reached by a mode switch. This is agreed future direction and is not built yet. It is the last stage, after the rest of the app is ready. Until then, keep current features working on phones, and keep authoring controls easy to tell apart from study controls. See [Design and modules](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes) and [What to do next](#what-to-do-next).
 
 ## How the code is laid out
 
@@ -87,17 +87,26 @@ Start the app with `npm install` and `npm run dev`, then open `http://localhost:
 
 ## Current status
 
-As of 2026-12-31, `main` includes the four modules, the shared syllabus, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. Phones and tablets also have Study and Prepare modes. On those widths the top bar stays hidden on learner pages, Back goes one step back, the file explorer opens from Menu, and board or tool pages keep the main tool in one screen. Nested pages start at the top, and Back, Contents, Mark complete, and Menu stay on one header row.
+As of 2027-01-01, the application includes the four modules, the shared syllabus, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. Phones and tablets use the top bar, the bottom navigation, the file-explorer book icon, and the same pages for studying and preparing. The later mobile Study and Prepare work was withdrawn so the mobile version can be built last, after the rest of the app is ready.
 
 These directions are recorded and not built:
 
+- Separate Study and Prepare modes, especially for phones.
 - A continuous study flow. **Next** currently moves only within one Item, and each activity opens on its own page.
 - Richer textbook features such as a reading view, activities inside a reading page, margin notes, and revision sessions.
 - Mathematics and Music modules.
 
 ## What to do next
 
-Wait for the owner. Study and Prepare now exist on phones and tablets. The next locked improvement stage is to improve existing Common, Specialised, and Quiz & Practice Tools. Community and administration should stay stable while later learning-flow work is unfinished.
+The owner set this order. Do the stages in this order, and do not start a later stage until the owner asks:
+
+1. Existing tools. Improve the current Common Tools, Specialised Tools, and Quiz & Practice Tools.
+2. Extra useful tools.
+3. Language module.
+4. After Version 1: app name and terminology.
+5. Mobile usability, last. This includes the separate Study and Prepare design for phones.
+
+Community and administration should stay stable while this work is unfinished.
 
 If the owner describes a new idea, restate it, check it against the Book Philosophy and the data rules, and confirm the scope before building.
 

@@ -6,24 +6,47 @@ Learnium should be simple enough for a beginner to start a challenge and build a
 
 Tools and study flows should also follow [the Book Philosophy](01-product-overview.md#the-book-philosophy).
 
-## Mobile Study and Prepare modes
+## Future direction: separate Study and Prepare modes
 
-**Status:** Built for phones and tablets about 860 px wide and below. Desktop, wider than 860 px, keeps the combined interface. The administration panel is unchanged at every width. Mobile changes must not alter desktop layout or behaviour.
+**Status:** This is the owner's agreed direction for the future mobile design. It has not been implemented. It is the last stage, after the rest of the app is ready. See [Handover](16-handover.md#what-to-do-next). The current interface still combines studying and preparing on the same pages, and existing features should keep working on phones until this redesign is built. Confirm the details with the owner before starting.
 
-On a phone or tablet, Learnium opens in **Study**. Each device remembers whether the learner last chose Study or Prepare. A **Study** / **Prepare** switch sits in a short utility row on the main pages, and **Menu** can switch modes on deeper pages.
+### The idea
 
-- **Study** is for reading, practising, revising, and marking complete. Dashboard is the usual Study home when the profile already has challenges. The learner can open existing challenges and study them. Creation, import, edit, organise, and delete stay out of Study. An empty Study page points to Prepare.
-- **Prepare** holds New Challenge, Import, Add, edit, move, duplicate, delete, AI templates, topic import, and Community publishing.
+Today, learners prepare lessons and study them on the same screens. Combining both makes the interface complex, especially on a phone. The future design separates these two jobs into modes with their own pages, and lets the user switch between them:
 
-Both modes use the same challenges, content, and progress. Profile, Settings, backup, Drive, Modules guides, Community browsing, favourites, comments, Announcements, and the file explorer for navigation stay available in both. On the main pages, Profile and Settings stay in the utility row. On deeper pages they are in **Menu**.
+- **Study** is for learning, practising, and revising. Phones are designed around this mode.
+- **Prepare** is for creating, importing, editing, organising, and deleting challenges and their content.
 
-The dark top bar is not shown on mobile learner pages. The five main pages stay on the bottom bar. Inside a challenge, and on other pages with their own Back, the bottom bar hides. A labelled **Back** button stays visible, **Menu** opens the main pages and the account controls, and the phone or browser Back control takes the same one step back as **Back**. An open dialog, menu, or file explorer closes first.
+"Study" and "Prepare" are working names. The owner had not chosen final names.
 
-Nested mobile pages start at the top. They do not keep the empty space that the old book icon needed. The header keeps one row: **Back** and **Contents** on the left, and **Mark complete** and **Menu** on the right when those actions exist. The location path sits on the next line. That header stays in view while a reading page scrolls. On a phone about 480 px wide and below, Prepare puts **Edit** and **Delete** in **Menu**, so the header row does not wrap. A wider tablet keeps those icons in the header.
+### Why
 
-The file explorer has no floating book icon on a phone or tablet. Open it from **Menu**, or from **Contents** inside a challenge. Desktop keeps the book icon.
+- Study screens can be simple and focused, which suits short sessions on a phone.
+- Preparation tools no longer need to be squeezed onto a small screen.
+- The switch keeps preparation available to people who only have a phone.
+- Optional Google Drive synchronisation already lets a learner prepare on a computer and study on a phone.
 
-Chess on mobile keeps its current Train, Solve, Analyse, hints, comments, marks, and completion behaviour. The board and its basic controls stay in one screen. The training panel and other details scroll in the space below, so the page itself does not need to scroll. The same locked-tool pattern is used for other wide mobile activities, such as a Coding Workspace or an Interactive Cube. Reading pages still scroll. Page banners stay on the other mobile pages and step aside while a board or wide tool is open. Chess still has no engine. Lichess-inspired chess tool changes, including desktop, belong to the later tools improvement stage.
+### Design principles
+
+- Study pages show only what helps the learner study. Authoring controls live on Prepare pages.
+- Both modes use the same challenges, content, and progress.
+- Keep one application. Build the modes in Core and the shared syllabus (`src/core/syllabus/`), which every module uses, and reuse the existing activities.
+- When adding a feature now, keep authoring controls distinct from study controls so that they are easy to separate later.
+
+### Suggestions to confirm with the owner
+
+- Phones open in Study by default. Each device remembers its own choice of mode.
+- Switching modes keeps the learner on the same challenge or entry.
+- Study navigation is short, with a home page for continuing recent work, a clean course outline, and focused activity pages with Previous, Complete, and Next.
+- A quick review session could gather flashcards or quiz questions from a challenge.
+- Changes made while studying stay in Study, such as completion, pinning, writing code in a Coding Workspace, ticking Project tasks, turning a cube, and chess analysis.
+- An empty Study page points to Community challenges, sign-in, and Prepare mode.
+
+### Open questions
+
+- Should the split also replace the combined interface on desktop?
+- Which mode should tablets use by default?
+- Should learners be able to write quick notes in Study?
 
 ## Future direction: the interactive book
 
@@ -42,11 +65,11 @@ Richer lesson content, such as tables, code blocks, and tip boxes, and single qu
 
 ## Interface structure
 
-- On screens wider than 980 px, a persistent left rail provides the website logo and name, **Dashboard**, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, notifications, and Settings. On smaller screens those controls use a top bar. At 860 px and below, the dark top bar is hidden on learner pages. The navigation links move to a fixed bottom bar with icons, and the main pages keep a short utility row for Menu, Study or Prepare, Profile, and Settings. Inside a challenge, and on other pages with Back, the bottom bar can hide; **Back** and **Menu** remain available. The phone or browser Back control follows **Back**. See [Mobile Study and Prepare modes](#mobile-study-and-prepare-modes). At 760 px and below, headings are smaller and the main controls on the home and syllabus pages are about 40 px tall. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
+- On screens wider than 980 px, a persistent left rail provides the website logo and name, **Dashboard**, **My challenges**, **Modules**, **Community**, and **Announcements** navigation, profiles, Help & About, notifications, and Settings. On smaller screens those controls use a top bar. At 860 px and below, the navigation links move to a fixed bottom bar with icons, and fixed notices sit above it. At 760 px and below, headings are smaller and the main controls on the home and syllabus pages are about 40 px tall. The owner can change the name, tagline, and logo in **Admin → Settings**. The rail or top bar is hidden while the administration panel is open; see [Administration tools](14-community.md#administration-tools).
 - **Modules** lists the available modules below a pinned header with search, sorting, and view controls. Each module page shows its instructions on the left and, on the right, the AI template with **Import a challenge** directly below it. The template is almost as tall as the window, and the import area keeps its full height, so the page scrolls to reach it. On smaller screens, the template and import area appear below the instructions.
 - **Dashboard** shows the [platform-wide statistics](02-user-guide.md#track-progress), styled in `src/core/dashboard.css`. Its table becomes stacked cards when the page is narrow.
 - The homepage has a short heading with **Import challenge** and **New Challenge** above one bar of controls. Tabs and search fill the first row, and every filter, grouping, and sorting fill the second. The gear for managing categories is attached to the category filter. Heading and controls stick together below any announcement banner. Below them are the current profile's challenges in the chosen [view](#views-and-the-syllabus-layout). At 760 px and below, the bar shows the tabs, search, a **Filters** button, and the view buttons. Module progress appears as circles, and as full-width bars at 620 px and below.
-- The file explorer is 212 px wide with 22 px rows. On wide screens it opens beside the navigation rail, and the page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. Its button is on every other page. Beside the rail it is a small book icon, which opens and closes with a short animation, fixed in the top-left corner of the page area. It does not move when the explorer opens, so it then sits in the explorer's own top-left corner. Elsewhere it sits below the logo. Between 861 and 980 px it moves into the explorer's header while open. At 860 px and below the book icon is not shown; **Menu** and **Contents** open the explorer, and tapping outside closes it. Page roots use `home-page`, `contents-page`, or `activity-page`. On wider screens those roots keep their content clear of the book button. On a phone or tablet they start at the top, without that reserved space.
+- The file explorer is 212 px wide with 22 px rows. On wide screens it opens beside the navigation rail, and the page and its banners move right to make room. Between 861 and 1080 px, an unlocked explorer slides over wide tools, and a locked one stays beside a smaller tool. It always stays beside a chessboard. At 860 px and below, it always slides over the page. It is unavailable in the administration panel. Its button is on every other page. Beside the rail it is a small book icon, which opens and closes with a short animation, fixed in the top-left corner of the page area. It does not move when the explorer opens, so it then sits in the explorer's own top-left corner. Elsewhere it sits below the logo. Between 861 and 980 px it moves into the explorer's header while open, and on phones it is hidden and tapping outside closes the explorer. Page roots use `home-page`, `contents-page`, or `activity-page`, which keep their content clear of the button.
 - Opening a challenge shows its syllabus. The challenge root places the module dashboard below the workspace heading inside a **Challenge progress** bar. The bar starts closed each time a challenge is opened and shows the percentage from the dashboard's progress ring. The [jump shortcuts](02-user-guide.md#jump-shortcuts) are handled by Core, so modules must not use Ctrl or Option with the arrow keys.
 - A location path and a back link show where the user is and allow them to return to a higher level. See [Sticky navigation and location path](#sticky-navigation-and-location-path).
 - Creating and editing content usually happens in dialogs. Opening an entry shows its reading, practice, or specialised activity view.
@@ -82,7 +105,7 @@ Main navigation stays in reach while a page scrolls. Sticky bars have a solid ba
 - **My challenges** keeps its heading and controls together.
 - **Dashboard, Modules, Community, and Announcements** have a compact header that stays in place from the start. Community puts its title, tabs, and **Publish a challenge** on one row and search, every filter, and sorting below. Announcements keeps its title, search, type filter, and **Mark all as read** together. At 760 px and below, Community's tabs scroll sideways and its filters and sorting sit behind a **Filters** button. Applying a search or filter returns to the start of the results.
 - **Syllabus pages** have a compact title and keep their full header at the top. Once its actions scroll away, the navigation row adds a completion icon, **Add**, and **Import**. When the row is narrow, the other actions move into a menu beside **Add**. At 760 px and below the row holds Back, the current title, **Add**, and that menu. The row with the entry count, **Expand all**, **Collapse all**, sorting, and views stays directly below the navigation. Descriptions and the progress panel scroll away.
-- **Activities** keep Back, Contents, the location path, and their actions in view. Activities that fill the window on desktop already do this and keep their layout. On a phone or tablet the activity header uses one control row, with the location path directly below it.
+- **Activities** keep Back, Contents, the location path, and their actions in view. Activities that fill the window on desktop already do this and keep their layout.
 - **Administration** always keeps its header at the top. Overview, every list, Statistics, and announcement pages pin their own title, actions, tabs, and all filters below it. Filters are slim, with date fields keeping short **From** and **To** labels. Descriptions and summary panels, such as **Guest visits**, scroll away. Bulk actions stay below the pinned header, and applying a filter returns to the start of the results. At 760 px and below, filters sit behind a **Filters** button and tabs scroll sideways. The announcement editor keeps **Preview**, saving, and publishing at the bottom of the window.
 - **Detail pages**, administration Settings, Service health, challenge pages, and the announcement editor show a slim bar after their header scrolls away. It repeats the title, back link, tabs, and main actions. Tabs become a menu when space is short, and phones show only the essential controls.
 

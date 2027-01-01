@@ -100,7 +100,6 @@ export const webGuide = {
     'Edit the code in a Coding Workspace and run it to see the result in the preview.',
     'Create a Project for a larger build and break it into tasks.',
     'Use Import to bring in existing code files.',
-    'On a phone or tablet, Study lets you open a Coding Workspace, run code, and review a Project. The workspace stays in one screen, and longer project details scroll below it. Switch to Prepare to add, import, or edit web content.',
   ],
   tips: [
     'Code runs in the browser. Use plain HTML, CSS, and JavaScript.',

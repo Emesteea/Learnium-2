@@ -4,10 +4,7 @@ const setupHandlers = new WeakSet();
 // Tests of other features start on My challenges. tests/dashboard.browser.cjs covers the Dashboard start page.
 async function startOnChallenges(context) {
   await context.addInitScript(() => {
-    try {
-      sessionStorage.setItem('learnium2-home-page', 'challenges');
-      localStorage.setItem('learnium2-mobile-mode', 'prepare');
-    } catch { /* Pages without storage. */ }
+    try { sessionStorage.setItem('learnium2-home-page', 'challenges'); } catch { /* Pages without storage. */ }
   });
 }
 
@@ -19,14 +16,9 @@ async function enterGuest(page, { dashboard = false } = {}) {
       await page.locator('#modal-root .account-setup [data-later]').click({ timeout: 5000 }).catch(() => {});
     });
   }
-  await page.waitForSelector('#learnium-welcome [data-welcome-guest], #app-shell:not([hidden]) .home-page, #app-shell:not([hidden]) #new-challenge');
+  await page.waitForSelector('#learnium-welcome [data-welcome-guest], #app-shell:not([hidden]) #new-challenge');
   if (await page.locator('#learnium-welcome [data-welcome-guest]').count()) {
     await page.click('#learnium-welcome [data-welcome-guest]');
-  }
-  await page.waitForSelector('#app-shell:not([hidden]) .home-page');
-  const modeSwitch = page.locator('#mobile-utility-mode:visible, #mobile-mode-switch:visible').first();
-  if (!dashboard && await modeSwitch.count() && !(await page.locator('#new-challenge').count())) {
-    await modeSwitch.click();
   }
   await page.waitForSelector(dashboard ? '#app-shell:not([hidden]) .home-page' : '#app-shell:not([hidden]) #new-challenge');
 }

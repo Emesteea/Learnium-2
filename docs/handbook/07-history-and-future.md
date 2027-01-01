@@ -59,9 +59,11 @@ The standalone Chess Notebook and General Learning Notebook remain separate appl
 
 ## Possible future work
 
-These are possibilities recorded during development. They are not implemented features or committed requirements.
+The owner's current stage order is recorded in [Handover](16-handover.md#what-to-do-next): existing tools, extra useful tools, the language module, app name and terminology after Version 1, and mobile usability last.
 
-- **Separate Study and Prepare modes:** built for phones and tablets. Desktop keeps the combined interface. See [Design and modules](05-design-and-modules.md#mobile-study-and-prepare-modes).
+The ideas below were recorded during development. They are not built yet. Apart from that stage order, they are not committed requirements.
+
+- **Separate Study and Prepare modes:** the owner's direction for future mobile design. Mobile usability is the last stage, after the rest of the app is ready. See [Handover](16-handover.md#what-to-do-next) and [Design and modules](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes).
 - **The interactive book:** possible steps towards a continuous reading and practice experience. See [Design and modules](05-design-and-modules.md#future-direction-the-interactive-book).
 - **Mathematics and Music:** both are listed as planned disciplines and can be created from the module template.
 - **More profiles:** the profile limit can be increased or removed, potentially as part of a future paid plan. No payment system exists.

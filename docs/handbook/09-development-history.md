@@ -512,3 +512,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Mobile CSS overrides the old explorer padding and arranges the existing header controls. `placePageMenus()` puts **Menu** with the activity actions. On a narrow Prepare screen, **Menu** offers Edit and Delete when those header icons are hidden.
 - **Verification:** Unit tests, production build, and browser checks on a phone, tablet widths, 861 px, and desktop, including Study, Prepare, a chess diagram, a note, and a scrolled reading page.
 - **References:** Branch `cursor/mobile-header-space-f2aa`.
+
+## 2027-01-01 — Withdrew the mobile version and moved it to the last stage
+
+- **Changes:** Removed the mobile Study and Prepare work from pull requests #52, #53, and #54. Phones and tablets again use the earlier layout: the top bar, the bottom navigation, the file-explorer book icon, and studying and preparing on the same pages. The handbook now records the stage order as existing tools, extra useful tools, the language module, then app name and terminology after Version 1, with mobile usability last. Earlier history entries stay.
+- **Decisions and reasons:** The owner decided that building the mobile version first meant redesigning it again whenever the rest of the app changed. Mobile work waits until the other stages are ready. Only those three mobile pull requests were undone. The older phone layout stays.
+- **Alternatives considered:** Keeping the mobile version and continuing to refine it, resetting `main`, and removing the earlier phone layout as well.
+- **Techniques:** The three mobile commits were reverted with new commits, so the earlier history on `main` stays. The stage order is recorded in [Handover](16-handover.md#what-to-do-next).
+- **Verification:** The restored tree matched `d8ea07d` before the handbook order update. `npm test` passed 100 tests, and `npm run build` succeeded. Browser checks covered a phone, 860 px, 861 px, and desktop, including the top bar, bottom navigation, book icon, Add and Import, the file explorer, a saved challenge after reload, Settings, and the administration gate. The navigation and explorer browser tests also passed.
+- **References:** Branch `cursor/undo-mobile-version-f2aa`.

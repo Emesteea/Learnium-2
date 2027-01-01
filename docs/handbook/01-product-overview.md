@@ -83,7 +83,7 @@ Users can download their data at any time. Data integrity and recovery are centr
 
 ### Simple, consistent, and extensible
 
-The interface is designed for beginners, with familiar controls, clear feedback, and support for desktop and mobile screens. The code is a single application written in vanilla JavaScript. New features should reuse existing services and avoid unnecessary layers of abstraction. On phones and tablets, Study and Prepare follow [Mobile Study and Prepare modes](05-design-and-modules.md#mobile-study-and-prepare-modes). Mobile changes must leave the desktop interface unchanged.
+The interface is designed for beginners, with familiar controls, clear feedback, and support for desktop and mobile screens. The code is a single application written in vanilla JavaScript. New features should reuse existing services and avoid unnecessary layers of abstraction. Future mobile design should follow the [separate Study and Prepare modes](05-design-and-modules.md#future-direction-separate-study-and-prepare-modes).
 
 ## Available disciplines
 

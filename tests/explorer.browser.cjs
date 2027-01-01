@@ -546,12 +546,11 @@ async function seed(page) {
     await page.reload();
     await page.waitForSelector('.challenge-card');
     assert.equal(await isOpen(), false);
-    assert.equal(await page.locator('#explorer-button').isVisible(), false);
+    const phoneButton = await box('#explorer-button');
     const phoneCard = await box('.app-announcement');
-    assert.ok(phoneCard.x < 24, 'the phone banner no longer leaves room for the book icon');
+    assert.ok(phoneCard.x >= phoneButton.x + phoneButton.width);
     await shot('12-phone-closed');
-    await page.click('#mobile-utility-menu');
-    await page.locator('#mobile-nav-sheet button', { hasText: 'File explorer' }).click();
+    await page.click('#explorer-button');
     await settle();
     assert.equal((await box('#app')).x, 0);
     assert.equal(await page.locator(`${PANEL} [data-explorer-action="lock"]`).count(), 0);
@@ -572,11 +571,6 @@ async function seed(page) {
       await page.setViewportSize({ width, height: 844 });
       await page.waitForTimeout(100);
       if (await isOpen()) await action('lock').then(() => action('close'));
-      if (width <= 860) {
-        assert.equal(await page.locator('#explorer-button').isVisible(), false, `book icon stays away at ${width}px`);
-        await shot(`14-no-banner-${width}`);
-        continue;
-      }
       const b = await box('#explorer-button');
       const h = await box('.home-page .eyebrow');
       assert.ok(b.x + b.width <= h.x || b.y + b.height <= h.y, `button is clear at ${width}px`);
@@ -603,11 +597,6 @@ async function seed(page) {
         await page.setViewportSize({ width, height });
         await settle();
         await page.evaluate(() => window.scrollTo(0, 0));
-        if (width <= 860) {
-          assert.equal(await page.locator('#explorer-button').isVisible(), false, `${label} hides the book icon at ${width}px`);
-          await shot(`15-${label}-${width}`);
-          continue;
-        }
         for (const drive of [true, false]) {
           await page.evaluate((shown) => { const node = document.querySelector('.drive-warning-banner'); if (node) node.hidden = !shown; }, drive);
           await buttonIsClear(`${label} at ${width}px, Drive notice ${drive ? 'shown' : 'hidden'}`);
@@ -625,40 +614,26 @@ async function seed(page) {
     await openChallenge('Chess tactics');
     await heading('Chess tactics');
     await checkButton('challenge');
-    const openExplorer = async () => {
-      if (await page.locator('#explorer-button').isVisible()) await page.click('#explorer-button');
-      else {
-        await page.locator('.mobile-page-menu, #mobile-utility-menu').first().click();
-        await page.locator('#mobile-nav-sheet button', { hasText: 'File explorer' }).click();
-      }
-    };
-    const closeExplorer = async () => {
-      if (await page.locator('#explorer-button').isVisible()) await action('close');
-      else await page.mouse.click(20, 400);
-    };
-    await openExplorer();
+    await page.click('#explorer-button');
     await waitOpen(true);
     assert.equal((await challengeNames()).length, 4, 'the button shows all challenges inside a challenge');
-    await closeExplorer();
+    await action('close');
     await waitOpen(false);
-    if (await page.locator('#explorer-button').isVisible()) {
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'explorer-button');
-    }
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'explorer-button');
     // The rail button closes the explorer however it was opened.
     for (const opener of ['#explorer-button', '[data-tree-toggle]']) {
-      if (opener === '#explorer-button' && !(await page.locator('#explorer-button').isVisible())) continue;
       await page.click(opener);
       await waitOpen(true);
-      await closeExplorer();
+      await page.click('#explorer-button');
       await waitOpen(false);
     }
     for (const [name, title] of [['Chess tactics', line], ['Chess tactics', 'Before every move'], ['Web basics', tools[0]], ['Cube solving', 'Timed solves']]) {
-      await openExplorer();
+      await page.click('#explorer-button');
       await waitOpen(true);
       await action('expand');
       await page.locator(`${PANEL} li`, { hasText: name }).first().locator('.explorer-link', { hasText: title }).first().click();
       await heading(title);
-      await closeExplorer();
+      await action('close');
       await waitOpen(false);
       await checkButton(title.replaceAll(' ', '-'));
     }
