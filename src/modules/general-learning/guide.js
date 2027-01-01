@@ -10,7 +10,7 @@ export const generalGuide = {
     'Add Quizzes, Flashcards, and Exercises to practise what you learned.',
     'Upload files with Reference, or use Import to bring in content in bulk.',
     'Mark content complete as you work through it.',
-    'On a phone or tablet, use Study to read and practise existing content. Back returns one step, and Menu opens the other pages. Switch to Prepare to create, import, or edit the syllabus.',
+    'On a phone or tablet, use Study to read and practise existing content. Switch to Prepare to create, import, or edit the syllabus.',
   ],
   tips: [
     'Keep each lesson focused on one idea.',

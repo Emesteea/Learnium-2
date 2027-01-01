@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mobileNeedsBackTrap, modeForWidth } from '../src/core/mobile-mode.js';
+import { modeForWidth } from '../src/core/mobile-mode.js';
 
 test('desktop widths do not enter Study or Prepare', () => {
   assert.equal(modeForWidth(861, 'study'), null);
@@ -16,12 +16,4 @@ test('phones and tablets default to Study and can remember Prepare', () => {
 test('admin stays outside Study and Prepare', () => {
   assert.equal(modeForWidth(390, 'study', '#/admin'), null);
   assert.equal(modeForWidth(390, 'prepare', '#/admin/announcements'), null);
-});
-
-test('mobile system back steps through in-app pages and leaves hash routes to the browser', () => {
-  assert.equal(mobileNeedsBackTrap({ mobile: true, admin: false, hash: '', overlay: false, hasBack: true }), true);
-  assert.equal(mobileNeedsBackTrap({ mobile: true, admin: false, hash: '', overlay: true, hasBack: false }), true);
-  assert.equal(mobileNeedsBackTrap({ mobile: true, admin: false, hash: '#/community/challenge/1', overlay: false, hasBack: true }), false);
-  assert.equal(mobileNeedsBackTrap({ mobile: false, admin: false, hash: '', overlay: false, hasBack: true }), false);
-  assert.equal(mobileNeedsBackTrap({ mobile: true, admin: true, hash: '', overlay: false, hasBack: true }), false);
 });

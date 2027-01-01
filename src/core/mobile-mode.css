@@ -1,8 +1,6 @@
 #mobile-mode-switch,
 #mobile-nav-menu,
-.mobile-nav-sheet,
-.mobile-utility-bar,
-.mobile-page-menu {
+.mobile-nav-sheet {
   display: none;
 }
 
@@ -33,77 +31,6 @@
     font-size: 13px;
   }
 
-  /* The dark top bar steps aside. Main pages use a short utility row; deeper pages use Back and Menu. */
-  html[data-mobile-mode] #app-shell > .topbar {
-    position: absolute;
-    width: 0;
-    height: 0;
-    min-height: 0;
-    padding: 0;
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  html[data-mobile-mode] #app-shell > .topbar > .brand,
-  html[data-mobile-mode] #app-shell > .topbar > .topbar-actions {
-    display: none;
-  }
-
-  html[data-mobile-mode] .mobile-utility-bar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    position: sticky;
-    top: 0;
-    z-index: 21;
-    min-height: 44px;
-    padding: 4px 8px;
-    overflow: hidden;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
-  }
-
-  html[data-mobile-mode] .mobile-utility-bar[hidden] { display: none; }
-
-  html[data-mobile-mode] .mobile-utility-bar .button,
-  html[data-mobile-mode] .mobile-page-menu {
-    display: inline-flex;
-    min-height: 36px;
-    padding-inline: 10px;
-  }
-
-  html[data-mobile-mode] .mobile-utility-bar .profile-button,
-  html[data-mobile-mode] .mobile-utility-bar .notifications-button {
-    min-height: 36px;
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--ink);
-  }
-
-  html[data-mobile-mode] .mobile-utility-bar .profile-button-name,
-  html[data-mobile-mode] .mobile-utility-bar .notifications-label,
-  html[data-mobile-mode] .mobile-utility-bar .profile-chevron {
-    display: none;
-  }
-
-  html[data-mobile-mode] .mobile-utility-bar #settings-button {
-    padding-inline: 8px;
-    font-size: 13px;
-  }
-
-  html[data-mobile-mode] #explorer-button { display: none !important; }
-
-  html[data-mobile-mode] #app-shell.has-explorer-button > :is(.app-announcements, .drive-warning-banner) {
-    padding-left: 16px;
-  }
-
-  html[data-mobile-mode] #app-shell.has-explorer-button > #app > :is(.home-page, .contents-page, .activity-page) {
-    padding-top: 12px;
-  }
-
   html.mobile-challenge-open {
     --bottom-nav: 0px;
   }
@@ -121,20 +48,13 @@
     bottom: 0;
   }
 
-  html[data-mobile-mode] .file-explorer,
-  html[data-mobile-mode] .explorer-open > .explorer-backdrop {
-    top: 0;
-  }
-
   .mobile-nav-sheet {
     display: grid;
     position: fixed;
     z-index: 40;
     right: 8px;
-    top: 48px;
+    top: calc(var(--page-top, 56px) + 4px);
     min-width: 180px;
-    max-height: calc(100dvh - 64px);
-    overflow: auto;
     padding: 6px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -142,20 +62,14 @@
     box-shadow: var(--shadow);
   }
 
-  .mobile-nav-sheet a,
-  .mobile-nav-sheet button {
+  .mobile-nav-sheet a {
     display: flex;
     align-items: center;
-    width: 100%;
     min-height: 42px;
     padding: 0 12px;
-    border: 0;
     border-radius: 6px;
-    background: transparent;
     color: var(--ink);
-    text-align: left;
     text-decoration: none;
-    font: inherit;
   }
 
   html[data-mobile-mode="study"] :is(
@@ -192,50 +106,28 @@
     cursor: pointer;
   }
 
-  html[data-mobile-mode] .back-link {
-    min-height: 42px;
-    font-weight: 700;
-  }
-
-  /* Board and tool pages stay in one screen. The rest scrolls under the locked controls. */
-  html.mobile-fit-view,
-  html.mobile-fit-view body {
-    overflow: hidden;
-    height: 100dvh;
-  }
-
-  html[data-mobile-mode].mobile-fit-view #app-shell {
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  html[data-mobile-mode] #app-shell:has(#app .activity-page > .activity-layout:not(.is-note)) > :is(.app-announcements, .drive-warning-banner),
-  html[data-mobile-mode].mobile-fit-view #app-shell > :is(.app-announcements, .drive-warning-banner) {
+  /* Chess on a phone or tablet: board first, compact controls. Desktop is unchanged. */
+  html[data-mobile-mode] #app-shell:has(#app .activity-page > .activity-layout:not(.is-note)) > :is(.app-announcements, .drive-warning-banner) {
     display: none;
   }
 
-  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)),
-  html[data-mobile-mode] #app .activity-page.syllabus-wide-activity {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
+  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) {
+    padding: 4px 4px 12px;
     min-height: 0;
-    padding: 4px 6px 8px;
-    overflow: hidden;
+  }
+
+  html[data-mobile-mode] #app-shell.has-explorer-button > #app > .activity-page:has(> .activity-layout:not(.is-note)) {
+    padding-top: 48px;
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout .location-path) > .activity-layout {
-    flex: 1 1 auto;
-    min-height: 0;
-    gap: 4px;
-    overflow: hidden;
+    gap: 6px;
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-panel {
     display: flex;
     flex-direction: column;
     order: 0;
-    flex: none;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -246,7 +138,6 @@
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-stage {
     order: 1;
-    padding: 0;
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-toolbar {
@@ -255,7 +146,7 @@
     align-items: center;
     flex-wrap: wrap;
     min-height: 0;
-    margin: 4px 2px 0;
+    margin: 6px 2px 0;
     gap: 6px;
   }
 
@@ -264,7 +155,7 @@
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .board-host {
-    width: min(calc(100vw - 12px), 40dvh);
+    width: min(100%, calc(100vw - 8px));
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-titlebar {
@@ -277,7 +168,7 @@
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-titlebar h1 {
     margin: 0;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) :is(.type-kicker, .activity-titlebar p) {
@@ -290,55 +181,23 @@
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .analysis-controls-panel {
     order: 2;
-    flex: none;
     min-height: 0;
     border-radius: 8px;
     padding: 6px 8px;
   }
 
-  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-sidepanel,
-  html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .completion-strip {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-  }
-
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .activity-sidepanel {
     order: 3;
     border-radius: 8px;
-    padding: 8px;
+    padding: 10px;
   }
 
   html[data-mobile-mode] .activity-page:has(> .activity-layout:not(.is-note)) .completion-strip {
     order: 4;
   }
 
-  html[data-mobile-mode] #app .syllabus-wide-activity > .activity-topline,
-  html[data-mobile-mode] #app .syllabus-wide-activity > .activity-titlebar {
-    flex: none;
-  }
-
-  html[data-mobile-mode] #app .syllabus-wide-activity .general-activity-layout,
-  html[data-mobile-mode] #app .syllabus-wide-activity .general-workspace {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-  }
-
-  html[data-mobile-mode] #app .syllabus-wide-activity .wd-split {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 220px;
-  }
-
-  html[data-mobile-mode] .activity-topline .mobile-page-menu {
-    margin-left: auto;
-  }
-
-  html[data-mobile-mode] #app .syllabus-wide-activity .rc-visual {
-    min-height: 180px;
-    max-height: 42dvh;
+  html[data-mobile-mode] .back-link {
+    min-height: 42px;
+    font-weight: 700;
   }
 }

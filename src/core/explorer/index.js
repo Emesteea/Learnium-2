@@ -109,18 +109,6 @@ export function contentsButton() {
   return `<button type="button" class="button button-quiet button-small" data-tree-toggle aria-expanded="${shown}" title="Shift+E">${shown ? 'Hide contents' : 'Contents'}</button>`;
 }
 
-export function openFileExplorer() {
-  if (!isAvailable()) return;
-  if (!isVisible()) toggleExplorer(host.getView().challengeId ? 'challenge' : 'full');
-  else refreshExplorer();
-}
-
-export function closeFileExplorer() {
-  if (!panel || !isVisible() || isLocked()) return false;
-  runAction('close');
-  return true;
-}
-
 function updateContentsButtons() {
   const shown = isVisible() && state.scope === 'challenge';
   document.querySelectorAll('[data-tree-toggle]').forEach((button) => {

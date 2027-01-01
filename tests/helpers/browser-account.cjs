@@ -24,9 +24,8 @@ async function enterGuest(page, { dashboard = false } = {}) {
     await page.click('#learnium-welcome [data-welcome-guest]');
   }
   await page.waitForSelector('#app-shell:not([hidden]) .home-page');
-  const modeSwitch = page.locator('#mobile-utility-mode:visible, #mobile-mode-switch:visible').first();
-  if (!dashboard && await modeSwitch.count() && !(await page.locator('#new-challenge').count())) {
-    await modeSwitch.click();
+  if (!dashboard && await page.locator('#mobile-mode-switch:visible').count() && !(await page.locator('#new-challenge').count())) {
+    await page.click('#mobile-mode-switch');
   }
   await page.waitForSelector(dashboard ? '#app-shell:not([hidden]) .home-page' : '#app-shell:not([hidden]) #new-challenge');
 }
