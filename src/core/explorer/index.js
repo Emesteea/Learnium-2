@@ -14,7 +14,6 @@ import { jumpDirection, jumpTarget } from './jump.js';
 import { clipboardKey, MOD, nudge, reveal, showMenu, stepBack } from '../selection.js';
 import { nextIndex } from '../selection-nav.js';
 import { heldEntries, holdEntries, isCut, moveProblem, pasteEntries } from '../syllabus/features/transfer-ui.js';
-import { canAuthor } from '../mobile-mode.js';
 
 const PREFERENCES_KEY = 'learnium2-explorer';
 const SORTS = [
@@ -333,7 +332,6 @@ export function setDraggedEntries(ids) {
 }
 
 function dropTarget(event) {
-  if (!canAuthor()) return null;
   const row = event.target.closest?.('.explorer-row');
   if (!dragged || !row || !workspace?.drop) return null;
   const { challengeId, entryId } = placeOf(row.querySelector('.explorer-link'));
@@ -419,16 +417,12 @@ function showRowMenu(row, at) {
   ];
   if (!place.entryId) {
     const actions = (host.challengeActions?.(place.challengeId) || []).filter(Boolean).map((action) => (action.danger ? { ...action, run: () => removeChallenge(place.challengeId) } : action));
-    showMenu([...first, canAuthor() && heldEntries() && { label: 'Paste', key: `${MOD}+V`, run: () => pasteAt(place) }, canAuthor() && heldEntries() && '-', ...actions], at);
+    showMenu([...first, heldEntries() && { label: 'Paste', key: `${MOD}+V`, run: () => pasteAt(place) }, heldEntries() && '-', ...actions], at);
     return;
   }
   const entry = entryById(place.entryId);
   if (!entry) return;
   const act = (action) => () => entryAction(action, place);
-  if (!canAuthor()) {
-    showMenu([...first, { label: entry.completed ? 'Mark incomplete' : 'Mark complete', run: act('complete') }], at);
-    return;
-  }
   showMenu([...first,
     { label: 'Edit', key: 'F2', run: act('edit') },
     { label: entry.completed ? 'Mark incomplete' : 'Mark complete', run: act('complete') },
@@ -468,7 +462,6 @@ function onTreeKey(event) {
   if (!row) return;
   const clip = clipboardKey(event);
   if (clip) {
-    if (!canAuthor()) return;
     const at = placeOf(row.querySelector('.explorer-link'));
     if (clip === 'v' ? !heldEntries() : !at.entryId) return;
     event.preventDefault();

@@ -59,7 +59,6 @@ export const cubeGuide = {
     'Add an Interactive Cube to demonstrate moves and Algorithms for the sequences you want to learn.',
     'Add Cube Exercises to practise performing moves or recognising cases.',
     'Use a Solve Timer to record your solves and follow your times.',
-    'On a phone or tablet, Study lets you turn the cube, follow an algorithm, and use the timer. Switch to Prepare to add, import, or edit cube content.',
   ],
   tips: [
     'Write moves in standard cube notation, such as R, U\', and F2.',

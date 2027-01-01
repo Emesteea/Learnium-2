@@ -26,7 +26,7 @@ Create optional folders only when they help organise the module. Chess keeps its
 6. Define progress and dashboard data. Export `flush` if the module saves asynchronously or after a delay.
 7. Import the module in `src/modules/registry.js` and add it to the exported list. Give it a colour in `src/core/module-colors.js` that follows the [reserved colour rules](05-design-and-modules.md#module-and-challenge-colours). Add the module to `tests/module-guide.test.js` and `tests/module-guide.browser.cjs`. Registering a module makes it available in the Discipline dropdown and on the Modules page. The create form lists General first and selects it by default. Every other discipline, including a newly registered module, follows in alphabetical order by display name.
 8. Replace the copied template README with a short `README.md` describing the module's tools and any specific data or import behaviour.
-9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes. On a phone or tablet, check Study and Prepare, and leave the desktop layout unchanged.
+9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes.
 10. Run `npm test` and `npm run build`.
 
 Follow the [module rules](05-design-and-modules.md#module-rules). Core discovers modules through the registry supplied by `src/start.js`. General is the simplest reference for using the shared syllabus. Chess, Web Development, and Rubik's Cube show more extensive Specialised Tools.

@@ -345,11 +345,3 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner wants the next developer, human or AI, to understand the project and continue from this page. The page is updated when a large change or a change in direction would otherwise make it misleading. The other handbook pages are still updated whenever a change affects them.
 
 **Where it is.** [Handover](16-handover.md).
-
-## 2026-12-31 14:20 UTC — Mobile Study and Prepare
-
-**What changed.** Phones and tablets about 860 px wide and below now open in Study. The learner can switch to Prepare. Study shows the Dashboard, existing challenges, reading, practice, revision, and completion. Prepare holds New Challenge, Import, Add, edit, organise, and delete. Profile and Settings stay in both modes. Inside a challenge, the bottom navigation can hide, and Back stays clear. Chess keeps Train, Solve, Analyse, comments, and marks, with a board-first mobile layout. Desktop and Admin are unchanged.
-
-**Why.** Combined study and authoring controls crowded phones. The owner asked for Study as the default mobile mode, Prepare for creation, space management as a priority, and Lichess as the chess mobile layout reference without changing existing chess behaviour.
-
-**Where it is.** Homepage, syllabus, activities, Community, Modules, and the file explorer on mobile. Desktop keeps the previous combined pages.

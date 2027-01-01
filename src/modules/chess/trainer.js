@@ -11,7 +11,6 @@ import { formatDuration, escapeHtml, uid } from "../../core/utils.js";
 import { scheduleAutomaticBackup } from "../../core/backup.js";
 import { appRoot, closeDialog, openDialog, showToast } from "../../core/dom.js";
 import { contentsButton } from "../../core/explorer/index.js";
-import { canAuthor, requireAuthor } from "../../core/mobile-mode.js";
 
 const replyDelay = 300;
 
@@ -231,7 +230,8 @@ export async function openActivity(entry, handlers = {}) {
           ${handlers.locationPath || `<div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>`}
           <div class="activity-top-actions">
             <button class="button ${entry.completed ? "button-complete" : "button-quiet"} button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
-            ${canAuthor() ? '<button class="icon-button" type="button" data-edit aria-label="Edit">✎</button><button class="icon-button danger-icon" type="button" data-delete aria-label="Delete">⌫</button>' : ''}
+            <button class="icon-button" type="button" data-edit aria-label="Edit">✎</button>
+            <button class="icon-button danger-icon" type="button" data-delete aria-label="Delete">⌫</button>
           </div>
         </div>
         <header class="activity-titlebar">
@@ -259,7 +259,8 @@ export async function openActivity(entry, handlers = {}) {
                 ${handlers.locationPath || `<div class="activity-breadcrumb">${escapeHtml(handlers.breadcrumb || "Challenge")}</div>`}
                 <div class="activity-top-actions">
                   <button class="button button-quiet button-small" type="button" data-complete>${entry.completed ? "✓ Completed" : "Mark complete"}</button>
-                  ${canAuthor() ? '<button class="icon-button" type="button" data-edit aria-label="Edit">✎</button><button class="icon-button danger-icon" type="button" data-delete aria-label="Delete">⌫</button>' : ''}
+                  <button class="icon-button" type="button" data-edit aria-label="Edit">✎</button>
+                  <button class="icon-button danger-icon" type="button" data-delete aria-label="Delete">⌫</button>
                 </div>
               </div>
               <header class="activity-titlebar">
@@ -304,8 +305,7 @@ export async function openActivity(entry, handlers = {}) {
         }
         if (mode === "train" && !activeSession) renderTrainingBoard();
       });
-    appRoot.querySelector("[data-edit]")?.addEventListener("click", async () => {
-      if (!requireAuthor()) return;
+    appRoot.querySelector("[data-edit]").addEventListener("click", async () => {
       if (
         !(await leaveTrainingIfNeeded(
           "Pause this training session before editing? Its current result will be saved as incomplete.",
@@ -319,8 +319,7 @@ export async function openActivity(entry, handlers = {}) {
     });
     appRoot
       .querySelector("[data-delete]")
-      ?.addEventListener("click", async () => {
-        if (!requireAuthor()) return;
+      .addEventListener("click", async () => {
         if (mode === "train" && activeSession && !completed)
           await finishSession("abandoned");
         clearInterval(sessionTimer);
