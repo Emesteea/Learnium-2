@@ -8,7 +8,7 @@ Tools and study flows should also follow [the Book Philosophy](01-product-overvi
 
 ## Future direction: separate Study and Prepare modes
 
-**Status:** This is the owner's agreed direction for the future mobile design. It has not been implemented. The current interface still combines studying and preparing on the same pages, and existing features should keep working on phones until this redesign is built. Confirm the details with the owner before starting.
+**Status:** This is the owner's agreed direction for the future mobile design. It has not been implemented. It is the last stage, after the rest of the app is ready. See [Handover](16-handover.md#what-to-do-next). The current interface still combines studying and preparing on the same pages, and existing features should keep working on phones until this redesign is built. Confirm the details with the owner before starting.
 
 ### The idea
 

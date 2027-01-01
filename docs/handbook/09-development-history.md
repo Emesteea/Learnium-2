@@ -485,3 +485,39 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Resetting `main` and force-pushing, which would have erased the later commits from the published branch.
 - **Verification:** Documentation only. Compared the restored pages with `e113963`.
 - **References:** Restored from `e113963`. The withdrawn origins commits are `35b601b` and `1b689b6`.
+
+## 2026-12-31 — Mobile Study and Prepare
+
+- **Changes:** Added Study and Prepare for phones and tablets about 860 px wide and below. Study is the default and is for opening existing challenges, reading, practising, revising, and marking complete. Prepare holds creation, import, edit, organise, and delete. Profile and Settings stay in both modes. Inside a challenge the bottom navigation can hide; Back and Menu remain. Chess on mobile keeps its current behaviour and uses a board-first layout. Desktop and the administration panel are unchanged.
+- **Decisions and reasons:** The owner asked for mobile Study and Prepare, space-first layout, Lichess as the chess mobile reference without changing chess behaviour, and no desktop change. Features that do not consume space stay. Authoring is hidden in Study and remains available in Prepare.
+- **Alternatives considered:** Applying Study and Prepare on desktop, removing advanced tools, and hiding the main navigation on every mobile page.
+- **Techniques:** `src/core/mobile-mode.js` stores the mode on the device, applies it only at 860 px and below, and leaves administration outside the split. Shared syllabus, homepage, Community, Modules, and explorer authoring checks use `canAuthor()`.
+- **Verification:** Unit tests, production build, and browser checks on desktop, 861 px, tablets, and a phone, including Study, Prepare, chess, dark theme, and the administration gate.
+- **References:** Branch `cursor/stage2-mobile-study-prepare-f2aa`.
+
+## 2026-12-31 — Mobile Back, Menu, and one-screen tools
+
+- **Changes:** On phones and tablets, the phone or browser Back control now takes the same one step back as **Back**. The floating file-explorer book icon is removed on those widths; **Menu** and **Contents** open the explorer. The dark top bar is hidden on mobile learner pages. Main pages use a short utility row, and deeper pages use **Back** and **Menu**. Chess, Coding Workspace, Interactive Cube, and other wide activities keep the main tool in one screen, with the remaining details scrolling below. Desktop and the administration panel are unchanged.
+- **Decisions and reasons:** The owner reviewed Study and Prepare and asked for these mobile refinements before deeper work. Space stays the priority. Chess behaviour is unchanged.
+- **Alternatives considered:** Keeping the book icon, leaving the top bar on every mobile page, and letting chess pages scroll as a whole.
+- **Techniques:** `src/core/mobile-mode.js` keeps one history trap while an in-app Back step or overlay is available, and hash routes still use the browser history. Mobile CSS locks board and wide-tool pages to the viewport.
+- **Verification:** Unit tests, production build, and browser checks on a phone, a tablet width, and desktop, including chess Solve and Analyse, a Coding Workspace, and an Interactive Cube.
+- **References:** Branch `cursor/mobile-nav-viewport-f2aa`.
+
+## 2026-12-31 — Mobile header space and controls
+
+- **Changes:** On phones and tablets, learner pages no longer keep the empty top space that belonged to the removed file-explorer book icon. Nested pages use one header row: **Back** and **Contents** on the left, and **Mark complete** and **Menu** on the right when those actions are present. The location path sits directly below that row, and the header stays in view while a reading page scrolls. On a phone about 480 px wide and below, Prepare moves **Edit** and **Delete** into **Menu** so the header does not wrap. Wider tablets keep those icons in the header. Desktop and the administration panel are unchanged.
+- **Decisions and reasons:** The owner asked to remove the empty space and rearrange the basic buttons for easier mobile use. The header stays compact so a note or chessboard starts sooner. Desktop keeps its previous layout.
+- **Alternatives considered:** Leaving the old book-icon padding, letting the header buttons wrap onto a second row, and hiding the Back label on every phone.
+- **Techniques:** Mobile CSS overrides the old explorer padding and arranges the existing header controls. `placePageMenus()` puts **Menu** with the activity actions. On a narrow Prepare screen, **Menu** offers Edit and Delete when those header icons are hidden.
+- **Verification:** Unit tests, production build, and browser checks on a phone, tablet widths, 861 px, and desktop, including Study, Prepare, a chess diagram, a note, and a scrolled reading page.
+- **References:** Branch `cursor/mobile-header-space-f2aa`.
+
+## 2027-01-01 — Withdrew the mobile version and moved it to the last stage
+
+- **Changes:** Removed the mobile Study and Prepare work from pull requests #52, #53, and #54. Phones and tablets again use the earlier layout: the top bar, the bottom navigation, the file-explorer book icon, and studying and preparing on the same pages. The handbook now records the stage order as existing tools, extra useful tools, the language module, then app name and terminology after Version 1, with mobile usability last. Earlier history entries stay.
+- **Decisions and reasons:** The owner decided that building the mobile version first meant redesigning it again whenever the rest of the app changed. Mobile work waits until the other stages are ready. Only those three mobile pull requests were undone. The older phone layout stays.
+- **Alternatives considered:** Keeping the mobile version and continuing to refine it, resetting `main`, and removing the earlier phone layout as well.
+- **Techniques:** The three mobile commits were reverted with new commits, so the earlier history on `main` stays. The stage order is recorded in [Handover](16-handover.md#what-to-do-next).
+- **Verification:** The restored tree matches `d8ea07d` before the handbook order update. Unit tests, production build, and browser checks on a phone and desktop follow.
+- **References:** Branch `cursor/undo-mobile-version-f2aa`.

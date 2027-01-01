@@ -345,3 +345,35 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner wants the next developer, human or AI, to understand the project and continue from this page. The page is updated when a large change or a change in direction would otherwise make it misleading. The other handbook pages are still updated whenever a change affects them.
 
 **Where it is.** [Handover](16-handover.md).
+
+## 2026-12-31 14:20 UTC — Mobile Study and Prepare
+
+**What changed.** Phones and tablets about 860 px wide and below now open in Study. The learner can switch to Prepare. Study shows the Dashboard, existing challenges, reading, practice, revision, and completion. Prepare holds New Challenge, Import, Add, edit, organise, and delete. Profile and Settings stay in both modes. Inside a challenge, the bottom navigation can hide, and Back stays clear. Chess keeps Train, Solve, Analyse, comments, and marks, with a board-first mobile layout. Desktop and Admin are unchanged.
+
+**Why.** Combined study and authoring controls crowded phones. The owner asked for Study as the default mobile mode, Prepare for creation, space management as a priority, and Lichess as the chess mobile layout reference without changing existing chess behaviour.
+
+**Where it is.** Homepage, syllabus, activities, Community, Modules, and the file explorer on mobile. Desktop keeps the previous combined pages.
+
+## 2026-12-31 15:00 UTC — Mobile Back, Menu, and one-screen tools
+
+**What changed.** On phones and tablets, the phone or browser Back control goes one step back, the same as **Back**. The file-explorer book icon is gone on those widths; **Menu** opens the explorer, and **Contents** still opens it inside a challenge. The dark top bar is hidden on mobile learner pages. Chess and other wide tools stay in one screen, with the remaining details scrolling below the locked controls.
+
+**Why.** The owner reviewed the mobile Study and Prepare screens and asked for these simpler layout fixes before deeper work.
+
+**Where it is.** Mobile learner pages, the file explorer, chess training, and other wide activities. Desktop is unchanged.
+
+## 2026-12-31 15:30 UTC — Mobile header space and controls
+
+**What changed.** Phones and tablets no longer leave an empty band above Back. Nested pages keep Back, Contents, Mark complete, and Menu on one row, with the location path directly below. The header stays in view while a reading page scrolls. On a narrow phone, Prepare keeps Edit and Delete in Menu so that row stays together.
+
+**Why.** The owner asked to remove the leftover empty space and rearrange the basic mobile buttons for clearer use.
+
+**Where it is.** Mobile syllabus, note, chess, and other nested learner pages. Desktop is unchanged.
+
+## 2027-01-01 08:30 UTC — Mobile version withdrawn and moved to the last stage
+
+**What changed.** The mobile Study and Prepare version from the three updates above was withdrawn. Phones and tablets use the earlier layout again. The next work is existing tools, then extra useful tools, then the language module, then the app name and terminology after Version 1. Mobile usability is last.
+
+**Why.** The owner decided that building mobile first meant redesigning it whenever the rest of the app changed.
+
+**Where it is.** The restored phone and tablet layout, and the stage order in [Handover](16-handover.md#what-to-do-next).
