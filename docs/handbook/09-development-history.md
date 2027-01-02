@@ -655,3 +655,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Shared helpers in `src/core/syllabus/reading.js` and `src/core/syllabus/reading-chrome.js`. The writing editor is in `src/core/syllabus/components/reading-editor.js`. The reading view is in `src/core/syllabus/features/reading-view.js`. `sanitizeRichText()` drops copy buttons and comment chrome if they reach a save.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for sticky options bars, Save and Discard icons, contents numbering, copy controls, green code, comment icons and plates, and the Highlight dropdown.
 - **References:** Branch `cursor/note-lesson-options-bar-d5e2`.
+
+## 2027-01-02 — Record the Note and Lesson options bar pull request
+
+- **Changes:** Recorded [pull request #64](https://github.com/Emesteea/Learnium-2/pull/64) for the Note and Lesson options bar, comments, and copy.
+- **References:** Branch `cursor/note-lesson-options-bar-d5e2`. Pull request #64.
