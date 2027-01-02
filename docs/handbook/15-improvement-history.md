@@ -409,3 +409,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner asked for the same browsing controls Modules already offers, while keeping the shorter collapsed catalog.
 
 **Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.
+
+## 2027-01-02 09:05 UTC — Specialised Tools module list
+
+**What changed.** The Specialised Tools tab now starts as a list of modules. Expanding a module shows that module's specialised tools. Each specialised tool still starts collapsed and expands for the full guide. Search, filters, views, and the other two tabs stay.
+
+**Why.** The owner asked for the Specialised Tools tab to show the modules first, so the tools of one discipline appear only after that module is opened.
+
+**Where it is.** `#/tools/specialised`.
