@@ -632,3 +632,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `sanitizeRichText()` now keeps tables, column blocks, colour and font marks, paragraph alignment, and image size and placement. The writing editor is in `src/core/syllabus/components/reading-editor.js`. The reading view and bottom bar are in `src/core/syllabus/features/reading-view.js`.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for the lesson panel bar, tables, images, layout, colour, fonts, reading-mode highlight and comment, unsaved reading changes, and find and replace.
 - **References:** Branch `cursor/note-lesson-reading-tools-57be`.
+
+## 2027-01-02 — Record the Note and Lesson writing and reading tools pull request
+
+- **Changes:** Recorded [pull request #63](https://github.com/Emesteea/Learnium-2/pull/63) for the Note and Lesson writing and reading tools.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`.
