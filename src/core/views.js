@@ -5,7 +5,7 @@ import { escapeHtml as esc } from './utils.js';
 // Grid, list, and table views. Each area remembers its own choice in `settings` under `view:<area>`.
 // Cards keep the same markup in every view, and CSS lays them out from `data-view`.
 
-const DEFAULTS = { challenges: 'grid', community: 'grid', syllabus: 'list', modules: 'grid' };
+const DEFAULTS = { challenges: 'grid', community: 'grid', syllabus: 'list', modules: 'grid', tools: 'list' };
 const icon = (paths) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const VIEWS = [
   ['grid', 'Grid view', icon('<rect x="2" y="2" width="5" height="5" rx=".8"/><rect x="9" y="2" width="5" height="5" rx=".8"/><rect x="2" y="9" width="5" height="5" rx=".8"/><rect x="9" y="9" width="5" height="5" rx=".8"/>')],

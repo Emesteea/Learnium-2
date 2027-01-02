@@ -1,7 +1,8 @@
 import { getModule, listDisciplines } from './modules.js';
 import { SHARED_TOOLS } from './module-guide/template.js';
 import { COMMON_TYPES, PRACTICE_TYPES, isSharedType } from './syllabus/utils/index.js';
-import { escapeHtml as esc } from './utils.js';
+import { escapeHtml as esc, naturalCompare } from './utils.js';
+import { viewSwitcher, viewTableHead } from './views.js';
 
 const REFERENCE = {
   description: 'A file you upload, such as a PDF or document. Add these yourself after importing.',
@@ -358,13 +359,71 @@ function listMarkup(lines, kind) {
   return lines.map((line) => `<p>${esc(line)}</p>`).join('');
 }
 
+export const TOOL_FILTERS = [
+  ['all', 'All tools'],
+  ['added', 'Added inside a challenge'],
+  ['import', 'Import only'],
+];
+
+export const TOOL_SORTS = [
+  ['default', 'Default order'],
+  ['name-asc', 'Name A–Z'],
+  ['name-desc', 'Name Z–A'],
+];
+
+export function catalogTools(catalog = toolsCatalog()) {
+  const shared = (tool, group, groupLabel) => ({
+    ...tool,
+    key: `${group}:${tool.id}`,
+    group,
+    groupLabel,
+    discipline: '',
+    disciplineName: '',
+  });
+  return [
+    ...catalog.common.map((tool) => shared(tool, 'common', 'Common Tools')),
+    ...catalog.practice.map((tool) => shared(tool, 'practice', 'Quiz & Practice Tools')),
+    ...catalog.specialised.flatMap((module) => module.tools.map((tool) => ({
+      ...tool,
+      key: `specialised:${module.id}:${tool.id}`,
+      group: 'specialised',
+      groupLabel: 'Specialised Tools',
+      discipline: module.id,
+      disciplineName: module.name,
+    }))),
+  ];
+}
+
+export function browseTools(tools, { search = '', filter = 'all', sort = 'default', group = '' } = {}) {
+  const words = String(search).toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (tool, fields) => {
+    const text = fields.join(' ').toLocaleLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+  const allowed = tools.filter((tool) => {
+    if (group && tool.group !== group) return false;
+    if (filter === 'import' && !tool.importOnly) return false;
+    if (filter === 'added' && tool.importOnly) return false;
+    return true;
+  });
+  const named = words.length ? allowed.filter((tool) => matches(tool, [tool.label, tool.description, tool.groupLabel, tool.disciplineName])) : allowed;
+  const found = named.length ? named : allowed.filter((tool) => matches(tool, [tool.label, tool.description, tool.groupLabel, tool.disciplineName, ...(tool.how || []), ...(tool.use || [])]));
+  const byName = (a, b) => naturalCompare(a.label, b.label);
+  if (sort === 'name-asc') found.sort(byName);
+  else if (sort === 'name-desc') found.sort((a, b) => byName(b, a));
+  return found;
+}
+
 function toolMarkup(tool) {
   const importOnly = tool.importOnly ? ' <span class="tools-catalog-flag">Import only</span>' : '';
-  return `<li class="tools-catalog-tool" data-tool="${esc(tool.id)}">
+  const place = tool.disciplineName || tool.groupLabel || '';
+  return `<li class="tools-catalog-tool" data-tool="${esc(tool.id)}" data-tool-key="${esc(tool.key || tool.id)}">
       <details class="tools-catalog-details">
         <summary>
           <span class="tools-catalog-name"><strong>${esc(tool.label)}</strong>${importOnly}</span>
           <span class="tools-catalog-short">${esc(tool.description)}</span>
+          <span class="view-cell">${esc(place)}</span>
+          <span class="view-cell">${esc(tool.description)}</span>
         </summary>
         <div class="tools-catalog-full">
           <h4>How it works</h4>
@@ -388,37 +447,64 @@ export function toolsCatalogGroup(hash = '') {
   return TOOLS_GROUPS.some((item) => item.id === group) ? group : 'common';
 }
 
-function groupPanel(catalog, group) {
-  if (group === 'common') {
+function groupPanel(catalog, group, shown, narrowed = false) {
+  const visible = shown.filter((tool) => tool.group === group);
+  if (group === 'common' || group === 'practice') {
     return `<p class="small-muted">The same in every discipline.</p>
-      <ul class="tools-catalog-list">${catalog.common.map(toolMarkup).join('')}</ul>`;
-  }
-  if (group === 'practice') {
-    return `<p class="small-muted">The same in every discipline.</p>
-      <ul class="tools-catalog-list">${catalog.practice.map(toolMarkup).join('')}</ul>`;
+      ${viewTableHead(['Tool', 'Group', 'Description'])}
+      <ul class="tools-catalog-list">${visible.map(toolMarkup).join('')}</ul>`;
   }
   return `<p class="small-muted">Each group belongs to one discipline.</p>
-    ${catalog.specialised.map((module) => `<section class="tools-catalog-discipline" data-discipline="${esc(module.id)}">
+    ${catalog.specialised.map((module) => {
+      const tools = visible.filter((tool) => tool.discipline === module.id);
+      if (!tools.length && (narrowed || module.tools.length)) return '';
+      return `<section class="tools-catalog-discipline" data-discipline="${esc(module.id)}">
       <h3><a href="${esc(module.href)}">${esc(module.name)}</a></h3>
       ${module.tools.length
-        ? `<ul class="tools-catalog-list">${module.tools.map(toolMarkup).join('')}</ul>`
+        ? `${viewTableHead(['Tool', 'Discipline', 'Description'])}<ul class="tools-catalog-list">${tools.map(toolMarkup).join('')}</ul>`
         : '<p class="small-muted">This discipline has no specialised tools. It uses Common Tools and Quiz &amp; Practice Tools.</p>'}
-    </section>`).join('')}`;
+    </section>`;
+    }).join('')}`;
 }
 
-export function toolsCatalogMarkup(catalog = toolsCatalog(), group = 'common') {
-  const active = TOOLS_GROUPS.some((item) => item.id === group) ? group : 'common';
-  const tabs = TOOLS_GROUPS.map((item) => `<button type="button" class="challenge-tab${item.id === active ? ' is-active' : ''}" role="tab" id="tools-tab-${item.id}" aria-controls="tools-panel-${item.id}" aria-selected="${item.id === active}" data-tools-tab="${item.id}">${esc(item.label)}</button>`).join('');
+export function toolsCatalogResults(catalog = toolsCatalog(), group = 'common', browse = {}) {
+  const tools = catalogTools(catalog);
+  const narrowed = Boolean(String(browse.search || '').trim()) || (browse.filter && browse.filter !== 'all') || (browse.sort && browse.sort !== 'default');
+  const allShown = browseTools(tools, { ...browse, group: narrowed ? '' : group });
+  let active = TOOLS_GROUPS.some((item) => item.id === group) ? group : 'common';
+  if (narrowed && !allShown.some((tool) => tool.group === active) && allShown.length) active = allShown[0].group;
+  const shown = allShown.filter((tool) => tool.group === active);
+  if (!shown.length && !(active === 'specialised' && !narrowed)) {
+    return {
+      group: active,
+      html: `<div class="empty-state compact-empty"><h2>No matching tools</h2><p>Try another name, description, or filter.</p><button type="button" class="button button-secondary" data-clear-tools>Clear search and filters</button></div>`,
+      shown,
+    };
+  }
   const panels = TOOLS_GROUPS.map((item) => `<section class="tools-catalog-section" data-group="${item.id}" id="tools-panel-${item.id}" role="tabpanel" aria-labelledby="tools-tab-${item.id}"${item.id === active ? '' : ' hidden'}>
       <h2>${esc(item.label)}</h2>
-      ${groupPanel(catalog, item.id)}
+      ${groupPanel(catalog, item.id, item.id === active ? shown : browseTools(tools, { ...browse, group: item.id }), narrowed)}
     </section>`).join('');
+  return { group: active, html: panels, shown };
+}
+
+export function toolsCatalogMarkup(catalog = toolsCatalog(), group = 'common', browse = {}) {
+  const active = TOOLS_GROUPS.some((item) => item.id === group) ? group : 'common';
+  const tabs = TOOLS_GROUPS.map((item) => `<button type="button" class="challenge-tab${item.id === active ? ' is-active' : ''}" role="tab" id="tools-tab-${item.id}" aria-controls="tools-panel-${item.id}" aria-selected="${item.id === active}" data-tools-tab="${item.id}">${esc(item.label)}</button>`).join('');
+  const results = toolsCatalogResults(catalog, active, browse);
   return `<section class="home-page tools-catalog-page">
     <div class="page-sticky">
-      <div class="page-heading-row"><h1>Tools</h1></div>
+      <div class="page-heading-row"><h1>Tools</h1>
+        <div class="tools-catalog-controls" role="search" aria-label="Find tools">
+          <input type="search" id="tools-search" placeholder="Search tools…" aria-label="Search tools" value="${esc(browse.search || '')}">
+          <select id="tools-filter" aria-label="Filter tools" title="Filter">${TOOL_FILTERS.map(([id, label]) => `<option value="${id}" ${(browse.filter || 'all') === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
+          <select id="tools-sort" aria-label="Sort tools" title="Sort">${TOOL_SORTS.map(([id, label]) => `<option value="${id}" ${(browse.sort || 'default') === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
+          ${viewSwitcher('tools')}
+        </div>
+      </div>
       <div class="challenge-tabs tools-catalog-tabs" role="tablist" aria-label="Tool groups">${tabs}</div>
     </div>
-    <p class="page-lede">These are the tool types available now. Add or import them inside a challenge. Each tool shows a short description. Expand a tool for how it works and how to use it. Open one group at a time. The Modules pages hold the discipline guides.</p>
-    ${panels}
+    <p class="page-lede">These are the tool types available now. Add or import them inside a challenge. Each tool shows a short description. Expand a tool for how it works and how to use it. Search or filter to reach one tool. Open one group at a time. The Modules pages hold the discipline guides.</p>
+    <div class="tools-catalog-results">${results.html}</div>
   </section>`;
 }

@@ -567,3 +567,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #58](https://github.com/Emesteea/Learnium-2/pull/58) for the Tools catalog expanders.
 - **References:** Branch `cursor/tools-catalog-expand-3be3`.
+
+## 2027-01-02 — Tools catalog search, filters, and views
+
+- **Changes:** The Tools page now has search, a filter, sorting, and grid, list, and table views, matching the Modules page controls. The three tabs, collapsed short details, and expand for full details remain. A search or filter can open the matching group so a learner can reach one tool without scrolling past the others.
+- **Decisions and reasons:** After pull request #58, the owner asked for the same kinds of browsing controls Modules already offers. Search first matches a tool's name, short description, group, or discipline, so typing a tool name reaches that tool. If that finds nothing, the search also looks through the how-it-works and how-to-use text. Tools starts in the list, which keeps the current stacked cards. The filter separates tools added inside a challenge from Import-only tools.
+- **Alternatives considered:** Searching only inside the open tab, and starting Tools in the grid like Modules.
+- **Techniques:** `browseTools()` in `src/core/tools-catalog.js` filters and sorts the catalog. The page reuses the Modules-style controls and the shared view switcher, with a remembered `view:tools` choice.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including search, a filter, a non-default view, the three tabs, and expand for full details.
+- **References:** Branch `cursor/tools-catalog-browse-3be3`.
