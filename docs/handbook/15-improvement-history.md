@@ -393,3 +393,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner asked for this catalog order and for enough detail that a learner can understand each tool before opening a challenge. Separate tabs keep one group in view without scrolling past the others.
 
 **Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.
+
+## 2027-01-02 08:40 UTC — Tools catalog expanders
+
+**What changed.** Each tool on the Tools page now starts collapsed, with its name and a short description. Expanding the tool shows how it works, how to use it, the note that it is added or imported inside a challenge, and the Modules guide link. One tool is open at a time. The three tabs and their order are unchanged.
+
+**Why.** After the detailed catalog guides landed, the owner asked that each tool stay short until the learner expands it, so the page is easier to scan on desktop and on a phone.
+
+**Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.

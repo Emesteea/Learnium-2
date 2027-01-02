@@ -553,3 +553,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Extended the existing same-change sentences in `AGENTS.md`, [Module development](11-module-development.md#module-guide-and-ai-template), [Design and modules](05-design-and-modules.md#module-rules), the [handover](16-handover.md), and [`templates/module/README.md`](../../templates/module/README.md).
 - **Verification:** `npm test` and `npm run build`.
 - **References:** [Pull request #57](https://github.com/Emesteea/Learnium-2/pull/57), branch `cursor/tools-catalog-details-23bf`.
+
+## 2027-01-02 — Tools catalog expanders
+
+- **Changes:** Each Tools catalog card now starts collapsed, showing the tool name and the short description. Expanding a card shows the full how-it-works and how-to-use text, the added-or-imported note, and the Modules guide link. The three tabs and their order stay the same. Shared tools themselves are unchanged.
+- **Decisions and reasons:** After pull request #57, the owner asked for each tool to be simply expandable, with only the short detail shown until it is expanded. One tool opens at a time so the page stays simple on a phone. The short description is the first how-it-works sentence already stored on the catalog entry.
+- **Alternatives considered:** Leaving every tool fully open, as after pull request #57, and allowing several tools to stay open together.
+- **Techniques:** Native `details` and `summary` markup in `src/core/tools-catalog.js`. `src/core/tools-catalog-view.js` closes the other tools when one opens, and closes any open tool when the tab changes.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including collapsed short detail, expanded full detail, and the three tabs.
+- **References:** Branch `cursor/tools-catalog-expand-3be3`.

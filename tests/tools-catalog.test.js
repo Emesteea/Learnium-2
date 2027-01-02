@@ -69,4 +69,11 @@ test('the Tools catalog markup keeps Common, Quiz & Practice, then Specialised o
   assert.match(markup, /href="#\/modules\/chess"/);
   assert.match(markup, /href="#\/modules"/);
   assert.doesNotMatch(markup, /Mathematics|Music/);
+  assert.doesNotMatch(markup, /<details[^>]*\sopen/);
+  const summaries = [...markup.matchAll(/<summary>([\s\S]*?)<\/summary>/g)].map((match) => match[1]);
+  assert.ok(summaries.length >= 7);
+  assert.match(summaries[0], /tools-catalog-short/);
+  assert.match(summaries[0], /Groups other content into a section/);
+  assert.doesNotMatch(summaries[0], /How it works|How to use it|Added inside a challenge/);
+  assert.match(markup, /<div class="tools-catalog-full">[\s\S]*How it works[\s\S]*How to use it[\s\S]*Added inside a challenge[\s\S]*Full guide on Modules/);
 });
