@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerModules } from '../src/core/modules.js';
-import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, toolsCatalog, toolsCatalogMarkup } from '../src/core/tools-catalog.js';
+import { SHARED_TOOLS } from '../src/core/module-guide/template.js';
+import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup } from '../src/core/tools-catalog.js';
 import { chessGuide } from '../src/modules/chess/guide.js';
 import { CHESS_SPECIALISED_TYPES } from '../src/modules/chess/data.js';
 import { generalGuide } from '../src/modules/general-learning/guide.js';
@@ -17,7 +18,7 @@ registerModules([
   { id: 'rubiks-cube', name: "Rubik's Cube", guide: cubeGuide, types: CUBE_TYPES, open() {} },
 ]);
 
-test('the Tools catalog lists current tool types in Add order', () => {
+test('the Tools catalog lists current tool types in the catalog order', () => {
   const catalog = toolsCatalog();
   assert.deepEqual(catalog.common.map((tool) => tool.label), ['Item', 'Note', 'Lesson', 'Reference']);
   assert.deepEqual(catalog.practice.map((tool) => tool.label), ['Quiz', 'Flashcards', 'Exercise']);
@@ -30,20 +31,41 @@ test('the Tools catalog lists current tool types in Add order', () => {
   assert.equal(web.at(-1).importOnly, true);
   assert.equal(web.at(-1).note, IMPORTED_IN_CHALLENGE);
   for (const tool of [...catalog.common, ...catalog.practice, ...catalog.specialised.flatMap((module) => module.tools.filter((item) => !item.importOnly))]) {
-    assert.ok(tool.description, `${tool.label} needs a short description`);
+    assert.ok(tool.how.length, `${tool.label} needs a how-it-works explanation`);
+    assert.ok(tool.use.length, `${tool.label} needs instructions`);
     assert.equal(tool.note, ADDED_IN_CHALLENGE);
   }
+  assert.equal(catalog.common.find((tool) => tool.id === 'item').how[0], SHARED_TOOLS.item.description);
+  assert.equal(catalog.practice.find((tool) => tool.id === 'quiz').how[0], SHARED_TOOLS.quiz.description);
+  assert.equal(catalog.specialised.find((module) => module.id === 'chess').tools[0].how[0], chessGuide.tools.find((tool) => tool.id === 'puzzle').description);
+  assert.equal(web[0].how[0], webGuide.tools.find((tool) => tool.id === 'coding-workspace').description);
+  assert.equal(catalog.specialised.find((module) => module.id === 'rubiks-cube').tools[0].how[0], cubeGuide.tools.find((tool) => tool.id === 'interactive-cube').description);
 });
 
-test('the Tools catalog markup keeps the three groups and points to Modules', () => {
+test('the Tools catalog markup keeps Common, Quiz & Practice, then Specialised on separate tabs', () => {
   const markup = toolsCatalogMarkup();
+  const tabs = [...markup.matchAll(/data-tools-tab="(\w+)"/g)].map((match) => match[1]);
   const groups = [...markup.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]);
-  assert.deepEqual(groups, ['common', 'specialised', 'practice']);
+  assert.deepEqual(tabs, ['common', 'practice', 'specialised']);
+  assert.deepEqual(groups, ['common', 'practice', 'specialised']);
+  assert.match(markup, /role="tablist"/);
+  assert.match(markup, /id="tools-panel-common"[^>]*>/);
+  assert.match(markup, /id="tools-panel-practice"[^>]* hidden/);
+  assert.match(markup, /id="tools-panel-specialised"[^>]* hidden/);
+  assert.equal(toolsCatalogGroup('#/tools'), 'common');
+  assert.equal(toolsCatalogGroup('#/tools/practice'), 'practice');
+  assert.equal(toolsCatalogGroup('#/tools/specialised'), 'specialised');
+  const practice = toolsCatalogMarkup(undefined, 'practice');
+  assert.match(practice, /id="tools-panel-practice"(?![^>]* hidden)/);
+  assert.match(practice, /id="tools-panel-common"[^>]* hidden/);
+  assert.match(markup, /How it works/);
+  assert.match(markup, /How to use it/);
   assert.match(markup, /Added inside a challenge/);
   assert.match(markup, /Imported inside a challenge/);
   assert.match(markup, /Code files/);
   assert.match(markup, /Import only/);
   assert.match(markup, /no specialised tools/);
+  assert.match(markup, /Again, Hard, or Got it/);
   assert.match(markup, /href="#\/modules\/chess"/);
   assert.match(markup, /href="#\/modules"/);
   assert.doesNotMatch(markup, /Mathematics|Music/);
