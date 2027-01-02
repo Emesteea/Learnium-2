@@ -590,3 +590,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Each discipline is a `details` element in `src/core/tools-catalog.js`. `src/core/tools-catalog-view.js` closes the other modules when one opens, and a search or filter opens the matching module.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including the collapsed module list, one expanded module, a collapsed specialised tool, and the other two tabs.
 - **References:** Branch `cursor/tools-specialised-modules-3be3`.
+
+## 2027-01-02 — Record the Specialised Tools module list pull request
+
+- **Changes:** Recorded [pull request #60](https://github.com/Emesteea/Learnium-2/pull/60) for the Specialised Tools module list.
+- **References:** Branch `cursor/tools-specialised-modules-3be3`.
