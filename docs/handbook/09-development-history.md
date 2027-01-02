@@ -623,3 +623,26 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #62](https://github.com/Emesteea/Learnium-2/pull/62) for the Note and Lesson reading tools.
 - **References:** Branch `cursor/note-lesson-improvements-57be`.
+
+## 2027-01-02 — Note and Lesson writing and reading tools
+
+- **Changes:** Lesson Previous and Next now sit in a fixed bar at the bottom of the right panel, under a table of contents that scrolls on its own. A Note uses the same bottom bar without Previous and Next. Edit mode is for writing: tables pasted from Word or Excel, images that can be resized and placed, paragraph and column settings, text colour, a few fonts, code blocks, and find and replace. After Save changes, reading mode can highlight, comment, and find. Reading-mode changes stay until Save changes or Discard. Leaving with unsaved reading changes asks whether to save. Existing notes and lessons keep their current text. Item is unchanged. The Modules guides, AI templates, Tools catalog, and handbook were updated in the same change.
+- **Decisions and reasons:** The owner asked for these Note and Lesson changes and left the UI arrangement to the implementer. Shared Common Tools stay in Core. Highlight and comment belong to reading mode so edit mode stays a writing surface. Reading drafts stay in memory until the learner saves or discards them.
+- **Alternatives considered:** Saving highlights as soon as they are made, and keeping Previous and Next inside the lesson article.
+- **Techniques:** `sanitizeRichText()` now keeps tables, column blocks, colour and font marks, paragraph alignment, and image size and placement. The writing editor is in `src/core/syllabus/components/reading-editor.js`. The reading view and bottom bar are in `src/core/syllabus/features/reading-view.js`.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for the lesson panel bar, tables, images, layout, colour, fonts, reading-mode highlight and comment, unsaved reading changes, and find and replace.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`.
+
+## 2027-01-02 — Record the Note and Lesson writing and reading tools pull request
+
+- **Changes:** Recorded [pull request #63](https://github.com/Emesteea/Learnium-2/pull/63) for the Note and Lesson writing and reading tools.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`.
+
+## 2027-01-02 — Remove top Previous and Next from Note and Lesson
+
+- **Changes:** A Note no longer shows Previous, a page count, or Next. A Lesson keeps Previous and Next only in the bottom bar of the right panel. The earlier title-bar controls above the note or lesson are gone. Other activity types keep their sibling Previous and Next.
+- **Decisions and reasons:** The owner asked for Lesson Previous and Next in the fixed bottom bar, and the desktop screenshots still showed Previous, a page count, and Next above the content. A Note has one page, so those controls do not belong on a Note at all.
+- **Alternatives considered:** Leaving the title-bar sibling controls in place because they move between syllabus entries rather than lesson pages.
+- **Techniques:** `renderActivity()` in `src/core/syllabus/features/workspace.js` omits the title-bar sibling navigation for notes and lessons, and binds those buttons only when they are present.
+- **Verification:** `npm test` and `npm run build`. Desktop and phone checks that a Note shows no Previous or Next, and that a Lesson shows Previous and Next only in the bottom bar.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`. Pull request #63.

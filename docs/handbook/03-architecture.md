@@ -147,9 +147,9 @@ Learnium-2/
 | --- | --- |
 | `features/workspace.js` | `createSyllabus(config)`: syllabus navigation, lists, activities, practice, and module extension points |
 | `components/forms.js` | Forms for common content types and rich-text editing |
-| `components/reading-editor.js` | Note and Lesson editor: highlights, comments, code blocks, lesson pages, and heading controls |
+| `components/reading-editor.js` | Note and Lesson writing editor: formatting, tables, images, columns, colour, fonts, find and replace, code blocks, lesson pages, and heading controls |
 | `reading.js` | Lesson pages, heading numbering, and the table of contents |
-| `features/reading-view.js` | Note and Lesson study view, page navigation, and the lesson contents panel |
+| `features/reading-view.js` | Note and Lesson reading view, highlight and comment drafts, find, page navigation, and the contents panel |
 | `components/ui.js` | Dialog and rendering helpers for the syllabus |
 | `data/storage.js` | Challenge-scoped storage, attachments, and restore validation |
 | `data/transfer.js` | Plans for moving, copying, and duplicating entries, and duplicating challenges |

@@ -22,10 +22,29 @@ export function readingToolbarMarkup(type) {
     <button type="button" data-command="insertOrderedList">1. List</button>
     <button type="button" data-insert-link>↗ Link</button>
     <button type="button" data-insert-image>▧ Image</button>
-    <span class="toolbar-group" role="group" aria-label="Highlight">${HIGHLIGHT_COLOURS.map((colour) => `<button type="button" class="highlight-swatch highlight-${colour}" data-highlight="${colour}" title="Highlight ${COLOUR_LABELS[colour]}" aria-label="Highlight ${COLOUR_LABELS[colour]}"></button>`).join('')}<button type="button" data-clear-highlight title="Remove highlight">Clear</button></span>
-    <button type="button" data-add-comment>Comment</button>
+    <label class="toolbar-select"><span class="visually-hidden">Text colour</span><select data-text-colour aria-label="Text colour"><option value="">Colour</option><option value="ink">Ink</option><option value="navy">Navy</option><option value="green">Green</option><option value="red">Red</option><option value="muted">Muted</option></select></label>
+    <label class="toolbar-select"><span class="visually-hidden">Font</span><select data-text-font aria-label="Font"><option value="">Font</option><option value="serif">Serif</option><option value="sans">Sans</option><option value="mono">Mono</option></select></label>
+    <label class="toolbar-select"><span class="visually-hidden">Paragraph</span><select data-paragraph aria-label="Paragraph"><option value="">Paragraph</option><option value="left">Align left</option><option value="center">Align centre</option><option value="right">Align right</option><option value="justify">Justify</option><option value="open">Open spacing</option><option value="normal">Normal spacing</option></select></label>
+    <button type="button" data-columns>Columns</button>
+    <span class="toolbar-group image-tools" data-image-tools hidden>
+      <button type="button" data-image-width="25">25%</button>
+      <button type="button" data-image-width="50">50%</button>
+      <button type="button" data-image-width="75">75%</button>
+      <button type="button" data-image-width="100">100%</button>
+      <button type="button" data-image-align="left">Left</button>
+      <button type="button" data-image-align="center">Centre</button>
+      <button type="button" data-image-align="right">Right</button>
+    </span>
+    <button type="button" data-find-toggle>Find</button>
     <button type="button" data-code-block>Code</button>
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-editor-image hidden>
+  </div>
+  <div class="reading-find-bar" data-find-bar hidden>
+    <input data-find-query placeholder="Find" aria-label="Find">
+    <input data-find-replace placeholder="Replace" aria-label="Replace">
+    <button type="button" data-find-next>Next</button>
+    <button type="button" data-find-replace-one>Replace</button>
+    <button type="button" data-find-replace-all>Replace all</button>
   </div>`;
 }
 
@@ -195,8 +214,142 @@ export function applyCodeBlock(editor) {
   return true;
 }
 
+function isEditorBlock(node) {
+  return node.nodeType === Node.ELEMENT_NODE && /^(P|H2|H3|H4|BLOCKQUOTE|UL|OL|PRE|TABLE|DIV)$/.test(node.tagName);
+}
+
+function ensureEditorBlocks(editor) {
+  const flush = (run) => {
+    if (!run.length) return;
+    if (run.every((node) => node.nodeType === Node.TEXT_NODE && !node.textContent.trim())) {
+      run.forEach((node) => node.remove());
+      return;
+    }
+    const paragraph = document.createElement('p');
+    run[0].before(paragraph);
+    run.forEach((node) => paragraph.append(node));
+  };
+  let run = [];
+  [...editor.childNodes].forEach((node) => {
+    if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'DIV' && !node.classList.contains('rich-columns')) {
+      flush(run);
+      run = [];
+      const paragraph = document.createElement('p');
+      paragraph.innerHTML = node.innerHTML || '<br>';
+      node.replaceWith(paragraph);
+      return;
+    }
+    if (isEditorBlock(node)) {
+      flush(run);
+      run = [];
+      return;
+    }
+    run.push(node);
+  });
+  flush(run);
+}
+
+function selectedBlock(editor) {
+  ensureEditorBlocks(editor);
+  const node = window.getSelection()?.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  const block = element?.closest?.('p, h2, h3, h4, blockquote, li');
+  if (block && editor.contains(block)) return block;
+  return editor.querySelector('p, h2, h3, h4, blockquote, li');
+}
+
+function wrapSelection(editor, attrs) {
+  const range = selectionIn(editor);
+  if (!range || range.collapsed) {
+    showToast('Select the text to format.', 'info');
+    return false;
+  }
+  const span = document.createElement('span');
+  Object.entries(attrs).forEach(([key, value]) => {
+    if (value) span.setAttribute(key, value);
+  });
+  wrapRange(range, span);
+  return true;
+}
+
+function selectedImage(editor) {
+  const marked = editor.querySelector('img.is-selected');
+  if (marked) return marked;
+  const node = window.getSelection()?.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  if (element?.closest?.('img')) return element.closest('img');
+  return null;
+}
+
+function tableFromTsv(text) {
+  const rows = String(text || '').replace(/\r/g, '').split('\n').filter((line, index, all) => line.length || index < all.length - 1);
+  if (rows.length < 2 || !rows.some((line) => line.includes('\t'))) return '';
+  const body = rows.map((line) => `<tr>${line.split('\t').map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('');
+  return `<table class="rich-table"><tbody>${body}</tbody></table>`;
+}
+
+function insertHtml(editor, html) {
+  editor.focus();
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) {
+    editor.insertAdjacentHTML('beforeend', html);
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  range.deleteContents();
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  const fragment = document.createDocumentFragment();
+  while (holder.firstChild) fragment.append(holder.firstChild);
+  range.insertNode(fragment);
+}
+
+export function findMatches(root, query) {
+  const needle = String(query || '');
+  if (!needle) return [];
+  const matches = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  const lower = needle.toLowerCase();
+  while ((node = walker.nextNode())) {
+    const hay = node.textContent.toLowerCase();
+    let from = 0;
+    while (from <= hay.length - lower.length) {
+      const index = hay.indexOf(lower, from);
+      if (index < 0) break;
+      matches.push({ node, index, length: needle.length });
+      from = index + Math.max(1, needle.length);
+    }
+  }
+  return matches;
+}
+
+export function selectMatch(match) {
+  if (!match) return;
+  const range = document.createRange();
+  range.setStart(match.node, match.index);
+  range.setEnd(match.node, match.index + match.length);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  match.node.parentElement?.scrollIntoView?.({ block: 'nearest' });
+}
+
+export function replaceMatch(match, replacement) {
+  if (!match) return;
+  const text = match.node.textContent;
+  match.node.textContent = text.slice(0, match.index) + replacement + text.slice(match.index + match.length);
+}
+
 export function bindReadingEditor(root, entry = {}) {
   const editorOf = () => currentEditor(root);
+  editorOf()?.addEventListener('blur', () => {
+    const editor = editorOf();
+    if (editor) ensureEditorBlocks(editor);
+  });
+  root.querySelectorAll('.editor-toolbar button').forEach((btn) =>
+    btn.addEventListener('mousedown', (event) => event.preventDefault()),
+  );
   root.querySelectorAll('[data-command]').forEach((btn) =>
     btn.addEventListener('click', () => {
       document.execCommand(btn.dataset.command, false, btn.dataset.value || null);
@@ -238,6 +391,138 @@ export function bindReadingEditor(root, entry = {}) {
   root.querySelector('[data-code-block]')?.addEventListener('click', () => {
     const editor = editorOf();
     if (editor) applyCodeBlock(editor);
+  });
+  root.querySelector('[data-text-colour]')?.addEventListener('change', (event) => {
+    const editor = editorOf();
+    if (editor && event.target.value) wrapSelection(editor, { 'data-colour': event.target.value });
+    event.target.value = '';
+    editor?.focus();
+  });
+  root.querySelector('[data-text-font]')?.addEventListener('change', (event) => {
+    const editor = editorOf();
+    if (editor && event.target.value) wrapSelection(editor, { 'data-font': event.target.value });
+    event.target.value = '';
+    editor?.focus();
+  });
+  root.querySelector('[data-paragraph]')?.addEventListener('change', (event) => {
+    const editor = editorOf();
+    const block = editor && selectedBlock(editor);
+    const value = event.target.value;
+    event.target.value = '';
+    if (!block || !editor.contains(block)) {
+      showToast('Place the cursor in the paragraph to format.', 'info');
+      return;
+    }
+    if (['left', 'center', 'right', 'justify'].includes(value)) block.setAttribute('data-align', value);
+    if (value === 'open') block.setAttribute('data-spacing', 'open');
+    if (value === 'normal') block.removeAttribute('data-spacing');
+    editor.focus();
+  });
+  root.querySelector('[data-columns]')?.addEventListener('click', () => {
+    const editor = editorOf();
+    const block = editor && (selectedBlock(editor) || editor);
+    if (!editor || !block) return;
+    const existing = block.closest?.('.rich-columns');
+    if (existing && editor.contains(existing)) {
+      existing.replaceWith(...existing.childNodes);
+      return;
+    }
+    const range = selectionIn(editor);
+    const wrap = document.createElement('div');
+    wrap.className = 'rich-columns';
+    wrap.dataset.columns = '2';
+    if (range && !range.collapsed) wrapRange(range, wrap);
+    else if (block !== editor && block.parentElement === editor) {
+      block.before(wrap);
+      wrap.append(block);
+      const extra = document.createElement('p');
+      extra.innerHTML = '<br>';
+      wrap.append(extra);
+    } else {
+      wrap.innerHTML = '<p><br></p><p><br></p>';
+      if (block !== editor) block.after(wrap);
+      else editor.append(wrap);
+    }
+    editor.focus();
+  });
+  const syncImageTools = () => {
+    const editor = editorOf();
+    const tools = root.querySelector('[data-image-tools]');
+    if (!editor || !tools) return;
+    const image = selectedImage(editor);
+    editor.querySelectorAll('img.is-selected').forEach((item) => {
+      if (item !== image) item.classList.remove('is-selected');
+    });
+    tools.hidden = !image;
+    image?.classList.add('is-selected');
+  };
+  root.querySelector('[data-rich-editor]')?.addEventListener('click', (event) => {
+    const editor = editorOf();
+    editor?.querySelectorAll('img.is-selected').forEach((image) => image.classList.remove('is-selected'));
+    if (event.target.closest?.('img')) event.target.closest('img').classList.add('is-selected');
+    syncImageTools();
+  });
+  root.querySelectorAll('[data-image-width]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const image = editorOf() && selectedImage(editorOf());
+      if (image) image.setAttribute('data-width', btn.dataset.imageWidth);
+    }),
+  );
+  root.querySelectorAll('[data-image-align]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const image = editorOf() && selectedImage(editorOf());
+      if (image) image.setAttribute('data-align', btn.dataset.imageAlign);
+    }),
+  );
+  root.querySelector('[data-rich-editor]')?.addEventListener('paste', (event) => {
+    const editor = editorOf();
+    if (!editor) return;
+    const html = event.clipboardData?.getData('text/html') || '';
+    const text = event.clipboardData?.getData('text/plain') || '';
+    if (/<table[\s>]/i.test(html)) {
+      event.preventDefault();
+      insertHtml(editor, cleanHtml(html));
+      return;
+    }
+    const table = tableFromTsv(text);
+    if (table) {
+      event.preventDefault();
+      insertHtml(editor, table);
+    }
+  });
+  const findBar = root.querySelector('[data-find-bar]');
+  let findIndex = 0;
+  root.querySelector('[data-find-toggle]')?.addEventListener('click', () => {
+    if (!findBar) return;
+    findBar.hidden = !findBar.hidden;
+    if (!findBar.hidden) findBar.querySelector('[data-find-query]')?.focus();
+  });
+  const currentMatches = () => findMatches(editorOf() || root, findBar?.querySelector('[data-find-query]')?.value || '');
+  root.querySelector('[data-find-next]')?.addEventListener('click', () => {
+    const matches = currentMatches();
+    if (!matches.length) {
+      showToast('No matches.', 'info');
+      return;
+    }
+    findIndex = findIndex % matches.length;
+    selectMatch(matches[findIndex]);
+    findIndex += 1;
+  });
+  root.querySelector('[data-find-replace-one]')?.addEventListener('click', () => {
+    const matches = currentMatches();
+    if (!matches.length) return;
+    const index = Math.max(0, (findIndex || 1) - 1) % matches.length;
+    replaceMatch(matches[index], findBar.querySelector('[data-find-replace]')?.value || '');
+  });
+  root.querySelector('[data-find-replace-all]')?.addEventListener('click', () => {
+    const replacement = findBar.querySelector('[data-find-replace]')?.value || '';
+    const query = findBar.querySelector('[data-find-query]')?.value || '';
+    let matches = currentMatches();
+    while (matches.length) {
+      replaceMatch(matches[matches.length - 1], replacement);
+      matches = findMatches(editorOf() || root, query);
+      if (matches.length && replacement.toLowerCase().includes(query.toLowerCase())) break;
+    }
   });
 
   const imageInput = root.querySelector('[data-editor-image]');

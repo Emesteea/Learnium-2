@@ -119,8 +119,23 @@ export function sanitizeRichText(html = "") {
     "MARK",
     "PRE",
     "CODE",
+    "TABLE",
+    "THEAD",
+    "TBODY",
+    "TFOOT",
+    "TR",
+    "TH",
+    "TD",
+    "CAPTION",
+    "SPAN",
+    "DIV",
   ]);
   const highlightColours = new Set(["yellow", "green", "pink", "blue"]);
+  const textColours = new Set(["ink", "navy", "green", "red", "muted"]);
+  const textFonts = new Set(["serif", "sans", "mono"]);
+  const alignments = new Set(["left", "center", "right", "justify"]);
+  const imageWidths = new Set(["25", "50", "75", "100"]);
+  const imageAlignments = new Set(["left", "center", "right"]);
 
   const flattenCode = (pre) => {
     const walker = doc.createTreeWalker(pre, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
@@ -199,6 +214,8 @@ export function sanitizeRichText(html = "") {
           }
 
           const alt = child.getAttribute("alt") || "";
+          const width = child.getAttribute("data-width") || "";
+          const align = child.getAttribute("data-align") || "";
 
           [...child.attributes].forEach((attr) => {
             child.removeAttribute(attr.name);
@@ -206,11 +223,44 @@ export function sanitizeRichText(html = "") {
 
           child.setAttribute("src", src);
           child.setAttribute("alt", alt);
+          if (imageWidths.has(width)) child.setAttribute("data-width", width);
+          if (imageAlignments.has(align)) child.setAttribute("data-align", align);
 
           return;
         }
 
+        if (child.tagName === "DIV") {
+          const columns = child.getAttribute("data-columns") === "2" || child.classList.contains("rich-columns");
+          if (!columns) {
+            child.replaceWith(...child.childNodes);
+            return;
+          }
+          [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+          child.setAttribute("class", "rich-columns");
+          child.setAttribute("data-columns", "2");
+          cleanNode(child);
+          return;
+        }
+
+        if (child.tagName === "SPAN") {
+          const colour = textColours.has(child.getAttribute("data-colour")) ? child.getAttribute("data-colour") : "";
+          const font = textFonts.has(child.getAttribute("data-font")) ? child.getAttribute("data-font") : "";
+          if (!colour && !font) {
+            child.replaceWith(...child.childNodes);
+            return;
+          }
+          [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+          if (colour) child.setAttribute("data-colour", colour);
+          if (font) child.setAttribute("data-font", font);
+          cleanNode(child);
+          return;
+        }
+
         // Handle other elements
+        const align = child.getAttribute("data-align") || "";
+        const spacing = child.getAttribute("data-spacing") || "";
+        const colspan = child.getAttribute("colspan") || "";
+        const rowspan = child.getAttribute("rowspan") || "";
         [...child.attributes].forEach((attr) => {
           if (child.tagName === "A" && attr.name === "href") {
             try {
@@ -226,6 +276,15 @@ export function sanitizeRichText(html = "") {
             child.removeAttribute(attr.name);
           }
         });
+        if (["P", "H2", "H3", "H4", "BLOCKQUOTE"].includes(child.tagName)) {
+          if (alignments.has(align)) child.setAttribute("data-align", align);
+          if (spacing === "open") child.setAttribute("data-spacing", "open");
+        }
+        if (child.tagName === "TABLE") child.setAttribute("class", "rich-table");
+        if (["TD", "TH"].includes(child.tagName)) {
+          if (/^[1-9]\d?$/.test(colspan)) child.setAttribute("colspan", colspan);
+          if (/^[1-9]\d?$/.test(rowspan)) child.setAttribute("rowspan", rowspan);
+        }
 
         if (child.tagName === "A") {
           child.setAttribute("target", "_blank");

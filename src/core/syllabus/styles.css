@@ -231,6 +231,9 @@
   box-shadow: none;
   background: transparent;
 }
+.general-learning [data-reading-body] {
+  user-select: text;
+}
 .general-learning .study-toolbar {
   margin-bottom: 12px;
   border-radius: 9px;
@@ -244,7 +247,39 @@
   gap: 10px;
   margin: 12px 0;
 }
-.general-learning .lesson-page-nav { margin-top: 18px; }
+.general-learning .reading-sidepanel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.general-learning .reading-side {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.general-learning .reading-side-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+.general-learning .reading-control-bar {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  margin: 0 -clamp(18px, 2.4vw, 30px);
+  padding: 12px clamp(18px, 2.4vw, 30px);
+  border-top: 1px solid #e0e6ee;
+  background: var(--panel);
+}
+.general-learning .reading-control-bar .lesson-page-nav { margin: 0; }
+.general-learning .reading-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .general-learning .lesson-contents-button { display: none; margin: 0 0 12px; }
 .general-learning .lesson-toc { margin-top: 18px; }
 .general-learning .lesson-toc h3 { margin-bottom: 8px; }
@@ -356,8 +391,19 @@
   .general-learning .general-sidepanel {
     position: static;
   }
-  .general-learning .general-sidepanel .lesson-toc { display: none; }
+  .general-learning .general-sidepanel .lesson-toc:not(.note-toc) { display: none; }
   .general-learning .lesson-contents-button { display: inline-flex; }
+  .general-learning .reading-sidepanel {
+    overflow: visible;
+    height: auto;
+  }
+  .general-learning .reading-side { height: auto; }
+  .general-learning .reading-side-scroll { overflow: visible; }
+  .general-learning .reading-control-bar {
+    position: sticky;
+    bottom: var(--bottom-nav, 0px);
+    z-index: 3;
+  }
 }
 @media (max-width: 860px) {
   .general-learning .material-frame {

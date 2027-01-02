@@ -71,12 +71,23 @@ export function each(items, key, convert) {
 }
 
 // Accept simple HTML or plain text and keep only the formatting Learnium supports.
+function keepColumnDivs(value) {
+  const blocks = [];
+  const protectedHtml = String(value).replace(/<div\b[^>]*(?:rich-columns|data-columns=["']2["'])[^>]*>[\s\S]*?<\/div>/gi, (block) => {
+    blocks.push(block);
+    return `<!--RICH_COLUMNS_${blocks.length - 1}-->`;
+  });
+  return protectedHtml
+    .replace(/<div\b[^>]*>/gi, '<p>')
+    .replace(/<\/div>/gi, '</p>')
+    .replace(/<!--RICH_COLUMNS_(\d+)-->/g, (_, index) => blocks[Number(index)]);
+}
+
 export function richText(value) {
-  const html = /<\/?(p|br|h[1-6]|ul|ol|li|strong|b|em|i|u|a|blockquote|div|pre|code|mark)\b/i.test(value)
-    ? value
+  const html = /<\/?(p|br|h[1-6]|ul|ol|li|strong|b|em|i|u|a|blockquote|div|pre|code|mark|table|thead|tbody|tr|th|td|span)\b/i.test(value)
+    ? keepColumnDivs(value
       .replace(/<(\/?)h1\b/gi, '<$1h2')
-      .replace(/<(\/?)h[5-6]\b/gi, '<$1h4')
-      .replace(/<(\/?)div\b/gi, '<$1p')
+      .replace(/<(\/?)h[5-6]\b/gi, '<$1h4'))
     : value.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
       .map((part) => `<p>${escapeHtml(part).replace(/\r?\n/g, '<br>')}</p>`).join('');
   return typeof DOMParser === 'undefined' ? html : sanitizeRichText(html);

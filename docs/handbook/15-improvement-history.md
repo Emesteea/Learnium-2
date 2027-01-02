@@ -437,3 +437,15 @@ A Lesson can use heading levels and numbering: none, 1, 1.1, or A. On a wide scr
 **Why.** The owner asked to improve the current Note and Lesson tools as part of the existing-tools stage, so a reminder stays short and a lesson can be studied in pages like a book.
 
 **Where it is.** Add or open a Note or Lesson inside a challenge. Item is unchanged.
+
+## 2027-01-02 11:03 UTC — Note and Lesson writing and reading tools
+
+**What changed.** On a Lesson, Previous and Next sit in a fixed bar at the bottom of the right panel. The table of contents scrolls above that bar and does not cover it. A Note has the same bar with Save changes and Discard, without Previous and Next, because a Note has one page. Note contents list the headings on that page.
+
+Edit mode is for writing. A Note or Lesson can keep a table pasted from Word or Excel, resize and place an image, set paragraph alignment and open spacing, use two columns, choose a text colour, and use serif, sans, or mono type. Find and replace works while editing.
+
+After Save changes, reading mode can highlight a word or passage, add a short comment, and find text. Those reading changes stay until Save changes or Discard. Leaving with unsaved reading changes asks whether to save.
+
+**Why.** The owner asked for the next Note and Lesson improvements in the existing-tools stage, so writing and reading are easier to tell apart and a lesson can be studied without the contents covering the page controls.
+
+**Where it is.** Add or open a Note or Lesson inside a challenge. Item is unchanged.

@@ -75,3 +75,36 @@ test('imported multi-page lessons keep pages and combined content', () => {
   assert.equal(note.content.includes('Unchanged reminder.'), true);
   assert.equal(note.pages, undefined);
 });
+
+test('imported notes and lessons keep tables, colour, and column markup', () => {
+  const module = { id: 'general-learning', name: 'General', guide: generalGuide };
+  const { data } = prepareChallengeImport({
+    format: 'chess-notebook-backup',
+    formatVersion: 1,
+    data: {
+      challenges: [{ id: 'c', moduleId: 'general-learning', title: 'Test' }],
+      entries: [
+        {
+          id: 1,
+          type: 'note',
+          title: 'Table note',
+          content: '<p data-align="center">Summary</p><table><tr><th>Term</th><th>Meaning</th></tr><tr><td>Pace</td><td>Speed</td></tr></table><p><span data-colour="navy" data-font="serif">Keep this.</span></p><div class="rich-columns" data-columns="2"><p>Left</p><p>Right</p></div>',
+        },
+        {
+          id: 2,
+          type: 'lesson',
+          title: 'Image lesson',
+          content: '<p>See the figure.</p><img src="data:image/png;base64,aaa" alt="figure" data-width="50" data-align="left">',
+        },
+      ],
+    },
+  }, module);
+  const note = data.entries.find((entry) => entry.type === 'note');
+  const lesson = data.entries.find((entry) => entry.type === 'lesson');
+  assert.match(note.content, /<table/);
+  assert.match(note.content, /data-colour="navy"/);
+  assert.match(note.content, /rich-columns/);
+  assert.match(note.content, /data-align="center"/);
+  assert.match(lesson.content, /data-width="50"/);
+  assert.match(lesson.content, /data-align="left"/);
+});

@@ -33,7 +33,7 @@ import { registerEntryIcons } from '../../explorer/icons.js';
 import { locationPath, watchLocationPath } from '../../location-path.js';
 import { bindViewSwitcher, PREVIEW_ICON, viewOf, viewSwitcher, viewTableHead } from '../../views.js';
 import { readingPlainText } from '../reading.js';
-import { bindReadingView, lessonTocMarkup, readingArticleMarkup } from './reading-view.js';
+import { bindReadingView, readingArticleMarkup, readingSideMarkup } from './reading-view.js';
 
 export function createSyllabus(config = {}) {
   const moduleId = config.moduleId || 'general-learning';
@@ -1158,8 +1158,12 @@ function renderActivity() {
   if (custom?.content != null) content = custom.content;
   else if (custom?.append) content += custom.append;
   const wide = Boolean(custom?.wide);
+  const readingSide = ['lesson', 'note'].includes(e.type);
+  const siblingNav = readingSide
+    ? ''
+    : `<div class="activity-sibling-nav"><button data-prev ${idx <= 0 ? 'disabled' : ''}>← Previous</button><span>${idx + 1} / ${siblings.length}</span><button data-next ${idx >= siblings.length - 1 ? 'disabled' : ''}>Next →</button></div>`;
   renderPage(
-    `<section class="contents-page activity-page general-learning${wide ? ' syllabus-wide-activity' : ''}"><div class="activity-topline sticky-row"><div class="activity-topline-start"><button type="button" class="back-link" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>${pathTo(e.id)}<div class="activity-top-actions"><button class="button ${e.completed ? 'button-complete' : 'button-quiet'} button-small" data-toggle>${e.completed ? '✓ Completed' : 'Mark complete'}</button><button class="icon-button" data-edit-activity title="Edit" aria-label="Edit">✎</button><button class="icon-button danger-icon" data-delete-activity title="Delete" aria-label="Delete">⌫</button></div></div><div class="activity-titlebar"><div class="activity-title-copy"><div class="eyebrow">${meta(e.type).label}</div><h1>${esc(e.title)}</h1></div><div class="activity-sibling-nav"><button data-prev ${idx <= 0 ? 'disabled' : ''}>← Previous</button><span>${idx + 1} / ${siblings.length}</span><button data-next ${idx >= siblings.length - 1 ? 'disabled' : ''}>Next →</button></div></div><div class="general-activity-layout"><div class="general-workspace">${content}</div>${wide ? '' : `<aside class="general-sidepanel"><h2>${run ? (run.review ? 'Result' : `${run.kind === 'quiz' ? 'Quiz' : run.kind === 'flashcards' ? 'Flashcards' : 'Exercise'} in progress`) : meta(e.type).label}</h2>${activitySide(e, run, sessions, latest, best)}</aside>`}</div></section>`,
+    `<section class="contents-page activity-page general-learning${wide ? ' syllabus-wide-activity' : ''}"><div class="activity-topline sticky-row"><div class="activity-topline-start"><button type="button" class="back-link" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>${pathTo(e.id)}<div class="activity-top-actions"><button class="button ${e.completed ? 'button-complete' : 'button-quiet'} button-small" data-toggle>${e.completed ? '✓ Completed' : 'Mark complete'}</button><button class="icon-button" data-edit-activity title="Edit" aria-label="Edit">✎</button><button class="icon-button danger-icon" data-delete-activity title="Delete" aria-label="Delete">⌫</button></div></div><div class="activity-titlebar"><div class="activity-title-copy"><div class="eyebrow">${meta(e.type).label}</div><h1>${esc(e.title)}</h1></div>${siblingNav}</div><div class="general-activity-layout"><div class="general-workspace">${content}</div>${wide ? '' : `<aside class="general-sidepanel${readingSide ? ' reading-sidepanel' : ''}">${readingSide ? activitySide(e, run, sessions, latest, best) : `<h2>${run ? (run.review ? 'Result' : `${run.kind === 'quiz' ? 'Quiz' : run.kind === 'flashcards' ? 'Flashcards' : 'Exercise'} in progress`) : meta(e.type).label}</h2>${activitySide(e, run, sessions, latest, best)}`}</aside>`}</div></section>`,
   );
   appRoot.querySelector('[data-back]').onclick = async () => {
     if (extensionLeave && (await extensionLeave()) === false) return;
@@ -1185,10 +1189,18 @@ function renderActivity() {
     }
   };
   appRoot.querySelector('[data-toggle]').onclick = () => toggleCompletion(e, 'entries');
-  appRoot.querySelector('[data-edit-activity]').onclick = () => editEntry(e.id);
-  appRoot.querySelector('[data-delete-activity]').onclick = () => deleteEntry(e.id);
-  appRoot.querySelector('[data-prev]').onclick = () => navigateActivity(siblings[idx - 1]);
-  appRoot.querySelector('[data-next]').onclick = () => navigateActivity(siblings[idx + 1]);
+  appRoot.querySelector('[data-edit-activity]').onclick = async () => {
+    if (extensionLeave && (await extensionLeave()) === false) return;
+    editEntry(e.id);
+  };
+  appRoot.querySelector('[data-delete-activity]').onclick = async () => {
+    if (extensionLeave && (await extensionLeave()) === false) return;
+    deleteEntry(e.id);
+  };
+  const previous = appRoot.querySelector('[data-prev]');
+  const next = appRoot.querySelector('[data-next]');
+  if (previous) previous.onclick = () => navigateActivity(siblings[idx - 1]);
+  if (next) next.onclick = () => navigateActivity(siblings[idx + 1]);
   bindActivity(e, run);
   if (custom?.mount) {
     const cleanup = custom.mount(appRoot.querySelector('.general-workspace'), api);
@@ -1229,7 +1241,7 @@ function activitySide(e, run, sessions, latest, best) {
     return `<p>${esc(e.instructions || 'Work on the task and then review the guidance.')}</p><div class="session-stats"><div><b>${sessions.length}</b><span>Attempts</span></div><div><b>${latest ? duration(latest.durationSeconds) : '—'}</b><span>Latest time</span></div></div><button class="button button-primary" data-start>Start exercise</button>${latest ? `<p class="small-muted">Latest self-review: ${latest.selfCompleted ? 'Completed' : 'Needs more work'}</p>` : ''}`;
   if (e.type === 'material')
     return `<p>${esc(e.description || 'Read or open the attached reference.')}</p>${e.source ? `<p><strong>Source:</strong> ${esc(e.source)}</p>` : ''}<p><strong>${esc(e.fileName || '')}</strong><br>${esc(e.mimeType || '')} · ${Math.round((e.fileSize || 0) / 1024)} KB</p><button class="button button-secondary" data-download>Download original</button><button class="button button-quiet" data-mark-read>${e.completed ? '✓ Marked complete' : 'Mark as read'}</button>`;
-  return `<p>${e.type === 'lesson' ? 'Study this lesson and mark it complete when ready.' : 'Use this note as a quick reference.'}</p>${e.completed ? '<span class="challenge-completed-badge">✓ Completed</span>' : '<button class="button button-primary" data-mark-read>Mark as studied</button>'}${e.type === 'lesson' ? lessonTocMarkup(e) : ''}`;
+  return readingSideMarkup(e, state);
 }
 
 function quizView(e, run) {
@@ -1301,7 +1313,7 @@ function bindActivity(e, run) {
   appRoot.querySelector('[data-start]')?.addEventListener('click', () => startRun(e));
   appRoot.querySelector('[data-mark-read]')?.addEventListener('click', () => toggleCompletion(e, 'entries'));
   if (['lesson', 'note'].includes(e.type)) {
-    bindReadingView(appRoot, e, state, {
+    extensionLeave = bindReadingView(appRoot, e, state, {
       save: async (next) => {
         const saved = { ...next, updatedAt: now(), version: (e.version || 1) + 1 };
         await put('entries', saved);

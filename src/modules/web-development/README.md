@@ -8,7 +8,7 @@ Create a challenge and select **Web Development**. The challenge opens directly 
 
 Use **Items** to organise topics and subtopics. At every level, **Add** and **Import** provide:
 
-- Common Tools: Item, Note, Lesson, and Reference. Notes and Lessons come from Core, including highlights, comments, code blocks, and multi-page Lessons.
+- Common Tools: Item, Note, Lesson, and Reference. Notes and Lessons come from Core, including a writing editor, reading-mode highlights and comments, code blocks, and multi-page Lessons.
 - Specialised Tools: Coding Workspace, Project, Developer Utility, and Code files (Import only).
 - Quiz & Practice Tools: Quiz, Flashcards, and Exercise.
 
