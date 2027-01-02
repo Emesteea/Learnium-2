@@ -529,4 +529,4 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Alternatives considered:** Keeping five phone tabs and placing Tools only on desktop, listing saved entries from challenges, and copying the Modules page tool lists into each module.
 - **Techniques:** `src/core/tools-catalog.js` builds the catalog from Core shared types and each registered module's `types` and guide. `#/tools` loads only when opened, in the same way as Modules. Chess, Web Development, and Rubik's Cube now export `types` on the module.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop, 920 px, 860 px, 861 px, 390 px, and 320 px, including the bottom bar, Modules, My challenges, Community, Announcements, Dashboard, reload of `#/tools`, and a Modules guide link from the catalog.
-- **References:** Branch `cursor/tools-catalog-23bf`.
+- **References:** [Pull request #56](https://github.com/Emesteea/Learnium-2/pull/56), branch `cursor/tools-catalog-23bf`.
