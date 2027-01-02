@@ -539,3 +539,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/core/tools-catalog.js` stores the shared explanations and extra specialised sentences. The page tabs use the existing `challenge-tab` controls. `#/tools` opens Common Tools. `#/tools/practice` and `#/tools/specialised` open the other groups.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop, 390 px, and 320 px, including the three tabs, the detailed tool text, the added-inside-challenge note, a Modules guide link, and the unchanged Add menu order.
 - **References:** Branch `cursor/tools-catalog-details-23bf`.
+
+## 2027-01-02 — Record the Tools catalog guides pull request
+
+- **Changes:** Recorded [pull request #57](https://github.com/Emesteea/Learnium-2/pull/57) for the Tools catalog order, guides, and group tabs.
+- **References:** Branch `cursor/tools-catalog-details-23bf`.
