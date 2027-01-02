@@ -562,3 +562,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Native `details` and `summary` markup in `src/core/tools-catalog.js`. `src/core/tools-catalog-view.js` closes the other tools when one opens, and closes any open tool when the tab changes.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including collapsed short detail, expanded full detail, and the three tabs.
 - **References:** Branch `cursor/tools-catalog-expand-3be3`.
+
+## 2027-01-02 — Record the Tools catalog expanders pull request
+
+- **Changes:** Recorded [pull request #58](https://github.com/Emesteea/Learnium-2/pull/58) for the Tools catalog expanders.
+- **References:** Branch `cursor/tools-catalog-expand-3be3`.
