@@ -618,3 +618,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** Shared helpers in `src/core/syllabus/reading.js`, editor controls in `src/core/syllabus/components/reading-editor.js`, and the study view in `src/core/syllabus/features/reading-view.js`. `sanitizeRichText()` now keeps highlights, comments, `h4`, and code blocks.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for a Note, a multi-page Lesson, highlight and comment, code format, headings, and the table of contents.
 - **References:** Branch `cursor/note-lesson-improvements-57be`.
+
+## 2027-01-02 — Record the Note and Lesson reading tools pull request
+
+- **Changes:** Recorded [pull request #62](https://github.com/Emesteea/Learnium-2/pull/62) for the Note and Lesson reading tools.
+- **References:** Branch `cursor/note-lesson-improvements-57be`.
