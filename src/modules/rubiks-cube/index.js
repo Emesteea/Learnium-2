@@ -843,6 +843,7 @@ function headerHome(event) {
 export default {
   community: cubeCommunity,
   guide: cubeGuide,
+  types: CUBE_TYPES,
   id: MODULE_ID,
   name: "Rubik's Cube",
   cardLabel: "Rubik's Cube challenge",

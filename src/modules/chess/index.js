@@ -1,5 +1,5 @@
 import { close, flush, open, renderCurrent } from './syllabus.js';
-import { chessData } from './data.js';
+import { chessData, CHESS_SPECIALISED_TYPES } from './data.js';
 import { chessCommunity } from './community.js';
 import { chessGuide } from './guide.js';
 import { countDirect, formatDate } from '../../core/utils.js';
@@ -25,6 +25,7 @@ export default {
   data: chessData,
   community: chessCommunity,
   guide: chessGuide,
+  types: CHESS_SPECIALISED_TYPES,
   open,
   render: renderCurrent,
   close,

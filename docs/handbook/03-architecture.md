@@ -58,7 +58,7 @@ A few existing details reflect this history:
 
 The application shell remains hidden until the session check completes. If another tab signs out or changes the session, open tabs hide the previous data and reload.
 
-Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The administration panel uses `#/admin`, with `#/admin/challenge/<id>` and `#/admin/announcements` inside it. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
+Navigation is held in memory in the controller. The main views are `home`, `module`, `community`, and `unavailable`. Community uses shareable addresses beginning with `#/community`, including `#/community/challenge/<id>`, and is loaded only when opened. The Modules section uses `#/modules` and `#/modules/<module-id>` through the same view and is also loaded only when opened. The Tools catalog uses `#/tools` and is loaded only when opened. The administration panel uses `#/admin`, with `#/admin/challenge/<id>` and `#/admin/announcements` inside it. The `home` view shows either the Dashboard or My challenges, and `sessionStorage` remembers the choice for the browser tab. Reloading other views returns to that page. Each module manages navigation within its own challenge.
 
 When the user opens a challenge, the controller finds its module by `challenge.moduleId`, closes any previous module, and calls the selected module's `open(context)`. Only one challenge workspace is open at a time. If the module is unavailable, Core displays an explanation and preserves the challenge data.
 
@@ -103,6 +103,7 @@ Learnium-2/
 | File | Responsibility |
 | --- | --- |
 | `controller.js` | Starts the app, renders the homepage, creates and manages challenges, opens and closes modules, applies themes, and shows settings |
+| `tools-catalog.js`, `tools-catalog-view.js`, `tools-catalog.css` | Tools catalog of current tool types, grouped as Common Tools, Specialised Tools by discipline, and Quiz & Practice Tools |
 | `categories.js`, `category-manager.js` | List, check, rename, and delete personal challenge categories, and show the category manager |
 | `views.js` | Grid, list, and table view choices, the view switcher, the side panel toggle, and expandable card details |
 | `selection.js`, `selection-nav.js`, `selection.css` | Selection, context menus, bulk action bar, side panel helpers, and global keyboard handling |
@@ -181,6 +182,8 @@ Learnium-2/
 Cards and entries keep the same markup in every view, and `src/views.css` lays them out from the `data-view` attribute on their container.
 
 Main pages wrap their header in a `.page-sticky` element directly inside the page root. `src/core/community/admin-sticky.js` moves an administration page's own heading and controls into an `.admin-sticky` element. Community and Announcements move their search controls into it after binding them. `src/core/sticky-nav.js` measures pinned headers, adds the `is-compact` class to a syllabus `.sticky-row`, and builds the `.compact-bar` for other pages after `#app`. Controls in that bar forward their events to the original controls and copy none of their identifiers or `data-` attributes. It also sets the browser tab title, except on Announcements, which set their own. `src/core/location-path.js` renders the location path and fits it to the available width. The shared syllabus navigates through the same checks as the file explorer, so unfinished work is saved or confirmed first. Both are styled in `src/core/sticky-nav.css`.
+
+`src/core/tools-catalog.js` builds the Tools catalog from the shared tool types in Core and each registered module's Specialised Tools. Shared descriptions stay in Core. A module supplies its own specialised types and guide descriptions. An Import-only type, such as Web Development Code files, is listed when the module registers it, with a short description on the type if the Modules page omits it.
 
 `src/core/module-guide/` contains the Modules pages and their search and sorting, the shared AI templates, their preferences and panel, and challenge and topic import. `src/core/syllabus/data/item-transfer.js` exports and imports single Items. Each module supplies its own content through `guide.js`. See [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 

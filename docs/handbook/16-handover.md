@@ -2,7 +2,7 @@
 
 Read this page before changing Learnium 2. It tells a developer who has not seen the project what the application is, what is finished, what is still only a direction, and how to continue. The rest of the handbook holds the detailed rules. If this page and another handbook page disagree, follow the other page and the owner's latest instruction, then correct whichever document is wrong.
 
-**Last updated:** 2027-01-01 08:30 UTC
+**Last updated:** 2027-01-02 07:23 UTC
 
 ## Keeping this page current
 
@@ -63,6 +63,7 @@ Then read the pages for the area you will change. Module work also needs [Module
 | `src/core/` | Shared application: challenges, navigation, syllabus, profiles, synchronisation, Community |
 | `src/core/syllabus/` | Shared syllabus used by every module |
 | `src/core/module-guide/` | Modules pages, AI templates, challenge and topic import |
+| `src/core/tools-catalog.js` | Tools catalog of current tool types |
 | `src/modules/<id>/` | One discipline. Register it in `src/modules/registry.js` |
 | `src/modules/<id>/guide.js` | Module page text and AI template content. Keep it free of CSS imports |
 | `templates/module/` | Starting point for a new module |
@@ -87,7 +88,7 @@ Start the app with `npm install` and `npm run dev`, then open `http://localhost:
 
 ## Current status
 
-As of 2027-01-01, the application includes the four modules, the shared syllabus, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. Phones and tablets use the top bar, the bottom navigation, the file-explorer book icon, and the same pages for studying and preparing. The later mobile Study and Prepare work was withdrawn so the mobile version can be built last, after the rest of the app is ready.
+As of 2027-01-02, the application includes the four modules, the shared syllabus, a Tools catalog of current tool types, profiles, guest use, Google sign-in, optional Drive synchronisation, backups, Community, announcements, administration, the file explorer, the layout redesign, customisable AI templates, topic import, Item export, the Book Philosophy in the documentation and AI templates, and the improvement history. **Tools** sits after **Modules** on the desktop rail and is a sixth tab on the phone and tablet bottom bar. The catalog lists Common Tools, Specialised Tools grouped by discipline, and Quiz & Practice Tools. It does not open saved entries. Phones and tablets use the top bar, the bottom navigation, the file-explorer book icon, and the same pages for studying and preparing. The later mobile Study and Prepare work was withdrawn so the mobile version can be built last, after the rest of the app is ready.
 
 These directions are recorded and not built:
 

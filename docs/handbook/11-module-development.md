@@ -24,7 +24,7 @@ Create optional folders only when they help organise the module. Chess keeps its
 4. Add Excel import support for specialised content, and fill in the [module guide and AI template](#module-guide-and-ai-template).
 5. Use `createSyllabusData(moduleId)` for `data`, and add validation for specialised fields.
 6. Define progress and dashboard data. Export `flush` if the module saves asynchronously or after a delay.
-7. Import the module in `src/modules/registry.js` and add it to the exported list. Give it a colour in `src/core/module-colors.js` that follows the [reserved colour rules](05-design-and-modules.md#module-and-challenge-colours). Add the module to `tests/module-guide.test.js` and `tests/module-guide.browser.cjs`. Registering a module makes it available in the Discipline dropdown and on the Modules page. The create form lists General first and selects it by default. Every other discipline, including a newly registered module, follows in alphabetical order by display name.
+7. Import the module in `src/modules/registry.js` and add it to the exported list. Give it a colour in `src/core/module-colors.js` that follows the [reserved colour rules](05-design-and-modules.md#module-and-challenge-colours). Add the module to `tests/module-guide.test.js` and `tests/module-guide.browser.cjs`. Registering a module makes it available in the Discipline dropdown, on the Modules page, and in the Tools catalog. The create form lists General first and selects it by default. Every other discipline, including a newly registered module, follows in alphabetical order by display name.
 8. Replace the copied template README with a short `README.md` describing the module's tools and any specific data or import behaviour.
 9. Run the app and test creating and opening a challenge, adding and importing content at nested levels, saving, reloading, backing up, and restoring. Check desktop and mobile layouts in both themes.
 10. Run `npm test` and `npm run build`.
@@ -50,7 +50,7 @@ Before registering a module, confirm that:
 
 `src/core/syllabus/` contains the nested syllabus, the shared tool forms and activities, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
 
-To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Add its AI template example to `SHARED_TOOLS` in `src/core/module-guide/template.js`. Every module then receives it. To add a Specialised Tool, add it to that module's `types` and its `guide`.
+To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Add its AI template example to `SHARED_TOOLS` in `src/core/module-guide/template.js`. Every module then receives it, and the Tools catalog lists it from Core. To add a Specialised Tool, add it to that module's `types` and its `guide`. The Tools catalog reads those specialised types. An Import-only type that the Modules page omits still needs a short `description` on the type so the catalog can show it.
 
 The form, activity, preview, and import hooks below run only for the module's Specialised Tools.
 
@@ -58,7 +58,7 @@ The form, activity, preview, and import hooks below run only for the module's Sp
 | --- | --- |
 | `moduleId`, `systemId` | Stable module identifier. Set `systemId` to the same identifier. |
 | `name`, `challengeLabel` | Names displayed in the interface. |
-| `types` | Specialised Tools for this module. Core rejects identifiers that belong to a shared tool and rejects any Specialised Tools for General. Use `importOnly` or `addOnly` to show a tool in only one menu. |
+| `types` | Specialised Tools for this module. Core rejects identifiers that belong to a shared tool and rejects any Specialised Tools for General. Use `importOnly` or `addOnly` to show a tool in only one menu. Export `types` on the module so the Tools catalog can list every current specialised type, including Import-only tools. |
 | `openForm(type, existing, parentTitle, save, api, openCommon)` | Opens the form for a specialised type and calls `save(payload)`. Return `false` to fall back to the default form. |
 | `activity(entry, api)` | Returns an object with `content` for the specialised entry. `wide: true` gives a full-width tool. An optional `mount(root, api)` function can return a cleanup function, which must remove any timers and document listeners. An optional `leave()` function runs before another entry opens from the file explorer or a keyboard shortcut; return `false` to stay. A tool that draws its own header must include `contentsButton()` from `src/core/explorer/index.js`. |
 | `preview(entry)` | Short description shown in the syllabus. |
@@ -91,6 +91,7 @@ The default export of each module's `index.js` contains:
 | `data` | Recommended. Declares in `stores` the Core data stores used by the module, with optional `validate()` and `prepareRestore()` functions for restoring data. |
 | `community` | Optional. Defines publishable content for Community; see [Community publishing](#community-publishing). |
 | `guide` | Required for registered modules. Content for the Modules page and AI template; see [Module guide and AI template](#module-guide-and-ai-template). |
+| `types` | The module's Specialised Tools. The Tools catalog reads this list, including Import-only tools. |
 | `cardLabel`, `cardDescription` | Optional text for the homepage challenge card. |
 | `getProgress(challenge, data)` | Recommended synchronous function returning `{ completed, total }` or `{ percent }` (0–100) for the global dashboard. Module documents are available in `data.moduleData['module:<moduleId>:<challengeId>']`. See [Refreshing and global progress](#refreshing-and-global-progress). |
 | `getCardDetails(challenge, data)` | Optional function returning plain-text `{ progress, activity }` for the challenge card. Core provides generic details when omitted. |
