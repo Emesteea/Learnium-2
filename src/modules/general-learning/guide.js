@@ -6,7 +6,7 @@ export const generalGuide = {
   steps: [
     'Create a challenge and choose General as its discipline.',
     'Use Add to create Items for the main topics. Items can contain other Items.',
-    'Add Lessons and Notes inside each topic. A Note is one quick page. A Lesson can have several pages, headings, page numbering, and a table of contents whose titles show numbering. Previous and Next stay in the control bar of the lesson panel.',
+    'Add Lessons and Notes inside each topic. A Note is one quick page. A Lesson can have several pages, headings, heading numbering, page numbering, and a table of contents. Page titles show numbering, and headings show their numbers when heading numbering is on. Previous and Next stay in the control bar of the lesson panel.',
     'Add Quizzes, Flashcards, and Exercises to practise what you learned.',
     'Upload files with Reference, or use Import to bring in content in bulk.',
     'Mark content complete as you work through it.',

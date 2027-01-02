@@ -1941,11 +1941,15 @@ h3 {
 }
 .reading-comment-host {
   position: relative;
-  display: inline;
+  display: inline-block;
+  max-width: 100%;
+  padding-top: 16px;
+  vertical-align: baseline;
+  white-space: normal;
 }
 .reading-comment-icon {
   position: absolute;
-  top: -1.05em;
+  top: 0;
   left: 0;
   z-index: 3;
   min-width: 16px;

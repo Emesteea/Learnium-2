@@ -50,7 +50,7 @@ const SHARED_EXPLAIN = {
       'Open a challenge or an Item and choose Add → Lesson.',
       'Add Lessons inside each topic.',
       'Keep each lesson focused on one idea. Add pages when the lesson needs more than one scrollable page. Existing single-page lessons keep working.',
-      'Use heading levels and choose heading numbering and page numbering: none, 1, 1.1, or A. Page titles in the table of contents show that numbering. Write the lesson with the edit mode options bar, including tables, images, colour, fonts, find and replace, and copy.',
+      'Use heading levels and choose heading numbering and page numbering: none, 1, 1.1, or A. Page titles in the table of contents show page numbering. When heading numbering is on, headings in that table of contents show their numbers too. Write the lesson with the edit mode options bar, including tables, images, colour, fonts, find and replace, and copy.',
       'Study the lesson page by page with Previous and Next in the control bar at the bottom of the right panel. Those controls are not repeated above the lesson. The table of contents scrolls above that bar. On a phone, open Contents.',
       'After you save the lesson, use the reading mode options bar to highlight from the dropdown or add a short comment. Each comment sits as a small icon above the selected word. Those reading changes stay until you choose the Save or Discard icons. Copy on the options bar copies the current page, and each code block has its own copy control.',
       'Study this lesson and mark it complete when ready.',

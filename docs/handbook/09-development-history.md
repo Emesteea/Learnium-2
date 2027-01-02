@@ -660,3 +660,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #64](https://github.com/Emesteea/Learnium-2/pull/64) for the Note and Lesson options bar, comments, and copy.
 - **References:** Branch `cursor/note-lesson-options-bar-d5e2`. Pull request #64.
+
+## 2027-01-02 — Lesson contents heading numbers and comment icon placement
+
+- **Changes:** The Lesson table of contents keeps heading numbers when heading numbering is on, beside the page title numbers from page numbering. A comment icon now sits fully above the commented word, with the plate, auto-hide, and lock unchanged.
+- **Decisions and reasons:** The contents screenshots showed numbered page titles and unnumbered headings because that test lesson had heading numbering set to None. Heading numbers already belong in the contents when the setting is on. The comment icon overlapped the top of the highlighted word, so the icon now sits in space above the word.
+- **Alternatives considered:** Numbering contents headings even when heading numbering is None.
+- **Techniques:** `lessonToc()` already supplies heading prefixes from `headingNumbering`. The comment icon placement is in the `.reading-comment-host` and `.reading-comment-icon` rules.
+- **Verification:** `npm test` and `npm run build`. Desktop and phone checks of Lesson contents with both numbering settings on, and a desktop check that the comment icon sits above the word.
+- **References:** Branch `cursor/note-lesson-options-bar-d5e2`. Pull request #64.

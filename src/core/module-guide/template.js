@@ -82,7 +82,7 @@ export const SHARED_TOOLS = {
   },
   lesson: {
     description: 'Formatted learning material to read and study.',
-    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Optional "pageNumbering" is "none", "1", "1.1", or "A", and defaults to "1" so table of contents titles show numbering. Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries. Write the lesson with the edit mode options bar. After it is saved, the reading mode options bar can highlight from a dropdown, comment, find, copy the page, and save or discard reading changes. Previous and Next stay in the control bar.`,
+    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Optional "pageNumbering" is "none", "1", "1.1", or "A", and defaults to "1" so table of contents titles show numbering. When "headingNumbering" is on, headings in that table of contents show their numbers too. Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries. Write the lesson with the edit mode options bar. After it is saved, the reading mode options bar can highlight from a dropdown, comment, find, copy the page, and save or discard reading changes. Previous and Next stay in the control bar.`,
     example: {
       title: 'Introduction',
       headingNumbering: '1.1',

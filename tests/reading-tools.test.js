@@ -43,7 +43,11 @@ test('a multi-page lesson keeps pages inside one entry and builds a table of con
   assert.equal(toc[0].prefix, '1');
   assert.equal(toc[1].prefix, '2');
   assert.equal(toc[1].headings[0].text, 'Worked example');
+  assert.equal(toc[0].headings[0].prefix, '1');
   assert.equal(toc[0].headings[1].prefix, '1.1');
+  assert.equal(toc[1].headings[0].prefix, '2');
+  assert.equal(lessonToc({ ...lesson, headingNumbering: 'none' })[0].headings[0].prefix, '');
+  assert.equal(lessonToc({ ...lesson, headingNumbering: 'none' })[0].prefix, '1');
   assert.equal(pageNumberingOf(undefined), '1');
   assert.equal(pageTitlePrefix(0, 'A'), 'A');
   assert.equal(lessonToc({ ...lesson, pageNumbering: 'none' })[0].prefix, '');
