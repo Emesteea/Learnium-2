@@ -18,6 +18,23 @@ function showGroup(page, group) {
   for (const panel of page.querySelectorAll('[data-group]')) {
     panel.hidden = panel.dataset.group !== active;
   }
+  closeTools(page);
+}
+
+function closeTools(page) {
+  for (const details of page.querySelectorAll('details.tools-catalog-details[open]')) {
+    details.open = false;
+  }
+}
+
+function bindExpand(page) {
+  page.addEventListener('toggle', (event) => {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.classList.contains('tools-catalog-details') || !details.open) return;
+    for (const other of page.querySelectorAll('details.tools-catalog-details[open]')) {
+      if (other !== details) other.open = false;
+    }
+  }, true);
 }
 
 function bindTabs(page) {
@@ -44,6 +61,7 @@ function bindTabs(page) {
     tabs[next].focus();
   });
   showGroup(page, toolsCatalogGroup(location.hash));
+  bindExpand(page);
 }
 
 export function renderToolsCatalog(host) {

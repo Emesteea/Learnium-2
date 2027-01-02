@@ -361,12 +361,19 @@ function listMarkup(lines, kind) {
 function toolMarkup(tool) {
   const importOnly = tool.importOnly ? ' <span class="tools-catalog-flag">Import only</span>' : '';
   return `<li class="tools-catalog-tool" data-tool="${esc(tool.id)}">
-      <p class="tools-catalog-name"><strong>${esc(tool.label)}</strong>${importOnly}</p>
-      <h4>How it works</h4>
-      ${listMarkup(tool.how, 'how')}
-      <h4>How to use it</h4>
-      ${listMarkup(tool.use, 'use')}
-      <p class="small-muted">${esc(tool.note)} <a href="${esc(tool.href)}">Full guide on Modules</a></p>
+      <details class="tools-catalog-details">
+        <summary>
+          <span class="tools-catalog-name"><strong>${esc(tool.label)}</strong>${importOnly}</span>
+          <span class="tools-catalog-short">${esc(tool.description)}</span>
+        </summary>
+        <div class="tools-catalog-full">
+          <h4>How it works</h4>
+          ${listMarkup(tool.how, 'how')}
+          <h4>How to use it</h4>
+          ${listMarkup(tool.use, 'use')}
+          <p class="small-muted">${esc(tool.note)} <a href="${esc(tool.href)}">Full guide on Modules</a></p>
+        </div>
+      </details>
     </li>`;
 }
 
@@ -411,7 +418,7 @@ export function toolsCatalogMarkup(catalog = toolsCatalog(), group = 'common') {
       <div class="page-heading-row"><h1>Tools</h1></div>
       <div class="challenge-tabs tools-catalog-tabs" role="tablist" aria-label="Tool groups">${tabs}</div>
     </div>
-    <p class="page-lede">These are the tool types available now. Add or import them inside a challenge. Each tool explains how it works and how to use it. Open one group at a time. The Modules pages hold the discipline guides.</p>
+    <p class="page-lede">These are the tool types available now. Add or import them inside a challenge. Each tool shows a short description. Expand a tool for how it works and how to use it. Open one group at a time. The Modules pages hold the discipline guides.</p>
     ${panels}
   </section>`;
 }
