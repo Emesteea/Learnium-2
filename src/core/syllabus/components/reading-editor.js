@@ -2,17 +2,27 @@ import { cleanHtml, esc } from '../utils/index.js';
 import { showToast } from './ui.js';
 import {
   HEADING_NUMBERING,
-  HIGHLIGHT_COLOURS,
+  NUMBERING_LABELS,
+  PAGE_NUMBERING,
   headingNumberingOf,
   lessonPages,
+  pageNumberingOf,
+  pageTitlePrefix,
   readingHasBody,
 } from '../reading.js';
-
-const COLOUR_LABELS = { yellow: 'Yellow', green: 'Green', pink: 'Pink', blue: 'Blue' };
+import {
+  bindReadingChrome,
+  copyText,
+  decorateReadingSurface,
+  pagePlainText,
+  refreshReadingSurface,
+  stripReadingChrome,
+} from '../reading-chrome.js';
 
 export function readingToolbarMarkup(type) {
   const lesson = type === 'lesson';
-  return `<div class="editor-toolbar" role="toolbar" aria-label="Text formatting">
+  return `<div class="reading-options-stack">
+  <div class="editor-toolbar reading-options-bar" role="toolbar" aria-label="Edit mode options bar">
     <button type="button" data-command="bold"><b>B</b></button>
     <button type="button" data-command="italic"><i>I</i></button>
     ${lesson
@@ -37,6 +47,7 @@ export function readingToolbarMarkup(type) {
     </span>
     <button type="button" data-find-toggle>Find</button>
     <button type="button" data-code-block>Code</button>
+    <button type="button" class="icon-button reading-copy-page" data-copy-page title="Copy page" aria-label="Copy page">⧉</button>
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-editor-image hidden>
   </div>
   <div class="reading-find-bar" data-find-bar hidden>
@@ -45,6 +56,7 @@ export function readingToolbarMarkup(type) {
     <button type="button" data-find-next>Next</button>
     <button type="button" data-find-replace-one>Replace</button>
     <button type="button" data-find-replace-all>Replace all</button>
+  </div>
   </div>`;
 }
 
@@ -52,10 +64,12 @@ export function readingFormMarkup(type, entry = {}) {
   const lesson = type === 'lesson';
   const pages = lesson ? lessonPages(entry) : [{ title: '', content: entry.content || '<p></p>' }];
   const numbering = headingNumberingOf(entry.headingNumbering);
+  const pageNumbering = pageNumberingOf(entry.pageNumbering);
   const page = pages[0];
-  return `${lesson ? `<label class="field"><span>Heading numbering</span><select name="headingNumbering">${HEADING_NUMBERING.map((value) => `<option value="${value}" ${numbering === value ? 'selected' : ''}>${{ none: 'None', 1: '1, 2, 3', '1.1': '1.1, 1.2', A: 'A, B, C' }[value]}</option>`).join('')}</select></label>
+  return `${lesson ? `<label class="field"><span>Heading numbering</span><select name="headingNumbering">${HEADING_NUMBERING.map((value) => `<option value="${value}" ${numbering === value ? 'selected' : ''}>${NUMBERING_LABELS[value]}</option>`).join('')}</select></label>
+    <label class="field"><span>Page numbering</span><select name="pageNumbering">${PAGE_NUMBERING.map((value) => `<option value="${value}" ${pageNumbering === value ? 'selected' : ''}>${NUMBERING_LABELS[value]}</option>`).join('')}</select></label>
     <div class="lesson-page-editor" data-lesson-pages>
-      <div class="lesson-page-tabs" data-page-tabs>${pages.map((item, index) => `<button type="button" class="lesson-page-tab${index === 0 ? ' is-active' : ''}" data-page-tab="${index}">${esc(item.title || `Page ${index + 1}`)}</button>`).join('')}</div>
+      <div class="lesson-page-tabs" data-page-tabs>${pages.map((item, index) => `<button type="button" class="lesson-page-tab${index === 0 ? ' is-active' : ''}" data-page-tab="${index}">${pageTitlePrefix(index, pageNumbering) ? `${esc(pageTitlePrefix(index, pageNumbering))} ` : ''}${esc(item.title || `Page ${index + 1}`)}</button>`).join('')}</div>
       <div class="lesson-page-actions">
         <button type="button" class="button button-quiet button-small" data-add-page>＋ Page</button>
         <button type="button" class="button button-quiet button-small" data-remove-page>Remove page</button>
@@ -312,6 +326,7 @@ export function findMatches(root, query) {
   let node;
   const lower = needle.toLowerCase();
   while ((node = walker.nextNode())) {
+    if (node.parentElement?.closest?.('.reading-comment-plate, .reading-comment-icon, .code-copy-button, .heading-number')) continue;
     const hay = node.textContent.toLowerCase();
     let from = 0;
     while (from <= hay.length - lower.length) {
@@ -350,6 +365,15 @@ export function bindReadingEditor(root, entry = {}) {
   root.querySelectorAll('.editor-toolbar button').forEach((btn) =>
     btn.addEventListener('mousedown', (event) => event.preventDefault()),
   );
+  const refreshChrome = () => {
+    const editor = editorOf();
+    if (editor) refreshReadingSurface(editor);
+  };
+  refreshChrome();
+  bindReadingChrome(editorOf() || root, { scrollRoot: editorOf() || root });
+  root.querySelector('[data-copy-page]')?.addEventListener('click', () => {
+    copyText(pagePlainText(editorOf()), 'Page copied.');
+  });
   root.querySelectorAll('[data-command]').forEach((btn) =>
     btn.addEventListener('click', () => {
       document.execCommand(btn.dataset.command, false, btn.dataset.value || null);
@@ -367,30 +391,10 @@ export function bindReadingEditor(root, entry = {}) {
     document.execCommand('createLink', false, href);
     editorOf()?.focus();
   });
-  root.querySelectorAll('[data-highlight]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      const editor = editorOf();
-      if (editor) applyHighlight(editor, btn.dataset.highlight);
-      editor?.focus();
-    }),
-  );
-  root.querySelector('[data-clear-highlight]')?.addEventListener('click', () => {
-    const editor = editorOf();
-    if (editor) clearHighlight(editor);
-    editor?.focus();
-  });
-  root.querySelector('[data-add-comment]')?.addEventListener('click', () => {
-    const editor = editorOf();
-    if (!editor) return;
-    const existing = closestMark(window.getSelection()?.anchorNode, editor)?.getAttribute('data-comment') || '';
-    const comment = window.prompt('Short comment for this word or passage', existing);
-    if (comment == null) return;
-    applyComment(editor, comment);
-    editor.focus();
-  });
   root.querySelector('[data-code-block]')?.addEventListener('click', () => {
     const editor = editorOf();
     if (editor) applyCodeBlock(editor);
+    refreshChrome();
   });
   root.querySelector('[data-text-colour]')?.addEventListener('change', (event) => {
     const editor = editorOf();
@@ -564,7 +568,7 @@ export function bindReadingEditor(root, entry = {}) {
   });
 
   const lesson = root.querySelector('[data-lesson-pages]');
-  if (!lesson) return { readPages: () => null, numbering: () => 'none' };
+  if (!lesson) return { readPages: () => null, numbering: () => 'none', pageNumbering: () => '1' };
 
   const state = {
     index: 0,
@@ -574,17 +578,27 @@ export function bindReadingEditor(root, entry = {}) {
     })),
   };
 
+  const currentPageNumbering = () => pageNumberingOf(root.querySelector('[name="pageNumbering"]')?.value);
   const refreshTabs = () => {
     const tabs = lesson.querySelector('[data-page-tabs]');
+    const numbering = currentPageNumbering();
     tabs.innerHTML = state.pages
-      .map((page, index) => `<button type="button" class="lesson-page-tab${index === state.index ? ' is-active' : ''}" data-page-tab="${index}">${esc(page.title || `Page ${index + 1}`)}</button>`)
+      .map((page, index) => `<button type="button" class="lesson-page-tab${index === state.index ? ' is-active' : ''}" data-page-tab="${index}">${pageTitlePrefix(index, numbering) ? `${esc(pageTitlePrefix(index, numbering))} ` : ''}${esc(page.title || `Page ${index + 1}`)}</button>`)
       .join('');
     lesson.querySelector('[data-remove-page]').disabled = state.pages.length < 2;
   };
 
+  const editorHtml = () => {
+    const editor = editorOf();
+    if (!editor) return '<p></p>';
+    const clone = editor.cloneNode(true);
+    stripReadingChrome(clone);
+    return clone.innerHTML || '<p></p>';
+  };
+
   const saveCurrent = () => {
     const title = lesson.querySelector('[data-page-title]')?.value.trim() || `Page ${state.index + 1}`;
-    state.pages[state.index] = { title, content: editorOf()?.innerHTML || '<p></p>' };
+    state.pages[state.index] = { title, content: editorHtml() };
   };
 
   const showPage = (index) => {
@@ -593,6 +607,7 @@ export function bindReadingEditor(root, entry = {}) {
     const page = state.pages[state.index];
     lesson.querySelector('[data-page-title]').value = page.title;
     editorOf().innerHTML = cleanHtml(page.content || '<p></p>');
+    refreshChrome();
     refreshTabs();
   };
 
@@ -616,6 +631,7 @@ export function bindReadingEditor(root, entry = {}) {
     state.pages[state.index].title = event.target.value;
     refreshTabs();
   });
+  root.querySelector('[name="pageNumbering"]')?.addEventListener('change', () => refreshTabs());
 
   return {
     readPages() {
@@ -628,10 +644,13 @@ export function bindReadingEditor(root, entry = {}) {
     numbering() {
       return headingNumberingOf(root.querySelector('[name="headingNumbering"]')?.value);
     },
+    pageNumbering() {
+      return currentPageNumbering();
+    },
   };
 }
 
-export function lessonPayloadFromPages(pages, numbering) {
+export function lessonPayloadFromPages(pages, numbering, pageNumbering) {
   const cleaned = pages.map((page, index) => ({
     title: String(page.title || '').trim() || `Page ${index + 1}`,
     content: cleanHtml(page.content || ''),
@@ -640,16 +659,13 @@ export function lessonPayloadFromPages(pages, numbering) {
     throw new Error('Add text or an image to the content.');
   }
   const content = cleaned.map((page) => page.content).join('');
-  if (cleaned.length === 1) {
-    return {
-      content,
-      pages: undefined,
-      headingNumbering: headingNumberingOf(numbering) === 'none' ? undefined : headingNumberingOf(numbering),
-    };
-  }
-  return {
+  const heading = headingNumberingOf(numbering);
+  const pagesNumbering = pageNumberingOf(pageNumbering);
+  const payload = {
     content,
-    pages: cleaned,
-    headingNumbering: headingNumberingOf(numbering) === 'none' ? undefined : headingNumberingOf(numbering),
+    headingNumbering: heading === 'none' ? undefined : heading,
+    pageNumbering: pagesNumbering === '1' ? undefined : pagesNumbering,
   };
+  if (cleaned.length === 1) return { ...payload, pages: undefined };
+  return { ...payload, pages: cleaned };
 }

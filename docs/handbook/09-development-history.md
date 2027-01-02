@@ -646,3 +646,26 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `renderActivity()` in `src/core/syllabus/features/workspace.js` omits the title-bar sibling navigation for notes and lessons, and binds those buttons only when they are present.
 - **Verification:** `npm test` and `npm run build`. Desktop and phone checks that a Note shows no Previous or Next, and that a Lesson shows Previous and Next only in the bottom bar.
 - **References:** Branch `cursor/note-lesson-reading-tools-57be`. Pull request #63.
+
+## 2027-01-02 — Note and Lesson options bar, comments, and copy
+
+- **Changes:** The Note and Lesson bars that hold highlight, comment, and similar actions are now the edit mode options bar and the reading mode options bar. Both stay sticky above the content. The bottom Previous and Next bar is the control bar. Save and Discard are small icons on the reading mode options bar, with no text, and those text buttons are gone from the bottom bar. A Note no longer shows a bottom bar, because it has no Previous and Next. Lesson table of contents titles show numbering, and a page numbering setting sits beside heading numbering. Both options bars can copy the whole page. Each code block has its own copy control, and code text is matrix green. A comment appears as a small icon above the selected word. Clicking the icon opens the comment in its own plate. Clicking elsewhere or scrolling hides an unlocked plate. A lock on the plate keeps it open, and a locked comment may overlap the content behind it. Highlight colours sit in one Highlight dropdown. Existing notes and lessons keep their current text. Item is unchanged. The Modules guides, AI templates, Tools catalog, and handbook were updated in the same change.
+- **Decisions and reasons:** The owner asked for these names and controls after pull request #63. Page numbering defaults to `1` when a lesson has no saved setting, so existing table of contents titles show numbers without rewriting the lesson text. Comment icons, plates, and copy buttons are display controls and are stripped before save.
+- **Alternatives considered:** Leaving Save and Discard as text on the bottom bar, and keeping separate highlight colour buttons.
+- **Techniques:** Shared helpers in `src/core/syllabus/reading.js` and `src/core/syllabus/reading-chrome.js`. The writing editor is in `src/core/syllabus/components/reading-editor.js`. The reading view is in `src/core/syllabus/features/reading-view.js`. `sanitizeRichText()` drops copy buttons and comment chrome if they reach a save.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for sticky options bars, Save and Discard icons, contents numbering, copy controls, green code, comment icons and plates, and the Highlight dropdown.
+- **References:** Branch `cursor/note-lesson-options-bar-d5e2`.
+
+## 2027-01-02 — Record the Note and Lesson options bar pull request
+
+- **Changes:** Recorded [pull request #64](https://github.com/Emesteea/Learnium-2/pull/64) for the Note and Lesson options bar, comments, and copy.
+- **References:** Branch `cursor/note-lesson-options-bar-d5e2`. Pull request #64.
+
+## 2027-01-02 — Lesson contents heading numbers and comment icon placement
+
+- **Changes:** The Lesson table of contents keeps heading numbers when heading numbering is on, beside the page title numbers from page numbering. A comment icon now sits fully above the commented word, with the plate, auto-hide, and lock unchanged.
+- **Decisions and reasons:** The contents screenshots showed numbered page titles and unnumbered headings because that test lesson had heading numbering set to None. Heading numbers already belong in the contents when the setting is on. The comment icon overlapped the top of the highlighted word, so the icon now sits in space above the word.
+- **Alternatives considered:** Numbering contents headings even when heading numbering is None.
+- **Techniques:** `lessonToc()` already supplies heading prefixes from `headingNumbering`. The comment icon placement is in the `.reading-comment-host` and `.reading-comment-icon` rules.
+- **Verification:** `npm test` and `npm run build`. Desktop and phone checks of Lesson contents with both numbering settings on, and a desktop check that the comment icon sits above the word.
+- **References:** Branch `cursor/note-lesson-options-bar-d5e2`. Pull request #64.

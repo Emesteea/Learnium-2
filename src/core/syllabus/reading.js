@@ -1,8 +1,10 @@
 // Shared Note and Lesson helpers. Existing entries keep `content`.
-// A Lesson may also store `pages` and `headingNumbering`. Item is unchanged.
+// A Lesson may also store `pages`, `headingNumbering`, and `pageNumbering`. Item is unchanged.
 
 export const HIGHLIGHT_COLOURS = ['yellow', 'green', 'pink', 'blue'];
 export const HEADING_NUMBERING = ['none', '1', '1.1', 'A'];
+export const PAGE_NUMBERING = HEADING_NUMBERING;
+export const NUMBERING_LABELS = { none: 'None', 1: '1, 2, 3', '1.1': '1.1, 1.2', A: 'A, B, C' };
 
 const HEADING_RE = /<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
 
@@ -24,6 +26,11 @@ export function headingNumberingOf(value) {
   const numbering = String(value || 'none');
   if (numbering.toUpperCase() === 'A') return 'A';
   return HEADING_NUMBERING.includes(numbering) ? numbering : 'none';
+}
+
+export function pageNumberingOf(value) {
+  if (value == null || value === '') return '1';
+  return headingNumberingOf(value);
 }
 
 export function lessonPages(entry = {}) {
@@ -90,12 +97,22 @@ export function headingPrefixes(pages = [], numbering = 'none') {
   );
 }
 
+export function pageTitlePrefix(pageIndex, numbering = '1') {
+  const style = pageNumberingOf(numbering);
+  const n = pageIndex + 1;
+  if (style === 'none') return '';
+  if (style === 'A') return toAlpha(n);
+  return String(n);
+}
+
 export function lessonToc(entry = {}) {
   const pages = lessonPages(entry);
   const prefixes = headingPrefixes(pages, entry.headingNumbering);
+  const pageNumbering = pageNumberingOf(entry.pageNumbering);
   return pages.map((page, pageIndex) => ({
     pageIndex,
     title: page.title,
+    prefix: pageTitlePrefix(pageIndex, pageNumbering),
     headings: headingsIn(page.content).map((heading, headingIndex) => ({
       ...heading,
       headingIndex,
@@ -117,11 +134,17 @@ export function cleanReadingEntry(entry, cleanHtml) {
     const numbering = headingNumberingOf(entry.headingNumbering);
     if (numbering === 'none') delete next.headingNumbering;
     else next.headingNumbering = numbering;
+    const pageNumbering = pageNumberingOf(entry.pageNumbering);
+    if (pageNumbering === '1') delete next.pageNumbering;
+    else next.pageNumbering = pageNumbering;
   } else if (entry.type === 'lesson') {
     delete next.pages;
     const numbering = headingNumberingOf(entry.headingNumbering);
     if (numbering === 'none') delete next.headingNumbering;
     else next.headingNumbering = numbering;
+    const pageNumbering = pageNumberingOf(entry.pageNumbering);
+    if (pageNumbering === '1') delete next.pageNumbering;
+    else next.pageNumbering = pageNumbering;
   }
   return next;
 }

@@ -952,6 +952,7 @@ async function editEntry(id, type = null, pid = state.parentId) {
       if (type === 'lesson') {
         if (!payload.pages) delete item.pages;
         if (!payload.headingNumbering) delete item.headingNumbering;
+        if (!payload.pageNumbering) delete item.pageNumbering;
       }
       if (file) {
         const asset = {

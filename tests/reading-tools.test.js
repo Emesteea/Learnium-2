@@ -5,6 +5,8 @@ import {
   headingPrefixes,
   lessonPages,
   lessonToc,
+  pageNumberingOf,
+  pageTitlePrefix,
   readingPlainText,
 } from '../src/core/syllabus/reading.js';
 import { prepareChallengeImport } from '../src/core/module-guide/import.js';
@@ -38,8 +40,17 @@ test('a multi-page lesson keeps pages inside one entry and builds a table of con
   assert.deepEqual(headingPrefixes(pages, '1'), [['1', ''], ['2']]);
   const toc = lessonToc(lesson);
   assert.equal(toc[0].title, 'Start');
+  assert.equal(toc[0].prefix, '1');
+  assert.equal(toc[1].prefix, '2');
   assert.equal(toc[1].headings[0].text, 'Worked example');
+  assert.equal(toc[0].headings[0].prefix, '1');
   assert.equal(toc[0].headings[1].prefix, '1.1');
+  assert.equal(toc[1].headings[0].prefix, '2');
+  assert.equal(lessonToc({ ...lesson, headingNumbering: 'none' })[0].headings[0].prefix, '');
+  assert.equal(lessonToc({ ...lesson, headingNumbering: 'none' })[0].prefix, '1');
+  assert.equal(pageNumberingOf(undefined), '1');
+  assert.equal(pageTitlePrefix(0, 'A'), 'A');
+  assert.equal(lessonToc({ ...lesson, pageNumbering: 'none' })[0].prefix, '');
 });
 
 test('imported multi-page lessons keep pages and combined content', () => {
@@ -57,6 +68,7 @@ test('imported multi-page lessons keep pages and combined content', () => {
           type: 'lesson',
           title: 'Paged',
           headingNumbering: '1',
+          pageNumbering: 'A',
           pages: [
             { title: 'One', content: '<h2>First</h2><p>Keep going.</p>' },
             { title: 'Two', content: '<h2>Second</h2><pre><code>note</code></pre>' },
@@ -70,6 +82,7 @@ test('imported multi-page lessons keep pages and combined content', () => {
   const note = data.entries.find((entry) => entry.type === 'note');
   assert.equal(lesson.pages.length, 2);
   assert.equal(lesson.headingNumbering, '1');
+  assert.equal(lesson.pageNumbering, 'A');
   assert.match(lesson.content, /First/);
   assert.match(lesson.content, /Second/);
   assert.equal(note.content.includes('Unchanged reminder.'), true);

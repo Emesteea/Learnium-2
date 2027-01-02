@@ -1,6 +1,6 @@
 # Rubik's Cube
 
-The Rubik's Cube module uses Learnium's shared interactive syllabus. The challenge root and every nested Item have **Add** and **Import** buttons. Common Tools are Item, Note, Lesson, and Reference. Notes and Lessons come from Core, including a writing editor, reading-mode highlights and comments, code blocks, and multi-page Lessons. Specialised Tools are the cube tools below. Quiz & Practice Tools are Quiz, Flashcards, and Exercise.
+The Rubik's Cube module uses Learnium's shared interactive syllabus. The challenge root and every nested Item have **Add** and **Import** buttons. Common Tools are Item, Note, Lesson, and Reference. Notes and Lessons come from Core, including an edit mode options bar, a reading mode options bar for highlights, comments, copy, and save or discard, code blocks, and multi-page Lessons whose contents show page numbers and, when heading numbering is on, heading numbers. Specialised Tools are the cube tools below. Quiz & Practice Tools are Quiz, Flashcards, and Exercise.
 
 This version implements the 3×3 cube. Saved cube content and practice records include a puzzle identifier, and puzzle-specific moves, scrambles, and rendering are kept in `puzzles/`.
 

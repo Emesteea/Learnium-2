@@ -96,7 +96,7 @@ export const webGuide = {
   steps: [
     'Create a challenge and choose Web Development as its discipline.',
     'Use Add to create an Item for each topic, such as HTML, CSS, or JavaScript.',
-    'Add Lessons to explain a concept and a Coding Workspace to try it. A Lesson can have several pages. Write the Note or Lesson in edit mode, use a code block for a short example, then highlight or comment while reading.',
+    'Add Lessons to explain a concept and a Coding Workspace to try it. A Lesson can have several pages. Table of contents titles show page numbering, and headings show their numbers when heading numbering is on. Write the Note or Lesson with the edit mode options bar, use a code block for a short example, then use the reading mode options bar to highlight, comment, copy, and save or discard.',
     'Edit the code in a Coding Workspace and run it to see the result in the preview.',
     'Create a Project for a larger build and break it into tasks.',
     'Use Import to bring in existing code files.',

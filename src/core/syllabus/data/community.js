@@ -1,6 +1,6 @@
 import { isSharedType, syllabusTypes } from '../utils/index.js';
 import { invalid, isObject, list, pick, richText, text } from '../../community/content.js';
-import { headingNumberingOf } from '../reading.js';
+import { headingNumberingOf, pageNumberingOf } from '../reading.js';
 
 const common = {
   description: 'string',
@@ -38,6 +38,8 @@ export function createSyllabusCommunity(moduleId, options = {}) {
         }
         const numbering = headingNumberingOf(entry.headingNumbering);
         if (numbering !== 'none') result.headingNumbering = numbering;
+        const pageNumbering = pageNumberingOf(entry.pageNumbering);
+        if (pageNumbering !== '1') result.pageNumbering = pageNumbering;
       }
       if (entry.questions != null) {
         result.questions = list(entry.questions, 'quiz').map((question) => {

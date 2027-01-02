@@ -449,3 +449,19 @@ After Save changes, reading mode can highlight a word or passage, add a short co
 **Why.** The owner asked for the next Note and Lesson improvements in the existing-tools stage, so writing and reading are easier to tell apart and a lesson can be studied without the contents covering the page controls.
 
 **Where it is.** Add or open a Note or Lesson inside a challenge. Item is unchanged.
+
+## 2027-01-02 11:40 UTC — Note and Lesson options bar, comments, and copy
+
+**What changed.** The bar with highlight, comment, and similar actions is the options bar: the edit mode options bar while writing, and the reading mode options bar after save. Both stay sticky above the content. The bottom Previous and Next bar is the control bar.
+
+Save and Discard are small icons with no text on the reading mode options bar for both Note and Lesson. Those text buttons are gone from the bottom bar. A Note has no control bar, because it has no Previous and Next.
+
+Lesson table of contents titles show numbering. Page numbering sits beside heading numbering, with the same choices: none, 1, 1.1, or A. Existing lessons without that setting show 1, 2, 3.
+
+Each options bar can copy the whole page. Each code block has its own copy control. Code text is matrix green.
+
+A comment appears as a small icon above the selected word or section. Clicking the icon opens the comment in its own plate. Clicking elsewhere or scrolling hides it. A lock on the plate keeps it open, and a locked comment may overlap the content. Highlight colours sit in one Highlight dropdown.
+
+**Why.** The owner asked for the next Note and Lesson improvements after the writing and reading tools, so the bars have clear names, reading controls stay in reach, and comments and code are easier to use while studying.
+
+**Where it is.** Add or open a Note or Lesson inside a challenge. Item is unchanged.

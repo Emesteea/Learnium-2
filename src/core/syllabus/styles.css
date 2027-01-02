@@ -239,6 +239,34 @@
   border-radius: 9px;
   border-bottom: 1px solid #d6dee8;
 }
+.general-learning .general-workspace:has(> .note-reading) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.general-learning .note-reading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.general-learning .note-reading .reading-options-stack {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 12px clamp(18px, 2.4vw, 30px) 8px;
+  background: var(--panel);
+}
+.general-learning .reading-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px clamp(18px, 2.4vw, 30px) clamp(18px, 2.4vw, 30px);
+}
 .general-learning .lesson-page-label,
 .general-learning .lesson-page-nav {
   display: flex;
@@ -275,10 +303,14 @@
   background: var(--panel);
 }
 .general-learning .reading-control-bar .lesson-page-nav { margin: 0; }
-.general-learning .reading-save-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.general-learning .lesson-article-bar { display: none; }
+.general-learning .reading-control-bar .lesson-page-nav button,
+.general-learning .reading-control-bar .lesson-page-nav span {
+  white-space: nowrap;
+}
+.general-learning .reading-control-bar .lesson-page-nav button {
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .general-learning .lesson-contents-button { display: none; margin: 0 0 12px; }
 .general-learning .lesson-toc { margin-top: 18px; }
@@ -386,6 +418,39 @@
   .general-learning .general-sidepanel {
     overflow: visible;
   }
+  .general-learning .general-workspace:has(> .note-reading) {
+    display: block;
+    overflow: visible;
+    height: auto;
+    padding: 0;
+  }
+  .general-learning .note-reading {
+    height: auto;
+  }
+  .general-learning .note-reading .reading-options-stack {
+    position: sticky;
+    top: var(--sticky-covered, var(--page-top, 72px));
+    z-index: 6;
+    padding: 10px 15px 8px;
+  }
+  .general-learning .reading-scroll {
+    overflow: visible;
+    padding: 4px 15px 18px;
+  }
+  .general-learning .note-reading.is-lesson .reading-scroll {
+    max-height: min(34dvh, 280px);
+    overflow-y: auto;
+  }
+  .general-learning .lesson-article-bar {
+    display: grid;
+    position: static;
+    margin: 0;
+    border-top: 1px solid #e0e6ee;
+    background: var(--panel);
+  }
+  .dialog .reading-options-stack {
+    top: 0;
+  }
 }
 @media (max-width: 860px) {
   .general-learning .general-sidepanel {
@@ -399,10 +464,8 @@
   }
   .general-learning .reading-side { height: auto; }
   .general-learning .reading-side-scroll { overflow: visible; }
-  .general-learning .reading-control-bar {
-    position: sticky;
-    bottom: var(--bottom-nav, 0px);
-    z-index: 3;
+  .general-learning .reading-sidepanel .reading-control-bar {
+    display: none;
   }
 }
 @media (max-width: 860px) {
