@@ -425,3 +425,15 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** After the Specialised Tools module list, the owner found that the overview did not update when switching between modules and items, and asked for the whole tab and its overview behaviour to be more accurate.
 
 **Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups. The side panel appears at 1100 px and wider.
+
+## 2027-01-02 10:40 UTC — Note and Lesson reading tools
+
+**What changed.** A Note stays one scrollable page for a quick reminder. A Lesson can hold several pages inside the same lesson, each page scrollable, with Next and Previous. Those pages are parts of one lesson, not separate syllabus entries. Existing single-page lessons keep working, and existing notes and lessons keep their current text.
+
+Both tools can highlight a word or passage in several colours and attach a short comment. Selecting text and choosing Code on the formatting bar turns the selection into a bordered code block with a dark background and a common code colour. Choosing Code first lets the learner type in that block; leaving it returns to normal text.
+
+A Lesson can use heading levels and numbering: none, 1, 1.1, or A. On a wide screen, a table of contents built from headings and page titles sits in the right side panel beside Mark as studied. On a phone, Contents opens that table.
+
+**Why.** The owner asked to improve the current Note and Lesson tools as part of the existing-tools stage, so a reminder stays short and a lesson can be studied in pages like a book.
+
+**Where it is.** Add or open a Note or Lesson inside a challenge. Item is unchanged.

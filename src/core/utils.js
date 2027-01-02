@@ -109,19 +109,79 @@ export function sanitizeRichText(html = "") {
     "U",
     "H2",
     "H3",
+    "H4",
     "UL",
     "OL",
     "LI",
     "A",
     "BLOCKQUOTE",
     "IMG",
+    "MARK",
+    "PRE",
+    "CODE",
   ]);
+  const highlightColours = new Set(["yellow", "green", "pink", "blue"]);
+
+  const flattenCode = (pre) => {
+    const walker = doc.createTreeWalker(pre, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let node = walker.nextNode();
+    while (node) {
+      if (node.nodeType === Node.TEXT_NODE) parts.push(node.textContent || "");
+      else if (node.tagName === "BR") parts.push("\n");
+      else if (["P", "DIV", "LI"].includes(node.tagName) && parts.length && !String(parts.at(-1)).endsWith("\n")) parts.push("\n");
+      node = walker.nextNode();
+    }
+    const code = doc.createElement("code");
+    const lines = parts.join("").replace(/\n+$/g, "").split("\n");
+    lines.forEach((line, index) => {
+      if (index) code.append(doc.createElement("br"));
+      code.append(doc.createTextNode(line));
+    });
+    pre.replaceChildren(code);
+    [...pre.attributes].forEach((attr) => pre.removeAttribute(attr.name));
+    pre.setAttribute("class", "rich-code");
+  };
 
   const cleanNode = (node) => {
     [...node.childNodes].forEach((child) => {
       if (child.nodeType === Node.ELEMENT_NODE) {
         if (!allowed.has(child.tagName)) {
           child.replaceWith(...child.childNodes);
+          return;
+        }
+
+        if (child.tagName === "PRE") {
+          flattenCode(child);
+          return;
+        }
+
+        if (child.tagName === "CODE") {
+          if (child.parentElement?.tagName !== "PRE") {
+            const pre = doc.createElement("pre");
+            child.replaceWith(pre);
+            pre.append(child);
+            flattenCode(pre);
+            return;
+          }
+          [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+          cleanNode(child);
+          return;
+        }
+
+        if (child.tagName === "MARK") {
+          const colour = highlightColours.has(child.getAttribute("data-highlight"))
+            ? child.getAttribute("data-highlight")
+            : "yellow";
+          const comment = String(child.getAttribute("data-comment") || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 240);
+          [...child.attributes].forEach((attr) => child.removeAttribute(attr.name));
+          child.setAttribute("data-highlight", colour);
+          if (comment) child.setAttribute("data-comment", comment);
+          cleanNode(child);
+          [...child.querySelectorAll("pre")].forEach((pre) => child.after(pre));
           return;
         }
 

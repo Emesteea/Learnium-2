@@ -1,6 +1,7 @@
 import { getAll, getById, openDatabase } from '../../db.js';
 import { scheduleAutomaticBackup } from '../../backup.js';
 import { cleanHtml } from '../utils/index.js';
+import { cleanReadingEntry } from '../reading.js';
 import { listModules } from '../../modules.js';
 import { cleanModuleData } from './cleanup.js';
 
@@ -135,7 +136,7 @@ export function createSyllabusData(moduleId = MODULE_ID) {
     );
     data.entries = data.entries.map((entry) =>
       generalChallenges.has(entry.challengeId) && ['lesson', 'note'].includes(entry.type)
-        ? { ...entry, content: cleanHtml(entry.content || '') }
+        ? cleanReadingEntry(entry, cleanHtml)
         : entry,
     );
     const entries = new Map(data.entries.map((entry) => [entry.id, entry]));

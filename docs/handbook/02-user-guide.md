@@ -117,7 +117,7 @@ You can sort entries, and manual order lets you drag entries to rearrange them w
 
 To move entries, choose **Move to…** from the right-click menu or the selection bar and pick any Item or challenge. You can also drag entries onto the middle of an Item. Contents, attachments, and practice history move with them. Common Tools and Quiz & Practice Tools can move between disciplines. Specialised Tools, and Items that contain them, can move only within the same discipline, and the dialog explains why other destinations are unavailable. **Duplicate** places a copy after the original, including its contents and attachments. The copy starts incomplete and without practice history. **Copy to…** puts such a copy, under the original name, in any Item or challenge that could accept a move.
 
-You can also **Cut** (**Ctrl+X**) or **Copy** (**Ctrl+C**) entries and **Paste** (**Ctrl+V**) them in the level you are viewing. These commands are in the right-click menus and the selection bar, and a strip above the entries offers **Paste here**. Right-click an Item and choose **Paste inside** to paste into it. A copy can be pasted repeatedly. Cut entries look faded and stay in place until a paste succeeds, so cancelling with **Esc**, a refused paste, or reloading leaves them where they were. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries.
+You can also **Cut** (**Ctrl+X**) or **Copy** (**Ctrl+C**) entries and **Paste** (**Ctrl+V**) them in the level you are viewing. These commands are in the right-click menus and the selection bar, and a strip above the entries offers **Paste here**. Right-click an Item and choose **Paste inside** to paste into it. A copy can be pasted repeatedly. Cut entries look faded and stay in place until a paste succeeds, so cancelling with **Esc**, a refused paste, or reloading leaves them where they were. The path at the top shows the challenge, items, and entry you are in. Select any earlier step to go there, or **…** to see steps that did not fit. On a phone or beside a chessboard, select the path to see every step. When viewing content, previous and next controls move between neighbouring entries. Inside a Lesson with several pages, Next and Previous move between those pages. On a wide screen, the Lesson table of contents sits in the right side panel beside Mark as studied. On a phone, open Contents.
 
 The syllabus starts as a list with nested entries joined by lines. **Expand all** and **Collapse all** open or close every Item. In grid view, an open Item shows its contents across the full row below its card. Items have a tinted background to distinguish them from the content they hold. On a wide screen, the side panel summarises your progress until you select an entry. Select the eye icon on an entry to preview it there or, where there is no panel, below the entry. On phones, open the preview to edit or delete an entry.
 
@@ -130,8 +130,8 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 | Type | Use |
 | --- | --- |
 | **Item** | Groups other content into a section of the syllabus. |
-| **Note** | Formatted personal notes, with optional embedded images. |
-| **Lesson** | Formatted learning material, with optional embedded images. |
+| **Note** | One scrollable page for a quick reminder. Formatted text, optional embedded images, several highlight colours, a short comment on a highlighted word or passage, and code blocks. |
+| **Lesson** | Formatted learning material. A lesson can hold several scrollable pages, with Next and Previous. Pages belong to that lesson and are not separate syllabus entries. Lessons also support highlights, comments, code blocks, heading levels, numbering (none, 1, 1.1, or A), and a table of contents. Existing single-page lessons keep working. |
 | **Reference** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. Existing Material entries remain available as References. |
 
 **Specialised Tools** belong to the current discipline and are described under [Disciplines](#disciplines).
@@ -176,7 +176,7 @@ Chess uses the same Common Tools and Quiz & Practice Tools as the other discipli
 - **Lines** store opening or other move sequences for practice.
 - **Games** store recorded games to study.
 - **Diagrams** show a position for viewing and analysis.
-- **Notes** support formatted text and images.
+- **Notes** support formatted text, images, highlights, comments, and code blocks.
 
 Positions use FEN, and move sequences use PGN, the standard text formats for chess. In **Solve** or **Train** mode, play the saved moves and receive hints or reveal a move when needed. Training follows the main line of the PGN, so save alternative branches as separate Lines. In **Analyse** mode, explore legal moves, add comments, and mark the board with arrows and circles. Chess does not include an engine that evaluates positions.
 

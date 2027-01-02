@@ -30,24 +30,27 @@ const SHARED_EXPLAIN = {
   note: {
     how: [
       'A short formatted note for reminders and quick reference.',
-      'Notes support formatted text and optional embedded images.',
+      'A Note stays one scrollable page. It supports formatted text, optional embedded images, several highlight colours, a short comment on a highlighted word or passage, and code blocks.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Note.',
       'Add Lessons and Notes inside each topic.',
       'Write the note with the formatting toolbar. You can insert a link or an image.',
+      'Select a word or passage, then choose a highlight colour or Comment. Choose Code to turn the selection into a code block, or choose Code first and type in the block. Choose Code again to leave the block.',
       'Open the note and choose Mark as studied when you have finished with it.',
     ],
   },
   lesson: {
     how: [
       'Formatted learning material to read and study.',
-      'Lessons support formatted text and optional embedded images.',
+      'A Lesson can hold several scrollable pages inside one lesson. Pages are parts of that lesson, not separate syllabus entries. Lessons support formatted text, optional embedded images, highlights, comments, code blocks, heading levels, and heading numbering.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Lesson.',
       'Add Lessons inside each topic.',
-      'Keep each lesson focused on one idea.',
+      'Keep each lesson focused on one idea. Add pages when the lesson needs more than one scrollable page. Existing single-page lessons keep working.',
+      'Use heading levels and choose numbering: none, 1, 1.1, or A. Select a word or passage to highlight it, add a short comment, or turn it into a code block.',
+      'Study the lesson page by page with Next and Previous. On a wide screen, use the table of contents beside Mark as studied. On a phone, open Contents.',
       'Study this lesson and mark it complete when ready.',
     ],
   },

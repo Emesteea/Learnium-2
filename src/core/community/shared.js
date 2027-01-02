@@ -106,7 +106,11 @@ function entryPreview(entry, pack) {
     if (value) parts.push(`<div class="community-preview-field">${label ? `<strong>${esc(label)}</strong>` : ''}<p>${esc(value)}</p></div>`);
   };
   plain('', entry.description);
-  if (entry.content) parts.push(`<div class="rich-content">${sanitizeRichText(entry.content)}</div>`);
+  if (Array.isArray(entry.pages) && entry.pages.length) {
+    for (const page of entry.pages) {
+      parts.push(`<div class="community-preview-field"><strong>${esc(page.title || 'Page')}</strong><div class="rich-content">${sanitizeRichText(page.content || '')}</div></div>`);
+    }
+  } else if (entry.content) parts.push(`<div class="rich-content">${sanitizeRichText(entry.content)}</div>`);
   plain('Instructions', entry.instructions);
   plain('Reference answer', entry.referenceAnswer);
   if (entry.criteria?.length) plain('Self-check criteria', entry.criteria.join('\n'));

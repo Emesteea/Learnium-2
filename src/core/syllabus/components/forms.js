@@ -1,5 +1,7 @@
 import { cleanHtml, esc } from '../utils/index.js';
-import { closeDialog, openDialog, showToast } from './ui.js';
+import { closeDialog, openDialog } from './ui.js';
+import { bindReadingEditor, lessonPayloadFromPages, readingFormMarkup } from './reading-editor.js';
+import { readingHasBody } from '../reading.js';
 
 function field(label, name, value = '', required = false, placeholder = '') {
   return `<label class="field"><span>${esc(label)}${required ? ' *' : ''}</span><input name="${name}" value="${esc(value)}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}"></label>`;
@@ -16,57 +18,6 @@ function questionMarkup(q = {}) {
 function cardMarkup(card = {}) {
   return `<article class="builder-card" data-card><div class="builder-card-head"><strong>Flashcard</strong><div><button class="icon-button" type="button" data-move-row="up" aria-label="Move card up">↑</button><button class="icon-button" type="button" data-move-row="down" aria-label="Move card down">↓</button><button class="icon-button" type="button" data-remove-row aria-label="Remove card">×</button></div></div>${area('Prompt', 'prompt', card.prompt || '', true, 2)}${area('Answer', 'answer', card.answer || '', true, 3)}${area('Explanation (optional)', 'explanation', card.explanation || '', false, 2)}</article>`;
 }
-function bindEditor(body) {
-  body.querySelectorAll('[data-command]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      document.execCommand(btn.dataset.command, false, btn.dataset.value || null);
-      body.querySelector('[contenteditable]')?.focus();
-    }),
-  );
-  body.querySelector('[data-insert-link]')?.addEventListener('click', () => {
-    const href = window.prompt('Paste a web link (https://...) or email link (mailto:...)');
-    if (!href) return;
-    document.execCommand('createLink', false, href);
-    body.querySelector('[contenteditable]')?.focus();
-  });
-  const imageInput = body.querySelector('[data-editor-image]');
-  let savedRange = null;
-  body.querySelector('[data-insert-image]')?.addEventListener('click', () => {
-    const selection = window.getSelection();
-    savedRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-    imageInput?.click();
-  });
-  imageInput?.addEventListener('change', () => {
-    const file = imageInput.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Images must be 5 MB or smaller.', 'error');
-      imageInput.value = '';
-      return;
-    }
-    const editor = body.querySelector('[contenteditable]');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (!editor) return;
-      editor.focus();
-      const selection = window.getSelection();
-      if (savedRange && selection) {
-        selection.removeAllRanges();
-        selection.addRange(savedRange);
-      }
-      const image = document.createElement('img');
-      image.src = String(reader.result);
-      image.alt = file.name;
-      const active = window.getSelection();
-      if (active?.rangeCount) active.getRangeAt(0).insertNode(image);
-      else editor.append(image);
-      savedRange = null;
-      imageInput.value = '';
-    };
-    reader.onerror = () => showToast('Could not read this image. Try again.', 'error');
-    reader.readAsDataURL(file);
-  });
-}
 export function openEntryForm(type, existing, parentTitle, onSave) {
   const e = existing || {};
   let extra = '';
@@ -77,7 +28,7 @@ export function openEntryForm(type, existing, parentTitle, onSave) {
   if (type === 'lesson' || type === 'note')
     extra =
       field(type === 'lesson' ? 'Lesson title' : 'Note title', 'title', e.title, true) +
-      `<label class="field full-width"><span>${type === 'lesson' ? 'Lesson content' : 'Note content'} *</span><div class="editor-toolbar"><button type="button" data-command="bold"><b>B</b></button><button type="button" data-command="italic"><i>I</i></button><button type="button" data-command="formatBlock" data-value="h2">Heading</button><button type="button" data-command="insertUnorderedList">• List</button><button type="button" data-command="insertOrderedList">1. List</button><button type="button" data-insert-link>↗ Link</button><button type="button" data-insert-image>▧ Image</button><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-editor-image hidden></div><div class="rich-editor" contenteditable="true" data-rich-editor>${cleanHtml(e.content || '<p></p>')}</div><small>Images are embedded in the lesson/note and included in its backup.</small></label>`;
+      readingFormMarkup(type, e);
   if (type === 'quiz')
     extra =
       field('Quiz title', 'title', e.title, true) +
@@ -107,7 +58,7 @@ export function openEntryForm(type, existing, parentTitle, onSave) {
   });
   const form = body.querySelector('form');
   body.querySelector('[data-cancel]').addEventListener('click', closeDialog);
-  bindEditor(body);
+  const readingEditor = type === 'lesson' || type === 'note' ? bindReadingEditor(body, e) : null;
   body.querySelector('[data-add-question]')?.addEventListener('click', () => {
     body.querySelector('[data-question-list]').insertAdjacentHTML('beforeend', questionMarkup({}));
   });
@@ -152,11 +103,14 @@ export function openEntryForm(type, existing, parentTitle, onSave) {
         parentId: e.parentId || null,
       };
       if (type === 'item') payload.description = text(form, 'description');
-      if (type === 'lesson' || type === 'note') {
+      if (type === 'note') {
         const editor = body.querySelector('[data-rich-editor]');
-        if (!editor.textContent.trim() && !editor.querySelector('img'))
-          throw new Error('Add text or an image to the content.');
-        payload.content = cleanHtml(editor.innerHTML);
+        const content = cleanHtml(editor.innerHTML);
+        if (!readingHasBody(content)) throw new Error('Add text or an image to the content.');
+        payload.content = content;
+      }
+      if (type === 'lesson') {
+        Object.assign(payload, lessonPayloadFromPages(readingEditor.readPages(), readingEditor.numbering()));
       }
       if (type === 'quiz') {
         payload.instructions = text(form, 'instructions');

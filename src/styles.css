@@ -1802,8 +1802,64 @@ h3 {
 }
 
 .rich-content h2,
-.rich-content h3 {
+.rich-content h3,
+.rich-content h4,
+.rich-editor h2,
+.rich-editor h3,
+.rich-editor h4 {
   margin: 1.2em 0 0.4em;
+}
+.rich-content h4,
+.rich-editor h4 {
+  font-size: 1.02em;
+}
+.heading-number {
+  color: #5b6f88;
+  font-weight: 700;
+  margin-right: 0.35em;
+}
+.rich-content mark,
+.rich-editor mark {
+  padding: 0 0.12em;
+  border-radius: 3px;
+  color: inherit;
+}
+.rich-content mark[data-highlight='yellow'],
+.rich-editor mark[data-highlight='yellow'] { background: #ffe58a; }
+.rich-content mark[data-highlight='green'],
+.rich-editor mark[data-highlight='green'] { background: #b7ebc0; }
+.rich-content mark[data-highlight='pink'],
+.rich-editor mark[data-highlight='pink'] { background: #f8c4dc; }
+.rich-content mark[data-highlight='blue'],
+.rich-editor mark[data-highlight='blue'] { background: #b9dcff; }
+.rich-content mark[data-comment]::after,
+.rich-editor mark[data-comment]::after {
+  content: " (" attr(data-comment) ")";
+  color: #5b6f88;
+  font-size: 0.86em;
+  font-style: italic;
+}
+.rich-content pre.rich-code,
+.rich-editor pre.rich-code,
+.rich-content pre,
+.rich-editor pre {
+  margin: 14px 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid #2c3b4f;
+  border-radius: 10px;
+  background: #1b2330;
+  color: #d6deeb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.rich-content pre code,
+.rich-editor pre code {
+  font: inherit;
+  color: inherit;
+  background: none;
 }
 .rich-content a {
   color: var(--blue);
@@ -1978,7 +2034,8 @@ h3 {
   border-radius: 9px 9px 0 0;
   background: #f7f9fb;
 }
-.editor-toolbar button {
+.editor-toolbar button,
+.editor-toolbar select {
   min-width: 29px;
   min-height: 27px;
   padding: 2px 7px;
@@ -1987,6 +2044,28 @@ h3 {
   background: white;
   color: #506177;
   font-size: 11px;
+}
+.toolbar-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.highlight-swatch {
+  min-width: 22px !important;
+  width: 22px;
+  padding: 0 !important;
+}
+.highlight-yellow { background: #ffe58a !important; }
+.highlight-green { background: #b7ebc0 !important; }
+.highlight-pink { background: #f8c4dc !important; }
+.highlight-blue { background: #b9dcff !important; }
+.toolbar-select select { min-width: 92px; }
+.field.reading-field {
+  font-weight: 400;
+}
+.field.reading-field > span {
+  font-weight: 700;
 }
 .rich-editor {
   min-height: 185px;

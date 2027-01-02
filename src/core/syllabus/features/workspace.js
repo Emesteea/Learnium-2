@@ -11,7 +11,6 @@ import {
   now,
   nextOrder,
   autoScrollDuringDrag,
-  cleanHtml,
 } from '../utils/index.js';
 import { openEntryForm } from '../components/forms.js';
 import {
@@ -33,6 +32,8 @@ import { duplicateEntries, heldEntries, holdEntries, isCut, moveEntries, movePro
 import { registerEntryIcons } from '../../explorer/icons.js';
 import { locationPath, watchLocationPath } from '../../location-path.js';
 import { bindViewSwitcher, PREVIEW_ICON, viewOf, viewSwitcher, viewTableHead } from '../../views.js';
+import { readingPlainText } from '../reading.js';
+import { bindReadingView, lessonTocMarkup, readingArticleMarkup } from './reading-view.js';
 
 export function createSyllabus(config = {}) {
   const moduleId = config.moduleId || 'general-learning';
@@ -205,7 +206,7 @@ function descendants(id) {
 function preview(e) {
   const custom = specialised(e.type) ? config.preview?.(e) : '';
   if (custom) return custom;
-  if (['lesson', 'note'].includes(e.type)) return textContent(e.content || '').slice(0, 110);
+  if (['lesson', 'note'].includes(e.type)) return readingPlainText(e).slice(0, 110);
   if (e.type === 'quiz') return `${e.questions?.length || 0} questions · train and review`;
   if (e.type === 'flashcards') return `${e.cards?.length || 0} cards · recall practice`;
   if (e.type === 'exercise') return (e.instructions || 'Open-ended practice').slice(0, 100);
@@ -420,7 +421,7 @@ function overviewMarkup(c, parent, scope, sessions, dashboardPercent) {
 
 function previewMarkup(e, inline) {
   const kids = e.type === 'item' ? sortRows(children(e.challengeId, e.id), state.nestedSorts[e.id] || 'manual') : [];
-  const full = ['lesson', 'note'].includes(e.type) ? textContent(e.content || '') : e.type === 'exercise' ? String(e.instructions || '') : String(preview(e) || '');
+  const full = ['lesson', 'note'].includes(e.type) ? readingPlainText(e) : e.type === 'exercise' ? String(e.instructions || '') : String(preview(e) || '');
   const body = full.length > 600 ? `${full.slice(0, 600).trimEnd()}…` : full;
   const practised = state.data.sessions.filter((s) => s.entryId === e.id).length;
   const id = esc(e.id);
@@ -948,6 +949,10 @@ async function editEntry(id, type = null, pid = state.parentId) {
         updatedAt: t,
         version: old ? (old.version || 1) + 1 : 1,
       };
+      if (type === 'lesson') {
+        if (!payload.pages) delete item.pages;
+        if (!payload.headingNumbering) delete item.headingNumbering;
+      }
       if (file) {
         const asset = {
           id: uid(),
@@ -1018,6 +1023,7 @@ async function openEntry(id) {
   state.entryId = id;
   state.view = 'activity';
   state.run = null;
+  if (state.reading?.entryId !== id) state.reading = { entryId: id, pageIndex: 0 };
   renderActivity();
 }
 
@@ -1143,7 +1149,7 @@ function renderActivity() {
   const run = state.run?.entryId === e.id ? state.run : null;
   let content = '';
   if (['lesson', 'note'].includes(e.type))
-    content = `<article class="note-reading ${e.type === 'note' ? 'is-quick-note' : 'is-lesson'}"><div class="rich-content">${cleanHtml(e.content || '')}</div></article>`;
+    content = readingArticleMarkup(e, state);
   else if (e.type === 'material') content = materialView(e);
   else if (e.type === 'quiz') content = quizView(e, run);
   else if (e.type === 'flashcards') content = flashcardView(e, run);
@@ -1223,7 +1229,7 @@ function activitySide(e, run, sessions, latest, best) {
     return `<p>${esc(e.instructions || 'Work on the task and then review the guidance.')}</p><div class="session-stats"><div><b>${sessions.length}</b><span>Attempts</span></div><div><b>${latest ? duration(latest.durationSeconds) : '—'}</b><span>Latest time</span></div></div><button class="button button-primary" data-start>Start exercise</button>${latest ? `<p class="small-muted">Latest self-review: ${latest.selfCompleted ? 'Completed' : 'Needs more work'}</p>` : ''}`;
   if (e.type === 'material')
     return `<p>${esc(e.description || 'Read or open the attached reference.')}</p>${e.source ? `<p><strong>Source:</strong> ${esc(e.source)}</p>` : ''}<p><strong>${esc(e.fileName || '')}</strong><br>${esc(e.mimeType || '')} · ${Math.round((e.fileSize || 0) / 1024)} KB</p><button class="button button-secondary" data-download>Download original</button><button class="button button-quiet" data-mark-read>${e.completed ? '✓ Marked complete' : 'Mark as read'}</button>`;
-  return `<p>${e.type === 'lesson' ? 'Study this lesson and mark it complete when ready.' : 'Use this note as a quick reference.'}</p>${e.completed ? '<span class="challenge-completed-badge">✓ Completed</span>' : '<button class="button button-primary" data-mark-read>Mark as studied</button>'}`;
+  return `<p>${e.type === 'lesson' ? 'Study this lesson and mark it complete when ready.' : 'Use this note as a quick reference.'}</p>${e.completed ? '<span class="challenge-completed-badge">✓ Completed</span>' : '<button class="button button-primary" data-mark-read>Mark as studied</button>'}${e.type === 'lesson' ? lessonTocMarkup(e) : ''}`;
 }
 
 function quizView(e, run) {
@@ -1294,6 +1300,17 @@ function bindActivity(e, run) {
   }
   appRoot.querySelector('[data-start]')?.addEventListener('click', () => startRun(e));
   appRoot.querySelector('[data-mark-read]')?.addEventListener('click', () => toggleCompletion(e, 'entries'));
+  if (['lesson', 'note'].includes(e.type)) {
+    bindReadingView(appRoot, e, state, {
+      save: async (next) => {
+        const saved = { ...next, updatedAt: now(), version: (e.version || 1) + 1 };
+        await put('entries', saved);
+        const index = state.data.entries.findIndex((row) => row.id === saved.id);
+        if (index >= 0) state.data.entries[index] = saved;
+      },
+      rerender: () => renderActivity(),
+    });
+  }
   appRoot.querySelector('[data-download]')?.addEventListener('click', () => downloadMaterial(e));
   if (e.type === 'material') {
     loadMaterialPreview(e);

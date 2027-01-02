@@ -72,11 +72,10 @@ export function each(items, key, convert) {
 
 // Accept simple HTML or plain text and keep only the formatting Learnium supports.
 export function richText(value) {
-  const html = /<\/?(p|br|h[1-6]|ul|ol|li|strong|b|em|i|u|a|blockquote|div|pre|code)\b/i.test(value)
+  const html = /<\/?(p|br|h[1-6]|ul|ol|li|strong|b|em|i|u|a|blockquote|div|pre|code|mark)\b/i.test(value)
     ? value
-      .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, code) => `<p>${code.replace(/\r?\n/g, '<br>')}</p>`)
       .replace(/<(\/?)h1\b/gi, '<$1h2')
-      .replace(/<(\/?)h[4-6]\b/gi, '<$1h3')
+      .replace(/<(\/?)h[5-6]\b/gi, '<$1h4')
       .replace(/<(\/?)div\b/gi, '<$1p')
     : value.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
       .map((part) => `<p>${escapeHtml(part).replace(/\r?\n/g, '<br>')}</p>`).join('');

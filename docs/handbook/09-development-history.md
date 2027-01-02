@@ -609,3 +609,17 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #61](https://github.com/Emesteea/Learnium-2/pull/61) for the Tools overview side panel.
 - **References:** Branch `cursor/tools-overview-panel-c413`.
+
+## 2027-01-02 — Note and Lesson reading tools
+
+- **Changes:** Notes stay one scrollable page. Lessons can hold several pages inside one syllabus entry, with Next and Previous. Both tools can highlight a word or passage in several colours, attach a short comment, and turn a selection into a bordered code block. A Lesson can use heading levels and numbering, and shows a table of contents from page titles and headings. Existing notes and single-page lessons keep their current text. Item is unchanged. The Note and Lesson editor is no longer wrapped in a label, so clicking the text does not turn on Bold. The Modules guides, AI templates, Tools catalog, and handbook were updated in the same change.
+- **Decisions and reasons:** The owner asked for these Note and Lesson improvements and left the UI arrangement to the implementer. Shared Common Tools stay in Core. A Lesson keeps `content` so older single-page lessons, previews, and backups stay readable, and stores `pages` only when there is more than one page. Heading numbers are shown while studying and are not written into the saved heading text.
+- **Alternatives considered:** Making each lesson page a separate syllabus entry, and requiring every existing lesson to be rewritten into a pages array.
+- **Techniques:** Shared helpers in `src/core/syllabus/reading.js`, editor controls in `src/core/syllabus/components/reading-editor.js`, and the study view in `src/core/syllabus/features/reading-view.js`. `sanitizeRichText()` now keeps highlights, comments, `h4`, and code blocks.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for a Note, a multi-page Lesson, highlight and comment, code format, headings, and the table of contents.
+- **References:** Branch `cursor/note-lesson-improvements-57be`.
+
+## 2027-01-02 — Record the Note and Lesson reading tools pull request
+
+- **Changes:** Recorded [pull request #62](https://github.com/Emesteea/Learnium-2/pull/62) for the Note and Lesson reading tools.
+- **References:** Branch `cursor/note-lesson-improvements-57be`.

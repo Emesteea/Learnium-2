@@ -6,13 +6,14 @@ export const generalGuide = {
   steps: [
     'Create a challenge and choose General as its discipline.',
     'Use Add to create Items for the main topics. Items can contain other Items.',
-    'Add Lessons and Notes inside each topic.',
+    'Add Lessons and Notes inside each topic. A Note is one quick page. A Lesson can have several pages, headings, and a table of contents.',
     'Add Quizzes, Flashcards, and Exercises to practise what you learned.',
     'Upload files with Reference, or use Import to bring in content in bulk.',
     'Mark content complete as you work through it.',
   ],
   tips: [
     'Keep each lesson focused on one idea.',
+    'Highlight a word or passage, add a short comment, or turn a selection into a code block in a Note or Lesson.',
     'Review flashcards over several days to remember them for longer.',
   ],
   exampleTitle: 'My learning challenge',
