@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerModules } from '../src/core/modules.js';
 import { SHARED_TOOLS } from '../src/core/module-guide/template.js';
-import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup } from '../src/core/tools-catalog.js';
+import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, browseTools, catalogTools, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup } from '../src/core/tools-catalog.js';
 import { chessGuide } from '../src/modules/chess/guide.js';
 import { CHESS_SPECIALISED_TYPES } from '../src/modules/chess/data.js';
 import { generalGuide } from '../src/modules/general-learning/guide.js';
@@ -76,4 +76,23 @@ test('the Tools catalog markup keeps Common, Quiz & Practice, then Specialised o
   assert.match(summaries[0], /Groups other content into a section/);
   assert.doesNotMatch(summaries[0], /How it works|How to use it|Added inside a challenge/);
   assert.match(markup, /<div class="tools-catalog-full">[\s\S]*How it works[\s\S]*How to use it[\s\S]*Added inside a challenge[\s\S]*Full guide on Modules/);
+  assert.match(markup, /id="tools-search"/);
+  assert.match(markup, /id="tools-filter"/);
+  assert.match(markup, /id="tools-sort"/);
+  assert.match(markup, /data-view-choice="grid"/);
+  assert.match(markup, /data-view-choice="list"/);
+  assert.match(markup, /data-view-choice="table"/);
+});
+
+test('Tools catalog search, filters, and sorts find one tool', () => {
+  const tools = catalogTools();
+  assert.deepEqual(browseTools(tools, { search: 'flashcards', group: 'practice' }).map((tool) => tool.label), ['Flashcards']);
+  assert.deepEqual(browseTools(tools, { search: 'flashcards' }).map((tool) => tool.label), ['Flashcards']);
+  assert.deepEqual(browseTools(tools, { filter: 'import' }).map((tool) => tool.label), ['Code files']);
+  assert.equal(browseTools(tools, { filter: 'added' }).some((tool) => tool.importOnly), false);
+  assert.deepEqual(browseTools(tools, { group: 'common', sort: 'name-asc' }).map((tool) => tool.label), ['Item', 'Lesson', 'Note', 'Reference']);
+  const searched = toolsCatalogMarkup(undefined, 'common', { search: 'puzzle' });
+  assert.match(searched, /id="tools-panel-specialised"(?![^>]* hidden)/);
+  assert.match(searched, /data-tool="puzzle"/);
+  assert.doesNotMatch(searched, /data-tool="item"/);
 });

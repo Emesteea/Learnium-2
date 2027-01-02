@@ -401,3 +401,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** After the detailed catalog guides landed, the owner asked that each tool stay short until the learner expands it, so the page is easier to scan on desktop and on a phone.
 
 **Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.
+
+## 2027-01-02 08:50 UTC — Tools catalog search, filters, and views
+
+**What changed.** The Tools page now has search, a filter, sorting, and grid, list, and table views, like the Modules page. The three tabs stay. Each tool still starts collapsed and expands for the full details. A search or filter can open the matching group, so a learner can reach one tool without scrolling past the others.
+
+**Why.** The owner asked for the same browsing controls Modules already offers, while keeping the shorter collapsed catalog.
+
+**Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.

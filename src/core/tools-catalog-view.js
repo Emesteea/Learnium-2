@@ -1,7 +1,10 @@
 import './tools-catalog.css';
-import { TOOLS_GROUPS, toolsCatalogGroup, toolsCatalogMarkup } from './tools-catalog.js';
+import { fillSide, sideFacts, sideHead, withSide } from './selection.js';
+import { bindViewSwitcher, viewOf } from './views.js';
+import { TOOLS_GROUPS, catalogTools, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup, toolsCatalogResults } from './tools-catalog.js';
 
 let root = null;
+const browse = { search: '', filter: 'all', sort: 'default' };
 
 export function closeToolsCatalog() {
   root = null;
@@ -34,15 +37,57 @@ function bindExpand(page) {
     for (const other of page.querySelectorAll('details.tools-catalog-details[open]')) {
       if (other !== details) other.open = false;
     }
+    updateSide(page);
   }, true);
+}
+
+function updateSide(page) {
+  const side = page.querySelector('.syllabus-side');
+  if (!side) return;
+  const open = page.querySelector('.tools-catalog-section:not([hidden]) details.tools-catalog-details[open]');
+  const shown = [...page.querySelectorAll('.tools-catalog-section:not([hidden]) .tools-catalog-tool')];
+  if (!open) {
+    fillSide(side, `<h2>Tools</h2>${sideFacts([['Shown', String(shown.length)]])}<p class="side-hint">Expand a tool to preview how it works and how to use it.</p>`);
+    return;
+  }
+  const tool = open.closest('.tools-catalog-tool');
+  const name = tool.querySelector('.tools-catalog-name')?.textContent.trim() || 'Tool';
+  const short = tool.querySelector('.tools-catalog-short')?.textContent.trim() || '';
+  fillSide(side, `${sideHead('Tool')}<h2>${name}</h2><p>${short}</p>${open.querySelector('.tools-catalog-full')?.innerHTML || ''}`);
+}
+
+function renderResults(page, group) {
+  const catalog = toolsCatalog();
+  const results = toolsCatalogResults(catalog, group, browse);
+  const active = results.group;
+  page.querySelector('.tools-catalog-results').innerHTML = withSide(results.html);
+  showGroup(page, active);
+  const next = active === 'common' ? '#/tools' : `#/tools/${active}`;
+  if (location.hash !== next) history.replaceState(null, '', next);
+  const clear = page.querySelector('[data-clear-tools]');
+  if (clear) {
+    clear.onclick = () => {
+      browse.search = '';
+      browse.filter = 'all';
+      browse.sort = 'default';
+      const search = page.querySelector('#tools-search');
+      const filter = page.querySelector('#tools-filter');
+      const sort = page.querySelector('#tools-sort');
+      if (search) search.value = '';
+      if (filter) filter.value = 'all';
+      if (sort) sort.value = 'default';
+      renderResults(page, toolsCatalogGroup(location.hash));
+      search?.focus();
+    };
+  }
+  updateSide(page);
+  return active;
 }
 
 function bindTabs(page) {
   const tabs = [...page.querySelectorAll('[data-tools-tab]')];
   const select = (group) => {
-    showGroup(page, group);
-    const next = group === 'common' ? '#/tools' : `#/tools/${group}`;
-    if (location.hash !== next) history.replaceState(null, '', next);
+    renderResults(page, group);
   };
   for (const tab of tabs) {
     tab.addEventListener('click', () => select(tab.dataset.toolsTab));
@@ -60,14 +105,33 @@ function bindTabs(page) {
     select(tabs[next].dataset.toolsTab);
     tabs[next].focus();
   });
-  showGroup(page, toolsCatalogGroup(location.hash));
+  const search = page.querySelector('#tools-search');
+  const filter = page.querySelector('#tools-filter');
+  const sort = page.querySelector('#tools-sort');
+  search?.addEventListener('input', () => {
+    browse.search = search.value;
+    renderResults(page, toolsCatalogGroup(location.hash));
+  });
+  filter?.addEventListener('change', () => {
+    browse.filter = filter.value;
+    renderResults(page, toolsCatalogGroup(location.hash));
+  });
+  sort?.addEventListener('change', () => {
+    browse.sort = sort.value;
+    renderResults(page, toolsCatalogGroup(location.hash));
+  });
+  bindViewSwitcher(page, 'tools', (view) => { page.dataset.view = view; });
   bindExpand(page);
+  renderResults(page, toolsCatalogGroup(location.hash));
 }
 
 export function renderToolsCatalog(host) {
   const group = toolsCatalogGroup(location.hash);
-  host.root.innerHTML = toolsCatalogMarkup(undefined, group);
+  host.root.innerHTML = toolsCatalogMarkup(undefined, group, browse);
   root = host.root.querySelector('.tools-catalog-page');
-  if (root) bindTabs(root);
+  if (root) {
+    root.dataset.view = viewOf('tools');
+    bindTabs(root);
+  }
   return root;
 }
