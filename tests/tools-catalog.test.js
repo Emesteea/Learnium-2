@@ -82,6 +82,10 @@ test('the Tools catalog markup keeps Common, Quiz & Practice, then Specialised o
   assert.match(markup, /data-view-choice="grid"/);
   assert.match(markup, /data-view-choice="list"/);
   assert.match(markup, /data-view-choice="table"/);
+  const specialised = toolsCatalogMarkup(undefined, 'specialised');
+  assert.match(specialised, /class="tools-catalog-module"/);
+  assert.doesNotMatch(specialised, /<details class="tools-catalog-module" open/);
+  assert.match(specialised, /Expand a module to see its specialised tools/);
 });
 
 test('Tools catalog search, filters, and sorts find one tool', () => {
@@ -94,5 +98,6 @@ test('Tools catalog search, filters, and sorts find one tool', () => {
   const searched = toolsCatalogMarkup(undefined, 'common', { search: 'puzzle' });
   assert.match(searched, /id="tools-panel-specialised"(?![^>]* hidden)/);
   assert.match(searched, /data-tool="puzzle"/);
+  assert.match(searched, /data-discipline="chess"[\s\S]*<details class="tools-catalog-module" open/);
   assert.doesNotMatch(searched, /data-tool="item"/);
 });

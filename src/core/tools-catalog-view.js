@@ -33,7 +33,19 @@ function closeTools(page) {
 function bindExpand(page) {
   page.addEventListener('toggle', (event) => {
     const details = event.target;
-    if (!(details instanceof HTMLDetailsElement) || !details.classList.contains('tools-catalog-details') || !details.open) return;
+    if (!(details instanceof HTMLDetailsElement)) return;
+    if (details.classList.contains('tools-catalog-module')) {
+      if (!details.open) {
+        updateSide(page);
+        return;
+      }
+      for (const other of page.querySelectorAll('details.tools-catalog-module[open]')) {
+        if (other !== details) other.open = false;
+      }
+      updateSide(page);
+      return;
+    }
+    if (!details.classList.contains('tools-catalog-details') || !details.open) return;
     for (const other of page.querySelectorAll('details.tools-catalog-details[open]')) {
       if (other !== details) other.open = false;
     }
@@ -44,10 +56,18 @@ function bindExpand(page) {
 function updateSide(page) {
   const side = page.querySelector('.syllabus-side');
   if (!side) return;
-  const open = page.querySelector('.tools-catalog-section:not([hidden]) details.tools-catalog-details[open]');
-  const shown = [...page.querySelectorAll('.tools-catalog-section:not([hidden]) .tools-catalog-tool')];
+  const panel = page.querySelector('.tools-catalog-section:not([hidden])');
+  const open = panel?.querySelector('details.tools-catalog-details[open]');
+  const moduleOpen = panel?.querySelector('details.tools-catalog-module[open]');
+  const shown = [...(panel?.querySelectorAll('.tools-catalog-tool') || [])];
+  const modules = [...(panel?.querySelectorAll('.tools-catalog-module') || [])];
+  if (!open && modules.length && !moduleOpen) {
+    fillSide(side, `<h2>Specialised Tools</h2>${sideFacts([['Modules', String(modules.length)]])}<p class="side-hint">Expand a module to see its specialised tools.</p>`);
+    return;
+  }
   if (!open) {
-    fillSide(side, `<h2>Tools</h2>${sideFacts([['Shown', String(shown.length)]])}<p class="side-hint">Expand a tool to preview how it works and how to use it.</p>`);
+    const name = moduleOpen?.querySelector('.tools-catalog-name')?.textContent.trim();
+    fillSide(side, `<h2>${name || 'Tools'}</h2>${sideFacts([['Shown', String(moduleOpen ? moduleOpen.querySelectorAll('.tools-catalog-tool').length : shown.length)]])}<p class="side-hint">Expand a tool to preview how it works and how to use it.</p>`);
     return;
   }
   const tool = open.closest('.tools-catalog-tool');

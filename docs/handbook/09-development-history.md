@@ -581,3 +581,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #59](https://github.com/Emesteea/Learnium-2/pull/59) for Tools catalog search, filters, and views.
 - **References:** Branch `cursor/tools-catalog-browse-3be3`.
+
+## 2027-01-02 — Specialised Tools module list
+
+- **Changes:** The Specialised Tools tab now starts as a list of modules. Expanding a module shows that module's specialised tools. Each specialised tool still starts collapsed with a short detail and expands for the full guide. Search, filters, sorting, views, and the Common Tools and Quiz & Practice Tools tabs stay in place.
+- **Decisions and reasons:** After pull request #59, the owner asked for the Specialised Tools tab to open as a module list, so a learner sees the disciplines first. A search or filter still opens the matching module, so one tool remains easy to reach. One module and one tool stay open at a time.
+- **Alternatives considered:** Leaving every module's tools visible under the module name, as after pull request #59.
+- **Techniques:** Each discipline is a `details` element in `src/core/tools-catalog.js`. `src/core/tools-catalog-view.js` closes the other modules when one opens, and a search or filter opens the matching module.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including the collapsed module list, one expanded module, a collapsed specialised tool, and the other two tabs.
+- **References:** Branch `cursor/tools-specialised-modules-3be3`.

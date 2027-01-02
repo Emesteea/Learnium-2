@@ -36,7 +36,7 @@
 | **Shared syllabus** | The reusable syllabus implementation in `src/core/syllabus/`, used by Chess, General, Web Development, Rubik's Cube, and the module template. |
 | **Quiz & Practice Tools** | Quiz, Flashcards, and Exercise. These tools are shared by every discipline and implemented in Core. |
 | **Specialised Tools** | Tools that belong to one discipline, such as a Chess Puzzle or a Coding Workspace. |
-| **Tools catalog** | The **Tools** page. It has three tabs: Common Tools, Quiz & Practice Tools, and Specialised Tools by discipline. Search, filters, sorting, and grid, list, and table views work like the Modules page. Each tool starts with its name and a short description, and expands to how it works and how to use it. Tools are added or imported inside a challenge. |
+| **Tools catalog** | The **Tools** page. It has three tabs: Common Tools, Quiz & Practice Tools, and Specialised Tools. Specialised Tools start as a list of modules; expanding a module shows that module's tools. Search, filters, sorting, and grid, list, and table views work like the Modules page. Each tool starts with its name and a short description, and expands to how it works and how to use it. Tools are added or imported inside a challenge. |
 | **Soft deletion** | Marking a record with `deletedAt` so that it no longer appears in active lists. |
 | **Syllabus** | The organised hierarchy of learning content within a challenge. |
 | **Synchronisation** | Optional automatic exchange of learning data between devices through the user's Google Drive. Signed-in accounts also synchronise profile information through Cloudflare D1. |
