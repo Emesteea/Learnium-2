@@ -576,3 +576,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `browseTools()` in `src/core/tools-catalog.js` filters and sorts the catalog. The page reuses the Modules-style controls and the shared view switcher, with a remembered `view:tools` choice.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including search, a filter, a non-default view, the three tabs, and expand for full details.
 - **References:** Branch `cursor/tools-catalog-browse-3be3`.
+
+## 2027-01-02 — Record the Tools catalog browse pull request
+
+- **Changes:** Recorded [pull request #59](https://github.com/Emesteea/Learnium-2/pull/59) for Tools catalog search, filters, and views.
+- **References:** Branch `cursor/tools-catalog-browse-3be3`.
