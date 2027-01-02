@@ -1,7 +1,8 @@
 import './tools-catalog.css';
-import { fillSide, sideFacts, sideHead, withSide } from './selection.js';
+import { fillSide, sideHead, withSide } from './selection.js';
+import { escapeHtml as esc } from './utils.js';
 import { bindViewSwitcher, viewOf } from './views.js';
-import { TOOLS_GROUPS, catalogTools, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup, toolsCatalogResults } from './tools-catalog.js';
+import { TOOLS_GROUPS, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup, toolsCatalogOverview, toolsCatalogResults } from './tools-catalog.js';
 
 let root = null;
 const browse = { search: '', filter: 'all', sort: 'default' };
@@ -24,10 +25,64 @@ function showGroup(page, group) {
   closeTools(page);
 }
 
-function closeTools(page) {
-  for (const details of page.querySelectorAll('details.tools-catalog-details[open]')) {
+function closeTools(page, scope = page) {
+  for (const details of scope.querySelectorAll('details.tools-catalog-details[open]')) {
     details.open = false;
   }
+}
+
+function visibleOpenTool(panel) {
+  for (const details of panel?.querySelectorAll('details.tools-catalog-details[open]') || []) {
+    const module = details.closest('details.tools-catalog-module');
+    if (!module || module.open) return details;
+  }
+  return null;
+}
+
+function readSideState(page) {
+  const catalog = toolsCatalog();
+  const tab = page.querySelector('[data-tools-tab][aria-selected="true"]');
+  const group = tab?.dataset.toolsTab || toolsCatalogGroup(location.hash);
+  const groupLabel = TOOLS_GROUPS.find((item) => item.id === group)?.label || 'Tools';
+  const empty = Boolean(page.querySelector('.tools-catalog-results .empty-state'));
+  const panel = page.querySelector('.tools-catalog-section:not([hidden])');
+  const tools = [...(panel?.querySelectorAll('.tools-catalog-list > .tools-catalog-tool') || [])]
+    .filter((tool) => !tool.closest('.tools-catalog-module'))
+    .map((tool) => ({
+      label: tool.querySelector('.tools-catalog-name strong')?.textContent.trim() || tool.querySelector('.tools-catalog-name')?.textContent.trim() || '',
+      importOnly: Boolean(tool.querySelector('.tools-catalog-flag')),
+    }));
+  const modules = [...(panel?.querySelectorAll('.tools-catalog-discipline') || [])].map((section) => {
+    const details = section.querySelector('details.tools-catalog-module');
+    return {
+      id: section.dataset.discipline,
+      name: details?.querySelector('.tools-catalog-name strong')?.textContent.trim() || details?.querySelector('.tools-catalog-name')?.textContent.trim() || '',
+      open: Boolean(details?.open),
+      tools: [...(details?.querySelectorAll('.tools-catalog-tool') || [])].map((tool) => ({
+        label: tool.querySelector('.tools-catalog-name strong')?.textContent.trim() || '',
+        importOnly: Boolean(tool.querySelector('.tools-catalog-flag')),
+      })),
+    };
+  });
+  const totals = {
+    common: catalog.common.length,
+    practice: catalog.practice.length,
+    specialised: catalog.specialised.length,
+    specialisedTools: catalog.specialised.reduce((sum, module) => sum + module.tools.length, 0),
+  };
+  return {
+    group,
+    groupLabel,
+    empty,
+    search: browse.search,
+    filter: browse.filter,
+    tools,
+    modules,
+    totalTools: group === 'practice' ? totals.practice : totals.common,
+    totalModules: totals.specialised,
+    openTool: visibleOpenTool(panel),
+    panel,
+  };
 }
 
 function bindExpand(page) {
@@ -36,18 +91,24 @@ function bindExpand(page) {
     if (!(details instanceof HTMLDetailsElement)) return;
     if (details.classList.contains('tools-catalog-module')) {
       if (!details.open) {
+        closeTools(page, details);
         updateSide(page);
         return;
       }
       for (const other of page.querySelectorAll('details.tools-catalog-module[open]')) {
-        if (other !== details) other.open = false;
+        if (other !== details) {
+          other.open = false;
+          closeTools(page, other);
+        }
       }
       updateSide(page);
       return;
     }
-    if (!details.classList.contains('tools-catalog-details') || !details.open) return;
-    for (const other of page.querySelectorAll('details.tools-catalog-details[open]')) {
-      if (other !== details) other.open = false;
+    if (!details.classList.contains('tools-catalog-details')) return;
+    if (details.open) {
+      for (const other of page.querySelectorAll('details.tools-catalog-details[open]')) {
+        if (other !== details) other.open = false;
+      }
     }
     updateSide(page);
   }, true);
@@ -56,24 +117,22 @@ function bindExpand(page) {
 function updateSide(page) {
   const side = page.querySelector('.syllabus-side');
   if (!side) return;
-  const panel = page.querySelector('.tools-catalog-section:not([hidden])');
-  const open = panel?.querySelector('details.tools-catalog-details[open]');
-  const moduleOpen = panel?.querySelector('details.tools-catalog-module[open]');
-  const shown = [...(panel?.querySelectorAll('.tools-catalog-tool') || [])];
-  const modules = [...(panel?.querySelectorAll('.tools-catalog-module') || [])];
-  if (!open && modules.length && !moduleOpen) {
-    fillSide(side, `<h2>Specialised Tools</h2>${sideFacts([['Modules', String(modules.length)]])}<p class="side-hint">Expand a module to see its specialised tools.</p>`);
+  const state = readSideState(page);
+  const open = state.openTool;
+  if (open) {
+    const tool = open.closest('.tools-catalog-tool');
+    const module = open.closest('details.tools-catalog-module');
+    const name = tool.querySelector('.tools-catalog-name strong')?.textContent.trim() || tool.querySelector('.tools-catalog-name')?.textContent.trim() || 'Tool';
+    const short = tool.querySelector('.tools-catalog-short')?.textContent.trim() || '';
+    const place = module?.querySelector('.tools-catalog-name strong')?.textContent.trim() || state.groupLabel;
+    fillSide(side, `${sideHead(esc(place))}<h2>${esc(name)}</h2><p>${esc(short)}</p>${open.querySelector('.tools-catalog-full')?.innerHTML || ''}`);
+    side.querySelector('[data-side-close]')?.addEventListener('click', () => {
+      open.open = false;
+      updateSide(page);
+    });
     return;
   }
-  if (!open) {
-    const name = moduleOpen?.querySelector('.tools-catalog-name')?.textContent.trim();
-    fillSide(side, `<h2>${name || 'Tools'}</h2>${sideFacts([['Shown', String(moduleOpen ? moduleOpen.querySelectorAll('.tools-catalog-tool').length : shown.length)]])}<p class="side-hint">Expand a tool to preview how it works and how to use it.</p>`);
-    return;
-  }
-  const tool = open.closest('.tools-catalog-tool');
-  const name = tool.querySelector('.tools-catalog-name')?.textContent.trim() || 'Tool';
-  const short = tool.querySelector('.tools-catalog-short')?.textContent.trim() || '';
-  fillSide(side, `${sideHead('Tool')}<h2>${name}</h2><p>${short}</p>${open.querySelector('.tools-catalog-full')?.innerHTML || ''}`);
+  fillSide(side, toolsCatalogOverview(state));
 }
 
 function renderResults(page, group) {

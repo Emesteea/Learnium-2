@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerModules } from '../src/core/modules.js';
 import { SHARED_TOOLS } from '../src/core/module-guide/template.js';
-import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, browseTools, catalogTools, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup } from '../src/core/tools-catalog.js';
+import { ADDED_IN_CHALLENGE, IMPORTED_IN_CHALLENGE, browseTools, catalogTools, toolsCatalog, toolsCatalogGroup, toolsCatalogMarkup, toolsCatalogOverview, toolsCatalogResults } from '../src/core/tools-catalog.js';
 import { chessGuide } from '../src/modules/chess/guide.js';
 import { CHESS_SPECIALISED_TYPES } from '../src/modules/chess/data.js';
 import { generalGuide } from '../src/modules/general-learning/guide.js';
@@ -100,4 +100,81 @@ test('Tools catalog search, filters, and sorts find one tool', () => {
   assert.match(searched, /data-tool="puzzle"/);
   assert.match(searched, /data-discipline="chess"[\s\S]*<details class="tools-catalog-module" open/);
   assert.doesNotMatch(searched, /data-tool="item"/);
+  const several = toolsCatalogMarkup(undefined, 'specialised', { search: 'e' });
+  assert.match(several, /data-discipline="chess"/);
+  assert.match(several, /data-discipline="rubiks-cube"/);
+  assert.match(several, /data-discipline="web-development"/);
+  assert.doesNotMatch(several, /<details class="tools-catalog-module" open/);
+  const sorted = toolsCatalogResults(undefined, 'specialised', { sort: 'name-asc' });
+  assert.equal(sorted.group, 'specialised');
+  assert.doesNotMatch(sorted.html, /<details class="tools-catalog-module" open/);
+});
+
+test('the Tools overview follows the tab, modules, and tools shown', () => {
+  const catalog = toolsCatalog();
+  const common = toolsCatalogOverview({
+    group: 'common',
+    groupLabel: 'Common Tools',
+    tools: catalog.common.map((tool) => ({ label: tool.label, importOnly: Boolean(tool.importOnly) })),
+    totalTools: catalog.common.length,
+  });
+  assert.match(common, /<h2>Common Tools<\/h2>/);
+  assert.match(common, /Tools shown<\/dt><dd>4<\/dd>/);
+  assert.match(common, /Item/);
+  assert.match(common, /Reference/);
+
+  const specialised = toolsCatalogOverview({
+    group: 'specialised',
+    groupLabel: 'Specialised Tools',
+    modules: catalog.specialised.map((module) => ({
+      name: module.name,
+      open: false,
+      tools: module.tools.map((tool) => ({ label: tool.label, importOnly: Boolean(tool.importOnly) })),
+    })),
+    totalModules: catalog.specialised.length,
+  });
+  assert.match(specialised, /<h2>Specialised Tools<\/h2>/);
+  assert.match(specialised, /Modules<\/dt><dd>4<\/dd>/);
+  assert.match(specialised, /Specialised tools<\/dt><dd>12<\/dd>/);
+  assert.match(specialised, /Chess/);
+  assert.match(specialised, /Web Development/);
+
+  const chess = toolsCatalogOverview({
+    group: 'specialised',
+    groupLabel: 'Specialised Tools',
+    modules: [
+      { name: 'General', open: false, tools: [] },
+      { name: 'Chess', open: true, tools: catalog.specialised.find((module) => module.id === 'chess').tools.map((tool) => ({ label: tool.label })) },
+      { name: "Rubik's Cube", open: false, tools: catalog.specialised.find((module) => module.id === 'rubiks-cube').tools.map((tool) => ({ label: tool.label })) },
+    ],
+  });
+  assert.match(chess, /<h2>Chess<\/h2>/);
+  assert.match(chess, /Tools shown<\/dt><dd>4<\/dd>/);
+  assert.match(chess, /Modules shown<\/dt><dd>3<\/dd>/);
+  assert.match(chess, /Puzzle/);
+  assert.match(chess, /Game/);
+
+  const general = toolsCatalogOverview({
+    group: 'specialised',
+    groupLabel: 'Specialised Tools',
+    modules: [{ name: 'General', open: true, tools: [] }],
+  });
+  assert.match(general, /<h2>General<\/h2>/);
+  assert.match(general, /no specialised tools/);
+  assert.match(general, /Tools shown<\/dt><dd>0<\/dd>/);
+
+  const empty = toolsCatalogOverview({ empty: true, groupLabel: 'Specialised Tools' });
+  assert.match(empty, /No matching tools/);
+  assert.match(empty, /Shown<\/dt><dd>0<\/dd>/);
+
+  const filtered = toolsCatalogOverview({
+    group: 'practice',
+    groupLabel: 'Quiz & Practice Tools',
+    search: 'quiz',
+    tools: [{ label: 'Quiz' }],
+    totalTools: 3,
+  });
+  assert.match(filtered, /<h2>Quiz &amp; Practice Tools<\/h2>/);
+  assert.match(filtered, /Showing 1 of 3 tools/);
+  assert.match(filtered, /Tools shown<\/dt><dd>1<\/dd>/);
 });
