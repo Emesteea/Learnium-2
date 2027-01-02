@@ -24,5 +24,6 @@ export const SPECIAL_TYPES = [
     category: 'activity',
     specialised: true,
     importOnly: true,
+    description: 'Creates a Coding Workspace from selected text files.',
   },
 ];

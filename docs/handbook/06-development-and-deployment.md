@@ -38,6 +38,7 @@ The project owner decides product direction and major architectural changes. Imp
 | Change | Start here |
 | --- | --- |
 | Homepage, challenge management, or settings | `src/core/controller.js`, `src/core/challenges.js` |
+| Tools catalog | `src/core/tools-catalog.js`, `src/core/tools-catalog-view.js` |
 | New discipline | `templates/module/`, then `src/modules/registry.js` |
 | Common syllabus content or behaviour | `src/core/syllabus/` |
 | Discipline-specific tool | The relevant `src/modules/<id>/` folder |

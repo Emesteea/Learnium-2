@@ -11,7 +11,7 @@ New accounts see setup steps for naming their first profile and connecting Googl
 
 To run the application locally, see [Development and deployment](06-development-and-deployment.md).
 
-On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. On a smaller screen those controls move to a top bar, and on tablets and phones the five main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
+On a wide screen, the left rail contains the website logo and name, which return to the homepage, the main navigation, the profile menu, **Help & About**, and **Settings**. The main pages are **Dashboard**, **My challenges**, **Modules**, **Tools**, **Community**, and **Announcements**. On a smaller screen those controls move to a top bar, and on tablets and phones the six main pages move to a bar at the bottom of the screen. **Dashboard** is the first page in the navigation. Learnium opens there when the profile has at least one challenge; otherwise it opens **My challenges**. Reloading keeps whichever of the two you last chose in that browser tab, and leaving a challenge returns to **My challenges**. The owner can change the website name, tagline, and logo in **Admin → Settings**.
 
 When you scroll down a long page, its main navigation and actions stay at the top. The main pages and most Admin Panel pages keep their own compact header there, and other pages show a slim bar until you scroll back up.
 
@@ -89,7 +89,7 @@ Opening another entry saves your changes, or asks first if practice is in progre
 | **Ctrl+Shift+Left** | Up one level. From the top of a challenge, returns to the homepage with the full explorer open and that challenge highlighted. |
 | **Ctrl+Shift+Right** | Down one level, to the entry you last opened there, or the first one. |
 
-Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. Movement stops at the first and last entry. The explorer scrolls to keep some space around the current row and to show the contents of an expanded container. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
+Hold the keys to keep moving, and release them to stop. Inside a challenge, these work whether the explorer is open or closed. On the homepage and the Modules, Tools, Community, and Announcements pages, they work only while the explorer is open: Ctrl+Left and Ctrl+Right move the highlight, and Ctrl+Shift+Right or Enter opens the highlighted challenge. Challenges follow the explorer's own filters and sort order. Movement stops at the first and last entry. The explorer scrolls to keep some space around the current row and to show the contents of an expanded container. The shortcuts do nothing while you are typing. On a Mac, use **Option** instead of Ctrl if macOS uses Ctrl to switch desktops.
 
 ## Build a syllabus
 
@@ -143,6 +143,8 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 | **Quiz** | Multiple-choice, true/false, and typed-answer questions, with immediate feedback and optional explanations. |
 | **Flashcards** | A deck of cards to review, rating each card Again, Hard, or Got it. |
 | **Exercise** | A task with instructions, an optional reference answer, and criteria for assessing your own work. |
+
+Open **Tools** in the main navigation to see the current tool types. The page lists Common Tools, then Specialised Tools grouped by discipline, then Quiz & Practice Tools. Each tool has a short description and is added or imported inside a challenge. The Modules pages hold the full guides. General has no specialised tools. Web Development includes **Code files**, which is available from Import only.
 
 ## Disciplines
 

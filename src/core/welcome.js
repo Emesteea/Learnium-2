@@ -26,7 +26,7 @@ export { GOOGLE_ICON };
 const base = () => import.meta.env.BASE_URL;
 
 function communityLink() {
-  return location.hash === '#/community' || location.hash.startsWith('#/community/') || location.hash === '#/announcements' || location.hash.startsWith('#/announcements/') || location.hash === '#/modules' || location.hash.startsWith('#/modules/');
+  return location.hash === '#/community' || location.hash.startsWith('#/community/') || location.hash === '#/announcements' || location.hash.startsWith('#/announcements/') || location.hash === '#/modules' || location.hash.startsWith('#/modules/') || location.hash === '#/tools' || location.hash.startsWith('#/tools/');
 }
 
 function enterGuest() {

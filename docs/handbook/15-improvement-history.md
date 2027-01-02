@@ -377,3 +377,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner decided that building mobile first meant redesigning it whenever the rest of the app changed.
 
 **Where it is.** The restored phone and tablet layout, and the stage order in [Handover](16-handover.md#what-to-do-next).
+
+## 2027-01-02 07:23 UTC — Tools catalog
+
+**What changed.** **Tools** is now a main page after **Modules**. On phones and tablets at 860 px and below it is a sixth tab on the bottom bar. The page lists current tool types in Add order: Common Tools, Specialised Tools grouped by discipline, then Quiz & Practice Tools. Each tool has a short description and is added or imported inside a challenge. The Modules pages keep the full guides. General has no specialised tools. Code files appears as an Import-only Web Development tool.
+
+**Why.** The owner asked for a catalog of available tools, so a learner can see what each discipline offers before opening a challenge. Saved entries stay inside their challenges.
+
+**Where it is.** The desktop left rail, the phone and tablet bottom bar, and `#/tools`.

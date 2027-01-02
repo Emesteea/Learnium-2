@@ -102,6 +102,7 @@ The current application includes:
 
 - A dashboard with platform-wide progress and a homepage for challenge management.
 - The four discipline modules listed above.
+- A Tools catalog of the current tool types.
 - One default profile, with the option to create two more.
 - Optional Learnium accounts through Google sign-in, guest use with automatic transfer of guest data on sign-in, and synchronisation of all profiles through one separately connected Google Drive.
 - Storage management for exporting, permanently deleting, and restoring selected challenges.

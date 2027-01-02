@@ -77,6 +77,7 @@ The same file exports:
 
 - `COMMON_TYPES` and `PRACTICE_TYPES`: the shared Common Tools and Quiz & Practice Tools. `TYPES` combines both. Each has `id`, `label`, `plural`, `icon`, and `category`.
 - `syllabusTypes(moduleId, specialised)`: combines the shared groups with a module's Specialised Tools. `isSharedType(id)` and `isPracticeType(id)` identify shared tools.
+- `toolsCatalog()` in `src/core/tools-catalog.js`: current tool types for the Tools page, using Core descriptions for shared tools and each module's specialised types and guide descriptions.
 - `duration(seconds = 0)`: formats durations, including hours, for example `1h 5m`, `5m 3s`, or `3s`.
 
 ```js
