@@ -50,7 +50,7 @@ Before registering a module, confirm that:
 
 `src/core/syllabus/` contains the nested syllabus, the shared tool forms and activities, Excel imports, attachments, and dashboard. Create a syllabus with `createSyllabus(config)` from `src/core/syllabus/features/workspace.js`.
 
-To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Add its AI template example to `SHARED_TOOLS` in `src/core/module-guide/template.js`. Every module then receives it, and the Tools catalog lists it from Core, including how it works and how to use it. To add a Specialised Tool, add it to that module's `types` and its `guide`. The Tools catalog reads those specialised types and the matching Modules guide text. An Import-only type that the Modules page omits still needs a `description` on the type so the catalog can show it. When a tool's behaviour changes, update the Modules guide and the Tools catalog copy in the same change.
+To add a new shared tool, add its definition to `COMMON_TYPES` or `PRACTICE_TYPES` in `src/core/syllabus/utils/index.js` and implement its form, activity, import, and publishing support in `src/core/syllabus/`. Add its AI template example to `SHARED_TOOLS` in `src/core/module-guide/template.js`. Every module then receives it, and the Tools catalog lists it from Core, including how it works and how to use it. To add a Specialised Tool, add it to that module's `types` and its `guide`. The Tools catalog reads those specialised types and the matching Modules guide text. An Import-only type that the Modules page omits still needs a `description` on the type so the catalog can show it. The guide, AI template, and Tools catalog updates required when a tool is created or changed are in [Module guide and AI template](#module-guide-and-ai-template).
 
 The form, activity, preview, and import hooks below run only for the module's Specialised Tools.
 
@@ -117,6 +117,8 @@ The template includes an optional `community` adapter created with `createSyllab
 Each module keeps its guide in `src/modules/<module-id>/guide.js`. Core renders it on the **Modules** page and combines it with the shared AI template in `src/core/module-guide/template.js`.
 
 **Whenever a module or one of its tools is created or changed, update the module's guide in the same change.** This includes the instructions, the tool descriptions, the example data, and the import validation.
+
+**Whenever a tool is created or changed, update the Tools catalog in the same change, including that tool's how-it-works and how-to-use text.** Shared explanations live in `src/core/tools-catalog.js`. A specialised tool also needs the matching Modules guide text, because the catalog reads that guide. A shared tool's catalog text lives in Core, because every module receives that tool.
 
 | Property | Purpose |
 | --- | --- |

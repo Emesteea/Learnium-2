@@ -2,7 +2,7 @@
 
 Read this page before changing Learnium 2. It tells a developer who has not seen the project what the application is, what is finished, what is still only a direction, and how to continue. The rest of the handbook holds the detailed rules. If this page and another handbook page disagree, follow the other page and the owner's latest instruction, then correct whichever document is wrong.
 
-**Last updated:** 2027-01-02 07:45 UTC
+**Last updated:** 2027-01-02 07:52 UTC
 
 ## Keeping this page current
 
@@ -48,7 +48,7 @@ Then read the pages for the area you will change. Module work also needs [Module
 
 **Book Philosophy.** Learnium should feel like an interactive textbook. Teach one idea, show it, let the learner practise it, then revise. Do not place all theory in one area and all practice in another. Nested Items, free ordering, and specialised tools beside lessons exist so this is possible. Learners may still organise material however they want. When changing a tool, ask which part of that cycle it serves, whether it sits beside the explanation, and whether the learner can move on cleanly. AI templates must keep asking for this mixed order.
 
-**Flexible syllabus.** Every module uses the shared syllabus. **Add** and **Import** exist at the challenge root and inside every Item. Menus show Common Tools, then Specialised Tools, then Quiz & Practice Tools. General has no Specialised Tools. Build a new module from [`templates/module/`](../../templates/module/). Do not copy or alter shared tools inside a module. When a module or tool changes, update that module's `guide.js` in the same change.
+**Flexible syllabus.** Every module uses the shared syllabus. **Add** and **Import** exist at the challenge root and inside every Item. Menus show Common Tools, then Specialised Tools, then Quiz & Practice Tools. General has no Specialised Tools. Build a new module from [`templates/module/`](../../templates/module/). Do not copy or alter shared tools inside a module. When a module or tool is created or changed, update the Modules guide, the AI template, and the Tools catalog in the same change, including the tool's how-it-works and how-to-use text. The canonical rule is in [Module guide and AI template](11-module-development.md#module-guide-and-ai-template).
 
 **Learner control.** The learner owns the curriculum and the completion marks. Practice results are stored separately from completion.
 

@@ -544,3 +544,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #57](https://github.com/Emesteea/Learnium-2/pull/57) for the Tools catalog order, guides, and group tabs.
 - **References:** Branch `cursor/tools-catalog-details-23bf`.
+
+## 2027-01-02 — Require Tools catalog updates with tool changes
+
+- **Changes:** Whenever a tool is created or changed, `AGENTS.md` and the handbook now require updating the Tools catalog in the same change, including that tool's how-it-works and how-to-use text. The Modules guide and AI template requirement remains. This is a documentation rule correction. Product behaviour is unchanged.
+- **Decisions and reasons:** The owner asked for the catalog update rule on the same pull request as the catalog guides. The canonical handbook place is the existing Module guide and AI template section, which already owns the same-change guide rule. `AGENTS.md` states the essential rule and links there. Pages that already restated the guide rule now include the catalog requirement and point at that section.
+- **Alternatives considered:** Adding the catalog rule only to `AGENTS.md`, and repeating the full rule on architecture, user guide, and shared-utilities pages.
+- **Techniques:** Extended the existing same-change sentences in `AGENTS.md`, [Module development](11-module-development.md#module-guide-and-ai-template), [Design and modules](05-design-and-modules.md#module-rules), the [handover](16-handover.md), and [`templates/module/README.md`](../../templates/module/README.md).
+- **Verification:** `npm test` and `npm run build`.
+- **References:** [Pull request #57](https://github.com/Emesteea/Learnium-2/pull/57), branch `cursor/tools-catalog-details-23bf`.

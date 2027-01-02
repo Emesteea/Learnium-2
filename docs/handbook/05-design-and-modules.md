@@ -222,7 +222,7 @@ Copy [`templates/module/`](../../templates/module/) and follow the steps in [Mod
 
 - Modules must not import other modules. Move functionality needed by several modules into Core.
 - Follow the [tool group](#tool-groups) rules and the [module consistency checklist](11-module-development.md#consistency-checklist).
-- Keep the module's [guide and AI template](11-module-development.md#module-guide-and-ai-template) up to date in the same change as any module or tool update.
+- Keep the module's [guide and AI template](11-module-development.md#module-guide-and-ai-template) up to date in the same change as any module or tool update. In that same change, update the Tools catalog, including the tool's how-it-works and how-to-use text, as described on that page.
 - Keep discipline-specific logic out of Core unless it is genuinely shared.
 - Store all persistent data through Core. Do not create separate databases, backup systems, or synchronisation for a module.
 - Keep each challenge's data separate from other challenges.
