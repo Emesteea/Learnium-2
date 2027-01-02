@@ -144,7 +144,7 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 | **Flashcards** | A deck of cards to review, rating each card Again, Hard, or Got it. |
 | **Exercise** | A task with instructions, an optional reference answer, and criteria for assessing your own work. |
 
-Open **Tools** in the main navigation to see the current tool types. The page lists Common Tools, then Specialised Tools grouped by discipline, then Quiz & Practice Tools. Each tool has a short description and is added or imported inside a challenge. The Modules pages hold the full guides. General has no specialised tools. Web Development includes **Code files**, which is available from Import only.
+Open **Tools** in the main navigation to see the current tool types. The page has three tabs, in this order: Common Tools, Quiz & Practice Tools, and Specialised Tools. Open one tab to see that group without scrolling past the others. Specialised Tools are grouped by discipline. This catalog order is separate from the Add and Import menus, which still show Common Tools, then Specialised Tools, then Quiz & Practice Tools. Each tool explains how it works and how to use it, using the Modules guide text and the matching instructions already in this guide. Each tool is added or imported inside a challenge. General has no specialised tools. Web Development includes **Code files**, which is available from Import only.
 
 ## Disciplines
 

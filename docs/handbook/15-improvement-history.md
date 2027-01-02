@@ -385,3 +385,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner asked for a catalog of available tools, so a learner can see what each discipline offers before opening a challenge. Saved entries stay inside their challenges.
 
 **Where it is.** The desktop left rail, the phone and tablet bottom bar, and `#/tools`.
+
+## 2027-01-02 07:40 UTC — Tools catalog order, guides, and group tabs
+
+**What changed.** The Tools page now opens one group at a time. The tabs are Common Tools, Quiz & Practice Tools, then Specialised Tools grouped by discipline. Each tool explains how it works and how to use it, and still says that it is added or imported inside a challenge. Shared tools themselves are unchanged.
+
+**Why.** The owner asked for this catalog order and for enough detail that a learner can understand each tool before opening a challenge. Separate tabs keep one group in view without scrolling past the others.
+
+**Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups.

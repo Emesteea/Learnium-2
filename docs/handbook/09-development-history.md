@@ -530,3 +530,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `src/core/tools-catalog.js` builds the catalog from Core shared types and each registered module's `types` and guide. `#/tools` loads only when opened, in the same way as Modules. Chess, Web Development, and Rubik's Cube now export `types` on the module.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop, 920 px, 860 px, 861 px, 390 px, and 320 px, including the bottom bar, Modules, My challenges, Community, Announcements, Dashboard, reload of `#/tools`, and a Modules guide link from the catalog.
 - **References:** [Pull request #56](https://github.com/Emesteea/Learnium-2/pull/56), branch `cursor/tools-catalog-23bf`.
+
+## 2027-01-02 — Tools catalog order, guides, and group tabs
+
+- **Changes:** The Tools page now shows one group at a time, in this order: Common Tools, Quiz & Practice Tools, then Specialised Tools grouped by discipline. Each tool explains how it works and how to use it. The note that a tool is added or imported inside a challenge remains. Shared tool implementations are unchanged. Add and Import menus keep their own order.
+- **Decisions and reasons:** The owner asked for the catalog order, detailed instructions from the existing Modules guide text, and separate tabs so a learner can open one group without scrolling past the others. Catalog copy starts from the Modules guide descriptions and adds only instructions already written in those guides, the user guide, module READMEs, or the tool itself.
+- **Alternatives considered:** Keeping all three groups on one long page, and rewriting tool behaviour that the app does not already document.
+- **Techniques:** `src/core/tools-catalog.js` stores the shared explanations and extra specialised sentences. The page tabs use the existing `challenge-tab` controls. `#/tools` opens Common Tools. `#/tools/practice` and `#/tools/specialised` open the other groups.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop, 390 px, and 320 px, including the three tabs, the detailed tool text, the added-inside-challenge note, a Modules guide link, and the unchanged Add menu order.
+- **References:** Branch `cursor/tools-catalog-details-23bf`.
