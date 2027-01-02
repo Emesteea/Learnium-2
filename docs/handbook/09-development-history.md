@@ -637,3 +637,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #63](https://github.com/Emesteea/Learnium-2/pull/63) for the Note and Lesson writing and reading tools.
 - **References:** Branch `cursor/note-lesson-reading-tools-57be`.
+
+## 2027-01-02 — Remove top Previous and Next from Note and Lesson
+
+- **Changes:** A Note no longer shows Previous, a page count, or Next. A Lesson keeps Previous and Next only in the bottom bar of the right panel. The earlier title-bar controls above the note or lesson are gone. Other activity types keep their sibling Previous and Next.
+- **Decisions and reasons:** The owner asked for Lesson Previous and Next in the fixed bottom bar, and the desktop screenshots still showed Previous, a page count, and Next above the content. A Note has one page, so those controls do not belong on a Note at all.
+- **Alternatives considered:** Leaving the title-bar sibling controls in place because they move between syllabus entries rather than lesson pages.
+- **Techniques:** `renderActivity()` in `src/core/syllabus/features/workspace.js` omits the title-bar sibling navigation for notes and lessons, and binds those buttons only when they are present.
+- **Verification:** `npm test` and `npm run build`. Desktop and phone checks that a Note shows no Previous or Next, and that a Lesson shows Previous and Next only in the bottom bar.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`. Pull request #63.

@@ -1159,8 +1159,11 @@ function renderActivity() {
   else if (custom?.append) content += custom.append;
   const wide = Boolean(custom?.wide);
   const readingSide = ['lesson', 'note'].includes(e.type);
+  const siblingNav = readingSide
+    ? ''
+    : `<div class="activity-sibling-nav"><button data-prev ${idx <= 0 ? 'disabled' : ''}>← Previous</button><span>${idx + 1} / ${siblings.length}</span><button data-next ${idx >= siblings.length - 1 ? 'disabled' : ''}>Next →</button></div>`;
   renderPage(
-    `<section class="contents-page activity-page general-learning${wide ? ' syllabus-wide-activity' : ''}"><div class="activity-topline sticky-row"><div class="activity-topline-start"><button type="button" class="back-link" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>${pathTo(e.id)}<div class="activity-top-actions"><button class="button ${e.completed ? 'button-complete' : 'button-quiet'} button-small" data-toggle>${e.completed ? '✓ Completed' : 'Mark complete'}</button><button class="icon-button" data-edit-activity title="Edit" aria-label="Edit">✎</button><button class="icon-button danger-icon" data-delete-activity title="Delete" aria-label="Delete">⌫</button></div></div><div class="activity-titlebar"><div class="activity-title-copy"><div class="eyebrow">${meta(e.type).label}</div><h1>${esc(e.title)}</h1></div><div class="activity-sibling-nav"><button data-prev ${idx <= 0 ? 'disabled' : ''}>← Previous</button><span>${idx + 1} / ${siblings.length}</span><button data-next ${idx >= siblings.length - 1 ? 'disabled' : ''}>Next →</button></div></div><div class="general-activity-layout"><div class="general-workspace">${content}</div>${wide ? '' : `<aside class="general-sidepanel${readingSide ? ' reading-sidepanel' : ''}">${readingSide ? activitySide(e, run, sessions, latest, best) : `<h2>${run ? (run.review ? 'Result' : `${run.kind === 'quiz' ? 'Quiz' : run.kind === 'flashcards' ? 'Flashcards' : 'Exercise'} in progress`) : meta(e.type).label}</h2>${activitySide(e, run, sessions, latest, best)}`}</aside>`}</div></section>`,
+    `<section class="contents-page activity-page general-learning${wide ? ' syllabus-wide-activity' : ''}"><div class="activity-topline sticky-row"><div class="activity-topline-start"><button type="button" class="back-link" data-back aria-label="Back">←<span class="back-label"> Back</span></button>${contentsButton()}</div>${pathTo(e.id)}<div class="activity-top-actions"><button class="button ${e.completed ? 'button-complete' : 'button-quiet'} button-small" data-toggle>${e.completed ? '✓ Completed' : 'Mark complete'}</button><button class="icon-button" data-edit-activity title="Edit" aria-label="Edit">✎</button><button class="icon-button danger-icon" data-delete-activity title="Delete" aria-label="Delete">⌫</button></div></div><div class="activity-titlebar"><div class="activity-title-copy"><div class="eyebrow">${meta(e.type).label}</div><h1>${esc(e.title)}</h1></div>${siblingNav}</div><div class="general-activity-layout"><div class="general-workspace">${content}</div>${wide ? '' : `<aside class="general-sidepanel${readingSide ? ' reading-sidepanel' : ''}">${readingSide ? activitySide(e, run, sessions, latest, best) : `<h2>${run ? (run.review ? 'Result' : `${run.kind === 'quiz' ? 'Quiz' : run.kind === 'flashcards' ? 'Flashcards' : 'Exercise'} in progress`) : meta(e.type).label}</h2>${activitySide(e, run, sessions, latest, best)}`}</aside>`}</div></section>`,
   );
   appRoot.querySelector('[data-back]').onclick = async () => {
     if (extensionLeave && (await extensionLeave()) === false) return;
@@ -1194,8 +1197,10 @@ function renderActivity() {
     if (extensionLeave && (await extensionLeave()) === false) return;
     deleteEntry(e.id);
   };
-  appRoot.querySelector('[data-prev]').onclick = () => navigateActivity(siblings[idx - 1]);
-  appRoot.querySelector('[data-next]').onclick = () => navigateActivity(siblings[idx + 1]);
+  const previous = appRoot.querySelector('[data-prev]');
+  const next = appRoot.querySelector('[data-next]');
+  if (previous) previous.onclick = () => navigateActivity(siblings[idx - 1]);
+  if (next) next.onclick = () => navigateActivity(siblings[idx + 1]);
   bindActivity(e, run);
   if (custom?.mount) {
     const cleanup = custom.mount(appRoot.querySelector('.general-workspace'), api);
