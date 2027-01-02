@@ -30,29 +30,29 @@ const SHARED_EXPLAIN = {
   note: {
     how: [
       'A short formatted note for reminders and quick reference.',
-      'A Note stays one scrollable page. Edit mode is for writing: formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, and find and replace. After you save, reading mode can highlight a word or passage, add a short comment, and find text.',
+      'A Note stays one scrollable page. The edit mode options bar writes formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, find and replace, and a copy of the page. After you save, the reading mode options bar can highlight from a dropdown, add a short comment, find text, copy the page, and save or discard those reading changes.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Note.',
       'Add Lessons and Notes inside each topic.',
-      'Write the note with the formatting toolbar. You can insert a link or an image, paste a table from Word or Excel, set paragraph alignment, and use two columns.',
-      'Choose Code to turn the selection into a code block, or choose Code first and type in the block. Choose Code again to leave the block. Use Find to replace text while editing.',
-      'After you save, select a word or passage to highlight it or add a short comment. Those reading changes stay until you choose Save changes or Discard. A Note has one page, so it shows no Previous and Next, including no page count. Its bottom bar has Save changes and Discard.',
+      'Write the note with the edit mode options bar. You can insert a link or an image, paste a table from Word or Excel, set paragraph alignment, and use two columns. The options bar stays above the content while you write.',
+      'Choose Code to turn the selection into a code block, or choose Code first and type in the block. Choose Code again to leave the block. Each code block has its own copy control, and the code text is green. Use Find to replace text while editing. Copy on the options bar copies the whole page.',
+      'After you save, use the reading mode options bar. Choose a colour from Highlight, or add a short comment. A comment appears as a small icon above the selected word. Click the icon to read it, click elsewhere or scroll to hide it, and use the lock on the comment plate to keep it open. Those reading changes stay until you choose the Save or Discard icons on that options bar. A Note has one page, so it shows no Previous and Next, including no page count.',
       'Open the note and choose Mark as studied when you have finished with it.',
     ],
   },
   lesson: {
     how: [
       'Formatted learning material to read and study.',
-      'A Lesson can hold several scrollable pages inside one lesson. Pages are parts of that lesson, not separate syllabus entries. Edit mode is for writing: formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, heading levels, heading numbering, and find and replace. After you save, reading mode can highlight, comment, and find text.',
+      'A Lesson can hold several scrollable pages inside one lesson. Pages are parts of that lesson, not separate syllabus entries. The edit mode options bar writes formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, heading levels, heading numbering, page numbering, find and replace, and a copy of the page. After you save, the reading mode options bar can highlight from a dropdown, comment, find, copy, and save or discard reading changes. Previous and Next stay in the control bar.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Lesson.',
       'Add Lessons inside each topic.',
       'Keep each lesson focused on one idea. Add pages when the lesson needs more than one scrollable page. Existing single-page lessons keep working.',
-      'Use heading levels and choose numbering: none, 1, 1.1, or A. Write the lesson in edit mode, including tables, images, colour, fonts, and find and replace.',
-      'Study the lesson page by page with Previous and Next in the bar at the bottom of the right panel. Those controls are not repeated above the lesson. The table of contents scrolls above that bar. On a phone, open Contents.',
-      'After you save the lesson, select a word or passage to highlight it or add a short comment. Those reading changes stay until you choose Save changes or Discard.',
+      'Use heading levels and choose heading numbering and page numbering: none, 1, 1.1, or A. Page titles in the table of contents show that numbering. Write the lesson with the edit mode options bar, including tables, images, colour, fonts, find and replace, and copy.',
+      'Study the lesson page by page with Previous and Next in the control bar at the bottom of the right panel. Those controls are not repeated above the lesson. The table of contents scrolls above that bar. On a phone, open Contents.',
+      'After you save the lesson, use the reading mode options bar to highlight from the dropdown or add a short comment. Each comment sits as a small icon above the selected word. Those reading changes stay until you choose the Save or Discard icons. Copy on the options bar copies the current page, and each code block has its own copy control.',
       'Study this lesson and mark it complete when ready.',
     ],
   },

@@ -59,7 +59,7 @@ export const cubeGuide = {
     'Add an Interactive Cube to demonstrate moves and Algorithms for the sequences you want to learn.',
     'Add Cube Exercises to practise performing moves or recognising cases.',
     'Use a Solve Timer to record your solves and follow your times.',
-    'Add Lessons and Notes for the steps you are learning. A Note is one quick page. A Lesson can have several pages, headings, and a table of contents. Write in edit mode, then highlight or comment while reading.',
+    'Add Lessons and Notes for the steps you are learning. A Note is one quick page. A Lesson can have several pages, headings, page numbering, and a table of contents whose titles show numbering. Write with the edit mode options bar, then use the reading mode options bar to highlight, comment, copy, and save or discard.',
   ],
   tips: [
     'Write moves in standard cube notation, such as R, U\', and F2.',

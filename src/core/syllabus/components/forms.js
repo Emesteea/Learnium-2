@@ -2,6 +2,7 @@ import { cleanHtml, esc } from '../utils/index.js';
 import { closeDialog, openDialog } from './ui.js';
 import { bindReadingEditor, lessonPayloadFromPages, readingFormMarkup } from './reading-editor.js';
 import { readingHasBody } from '../reading.js';
+import { stripReadingChrome } from '../reading-chrome.js';
 
 function field(label, name, value = '', required = false, placeholder = '') {
   return `<label class="field"><span>${esc(label)}${required ? ' *' : ''}</span><input name="${name}" value="${esc(value)}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}"></label>`;
@@ -105,12 +106,14 @@ export function openEntryForm(type, existing, parentTitle, onSave) {
       if (type === 'item') payload.description = text(form, 'description');
       if (type === 'note') {
         const editor = body.querySelector('[data-rich-editor]');
-        const content = cleanHtml(editor.innerHTML);
+        const clone = editor.cloneNode(true);
+        stripReadingChrome(clone);
+        const content = cleanHtml(clone.innerHTML);
         if (!readingHasBody(content)) throw new Error('Add text or an image to the content.');
         payload.content = content;
       }
       if (type === 'lesson') {
-        Object.assign(payload, lessonPayloadFromPages(readingEditor.readPages(), readingEditor.numbering()));
+        Object.assign(payload, lessonPayloadFromPages(readingEditor.readPages(), readingEditor.numbering(), readingEditor.pageNumbering()));
       }
       if (type === 'quiz') {
         payload.instructions = text(form, 'instructions');

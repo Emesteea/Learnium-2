@@ -1,7 +1,7 @@
 import { COMMON_TYPES, PRACTICE_TYPES } from '../syllabus/utils/index.js';
 import { isOutline, preferenceLines, resolveChoice } from './preferences.js';
 import { bool, choice, each, fail, isObject, list, richText, str, strings } from './fields.js';
-import { headingNumberingOf } from '../syllabus/reading.js';
+import { headingNumberingOf, pageNumberingOf } from '../syllabus/reading.js';
 
 export const EXPORT_FORMAT = 'chess-notebook-backup';
 export const EXPORT_VERSION = 1;
@@ -20,6 +20,10 @@ function lessonReading(entry) {
   if (entry.headingNumbering != null && entry.headingNumbering !== '' && !['none', '1', '1.1', 'A', 'a'].includes(String(entry.headingNumbering))) {
     fail('"headingNumbering" must be "none", "1", "1.1", or "A".');
   }
+  if (entry.pageNumbering != null && entry.pageNumbering !== '' && !['none', '1', '1.1', 'A', 'a'].includes(String(entry.pageNumbering))) {
+    fail('"pageNumbering" must be "none", "1", "1.1", or "A".');
+  }
+  const pageNumbering = pageNumberingOf(entry.pageNumbering);
   let pages;
   if (entry.pages != null) {
     pages = each(list(entry, 'pages', { required: true }), 'pages', (page) => {
@@ -36,6 +40,7 @@ function lessonReading(entry) {
   const result = { content };
   if (pages?.length > 1) result.pages = pages.map((page, index) => ({ title: page.title || `Page ${index + 1}`, content: page.content }));
   if (numbering !== 'none') result.headingNumbering = numbering;
+  if (pageNumbering !== '1') result.pageNumbering = pageNumbering;
   return result;
 }
 
@@ -71,16 +76,17 @@ export const SHARED_TOOLS = {
   },
   note: {
     description: 'A short formatted note for reminders and quick reference.',
-    rules: `${RICH_RULES} A Note is one page. Write the note in edit mode. After it is saved, the learner can highlight, comment, and find text while reading.`,
+    rules: `${RICH_RULES} A Note is one page. Write the note with the edit mode options bar. After it is saved, the reading mode options bar can highlight from a dropdown, comment, find, copy the page, and save or discard reading changes.`,
     example: { title: 'Key reminder', content: '<p>Review the main idea of this topic once more tomorrow, then try the practice without looking back at the lesson.</p>' },
     normalize: reading,
   },
   lesson: {
     description: 'Formatted learning material to read and study.',
-    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries. Write the lesson in edit mode. After it is saved, the learner can highlight, comment, and find text while reading.`,
+    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Optional "pageNumbering" is "none", "1", "1.1", or "A", and defaults to "1" so table of contents titles show numbering. Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries. Write the lesson with the edit mode options bar. After it is saved, the reading mode options bar can highlight from a dropdown, comment, find, copy the page, and save or discard reading changes. Previous and Next stay in the control bar.`,
     example: {
       title: 'Introduction',
       headingNumbering: '1.1',
+      pageNumbering: '1',
       pages: [
         { title: 'What you will learn', content: '<h2>What you will learn</h2><p>Explain the main idea in a few clear sentences, including why it matters.</p><h3>Key points</h3><ul><li>First point, with a short explanation.</li><li>Second point, with a short explanation.</li></ul>' },
         { title: 'Example', content: '<h2>Example</h2><p>Show one worked example and say what the learner should notice.</p><pre><code>short example</code></pre>' },

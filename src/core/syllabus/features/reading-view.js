@@ -8,25 +8,38 @@ import {
   selectMatch,
 } from '../components/reading-editor.js';
 import {
-  HIGHLIGHT_COLOURS,
   headingNumberingOf,
   headingPrefixes,
   headingsIn,
   lessonPages,
   lessonToc,
+  pageNumberingOf,
+  pageTitlePrefix,
 } from '../reading.js';
+import {
+  bindReadingChrome,
+  copyText,
+  decorateReadingSurface,
+  highlightDropdownMarkup,
+  pagePlainText,
+  refreshReadingSurface,
+  stripReadingChrome,
+} from '../reading-chrome.js';
 
-const COLOUR_LABELS = { yellow: 'Yellow', green: 'Green', pink: 'Pink', blue: 'Blue' };
-
-export function studyToolbarMarkup() {
-  return `<div class="editor-toolbar study-toolbar" role="toolbar" aria-label="Highlight and comment">
-    <span class="toolbar-group" role="group" aria-label="Highlight">${HIGHLIGHT_COLOURS.map((colour) => `<button type="button" class="highlight-swatch highlight-${colour}" data-highlight="${colour}" title="Highlight ${COLOUR_LABELS[colour]}" aria-label="Highlight ${COLOUR_LABELS[colour]}"></button>`).join('')}<button type="button" data-clear-highlight>Clear</button></span>
+export function studyToolbarMarkup(dirty = false) {
+  return `<div class="reading-options-stack">
+  <div class="editor-toolbar study-toolbar reading-options-bar" role="toolbar" aria-label="Reading mode options bar">
+    ${highlightDropdownMarkup()}
     <button type="button" data-add-comment>Comment</button>
     <button type="button" data-find-toggle>Find</button>
+    <button type="button" class="icon-button reading-copy-page" data-copy-page title="Copy page" aria-label="Copy page">⧉</button>
+    <button type="button" class="icon-button reading-save-icon" data-reading-save title="Save changes" aria-label="Save changes" ${dirty ? '' : 'disabled'}>✓</button>
+    <button type="button" class="icon-button reading-discard-icon" data-reading-discard title="Discard" aria-label="Discard" ${dirty ? '' : 'disabled'}>↺</button>
   </div>
   <div class="reading-find-bar" data-find-bar hidden>
     <input data-find-query placeholder="Find" aria-label="Find">
     <button type="button" data-find-next>Next</button>
+  </div>
   </div>`;
 }
 
@@ -54,19 +67,27 @@ export function readingArticleMarkup(entry, state) {
   const index = lesson ? pageIndexOf(state, entry) : 0;
   const page = pages[index];
   const numbering = lesson ? headingNumberingOf(entry.headingNumbering) : 'none';
+  const pageNumbering = lesson ? pageNumberingOf(entry.pageNumbering) : 'none';
+  const pagePrefix = lesson ? pageTitlePrefix(index, pageNumbering) : '';
   const multi = lesson && pages.length > 1;
+  const dirty = state.readingDraft?.entryId === entry.id && state.readingDraft.dirty;
   return `<article class="note-reading ${lesson ? 'is-lesson' : 'is-quick-note'}" data-reading="${esc(entry.type)}">
-    ${studyToolbarMarkup()}
-    ${multi ? `<p class="lesson-page-label">${esc(page.title)} · Page ${index + 1} of ${pages.length}</p>` : ''}
-    ${lesson ? `<button type="button" class="button button-secondary button-small lesson-contents-button" data-lesson-contents>Contents</button>` : ''}
-    <div class="rich-content" data-reading-body data-numbering="${esc(numbering)}">${cleanHtml(pageContent(entry, state, index))}</div>
+    ${studyToolbarMarkup(dirty)}
+    <div class="reading-scroll">
+      ${multi ? `<p class="lesson-page-label">${pagePrefix ? `${esc(pagePrefix)} ` : ''}${esc(page.title)} · Page ${index + 1} of ${pages.length}</p>` : ''}
+      ${lesson ? `<button type="button" class="button button-secondary button-small lesson-contents-button" data-lesson-contents>Contents</button>` : ''}
+      <div class="rich-content" data-reading-body data-numbering="${esc(numbering)}">${cleanHtml(pageContent(entry, state, index))}</div>
+    </div>
+    ${multi ? `<div class="reading-control-bar lesson-article-bar" data-reading-bar aria-label="Control bar">
+      <div class="lesson-page-nav"><button type="button" class="button button-secondary" data-lesson-prev ${index <= 0 ? 'disabled' : ''}>← Previous</button><span>${index + 1} / ${pages.length}</span><button type="button" class="button button-secondary" data-lesson-next ${index >= pages.length - 1 ? 'disabled' : ''}>Next →</button></div>
+    </div>` : ''}
   </article>`;
 }
 
 export function lessonTocMarkup(entry, { heading = true } = {}) {
   const toc = lessonToc(entry);
   if (!toc.length) return '';
-  return `<nav class="lesson-toc" aria-label="Lesson contents">${heading ? '<h3>Contents</h3>' : ''}<ul>${toc.map((page) => `<li><button type="button" data-toc-page="${page.pageIndex}">${esc(page.title)}</button>${page.headings.length ? `<ul>${page.headings.map((item) => `<li class="toc-level-${item.level}"><button type="button" data-toc-page="${page.pageIndex}" data-toc-heading="${esc(item.id)}">${item.prefix ? `<span class="heading-number">${esc(item.prefix)}</span> ` : ''}${esc(item.text)}</button></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul></nav>`;
+  return `<nav class="lesson-toc" aria-label="Lesson contents">${heading ? '<h3>Contents</h3>' : ''}<ul>${toc.map((page) => `<li><button type="button" data-toc-page="${page.pageIndex}">${page.prefix ? `<span class="heading-number">${esc(page.prefix)}</span> ` : ''}${esc(page.title)}</button>${page.headings.length ? `<ul>${page.headings.map((item) => `<li class="toc-level-${item.level}"><button type="button" data-toc-page="${page.pageIndex}" data-toc-heading="${esc(item.id)}">${item.prefix ? `<span class="heading-number">${esc(item.prefix)}</span> ` : ''}${esc(item.text)}</button></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul></nav>`;
 }
 
 export function noteTocMarkup(entry) {
@@ -80,7 +101,6 @@ export function readingSideMarkup(entry, state) {
   const pages = lesson ? lessonPages(entry) : [];
   const index = lesson ? pageIndexOf(state, entry) : 0;
   const multi = lesson && pages.length > 1;
-  const dirty = state.readingDraft?.entryId === entry.id && state.readingDraft.dirty;
   return `<div class="reading-side">
     <div class="reading-side-scroll">
       <h2>${lesson ? 'Lesson' : 'Note'}</h2>
@@ -88,13 +108,9 @@ export function readingSideMarkup(entry, state) {
       ${entry.completed ? '<span class="challenge-completed-badge">✓ Completed</span>' : '<button class="button button-primary" data-mark-read>Mark as studied</button>'}
       ${lesson ? lessonTocMarkup(entry) : noteTocMarkup(entry)}
     </div>
-    <div class="reading-control-bar" data-reading-bar>
-      ${multi ? `<div class="lesson-page-nav"><button type="button" class="button button-secondary" data-lesson-prev ${index <= 0 ? 'disabled' : ''}>← Previous</button><span>${index + 1} / ${pages.length}</span><button type="button" class="button button-secondary" data-lesson-next ${index >= pages.length - 1 ? 'disabled' : ''}>Next →</button></div>` : ''}
-      <div class="reading-save-actions">
-        <button type="button" class="button button-primary button-small" data-reading-save ${dirty ? '' : 'disabled'}>Save changes</button>
-        <button type="button" class="button button-quiet button-small" data-reading-discard ${dirty ? '' : 'disabled'}>Discard</button>
-      </div>
-    </div>
+    ${multi ? `<div class="reading-control-bar" data-reading-bar aria-label="Control bar">
+      <div class="lesson-page-nav"><button type="button" class="button button-secondary" data-lesson-prev ${index <= 0 ? 'disabled' : ''}>← Previous</button><span>${index + 1} / ${pages.length}</span><button type="button" class="button button-secondary" data-lesson-next ${index >= pages.length - 1 ? 'disabled' : ''}>Next →</button></div>
+    </div>` : ''}
   </div>`;
 }
 
@@ -124,9 +140,7 @@ function readingHtml(root) {
   const body = root.querySelector('[data-reading-body]');
   if (!body) return '';
   const clone = body.cloneNode(true);
-  clone.querySelectorAll('.heading-number').forEach((node) => node.remove());
-  clone.querySelectorAll('h2, h3, h4').forEach((heading) => heading.removeAttribute('id'));
-  clone.querySelectorAll('mark.reading-find').forEach((mark) => mark.replaceWith(...mark.childNodes));
+  stripReadingChrome(clone);
   return cleanHtml(clone.innerHTML);
 }
 
@@ -156,6 +170,8 @@ export function bindReadingView(root, entry, state, { save, rerender }) {
   const pageIndex = entry.type === 'lesson' ? pageIndexOf(state, entry) : 0;
   if (entry.type === 'lesson') decorateLessonHeadings(root, entry, pageIndex);
   else decorateNoteHeadings(root);
+  decorateReadingSurface(body);
+  const releaseChrome = bindReadingChrome(body, { scrollRoot: root.querySelector('.reading-scroll') || root.querySelector('.general-workspace') || body });
 
   const rememberDraft = () => {
     const html = readingHtml(root);
@@ -188,18 +204,33 @@ export function bindReadingView(root, entry, state, { save, rerender }) {
 
   const markDirty = () => rememberDraft();
 
-  root.querySelectorAll('[data-highlight]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      if (applyHighlight(body, btn.dataset.highlight)) markDirty();
-    }),
-  );
-  root.querySelector('[data-clear-highlight]')?.addEventListener('click', () => {
-    if (clearHighlight(body)) markDirty();
+  let savedHighlightRange = null;
+  root.querySelector('[data-highlight-select]')?.addEventListener('mousedown', () => {
+    const selection = window.getSelection();
+    savedHighlightRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  });
+  root.querySelector('[data-highlight-select]')?.addEventListener('change', (event) => {
+    const value = event.target.value;
+    event.target.value = '';
+    if (!value) return;
+    if (savedHighlightRange) {
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(savedHighlightRange);
+    }
+    if (value === 'clear') {
+      if (clearHighlight(body)) markDirty();
+    } else if (applyHighlight(body, value)) markDirty();
+    refreshReadingSurface(body);
   });
   root.querySelector('[data-add-comment]')?.addEventListener('click', () => {
     const comment = window.prompt('Short comment for this word or passage', '');
     if (comment == null) return;
     if (applyComment(body, comment)) markDirty();
+    refreshReadingSurface(body);
+  });
+  root.querySelector('[data-copy-page]')?.addEventListener('click', () => {
+    copyText(pagePlainText(body), 'Page copied.');
   });
 
   root.querySelector('[data-reading-save]')?.addEventListener('click', async () => {
@@ -218,8 +249,8 @@ export function bindReadingView(root, entry, state, { save, rerender }) {
     rerender();
   };
 
-  root.querySelector('[data-lesson-prev]')?.addEventListener('click', () => goTo(pageIndex - 1));
-  root.querySelector('[data-lesson-next]')?.addEventListener('click', () => goTo(pageIndex + 1));
+  root.querySelectorAll('[data-lesson-prev]').forEach((btn) => btn.addEventListener('click', () => goTo(pageIndex - 1)));
+  root.querySelectorAll('[data-lesson-next]').forEach((btn) => btn.addEventListener('click', () => goTo(pageIndex + 1)));
 
   const bindToc = (scope) => {
     scope.querySelectorAll('[data-toc-page]').forEach((btn) =>
@@ -269,11 +300,15 @@ export function bindReadingView(root, entry, state, { save, rerender }) {
 
   return async () => {
     rememberDraft();
-    if (!state.readingDraft?.dirty) return true;
+    if (!state.readingDraft?.dirty) {
+      releaseChrome();
+      return true;
+    }
     const choice = await askToSave();
     if (choice === 'keep') return false;
     if (choice === 'save') await persist();
     else state.readingDraft = null;
+    releaseChrome();
     return true;
   };
 }

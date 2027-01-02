@@ -137,7 +137,8 @@ export function sanitizeRichText(html = "") {
   const imageWidths = new Set(["25", "50", "75", "100"]);
   const imageAlignments = new Set(["left", "center", "right"]);
 
-  const flattenCode = (pre) => {
+    const flattenCode = (pre) => {
+    pre.querySelectorAll("button, .code-copy-button, .reading-comment-icon, .reading-comment-plate").forEach((node) => node.remove());
     const walker = doc.createTreeWalker(pre, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     const parts = [];
     let node = walker.nextNode();
@@ -161,6 +162,14 @@ export function sanitizeRichText(html = "") {
   const cleanNode = (node) => {
     [...node.childNodes].forEach((child) => {
       if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.classList?.contains("reading-comment-icon") || child.classList?.contains("reading-comment-plate") || child.classList?.contains("code-copy-button") || child.classList?.contains("heading-number")) {
+          child.remove();
+          return;
+        }
+        if (child.classList?.contains("reading-comment-host")) {
+          child.replaceWith(...child.childNodes);
+          return;
+        }
         if (!allowed.has(child.tagName)) {
           child.replaceWith(...child.childNodes);
           return;

@@ -127,7 +127,7 @@ export const chessGuide = {
     'Open an Item and add a Puzzle, Line, Diagram, or Game. Enter positions in FEN and moves in PGN.',
     'Use Import to bring in existing chess material in bulk.',
     'Open an entry to solve, replay, or analyse it on the board, and mark it complete when you finish.',
-    'Add Lessons and Notes for reminders and study. A Note is one quick page. A Lesson can have several pages, headings, and a table of contents. Write in edit mode, then highlight or comment while reading.',
+    'Add Lessons and Notes for reminders and study. A Note is one quick page. A Lesson can have several pages, headings, page numbering, and a table of contents whose titles show numbering. Write with the edit mode options bar, then use the reading mode options bar to highlight, comment, copy, and save or discard.',
   ],
   tips: [
     'Check that the side to solve in a puzzle matches the side to move in its FEN.',
