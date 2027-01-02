@@ -77,7 +77,7 @@ The same file exports:
 
 - `COMMON_TYPES` and `PRACTICE_TYPES`: the shared Common Tools and Quiz & Practice Tools. `TYPES` combines both. Each has `id`, `label`, `plural`, `icon`, and `category`.
 - `syllabusTypes(moduleId, specialised)`: combines the shared groups with a module's Specialised Tools. `isSharedType(id)` and `isPracticeType(id)` identify shared tools.
-- `toolsCatalog()` in `src/core/tools-catalog.js`: current tool types for the Tools page, using Core explanations for shared tools and each module's specialised types and guide descriptions. The page shows one tab at a time, in the order Common Tools, Quiz & Practice Tools, then Specialised Tools. Specialised Tools start as a list of modules; expanding a module shows that module's tools. Search, filters, sorting, and views work like the Modules page. Each tool starts collapsed with a short description and expands to the full how-it-works and how-to-use text.
+- `toolsCatalog()` in `src/core/tools-catalog.js`: current tool types for the Tools page, using Core explanations for shared tools and each module's specialised types and guide descriptions. The page shows one tab at a time, in the order Common Tools, Quiz & Practice Tools, then Specialised Tools. Specialised Tools start as a list of modules; expanding a module shows that module's tools. Search, filters, sorting, and views work like the Modules page. Each tool starts collapsed with a short description and expands to the full how-it-works and how-to-use text. `toolsCatalogOverview()` builds the side-panel overview from the tab, modules, and tools currently shown.
 - `duration(seconds = 0)`: formats durations, including hours, for example `1h 5m`, `5m 3s`, or `3s`.
 
 ```js

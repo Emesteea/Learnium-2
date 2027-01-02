@@ -595,3 +595,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #60](https://github.com/Emesteea/Learnium-2/pull/60) for the Specialised Tools module list.
 - **References:** Branch `cursor/tools-specialised-modules-3be3`.
+
+## 2027-01-02 — Tools overview side panel
+
+- **Changes:** The Tools side panel overview now follows the open tab, an expanded module, and an expanded tool. Counts and names match the modules and tools shown after switching tabs, expanding or collapsing, searching, filtering, sorting, and changing views. Collapsing a tool returns the overview to the current module or tab. The preview close button collapses the open tool. A search or filter that matches several modules leaves those modules collapsed, so the overview can count every matching module and tool. Shared tools themselves are unchanged.
+- **Decisions and reasons:** After pull request #60, the owner reported that the Tools overview did not update when switching between modules and items, and asked for the whole tab and its overview behaviour to be more accurate. The previous panel ignored a collapsed tool, left a closed module's open tool in the preview, titled Common Tools and Quiz & Practice Tools as "Tools", and after a search that matched several modules described only the first open module.
+- **Alternatives considered:** Leaving the overview tied only to an expanded tool, and auto-opening every module that a search or sort matched.
+- **Techniques:** `toolsCatalogOverview()` in `src/core/tools-catalog.js` builds the overview from the modules and tools on the open tab. `src/core/tools-catalog-view.js` reads the open module and tool, updates the panel on every expand and collapse, and binds the preview close button. Sort no longer counts as a search, so sorting keeps the module list collapsed.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including tab switches, module and tool expand and collapse, search, filters, views, and the overview counts.
+- **References:** Branch `cursor/tools-overview-panel-c413`.

@@ -482,6 +482,19 @@ function orderedModules(catalog, browse = {}) {
   return modules;
 }
 
+function toolsSearchActive(browse = {}) {
+  return Boolean(String(browse.search || '').trim()) || Boolean(browse.filter && browse.filter !== 'all');
+}
+
+function specialisedRows(catalog, shown, narrowed, browse) {
+  const visible = shown.filter((tool) => tool.group === 'specialised');
+  return orderedModules(catalog, browse).flatMap((module) => {
+    const tools = visible.filter((tool) => tool.discipline === module.id);
+    if (!tools.length && (narrowed || module.tools.length)) return [];
+    return [{ module, tools }];
+  });
+}
+
 function groupPanel(catalog, group, shown, narrowed = false, browse = {}) {
   const visible = shown.filter((tool) => tool.group === group);
   if (group === 'common' || group === 'practice') {
@@ -489,18 +502,76 @@ function groupPanel(catalog, group, shown, narrowed = false, browse = {}) {
       ${viewTableHead(['Tool', 'Group', 'Description'])}
       <ul class="tools-catalog-list">${visible.map(toolMarkup).join('')}</ul>`;
   }
+  const rows = specialisedRows(catalog, shown, narrowed, browse);
+  const matching = rows.filter((row) => row.tools.length);
+  // A search or filter opens the matching module only when one module holds the results.
+  const openId = toolsSearchActive(browse) && matching.length === 1 ? matching[0].module.id : '';
   return `<p class="small-muted">Expand a module to see its specialised tools.</p>
     ${viewTableHead(['Module', 'Tools', 'Description'])}
-    <div class="tools-catalog-modules">${orderedModules(catalog, browse).map((module) => {
-      const tools = visible.filter((tool) => tool.discipline === module.id);
-      if (!tools.length && (narrowed || module.tools.length)) return '';
-      return moduleMarkup(module, tools, narrowed && tools.length > 0);
-    }).join('')}</div>`;
+    <div class="tools-catalog-modules">${rows.map(({ module, tools }) => moduleMarkup(module, tools, module.id === openId)).join('')}</div>`;
+}
+
+function overviewFacts(rows) {
+  const shown = rows.filter(([, value]) => value !== '' && value != null);
+  return shown.length ? `<dl class="side-facts">${shown.map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${esc(String(value))}</dd></div>`).join('')}</dl>` : '';
+}
+
+function overviewList(items) {
+  return items.length ? `<ul class="tools-catalog-side-list">${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>` : '';
+}
+
+function showingText(shown, total, noun, nouns) {
+  if (total == null || shown === total) return '';
+  return `Showing ${shown} of ${total} ${total === 1 ? noun : nouns}.`;
+}
+
+// Side-panel overview for the Tools page. Counts follow the tab, modules, and tools actually shown.
+export function toolsCatalogOverview({
+  group = 'common',
+  groupLabel = 'Tools',
+  empty = false,
+  search = '',
+  filter = 'all',
+  tools = [],
+  modules = [],
+  totalTools = null,
+  totalModules = null,
+} = {}) {
+  if (empty) {
+    return `<h2>No matching tools</h2>${overviewFacts([['Shown', '0']])}<p class="side-hint">Try another name, description, or filter.</p>`;
+  }
+  const searching = Boolean(String(search).trim()) || (filter && filter !== 'all');
+  if (group === 'specialised') {
+    const openModules = modules.filter((module) => module.open);
+    const openModule = openModules.length === 1 ? openModules[0] : null;
+    if (openModule) {
+      const names = openModule.tools.map((tool) => tool.label);
+      const importOnly = openModule.tools.filter((tool) => tool.importOnly).length;
+      return `<h2>${esc(openModule.name)}</h2>
+        ${openModule.tools.length ? `<p class="small-muted">Tools shown for ${esc(openModule.name)}.</p>` : '<p>This discipline has no specialised tools. It uses Common Tools and Quiz &amp; Practice Tools.</p>'}
+        ${overviewFacts([['Tools shown', String(openModule.tools.length)], ['Import only', importOnly ? String(importOnly) : ''], ['Modules shown', modules.length > 1 ? String(modules.length) : '']])}
+        ${overviewList(names)}
+        <p class="side-hint">${openModule.tools.length ? 'Expand a tool to preview how it works and how to use it.' : 'Expand another module to see its specialised tools.'}</p>`;
+    }
+    const toolCount = modules.reduce((sum, module) => sum + module.tools.length, 0);
+    const openCount = openModules.length;
+    return `<h2>${esc(groupLabel)}</h2>
+      ${searching ? `<p class="small-muted">${esc(showingText(modules.length, totalModules, 'module', 'modules') || `${modules.length} module${modules.length === 1 ? '' : 's'} shown.`)}</p>` : ''}
+      ${overviewFacts([['Modules', String(modules.length)], ['Specialised tools', String(toolCount)], ['Open modules', openCount > 1 ? String(openCount) : '']])}
+      ${overviewList(modules.map((module) => module.name))}
+      <p class="side-hint">${openCount > 1 ? 'Expand a tool to preview how it works and how to use it.' : 'Expand a module to see its specialised tools.'}</p>`;
+  }
+  const importOnly = tools.filter((tool) => tool.importOnly).length;
+  return `<h2>${esc(groupLabel)}</h2>
+    ${searching ? `<p class="small-muted">${esc(showingText(tools.length, totalTools, 'tool', 'tools') || `${tools.length} tool${tools.length === 1 ? '' : 's'} shown.`)}</p>` : '<p class="small-muted">The same in every discipline.</p>'}
+    ${overviewFacts([['Tools shown', String(tools.length)], ['Import only', importOnly ? String(importOnly) : '']])}
+    ${overviewList(tools.map((tool) => tool.label))}
+    <p class="side-hint">Expand a tool to preview how it works and how to use it.</p>`;
 }
 
 export function toolsCatalogResults(catalog = toolsCatalog(), group = 'common', browse = {}) {
   const tools = catalogTools(catalog);
-  const narrowed = Boolean(String(browse.search || '').trim()) || (browse.filter && browse.filter !== 'all') || (browse.sort && browse.sort !== 'default');
+  const narrowed = toolsSearchActive(browse);
   const allShown = browseTools(tools, { ...browse, group: narrowed ? '' : group });
   let active = TOOLS_GROUPS.some((item) => item.id === group) ? group : 'common';
   if (narrowed && !allShown.some((tool) => tool.group === active) && allShown.length) active = allShown[0].group;

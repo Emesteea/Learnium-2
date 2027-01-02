@@ -43,6 +43,7 @@
 .tools-catalog-full p:last-child { margin: 8px 0 0; }
 .tools-catalog-flag { display: inline-block; margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 700; }
 .tools-catalog-page a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tools-catalog-side-list { margin: 12px 0 0; padding-left: 18px; line-height: 1.7; }
 
 html #app .tools-catalog-page[data-view="grid"] .tools-catalog-list, html #app .tools-catalog-page[data-view="grid"] .tools-catalog-modules { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 html #app .tools-catalog-page[data-view="grid"] .tools-catalog-tool, html #app .tools-catalog-page[data-view="grid"] .tools-catalog-discipline { min-width: 0; }

@@ -417,3 +417,11 @@ AI templates now tell the assistant to teach one idea at a time and to place tha
 **Why.** The owner asked for the Specialised Tools tab to show the modules first, so the tools of one discipline appear only after that module is opened.
 
 **Where it is.** `#/tools/specialised`.
+
+## 2027-01-02 09:25 UTC — Tools overview side panel
+
+**What changed.** On a wide screen, the Tools side panel overview now follows the open tab, an expanded module, and an expanded tool. It names that selection and counts the modules and tools actually shown. Collapsing a tool or module returns the overview to the current list. Search, filters, sorting, and views keep those counts in step with the page. Phones still show no side panel.
+
+**Why.** After the Specialised Tools module list, the owner found that the overview did not update when switching between modules and items, and asked for the whole tab and its overview behaviour to be more accurate.
+
+**Where it is.** `#/tools`, with `#/tools/practice` and `#/tools/specialised` for the other groups. The side panel appears at 1100 px and wider.
