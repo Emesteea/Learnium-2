@@ -604,3 +604,8 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 - **Techniques:** `toolsCatalogOverview()` in `src/core/tools-catalog.js` builds the overview from the modules and tools on the open tab. `src/core/tools-catalog-view.js` reads the open module and tool, updates the panel on every expand and collapse, and binds the preview close button. Sort no longer counts as a search, so sorting keeps the module list collapsed.
 - **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone, including tab switches, module and tool expand and collapse, search, filters, views, and the overview counts.
 - **References:** Branch `cursor/tools-overview-panel-c413`.
+
+## 2027-01-02 — Record the Tools overview side panel pull request
+
+- **Changes:** Recorded [pull request #61](https://github.com/Emesteea/Learnium-2/pull/61) for the Tools overview side panel.
+- **References:** Branch `cursor/tools-overview-panel-c413`.
