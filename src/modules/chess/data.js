@@ -1,4 +1,5 @@
 import { sanitizeRichText } from '../../core/utils.js';
+import { cleanReadingEntry } from '../../core/syllabus/reading.js';
 import { syllabusTypes } from '../../core/syllabus/utils/index.js';
 import { createSyllabusData } from '../../core/syllabus/data/storage.js';
 
@@ -39,7 +40,7 @@ export const chessData = {
     );
     data.entries = data.entries.map((entry) =>
       chessChallenges.has(entry.challengeId) && ['note', 'lesson'].includes(entry.type)
-        ? { ...entry, content: sanitizeRichText(entry.content || '') }
+        ? cleanReadingEntry(entry, sanitizeRichText)
         : entry,
     );
   },

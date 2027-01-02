@@ -182,6 +182,8 @@ The **Add** and **Import** menus organise tools into groups, shown from left to 
 
 General has no Specialised Tools, so it shows only Common Tools and Quiz & Practice Tools. On smaller screens the groups stack in the same order.
 
+A Note is one scrollable page. A Lesson can contain several pages inside the same syllabus entry. Both use the shared Core editor and study view. Heading levels, numbering, and the table of contents belong to Lesson only.
+
 General's Common Tools and Quiz & Practice Tools define the baseline functionality, appearance, and behaviour of both shared groups. Their canonical implementations live in Learnium Core under `src/core/syllabus/`, and General uses those same implementations. Every module receives both groups automatically. Modules must not copy, extend, or override a shared tool. Put any discipline-specific behaviour in a Specialised Tool. Content created with a shared tool still belongs to its own challenge and module.
 
 Chess uses the shared syllabus for both shared groups and keeps Puzzles, Lines, Diagrams, and Games as Specialised Tools. Use the shared syllabus for new modules.

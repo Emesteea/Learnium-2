@@ -1,6 +1,6 @@
 # General learning module
 
-This module brings General Learning Notebook into Learnium 2. It includes the Common Tools Item, Note, Lesson, and Reference, plus the Quiz & Practice Tools Quiz, Flashcards, and Exercise, with rich-text editing, embedded images, file previews, practice history, and Excel imports. Both groups come from Learnium Core, and General has no Specialised Tools.
+This module brings General Learning Notebook into Learnium 2. It includes the Common Tools Item, Note, Lesson, and Reference, plus the Quiz & Practice Tools Quiz, Flashcards, and Exercise, with rich-text editing, highlights, comments, code blocks, multi-page Lessons, embedded images, file previews, practice history, and Excel imports. Both groups come from Learnium Core, and General has no Specialised Tools.
 
 The module uses Learnium 2 Core for challenges, navigation, storage, and backups. Its dashboard uses the shared Learnium dashboard renderer.
 

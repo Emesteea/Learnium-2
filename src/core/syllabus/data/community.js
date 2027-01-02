@@ -1,5 +1,6 @@
 import { isSharedType, syllabusTypes } from '../utils/index.js';
-import { invalid, isObject, list, pick } from '../../community/content.js';
+import { invalid, isObject, list, pick, richText, text } from '../../community/content.js';
+import { headingNumberingOf } from '../reading.js';
 
 const common = {
   description: 'string',
@@ -24,6 +25,20 @@ export function createSyllabusCommunity(moduleId, options = {}) {
     entry(entry, context) {
       if (!allowed.has(entry.type)) invalid(`This challenge contains an unsupported content type: ${entry.type}.`);
       const result = pick(entry, common);
+      if (entry.type === 'lesson') {
+        if (Array.isArray(entry.pages) && entry.pages.length) {
+          result.pages = entry.pages.map((page, index) => {
+            if (!isObject(page)) invalid('This challenge contains an invalid lesson page.');
+            return {
+              title: text(page.title || `Page ${index + 1}`, 'page title') || `Page ${index + 1}`,
+              content: richText(page.content || ''),
+            };
+          });
+          result.content = result.pages.map((page) => page.content).join('');
+        }
+        const numbering = headingNumberingOf(entry.headingNumbering);
+        if (numbering !== 'none') result.headingNumbering = numbering;
+      }
       if (entry.questions != null) {
         result.questions = list(entry.questions, 'quiz').map((question) => {
           if (!isObject(question)) invalid();

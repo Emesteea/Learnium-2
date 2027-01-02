@@ -39,6 +39,8 @@ Guests save their learning data and profiles only in the browser.
 
 An entry with no `parentId` is at the root of its challenge. Otherwise, its parent must be an Item in the same challenge. The hierarchy cannot contain cycles.
 
+A Note stores its formatted text in `content`. A Lesson also stores `content`, so existing single-page lessons and previews keep working. A Lesson with several pages also stores `pages`, each with a `title` and `content`. Optional `headingNumbering` is `none`, `1`, `1.1`, or `A`. Pages are parts of one Lesson entry.
+
 Challenges and entries normally carry `createdAt`, `updatedAt`, ordering fields, and a completion state. Deleting a challenge sets `deletedAt` on the challenge and its entries, hiding them while retaining training history. Deleting an individual entry in the shared syllabus also marks that entry and its descendants as deleted and removes their attachments and practice sessions.
 
 ### Module data

@@ -1,6 +1,7 @@
 import { COMMON_TYPES, PRACTICE_TYPES } from '../syllabus/utils/index.js';
 import { isOutline, preferenceLines, resolveChoice } from './preferences.js';
-import { bool, choice, each, fail, list, richText, str, strings } from './fields.js';
+import { bool, choice, each, fail, isObject, list, richText, str, strings } from './fields.js';
+import { headingNumberingOf } from '../syllabus/reading.js';
 
 export const EXPORT_FORMAT = 'chess-notebook-backup';
 export const EXPORT_VERSION = 1;
@@ -8,10 +9,34 @@ export const ITEM_FORMAT = 'learnium-2-item';
 export const ITEM_VERSION = 1;
 export const ITEM_ELSEWHERE = 'This file contains a single Item. Open a challenge and choose Import > Import item.';
 
-const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, and <a href="https://...">. Follow my preferences for depth and tone. Do not include images.';
+const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <h4>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, <a href="https://...">, <mark data-highlight="yellow|green|pink|blue" data-comment="short comment">, and <pre><code>code</code></pre>. Follow my preferences for depth and tone. Do not include images.';
 
 function reading(entry) {
   return { content: richText(str(entry, 'content', { required: true })) };
+}
+
+function lessonReading(entry) {
+  const numbering = headingNumberingOf(entry.headingNumbering == null || entry.headingNumbering === '' ? 'none' : String(entry.headingNumbering));
+  if (entry.headingNumbering != null && entry.headingNumbering !== '' && !['none', '1', '1.1', 'A', 'a'].includes(String(entry.headingNumbering))) {
+    fail('"headingNumbering" must be "none", "1", "1.1", or "A".');
+  }
+  let pages;
+  if (entry.pages != null) {
+    pages = each(list(entry, 'pages', { required: true }), 'pages', (page) => {
+      if (!isObject(page)) fail('must be an object.');
+      return {
+        title: str(page, 'title') || '',
+        content: richText(str(page, 'content', { required: true })),
+      };
+    });
+  }
+  const content = pages?.length
+    ? pages.map((page) => page.content).join('')
+    : richText(str(entry, 'content', { required: true }));
+  const result = { content };
+  if (pages?.length > 1) result.pages = pages.map((page, index) => ({ title: page.title || `Page ${index + 1}`, content: page.content }));
+  if (numbering !== 'none') result.headingNumbering = numbering;
+  return result;
 }
 
 function question(item) {
@@ -46,18 +71,22 @@ export const SHARED_TOOLS = {
   },
   note: {
     description: 'A short formatted note for reminders and quick reference.',
-    rules: RICH_RULES,
+    rules: `${RICH_RULES} A Note is one page. The learner can highlight a word or passage, add a short comment, and turn a selection into a code block.`,
     example: { title: 'Key reminder', content: '<p>Review the main idea of this topic once more tomorrow, then try the practice without looking back at the lesson.</p>' },
     normalize: reading,
   },
   lesson: {
     description: 'Formatted learning material to read and study.',
-    rules: RICH_RULES,
+    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries.`,
     example: {
       title: 'Introduction',
-      content: '<h2>What you will learn</h2><p>Explain the main idea in a few clear sentences, including why it matters.</p><h3>Key points</h3><ul><li>First point, with a short explanation.</li><li>Second point, with a short explanation.</li></ul><h3>Example</h3><p>Show one worked example and say what the learner should notice.</p>',
+      headingNumbering: '1.1',
+      pages: [
+        { title: 'What you will learn', content: '<h2>What you will learn</h2><p>Explain the main idea in a few clear sentences, including why it matters.</p><h3>Key points</h3><ul><li>First point, with a short explanation.</li><li>Second point, with a short explanation.</li></ul>' },
+        { title: 'Example', content: '<h2>Example</h2><p>Show one worked example and say what the learner should notice.</p><pre><code>short example</code></pre>' },
+      ],
     },
-    normalize: reading,
+    normalize: lessonReading,
   },
   quiz: {
     description: 'Multiple-choice, true/false, and typed-answer questions with feedback.',
