@@ -30,27 +30,29 @@ const SHARED_EXPLAIN = {
   note: {
     how: [
       'A short formatted note for reminders and quick reference.',
-      'A Note stays one scrollable page. It supports formatted text, optional embedded images, several highlight colours, a short comment on a highlighted word or passage, and code blocks.',
+      'A Note stays one scrollable page. Edit mode is for writing: formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, and find and replace. After you save, reading mode can highlight a word or passage, add a short comment, and find text.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Note.',
       'Add Lessons and Notes inside each topic.',
-      'Write the note with the formatting toolbar. You can insert a link or an image.',
-      'Select a word or passage, then choose a highlight colour or Comment. Choose Code to turn the selection into a code block, or choose Code first and type in the block. Choose Code again to leave the block.',
+      'Write the note with the formatting toolbar. You can insert a link or an image, paste a table from Word or Excel, set paragraph alignment, and use two columns.',
+      'Choose Code to turn the selection into a code block, or choose Code first and type in the block. Choose Code again to leave the block. Use Find to replace text while editing.',
+      'After you save, select a word or passage to highlight it or add a short comment. Those reading changes stay until you choose Save changes or Discard. A Note has one page, so its bottom bar has Save changes and Discard, without Previous and Next.',
       'Open the note and choose Mark as studied when you have finished with it.',
     ],
   },
   lesson: {
     how: [
       'Formatted learning material to read and study.',
-      'A Lesson can hold several scrollable pages inside one lesson. Pages are parts of that lesson, not separate syllabus entries. Lessons support formatted text, optional embedded images, highlights, comments, code blocks, heading levels, and heading numbering.',
+      'A Lesson can hold several scrollable pages inside one lesson. Pages are parts of that lesson, not separate syllabus entries. Edit mode is for writing: formatted text, tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, heading levels, heading numbering, and find and replace. After you save, reading mode can highlight, comment, and find text.',
     ],
     use: [
       'Open a challenge or an Item and choose Add → Lesson.',
       'Add Lessons inside each topic.',
       'Keep each lesson focused on one idea. Add pages when the lesson needs more than one scrollable page. Existing single-page lessons keep working.',
-      'Use heading levels and choose numbering: none, 1, 1.1, or A. Select a word or passage to highlight it, add a short comment, or turn it into a code block.',
-      'Study the lesson page by page with Next and Previous. On a wide screen, use the table of contents beside Mark as studied. On a phone, open Contents.',
+      'Use heading levels and choose numbering: none, 1, 1.1, or A. Write the lesson in edit mode, including tables, images, colour, fonts, and find and replace.',
+      'Study the lesson page by page with Previous and Next in the bar at the bottom of the right panel. The table of contents scrolls above that bar. On a phone, open Contents.',
+      'After you save the lesson, select a word or passage to highlight it or add a short comment. Those reading changes stay until you choose Save changes or Discard.',
       'Study this lesson and mark it complete when ready.',
     ],
   },

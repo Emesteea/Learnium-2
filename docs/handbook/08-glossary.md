@@ -32,7 +32,7 @@
 | **Registry** | `src/modules/registry.js`, the list of discipline modules included in the application. |
 | **Restore** | Copying data from a backup into an existing profile, replacing its data, or into a new profile. The storage manager can also add exported challenges to existing data. |
 | **Session** | A saved record of practice or training. In account management, a **sign-in session** is the record that keeps a browser signed in to a Learnium account. |
-| **Common Tools** | Item, Note, Lesson, and Reference. These tools are shared by every discipline and implemented in Core. Reference is the display name of the stored Material type. A Note is one scrollable page. A Lesson can hold several pages inside one syllabus entry. |
+| **Common Tools** | Item, Note, Lesson, and Reference. These tools are shared by every discipline and implemented in Core. Reference is the display name of the stored Material type. A Note is one scrollable page. A Lesson can hold several pages inside one syllabus entry. Edit mode writes a Note or Lesson. Reading mode highlights, comments, and finds text after the entry is saved. |
 | **Shared syllabus** | The reusable syllabus implementation in `src/core/syllabus/`, used by Chess, General, Web Development, Rubik's Cube, and the module template. |
 | **Quiz & Practice Tools** | Quiz, Flashcards, and Exercise. These tools are shared by every discipline and implemented in Core. |
 | **Specialised Tools** | Tools that belong to one discipline, such as a Chess Puzzle or a Coding Workspace. |

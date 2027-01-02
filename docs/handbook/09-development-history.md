@@ -623,3 +623,12 @@ Early **Personal Learning Platform** blueprints expanded the idea to several sub
 
 - **Changes:** Recorded [pull request #62](https://github.com/Emesteea/Learnium-2/pull/62) for the Note and Lesson reading tools.
 - **References:** Branch `cursor/note-lesson-improvements-57be`.
+
+## 2027-01-02 — Note and Lesson writing and reading tools
+
+- **Changes:** Lesson Previous and Next now sit in a fixed bar at the bottom of the right panel, under a table of contents that scrolls on its own. A Note uses the same bottom bar without Previous and Next. Edit mode is for writing: tables pasted from Word or Excel, images that can be resized and placed, paragraph and column settings, text colour, a few fonts, code blocks, and find and replace. After Save changes, reading mode can highlight, comment, and find. Reading-mode changes stay until Save changes or Discard. Leaving with unsaved reading changes asks whether to save. Existing notes and lessons keep their current text. Item is unchanged. The Modules guides, AI templates, Tools catalog, and handbook were updated in the same change.
+- **Decisions and reasons:** The owner asked for these Note and Lesson changes and left the UI arrangement to the implementer. Shared Common Tools stay in Core. Highlight and comment belong to reading mode so edit mode stays a writing surface. Reading drafts stay in memory until the learner saves or discards them.
+- **Alternatives considered:** Saving highlights as soon as they are made, and keeping Previous and Next inside the lesson article.
+- **Techniques:** `sanitizeRichText()` now keeps tables, column blocks, colour and font marks, paragraph alignment, and image size and placement. The writing editor is in `src/core/syllabus/components/reading-editor.js`. The reading view and bottom bar are in `src/core/syllabus/features/reading-view.js`.
+- **Verification:** `npm test` and `npm run build`. Browser checks on desktop and a phone for the lesson panel bar, tables, images, layout, colour, fonts, reading-mode highlight and comment, unsaved reading changes, and find and replace.
+- **References:** Branch `cursor/note-lesson-reading-tools-57be`.

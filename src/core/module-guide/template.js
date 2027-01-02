@@ -9,7 +9,7 @@ export const ITEM_FORMAT = 'learnium-2-item';
 export const ITEM_VERSION = 1;
 export const ITEM_ELSEWHERE = 'This file contains a single Item. Open a challenge and choose Import > Import item.';
 
-const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <h4>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, <a href="https://...">, <mark data-highlight="yellow|green|pink|blue" data-comment="short comment">, and <pre><code>code</code></pre>. Follow my preferences for depth and tone. Do not include images.';
+const RICH_RULES = 'Use simple HTML in "content": <p>, <br>, <h2>, <h3>, <h4>, <strong>, <em>, <u>, <ul>, <ol>, <li>, <blockquote>, <a href="https://...">, <mark data-highlight="yellow|green|pink|blue" data-comment="short comment">, <pre><code>code</code></pre>, <table>, <thead>, <tbody>, <tr>, <th>, <td>, <span data-colour="ink|navy|green|red|muted" data-font="serif|sans|mono">, <div class="rich-columns" data-columns="2">, and paragraphs with data-align="left|center|right|justify" or data-spacing="open". Follow my preferences for depth and tone. Do not include images.';
 
 function reading(entry) {
   return { content: richText(str(entry, 'content', { required: true })) };
@@ -71,13 +71,13 @@ export const SHARED_TOOLS = {
   },
   note: {
     description: 'A short formatted note for reminders and quick reference.',
-    rules: `${RICH_RULES} A Note is one page. The learner can highlight a word or passage, add a short comment, and turn a selection into a code block.`,
+    rules: `${RICH_RULES} A Note is one page. Write the note in edit mode. After it is saved, the learner can highlight, comment, and find text while reading.`,
     example: { title: 'Key reminder', content: '<p>Review the main idea of this topic once more tomorrow, then try the practice without looking back at the lesson.</p>' },
     normalize: reading,
   },
   lesson: {
     description: 'Formatted learning material to read and study.',
-    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries.`,
+    rules: `${RICH_RULES} A Lesson may use "content" for one page, or "pages": [{"title":"Page title","content":"<h2>Heading</h2><p>Text.</p>"}] for several pages inside the same lesson. Optional "headingNumbering" is "none", "1", "1.1", or "A". Keep each lesson focused on one idea. Pages are parts of one lesson, not separate syllabus entries. Write the lesson in edit mode. After it is saved, the learner can highlight, comment, and find text while reading.`,
     example: {
       title: 'Introduction',
       headingNumbering: '1.1',

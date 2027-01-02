@@ -130,8 +130,8 @@ Every challenge has **Add** and **Import** menus. They show Common Tools, then t
 | Type | Use |
 | --- | --- |
 | **Item** | Groups other content into a section of the syllabus. |
-| **Note** | One scrollable page for a quick reminder. Formatted text, optional embedded images, several highlight colours, a short comment on a highlighted word or passage, and code blocks. |
-| **Lesson** | Formatted learning material. A lesson can hold several scrollable pages, with Next and Previous. Pages belong to that lesson and are not separate syllabus entries. Lessons also support highlights, comments, code blocks, heading levels, numbering (none, 1, 1.1, or A), and a table of contents. Existing single-page lessons keep working. |
+| **Note** | One scrollable page for a quick reminder. Edit mode is for writing, including tables, images you can resize and place, paragraph and column settings, text colour, a few fonts, code blocks, and find and replace. After you save, reading mode can highlight, comment, and find text. |
+| **Lesson** | Formatted learning material. A lesson can hold several scrollable pages. Previous and Next sit in a bar at the bottom of the right panel, under a table of contents that scrolls on its own. Pages belong to that lesson and are not separate syllabus entries. Lessons also support the same writing tools as a Note, heading levels, numbering (none, 1, 1.1, or A), and reading-mode highlights and comments. Existing single-page lessons keep working. |
 | **Reference** | One TXT, PDF, DOCX, XLSX, or XLS file, up to 25 MB. Learnium previews the file and lets you download the original. Existing Material entries remain available as References. |
 
 **Specialised Tools** belong to the current discipline and are described under [Disciplines](#disciplines).
@@ -176,7 +176,7 @@ Chess uses the same Common Tools and Quiz & Practice Tools as the other discipli
 - **Lines** store opening or other move sequences for practice.
 - **Games** store recorded games to study.
 - **Diagrams** show a position for viewing and analysis.
-- **Notes** support formatted text, images, highlights, comments, and code blocks.
+- **Notes** support formatted text, images, tables, and code blocks while writing. After you save, reading mode can highlight, comment, and find text.
 
 Positions use FEN, and move sequences use PGN, the standard text formats for chess. In **Solve** or **Train** mode, play the saved moves and receive hints or reveal a move when needed. Training follows the main line of the PGN, so save alternative branches as separate Lines. In **Analyse** mode, explore legal moves, add comments, and mark the board with arrows and circles. Chess does not include an engine that evaluates positions.
 
